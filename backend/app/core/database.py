@@ -1,0 +1,148 @@
+"""Async SQLite connection management, WAL pragma configuration, and FTS5 schema init."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import aiosqlite
+
+from app.core.config import get_settings
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    is_secret INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS personas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    content_md TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS conversations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    channel TEXT NOT NULL DEFAULT 'web',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    tool_calls_json TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+    content,
+    content='messages',
+    content_rowid='id',
+    tokenize='trigram'
+);
+
+CREATE TRIGGER IF NOT EXISTS messages_ai AFTER INSERT ON messages BEGIN
+    INSERT INTO messages_fts(rowid, content) VALUES (new.id, new.content);
+END;
+
+CREATE TRIGGER IF NOT EXISTS messages_ad AFTER DELETE ON messages BEGIN
+    INSERT INTO messages_fts(messages_fts, rowid, content)
+    VALUES ('delete', old.id, old.content);
+END;
+
+CREATE TRIGGER IF NOT EXISTS messages_au AFTER UPDATE ON messages BEGIN
+    INSERT INTO messages_fts(messages_fts, rowid, content)
+    VALUES ('delete', old.id, old.content);
+    INSERT INTO messages_fts(rowid, content) VALUES (new.id, new.content);
+END;
+
+CREATE TABLE IF NOT EXISTS user_profile_facts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    fact_key TEXT NOT NULL,
+    fact_value TEXT NOT NULL,
+    previous_value TEXT,
+    source_message_id INTEGER,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(category, fact_key)
+);
+
+CREATE TABLE IF NOT EXISTS schedule_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL DEFAULT 'schedule',
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'general',
+    start_at TEXT,
+    end_at TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    remind_at TEXT,
+    max_delay_hours INTEGER NOT NULL DEFAULT 2,
+    notified_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS pomodoro_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_title TEXT NOT NULL,
+    duration_sec INTEGER NOT NULL,
+    elapsed_sec INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'running',
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    ended_at TEXT
+);
+"""
+
+_db_path_override: Path | None = None
+
+
+def set_db_path_override(path: Path | None) -> None:
+    """Override the database path (used by tests to isolate SQLite files)."""
+    global _db_path_override
+    _db_path_override = path
+
+
+def get_active_db_path() -> Path:
+    """Return the active SQLite database file path."""
+    if _db_path_override is not None:
+        return _db_path_override
+    return get_settings().resolved_db_path
+
+
+async def _apply_pragmas(conn: aiosqlite.Connection) -> None:
+    """Apply mandatory SQLite PRAGMAs for concurrency and integrity."""
+    await conn.execute("PRAGMA journal_mode=WAL;")
+    await conn.execute("PRAGMA foreign_keys=ON;")
+    await conn.execute("PRAGMA busy_timeout=5000;")
+
+
+@asynccontextmanager
+async def get_db_connection(db_path: Path | None = None) -> AsyncIterator[aiosqlite.Connection]:
+    """Open an async SQLite connection with WAL, foreign_keys, and Row factory enabled."""
+    target_path = db_path or get_active_db_path()
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    async with aiosqlite.connect(target_path) as conn:
+        conn.row_factory = aiosqlite.Row
+        await _apply_pragmas(conn)
+        yield conn
+
+
+async def get_db() -> AsyncIterator[aiosqlite.Connection]:
+    """FastAPI dependency yielding an initialized aiosqlite Connection."""
+    async with get_db_connection() as conn:
+        yield conn
+
+
+async def init_db(db_path: Path | None = None) -> None:
+    """Initialize SQLite WAL mode and create all Phase 1 tables and FTS5 triggers."""
+    async with get_db_connection(db_path) as conn:
+        await conn.executescript(SCHEMA_SQL)
+        await conn.commit()

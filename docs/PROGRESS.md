@@ -10,9 +10,14 @@
 - [x] **Milestone 1 — Backend Skeleton & Health Check**
   - Files: `backend/app/core/{config.py, schemas.py}`, `backend/app/main.py` (52 lines), `backend/tests/test_health.py`.
   - Verified: `ruff check backend` (0 errors), `pytest backend/tests` (2 passed).
-- [ ] **Milestone 2 — Core DB, Settings & Finance** *(Next)*
-  - Target: SQLite WAL + FTS5 (`core/database.py`), Fernet security (`core/security.py`), `EventBus` (`core/events.py`), `settings/`, `finance/` (Firefly III REST adapter + mocked tests).
-- [ ] **Milestone 3 — Scheduler, Pomodoro & Cubic Gateway**
+- [x] **Milestone 2 — Core DB, Settings & Finance**
+  - Files: `backend/app/core/{database.py, security.py, events.py}`, `backend/app/settings/*`, `backend/app/finance/*`.
+  - SQLite: WAL mode, foreign keys, all 8 tables + FTS5 trigram full-text search with triggers.
+  - Security: Fernet symmetric encryption at rest with `sk-****1234` masking on API responses.
+  - EventBus: Lightweight async EventBus (`TransactionRecordedEvent`, etc.).
+  - Finance: Firefly III REST API v1 adapter, top-4 category aggregation ('其他' merge), and graceful 503 fallback.
+  - Verified: `ruff check backend` (0 errors), `pytest backend/tests` (10 passed).
+- [ ] **Milestone 3 — Scheduler, Pomodoro & Cubic Gateway** *(Next)*
   - Target: `scheduler/` (APScheduler + timeline day/week/month + Pomodoro), `cubic_gateway/` (4-state machine, Unicode truncation, `/ws/cubic` hub).
 - [ ] **Milestone 4 — Dual-Track LLM & Agent**
   - Target: `llm/` (OpenAI SDK + lazy LiteLLM), `agent/` (persona MD, L1 profile + FTS5 memory, `max_steps=6` tool loop, SSE chat).

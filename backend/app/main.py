@@ -7,14 +7,16 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.core.database import init_db
 from app.core.schemas import HealthResponse
+from app.finance.router import router as finance_router
+from app.settings.router import router as settings_router
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Ensure local data directory exists on startup and clean up resources on shutdown."""
-    settings = get_settings()
-    settings.resolved_db_path.parent.mkdir(parents=True, exist_ok=True)
+    """Initialize SQLite WAL database on startup and clean up resources on shutdown."""
+    await init_db()
     yield
 
 
@@ -34,6 +36,9 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    application.include_router(settings_router)
+    application.include_router(finance_router)
 
     @application.get("/api/v1/health", response_model=HealthResponse, tags=["health"])
     async def health_check() -> HealthResponse:
