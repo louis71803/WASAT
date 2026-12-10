@@ -1,0 +1,17 @@
+# W.A.S.A.T. Conda Development Environment (Windows / WSL / Linux / macOS)
+# One-command setup from repo root:
+#   conda env create -f environment.yml
+#   conda activate wasat
+
+name: wasat
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - nodejs=20
+  - pnpm
+  - pip
+  - pip:
+      - -r backend/requirements.txt
+      - -r backend/requirements-dev.txt

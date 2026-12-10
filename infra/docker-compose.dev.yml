@@ -1,0 +1,64 @@
+# W.A.S.A.T. Development Sandbox — Isolated Firefly III (Port 18080)
+# Start:  docker compose -f infra/docker-compose.dev.yml up -d
+# Stop:   docker compose -f infra/docker-compose.dev.yml down
+# Reset:  docker compose -f infra/docker-compose.dev.yml down -v
+
+name: wasat-dev
+
+services:
+  wasat-firefly-dev-db:
+    image: mariadb:11
+    container_name: wasat-firefly-dev-db
+    restart: unless-stopped
+    environment:
+      - MARIADB_ROOT_PASSWORD=wasat_dev_root_only
+      - MARIADB_DATABASE=firefly_dev
+      - MARIADB_USER=firefly_dev
+      - MARIADB_PASSWORD=wasat_dev_only_password
+    volumes:
+      - wasat_dev_firefly_db:/var/lib/mysql
+    networks:
+      - wasat_dev_net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  wasat-firefly-dev:
+    image: fireflyiii/core:latest
+    container_name: wasat-firefly-dev
+    restart: unless-stopped
+    depends_on:
+      wasat-firefly-dev-db:
+        condition: service_healthy
+    ports:
+      - "18080:8080"
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=false
+      # Must be exactly 32 characters for Firefly III
+      - APP_KEY=WasatDevSandboxKey12345678901234
+      - DEFAULT_LANGUAGE=zh_TW
+      - DEFAULT_LOCALE=equal
+      - TZ=Asia/Taipei
+      - TRUSTED_PROXIES=**
+      - APP_URL=http://localhost:18080
+      - DB_CONNECTION=mysql
+      - DB_HOST=wasat-firefly-dev-db
+      - DB_PORT=3306
+      - DB_DATABASE=firefly_dev
+      - DB_USERNAME=firefly_dev
+      - DB_PASSWORD=wasat_dev_only_password
+    volumes:
+      - wasat_dev_firefly_upload:/var/www/html/storage/upload
+    networks:
+      - wasat_dev_net
+
+volumes:
+  wasat_dev_firefly_db:
+  wasat_dev_firefly_upload:
+
+networks:
+  wasat_dev_net:
+    driver: bridge

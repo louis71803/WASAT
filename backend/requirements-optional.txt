@@ -1,0 +1,19 @@
+# W.A.S.A.T. Optional Feature Dependencies
+
+# Install only when enabling advanced/optional modules:
+
+# pip install -r backend/requirements-optional.txt
+
+
+
+# Advanced LLM Track (Multi-provider routing, native Claude, fallbacks)
+
+litellm>=1.50.0
+
+
+
+# --- Phase 2A (Uncomment when implementing Phase 2A) ---
+
+# discord.py>=2.4.0
+
+# sqlite-vec>=0.1.6

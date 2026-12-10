@@ -1,0 +1,15 @@
+# W.A.S.A.T. Development, Testing & Linting Tools
+
+# Not required in production Docker images; required during development & OpenClaw verification.
+
+# Install: pip install -r backend/requirements-dev.txt
+
+
+
+pytest>=8.3.0
+
+pytest-asyncio>=0.24.0
+
+respx>=0.21.1
+
+ruff>=0.7.0

@@ -1,0 +1,62 @@
+
+# 初始設定檔
+
+# projects\WASAT\AGENT.md
+
+# projects\WASAT\docs\PROJECT_BLUEPRINT.md
+
+# projects\WASAT\docs\ARCHITECTURE.md
+
+# projects\WASAT\docs\DEV_SETUP_GUIDE.md
+
+# --- Read-only third-party references (NEVER push to Git) ---
+_references/
+
+# --- Secrets & Environment ---
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+mykey.py
+
+# --- Local Runtime Data & SQLite ---
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.sqlite*
+*.log
+*.pid
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# --- Frontend / Node ---
+node_modules/
+frontend/dist/
+frontend/.vite/
+.pnpm-store/
+
+# --- OpenClaw Personal Session Files ---
+USER.md
+DREAMS.md
+memory/
+
+# --- OS & Editors ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

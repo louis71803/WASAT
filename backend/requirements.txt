@@ -1,0 +1,51 @@
+# W.A.S.A.T. Core Backend Dependencies (Required for Runtime)
+
+# Install: pip install -r backend/requirements.txt
+
+
+
+# Web framework, ASGI server & WebSocket
+
+fastapi>=0.115.0
+
+uvicorn[standard]>=0.32.0
+
+websockets>=13.0
+
+
+
+# Data validation & configuration
+
+pydantic>=2.9.0
+
+pydantic-settings>=2.6.0
+
+python-dotenv>=1.0.1
+
+
+
+# Async HTTP client (Firefly III REST API)
+
+httpx>=0.27.0
+
+
+
+# SQLite async ORM/driver & task scheduler (pinned <4.0.0 for stable 3.x API)
+
+sqlalchemy>=2.0.35
+
+aiosqlite>=0.20.0
+
+apscheduler>=3.10.4,<4.0.0
+
+
+
+# Security (Fernet encryption for stored API keys)
+
+cryptography>=43.0.0
+
+
+
+# Default LLM path (Beginner-friendly OpenAI-compatible SDK)
+
+openai>=1.50.0
