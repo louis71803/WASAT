@@ -1,0 +1,117 @@
+import { create } from "zustand";
+import {
+  cubicWsClient,
+  type CubicState,
+  type ServerStateUpdate,
+  type IdlePayload,
+  type FinancePopupPayload,
+  type PomodoroPayload,
+  type AgentNotifyPayload,
+} from "../api/cubicWs";
+
+interface CubicStore {
+  state: CubicState;
+  ttlSec: number;
+  remainingTtl: number;
+  connected: boolean;
+  idlePayload: IdlePayload;
+  financePayload: FinancePopupPayload;
+  pomodoroPayload: PomodoroPayload;
+  notifyPayload: AgentNotifyPayload;
+
+  setUpdate: (update: ServerStateUpdate) => void;
+  setConnected: (connected: boolean) => void;
+  tickTtl: () => void;
+  sendKey: (key: "LEFT" | "RIGHT" | "UP" | "DOWN" | "HOME", action?: "SHORT" | "LONG") => void;
+}
+
+const defaultIdle: IdlePayload = {
+  time_str: "20:24",
+  date_str: "12/10 THU",
+  mood: "idle",
+  next_event: "無即將到來日程",
+  unread_count: 0,
+};
+
+const defaultFinance: FinancePopupPayload = {
+  last_tx: { title: "晚餐拉麵", amount: 280, category: "餐飲", currency: "TWD" },
+  today_spent: 430,
+  month_budget: 15000,
+  month_remaining: 9240,
+  top_categories: [
+    { name: "餐飲", amount: 3200, pct: 55, color: "#F97316" },
+    { name: "交通", amount: 1100, pct: 19, color: "#3B82F6" },
+    { name: "娛樂", amount: 900, pct: 16, color: "#A855F7" },
+    { name: "其他", amount: 560, pct: 10, color: "#64748B" },
+  ],
+};
+
+const defaultPomodoro: PomodoroPayload = {
+  task_title: "開發 W.A.S.A.T.",
+  remaining_sec: 1140,
+  total_sec: 1500,
+  progress_pct: 24,
+  status: "running",
+};
+
+const defaultNotify: AgentNotifyPayload = {
+  level: "reminder",
+  title: "每日記帳提醒",
+  message: "今天還沒記錄午餐和晚餐喔，要現在幫你記一筆嗎？",
+  avatar_mood: "happy",
+};
+
+export const useCubicStore = create<CubicStore>((set, get) => ({
+  state: "IDLE",
+  ttlSec: 0,
+  remainingTtl: 0,
+  connected: false,
+  idlePayload: defaultIdle,
+  financePayload: defaultFinance,
+  pomodoroPayload: defaultPomodoro,
+  notifyPayload: defaultNotify,
+
+  setConnected: (connected) => set({ connected }),
+
+  setUpdate: (update) => {
+    const s = update.state;
+    const ttl = update.ttl_sec || 0;
+    const p = update.payload as Record<string, unknown>;
+
+    set((prev) => {
+      const next: Partial<CubicStore> = {
+        state: s,
+        ttlSec: ttl,
+        remainingTtl: ttl,
+      };
+
+      if (s === "IDLE") {
+        next.idlePayload = { ...prev.idlePayload, ...(p as unknown as IdlePayload) };
+      } else if (s === "FINANCE_POPUP") {
+        next.financePayload = { ...prev.financePayload, ...(p as unknown as FinancePopupPayload) };
+      } else if (s === "POMODORO") {
+        next.pomodoroPayload = { ...prev.pomodoroPayload, ...(p as unknown as PomodoroPayload) };
+      } else if (s === "AGENT_NOTIFY") {
+        next.notifyPayload = { ...prev.notifyPayload, ...(p as unknown as AgentNotifyPayload) };
+      }
+
+      return next;
+    });
+  },
+
+  tickTtl: () => {
+    const { remainingTtl, state } = get();
+    if (remainingTtl > 0) {
+      const nextTtl = remainingTtl - 1;
+      if (nextTtl === 0 && state !== "IDLE" && state !== "POMODORO") {
+        set({ state: "IDLE", remainingTtl: 0, ttlSec: 0 });
+      } else {
+        set({ remainingTtl: nextTtl });
+      }
+    }
+  },
+
+  sendKey: (key, action = "SHORT") => {
+    cubicWsClient.sendKey(key, action);
+  },
+}));

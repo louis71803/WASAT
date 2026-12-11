@@ -1,0 +1,96 @@
+import React from "react";
+import { LayoutDashboard, MessageSquareText, CalendarRange, Settings, Sun, Moon } from "lucide-react";
+import { useAppStore } from "@/stores/useAppStore";
+import { useCubicStore } from "@/stores/useCubicStore";
+
+export type NavTab = "dashboard" | "agent" | "timeline" | "settings";
+
+interface Props {
+  activeTab: NavTab;
+  onTabChange: (tab: NavTab) => void;
+}
+
+export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
+  const { darkMode, toggleDarkMode } = useAppStore();
+  const { connected } = useCubicStore();
+
+  const navItems = [
+    { id: "dashboard" as const, label: "總覽儀表板", icon: LayoutDashboard },
+    { id: "agent" as const, label: "生活助理 (Agent)", icon: MessageSquareText },
+    { id: "timeline" as const, label: "時間線 & 專注", icon: CalendarRange },
+    { id: "settings" as const, label: "系統設定", icon: Settings },
+  ];
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
+        {/* Brand */}
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-400 flex items-center justify-center text-white font-extrabold text-base shadow-md shadow-indigo-500/20">
+            W
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-slate-100 font-mono">
+                W.A.S.A.T.
+              </span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 font-bold font-mono">
+                Phase 1 MVP
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400">
+              Workflow, Accounting & Ambient Terminal
+            </p>
+          </div>
+        </div>
+
+        {/* Tab Navigation */}
+        <nav className="flex items-center gap-1 sm:gap-2">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => onTabChange(item.id)}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                  isActive
+                    ? "bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60 shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right Controls: Terminal Ping & Dark Mode */}
+        <div className="flex items-center gap-3">
+          <div
+            title={connected ? "Cubic WebSocket 連線正常" : "Cubic WebSocket 連線中斷"}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                connected ? "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" : "bg-rose-500 animate-pulse"
+              }`}
+            />
+            <span className="hidden md:inline text-slate-600 dark:text-slate-400">
+              {connected ? "Cubic Live" : "Cubic Offline"}
+            </span>
+          </div>
+
+          <button
+            onClick={toggleDarkMode}
+            title="切換深淺色外觀"
+            className="p-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition-colors"
+          >
+            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};

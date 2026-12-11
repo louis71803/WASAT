@@ -1,0 +1,171 @@
+import { request } from "./client";
+import type { TransactionDraftResponse } from "./finance";
+
+export interface ToolExecutionCard {
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  result: unknown;
+}
+
+export interface ChatResponse {
+  conversation_id: number;
+  reply: string;
+  steps_used: number;
+  tool_cards: ToolExecutionCard[];
+  transaction_drafts: TransactionDraftResponse[];
+}
+
+export interface MessageItem {
+  id: number;
+  conversation_id: number;
+  role: "user" | "assistant" | "tool";
+  content: string;
+  tool_calls_json?: string | null;
+  created_at: string;
+}
+
+export interface ConversationSummary {
+  id: number;
+  title: string;
+  channel: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationDetailResponse extends ConversationSummary {
+  messages: MessageItem[];
+}
+
+export interface PersonaResponse {
+  id: number;
+  name: string;
+  content_md: string;
+  is_active: boolean;
+  updated_at: string;
+}
+
+export interface ProfileFactResponse {
+  id: number;
+  category: string;
+  fact_key: string;
+  fact_value: string;
+  previous_value?: string | null;
+  source_message_id?: number | null;
+  updated_at: string;
+}
+
+export interface MemorySearchHit {
+  message_id: number;
+  conversation_id: number;
+  role: string;
+  content: string;
+  created_at: string;
+}
+
+export interface SseEventMap {
+  meta?: { conversation_id: number };
+  text_delta?: { delta: string };
+  tool_call?: { id: string; tool_name: string; arguments: Record<string, unknown> };
+  tool_result?: { id: string; tool_name: string; result: unknown };
+  transaction_draft?: TransactionDraftResponse;
+  done?: { conversation_id: number; steps_used: number };
+}
+
+export const agentApi = {
+  getConversations: () =>
+    request<ConversationSummary[]>("/api/v1/agent/conversations"),
+
+  getConversationDetail: (id: number) =>
+    request<ConversationDetailResponse>(`/api/v1/agent/conversations/${id}`),
+
+  getPersonas: () =>
+    request<PersonaResponse[]>("/api/v1/agent/personas"),
+
+  updatePersona: (id: number, data: { name?: string; content_md?: string; is_active?: boolean }) =>
+    request<PersonaResponse>(`/api/v1/agent/personas/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
+  getMemoryProfile: () =>
+    request<ProfileFactResponse[]>("/api/v1/agent/memory/profile"),
+
+  upsertMemoryProfileFact: (data: { category: string; fact_key: string; fact_value: string }) =>
+    request<ProfileFactResponse>("/api/v1/agent/memory/profile", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  searchMemory: (q: string) =>
+    request<MemorySearchHit[]>(`/api/v1/agent/memory/search?q=${encodeURIComponent(q)}`),
+
+  streamChat: async (
+    payload: { message: string; conversation_id?: number; channel?: string },
+    callbacks: {
+      onMeta?: (data: { conversation_id: number }) => void;
+      onDelta?: (delta: string) => void;
+      onToolCall?: (data: { id: string; tool_name: string; arguments: Record<string, unknown> }) => void;
+      onToolResult?: (data: { id: string; tool_name: string; result: unknown }) => void;
+      onDraft?: (draft: TransactionDraftResponse) => void;
+      onDone?: (data: { conversation_id: number; steps_used: number }) => void;
+      onError?: (err: Error) => void;
+    }
+  ): Promise<void> => {
+    try {
+      const res = await fetch("/api/v1/agent/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, stream: true }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Chat stream failed: HTTP ${res.status}`);
+      }
+
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error("No response body to stream");
+
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() || "";
+
+        for (const part of parts) {
+          const lines = part.split("\n").map((l) => l.trim()).filter(Boolean);
+          let eventType = "";
+          let dataStr = "";
+
+          for (const line of lines) {
+            if (line.startsWith("event:")) {
+              eventType = line.replace("event:", "").trim();
+            } else if (line.startsWith("data:")) {
+              dataStr = line.replace("data:", "").trim();
+            }
+          }
+
+          if (!eventType || !dataStr) continue;
+
+          try {
+            const parsed = JSON.parse(dataStr);
+            if (eventType === "meta") callbacks.onMeta?.(parsed);
+            else if (eventType === "text_delta") callbacks.onDelta?.(parsed.delta || "");
+            else if (eventType === "tool_call") callbacks.onToolCall?.(parsed);
+            else if (eventType === "tool_result") callbacks.onToolResult?.(parsed);
+            else if (eventType === "transaction_draft") callbacks.onDraft?.(parsed);
+            else if (eventType === "done") callbacks.onDone?.(parsed);
+          } catch (e) {
+            console.error("Failed to parse SSE JSON:", e, dataStr);
+          }
+        }
+      }
+    } catch (err) {
+      callbacks.onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
+  },
+};
