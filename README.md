@@ -57,9 +57,11 @@ W.A.S.A.T. provides production-ready Docker packaging for frictionless self-host
 
 ### Prerequisites
 
-- **Docker & Docker Compose** installed.
-- Copy the environment template to the project root:
+- **Git**, **Docker**, and **Docker Compose** installed.
+- Clone the repository and copy the environment template to the project root:
   ```bash
+  git clone https://github.com/louis71803/WASAT.git
+  cd WASAT
   cp infra/.env.example .env
   ```
 
@@ -110,9 +112,12 @@ If you already run Firefly III or local LLM instances (Ollama / LiteLLM Proxy) o
 - **Conda** (recommended) or Python 3.11+ & Node.js 20+ (`pnpm`)
 - **Docker Desktop** (for running an isolated Firefly III dev sandbox on port `18080`)
 
-### 1. Set Up Environment
+### 1. Clone & Set Up Environment
 
 ```bash
+git clone https://github.com/louis71803/WASAT.git
+cd WASAT
+
 # Create and activate the cross-platform Conda environment
 conda env create -f environment.yml
 conda activate wasat
