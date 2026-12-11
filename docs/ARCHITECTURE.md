@@ -1,8 +1,8 @@
 # W.A.S.A.T. 系統架構設計書（Architecture Specification）
 
 > **專案名稱**：W.A.S.A.T. — Workflow, Accounting, Schedule & Ambient Terminal  
-> **版本**：v1.5（完整無刪減版：保留 v1.4 全部規格與 JSON 契約，並增量納入 Agent 記帳白名單校驗、語言自適應、L1 偏好寫入工具、Tier 1 轉帳/近期交易刪除/Firefly 快捷連結，以及 `main.py` 減壓拆分規範）  
-> **基準文件**：`docs/PROJECT_BLUEPRINT.md` (v1.2)、`docs/REFERENCE_AUDIT.md`  
+> **版本**：v1.6（完整無刪減版：保留 v1.5 全部 Phase 1 規格與 JSON 契約，並新增第 7 節「Phase 2A 預留擴充契約」涵蓋人設對話式主動陪伴、選配 Worker 模型、習慣追蹤熱力圖與 Google Calendar/Tasks 聯動）  
+> **基準文件**：`docs/PROJECT_BLUEPRINT.md` (v1.3)、`docs/REFERENCE_AUDIT.md`  
 > **適用對象**：開發者、開源貢獻者，以及協作 AI（OpenClaw / Antigravity）
 
 ---
@@ -58,6 +58,9 @@ W.A.S.A.T. 採用 **「模組化單體後端（Modular Monolith）＋ 內部事�
 | `scheduler/` | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/` |
 | `agent/` | `core/`, `llm/`, `finance/`（透過 Tool）, `scheduler/`（透過 Tool） | `cubic_gateway/`（通知一律透過 `EventBus` 發佈） |
 | `cubic_gateway/` | `core/`（訂閱 `EventBus` 並推播狀態） | `agent/`, `llm/` |
+| `habits/` (P2A) | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/` |
+| `proactive/` (P2A) | `core/`, `llm/`, `agent/`（讀取人設與畫像）, `scheduler/` | `cubic_gateway/`（透過 `EventBus` 推播） |
+| `integrations/` (P2A) | `core/`（訂閱 `EventBus`）, `scheduler/` | `agent/`, `llm/`, `cubic_gateway/` |
 | `channels/` (P2A) | `core/`, `agent/`, `scheduler/`, `finance/` | `cubic_gateway/` |
 
 > **設計核心**：當 `finance` 確認並寫入一筆帳，它**不直接呼叫** `cubic_gateway`，而是向 `core/events.py` 發佈 `TransactionRecordedEvent`；由 `cubic_gateway` 監聽該事件後自動計算摘要並推送彈窗給所有連線中的終端（網頁虛擬模擬器與未來的實體 HoloCubic）。
@@ -210,7 +213,7 @@ class LLMClient(Protocol):
 | `pomodoro_sessions` | 番茄鐘紀錄（同步寫入時間線） | `id` (PK), `task_title`, `duration_sec`, `elapsed_sec`, `status` (`running`/`paused`/`completed`/`aborted`), `started_at`, `ended_at` |
 | `transaction_drafts` | **記帳待確認草稿（HITL）** | `id` (PK), `conversation_id` (NULLABLE), `title`, `amount`, `currency`, `tx_type`, `source_name`, `destination_name`, `category`, `tx_date`, `status` (`pending`/`confirmed`/`cancelled`), `firefly_tx_id`, `created_at`, `updated_at` |
 
-> **Phase 2A 預留**：`memory_embeddings`（`sqlite-vec` 虛擬表）與 `external_sync_links`（Google Calendar / Tasks 同步對應表）將在啟用對應選配外掛時按需建立，不影響 Phase 1 表結構。
+> **Phase 2A 預留表**：`habits`、`habit_logs`、`proactive_rules`、`external_sync_links`、`memory_embeddings`（詳見第 7 節），按需建立不影響 Phase 1 結構。
 
 ---
 
@@ -432,11 +435,28 @@ frontend/src/
    - 後端直接於 Conda 環境啟動熱重載：`conda activate wasat` → `uvicorn app.main:app --app-dir backend --reload --port 8000`；前端使用 `pnpm dev`。
 2. **`infra/docker-compose.yml`（正式自用與開源發佈，Milestone 6）**：
    - 預設啟動 `wasat-backend`（Port `8000`）與 `wasat-frontend`（Port `3000` / Nginx 反向代理 `/api` 與 `/ws` 至後端）。
+   - 透過 `extra_hosts: ["host.docker.internal:host-gateway"]` 確保容器內的後端可直接連線至宿主機既有的 Firefly III、本機 Ollama 或 LiteLLM Proxy。
    - 透過 `profiles: ["with-firefly"]` 選配啟動內建 Firefly III：
-     - 已有 Firefly III 的用戶：執行 `docker compose up -d`，於 `.env` 設 `FIREFLY_BASE_URL=http://host.docker.internal:<PORT>`。
-     - 全新開源用戶：執行 `docker compose --profile with-firefly up -d` 一鍵啟動全套。
+     - 已有 Firefly III 的用戶：執行 `docker compose -f infra/docker-compose.yml up -d`，於 `.env` 設 `FIREFLY_BASE_URL=http://host.docker.internal:<PORT>`。
+     - 全新開源用戶：執行 `docker compose -f infra/docker-compose.yml --profile with-firefly up -d` 一鍵啟動全套。
 
 ### 6.2 跨平台路徑與環境變數規範
 
 - 所有檔案路徑在 Python 中一律使用 `pathlib.Path`，嚴禁硬編碼反斜線 `\` 或磁碟機代號（如 `C:\`）。
 - 敏感設定僅存於 `.env`（不入 Git）或透過 `core/security.py` 加密後存於 SQLite；`GET /api/v1/settings` 與供應商清單回傳金鑰時一律遮罩為 `sk-****1234`。
+
+---
+
+## 7. Phase 2A 預留擴充契約（v1.6 新增，不影響 Phase 1）
+
+為確保後續進入 Milestone 7+ 時維持低耦合與零重寫，以下三個 Phase 2A 模組皆以增量外掛形式對接現有 `EventBus` 與 SQLite：
+
+1. **人設對話式主動陪伴引擎（`backend/app/proactive/`）**：
+   - 新增資料表 `proactive_rules`（`id`, `name`, `rule_type` [`hydration|stretch|checkin|finance_review|custom`], `cron_expr`, `prompt_hint`, `quiet_start`, `quiet_end`, `enabled`, `last_triggered_at`）。
+   - 觸發時由 `proactive/service.py` 讀取當前啟用人設（`personas`）＋ L1 用戶畫像，呼叫 **選配背景 Worker LLM**（於 `app_settings` 設 `worker_provider_id`，未指定則沿用主供應商）生成一段有溫度的自然對話訊息，寫入對話串 `messages`，並透過 `EventBus` 發佈 `AgentNotificationEvent` 同步推播至 **Web 聊天室、HoloCubic 與 Discord Bot**。
+2. **GitHub 風格習慣追蹤熱力圖（`backend/app/habits/`）**：
+   - 新增資料表 `habits`（`id`, `name`, `color`, `target_per_day`, `archived`, `created_at`）與 `habit_logs`（`id`, `habit_id`, `log_date`, `count`, `note`, `created_at`）。
+   - 註冊 Agent 工具 `log_habit`（支援對話打卡），並提供 `GET /api/v1/habits/heatmap?days=365` 供前端渲染 GitHub 風格 SVG 熱力圖與連續天數（Streak）。
+3. **Google Calendar & Tasks 選配聯動（`backend/app/integrations/google/`）**：
+   - 新增資料表 `external_sync_links`（`id`, `local_item_id`, `provider` [`google_calendar|google_tasks`], `external_id`, `external_etag`, `last_synced_at`）。
+   - 於 `core/events.py` 補發 `ScheduleChangedEvent` / `ScheduleDeletedEvent`，由 `integrations/google/sync_service.py` 訂閱推送（零侵入 `agent/`），OAuth Token 複用 `app_settings` Fernet 加密存放。

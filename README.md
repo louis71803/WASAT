@@ -4,7 +4,7 @@
 
 An open-source, self-hosted, modular personal life agent platform that unifies double-entry accounting ([Firefly III](https://www.firefly-iii.org/)), timezone-aware scheduling & Pomodoro tracking, long-term memory, and an event-driven ambient desktop display ([HoloCubic](https://clocteck.com/pages/holocubic)) — with a built-in browser simulator so no hardware is required to get started.
 
-> **Project Status:** Phase 1 MVP (Core Backend + Unified Web Dashboard + Virtual Cubic Simulator) is feature-complete for local development. Production Docker packaging (`v0.1.0` release) is coming next.
+> **Project Status:** Phase 1 MVP + Production Docker packaging (`v0.1.0` release ready) is complete. Phase 2A (Integrations & Proactive Agent) is next.
 
 ---
 
@@ -51,12 +51,64 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/PROJECT_BLUEPRINT.
 
 ---
 
-## Quick Start (Development Mode)
+## Quick Start (Production Docker Deployment — v0.1.0)
+
+W.A.S.A.T. provides production-ready Docker packaging for frictionless self-hosting without managing separate Conda or Node.js runtime processes.
+
+### Prerequisites
+
+- **Docker & Docker Compose** installed.
+- Copy the environment template to the project root:
+  ```bash
+  cp infra/.env.example .env
+  ```
+
+### Option 1: All-in-One Fresh Setup (`--profile with-firefly`)
+
+Recommended for new users who want an instant, fully integrated Firefly III ledger along with W.A.S.A.T.:
+
+1. Configure `.env` to point to the bundled Firefly III container:
+   ```env
+   FIREFLY_BASE_URL=http://firefly-core:8080
+   ```
+2. Start all services (including MariaDB and Firefly III core):
+   ```bash
+   docker compose -f infra/docker-compose.yml --profile with-firefly up -d
+   ```
+3. Access Firefly III at **`http://localhost:8080`**, create an initial account, navigate to **Options → Profile → OAuth**, and generate a Personal Access Token.
+4. Add the token to `.env` (`FIREFLY_API_TOKEN=***— or paste it directly in the W.A.S.A.T. **Settings** page — and restart the backend if edited in `.env`:
+   ```bash
+   docker compose -f infra/docker-compose.yml restart wasat-backend
+   ```
+5. Open **`http://localhost:3000`** in your browser to use W.A.S.A.T.
+
+### Option 2: Connect to Existing Firefly III / Local LLM (Default)
+
+If you already run Firefly III or local LLM instances (Ollama / LiteLLM Proxy) on your host machine:
+
+1. Configure `.env` to point to your host services via Docker's internal host gateway:
+   ```env
+   FIREFLY_BASE_URL=http://host.docker.internal:<YOUR_FIREFLY_PORT>
+   FIREFLY_API_TOKEN=***
+   LLM_BASE_URL=http://host.docker.internal:11434/v1
+   ```
+2. Start the W.A.S.A.T. core stack (does not start a duplicate Firefly container):
+   ```bash
+   docker compose -f infra/docker-compose.yml up -d
+   ```
+3. Open **`http://localhost:3000`** in your browser.
+   - Frontend SPA + Nginx Reverse Proxy: `http://localhost:3000`
+   - FastAPI Backend API: `http://localhost:8000` (docs at `http://localhost:8000/docs`)
+   - Persistent SQLite DB is automatically mounted at `./data/wasat.db`.
+
+---
+
+## Development Mode (Local Contributor Setup)
 
 ### Prerequisites
 
 - **Conda** (recommended) or Python 3.11+ & Node.js 20+ (`pnpm`)
-- **Docker Desktop** (for running an isolated Firefly III sandbox or connecting to your own Firefly III)
+- **Docker Desktop** (for running an isolated Firefly III dev sandbox on port `18080`)
 
 ### 1. Set Up Environment
 
@@ -66,7 +118,7 @@ conda env create -f environment.yml
 conda activate wasat
 ```
 
-### 2. Configure `.env` & Firefly III Sandbox
+### 2. Configure `.env` & Firefly III Dev Sandbox
 
 ```bash
 # Copy environment template to project root
@@ -114,7 +166,7 @@ cd frontend && pnpm exec tsc --noEmit && pnpm build
 ## Roadmap
 
 - [x] **Phase 1 (MVP):** Modular FastAPI backend, SQLite WAL + FTS5, Firefly III multi-currency & HITL accounting, dual-track LLM Agent, timezone-aware scheduler/Pomodoro, React Dashboard & Virtual Cubic Simulator.
-- [ ] **v0.1.0 Packaging:** Production `Dockerfile`s + Nginx + `docker-compose.yml` (`--profile with-firefly`) for one-command self-hosting without manual terminals.
+- [x] **v0.1.0 Packaging:** Production `Dockerfile`s + Nginx + `docker-compose.yml` (`--profile with-firefly`) for one-command self-hosting without manual terminals.
 - [ ] **Phase 2A (Integrations & Intelligence):** Discord Bot channel, optional Google Calendar & Tasks sync, monthly financial/time review reports, optional `sqlite-vec` semantic memory plugin, and `react-i18next` localization.
 - [ ] **Phase 2B (Physical Hardware):** Native HoloCubic Lua + LVGL app (`holocubic/package/`) & one-click LAN deployment over `/api/system/fs/upload`.
 - [ ] **Phase 3 (Ambient Companion):** Push-to-Talk voice input (`i2s` → STT), Pixel Girl sprite packs & `service_ui` overlay bubbles, and ambient audio FFT music visualizer.
@@ -123,4 +175,4 @@ cd frontend && pnpm exec tsc --noEmit && pnpm build
 
 ## License
 
-TBD (MIT License planned — Firefly III is integrated strictly as an independent external service via its REST API).
+MIT License — see [LICENSE](LICENSE) for details. (Firefly III is integrated strictly as an independent external service via its REST API).

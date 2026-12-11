@@ -1,0 +1,31 @@
+# Stage 1: Build static frontend assets
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+# Enable pnpm matching package/project version
+RUN corepack enable && corepack prepare pnpm@10.13.1 --activate
+
+# Copy package descriptors and install dependencies
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+
+# Copy frontend source and build production bundle
+COPY frontend/ ./
+RUN pnpm build
+
+# Stage 2: Serve static bundle via Nginx with reverse proxy
+FROM nginx:alpine
+
+# Remove default nginx welcome page
+RUN rm -rf /usr/share/nginx/html/*
+
+# Copy built static bundle from builder stage
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Copy custom Nginx configuration
+COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]

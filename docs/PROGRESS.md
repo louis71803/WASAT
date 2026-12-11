@@ -26,6 +26,11 @@
   - L1 Preference Tool: `save_user_preference` tool persists verified lasting rules to `user_profile_facts` with `previous_value` history.
   - Tier 1 Expansion: `transfer` transactions, recent list (`/transactions/recent`), one-click delete (`DELETE /transactions/{id}`), and Firefly deep links in Dashboard.
   - Verified: `ruff check backend` (0 errors), `pytest backend/tests` (29 passed), `pnpm exec tsc --noEmit` (0 errors), `pnpm build` (built in 3.79s).
+- [x] **Milestone 6 — Production Docker Packaging (v0.1.0 Release)**
+  - Dockerfiles: `infra/Dockerfile.backend` (python:3.11-slim, uvicorn, /app/data mount) & `infra/Dockerfile.frontend` (multi-stage pnpm build + nginx:alpine, port 80).
+  - Reverse Proxy: `infra/nginx.conf` (try_files SPA, SSE streaming unbuffered/no-cache proxy for /api/, persistent WebSocket upgrade for /ws/).
+  - Compose & License: `infra/docker-compose.yml` (backend + frontend on port 3000, extra_hosts gateway, optional `with-firefly` profile on port 8080) & `LICENSE` (MIT).
+  - Verified: `docker compose config` (valid syntax & profiles), `docker compose build` (0 errors, backend & frontend successfully built).
 
 ## Key Decisions & Reminders
 

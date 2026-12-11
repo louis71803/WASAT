@@ -1,0 +1,21 @@
+# Git and development caches
+.git/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+
+# Data and environment
+data/
+*.db
+*.db-shm
+*.db-wal
+.env
+
+# Frontend artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/.turbo/
+
+# References
+_references/

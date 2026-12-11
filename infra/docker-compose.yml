@@ -1,0 +1,102 @@
+# W.A.S.A.T. Production Docker Compose (v0.1.0)
+# Default Mode (Connects to existing Firefly / Local LLM):
+#   docker compose -f infra/docker-compose.yml up -d
+#
+# Full-Stack Mode (Includes isolated Firefly III instance):
+#   docker compose -f infra/docker-compose.yml --profile with-firefly up -d
+
+name: wasat
+
+services:
+  wasat-backend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.backend
+    container_name: wasat-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      # Allows backend container to access host machine's Firefly III, Ollama, or LiteLLM Proxy
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../data:/app/data
+      - ../.env:/app/.env:ro
+    environment:
+      - WASAT_DB_PATH=/app/data/wasat.db
+    networks:
+      - wasat_net
+
+  wasat-frontend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.frontend
+    container_name: wasat-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - wasat-backend
+    networks:
+      - wasat_net
+
+  # ---------------------------------------------------------------------------
+  # Optional Full-Stack Sandbox Services (Run with --profile with-firefly)
+  # ---------------------------------------------------------------------------
+  firefly-db:
+    image: mariadb:11
+    container_name: wasat-firefly-db
+    restart: unless-stopped
+    profiles: ["with-firefly"]
+    environment:
+      - MARIADB_ROOT_PASSWORD=wasat_root_only
+      - MARIADB_DATABASE=firefly
+      - MARIADB_USER=firefly
+      - MARIADB_PASSWORD=wasat_firefly_password
+    volumes:
+      - wasat_firefly_db:/var/lib/mysql
+    networks:
+      - wasat_net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  firefly-core:
+    image: fireflyiii/core:latest
+    container_name: wasat-firefly-core
+    restart: unless-stopped
+    profiles: ["with-firefly"]
+    depends_on:
+      firefly-db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=false
+      - APP_KEY=WasatProdFireflySecretKey12345678
+      - DEFAULT_LANGUAGE=zh_TW
+      - DEFAULT_LOCALE=equal
+      - TZ=Asia/Taipei
+      - TRUSTED_PROXIES=**
+      - APP_URL=http://localhost:8080
+      - DB_CONNECTION=mysql
+      - DB_HOST=firefly-db
+      - DB_PORT=3306
+      - DB_DATABASE=firefly
+      - DB_USERNAME=firefly
+      - DB_PASSWORD=wasat_firefly_password
+    volumes:
+      - wasat_firefly_upload:/var/www/html/storage/upload
+    networks:
+      - wasat_net
+
+volumes:
+  wasat_firefly_db:
+  wasat_firefly_upload:
+
+networks:
+  wasat_net:
+    driver: bridge
