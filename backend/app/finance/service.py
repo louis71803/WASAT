@@ -1,4 +1,4 @@
-"""Finance business logic: transaction recording, top-4 category aggregation, and events."""
+"""Finance business logic: multi-currency summary, account/currency options, and recording."""
 
 from collections import defaultdict
 from datetime import date
@@ -11,7 +11,10 @@ from app.core.events import TransactionRecordedEvent, event_bus
 from app.core.security import decrypt_secret
 from app.finance.client import FireflyClient
 from app.finance.schemas import (
+    AssetAccountOption,
     CategorySummaryItem,
+    CurrencyOption,
+    FinanceOptionsResponse,
     FinanceSummaryResponse,
     TransactionCreateRequest,
     TransactionResponse,
@@ -37,8 +40,60 @@ async def _build_firefly_client(db: aiosqlite.Connection) -> tuple[FireflyClient
 
     base_url = mapping.get("firefly_base_url", env.firefly_base_url)
     token = mapping.get("firefly_api_token", env.firefly_api_token)
-    currency = mapping.get("currency") or "TWD"
+    currency = (mapping.get("currency") or "TWD").upper()
     return FireflyClient(base_url=base_url, api_token=token), currency
+
+
+async def get_finance_options(db: aiosqlite.Connection) -> FinanceOptionsResponse:
+    """Query Firefly III for active asset accounts, enabled currencies, and categories."""
+    client, default_currency = await _build_firefly_client(db)
+    raw_accounts = await client.list_asset_accounts()
+    raw_currencies = await client.list_currencies()
+    raw_categories = await client.list_categories()
+
+    accounts: list[AssetAccountOption] = []
+    for item in raw_accounts:
+        attrs = item.get("attributes", {})
+        if attrs.get("active", True) is False:
+            continue
+        try:
+            bal = float(attrs.get("current_balance", 0.0))
+        except (TypeError, ValueError):
+            bal = 0.0
+        accounts.append(
+            AssetAccountOption(
+                id=str(item.get("id", "")),
+                name=str(attrs.get("name", "Cash")),
+                currency_code=str(attrs.get("currency_code") or default_currency).upper(),
+                currency_symbol=str(attrs.get("currency_symbol") or "$"),
+                current_balance=round(bal, 2),
+            )
+        )
+
+    currencies: list[CurrencyOption] = []
+    for item in raw_currencies:
+        attrs = item.get("attributes", {})
+        if attrs.get("enabled", True) is False:
+            continue
+        currencies.append(
+            CurrencyOption(
+                code=str(attrs.get("code", default_currency)).upper(),
+                name=str(attrs.get("name", default_currency)),
+                symbol=str(attrs.get("symbol", "$")),
+            )
+        )
+
+    categories = [
+        str(item.get("attributes", {}).get("name", "")).strip()
+        for item in raw_categories
+        if str(item.get("attributes", {}).get("name", "")).strip()
+    ]
+    return FinanceOptionsResponse(
+        default_currency=default_currency,
+        accounts=accounts,
+        currencies=currencies,
+        categories=categories,
+    )
 
 
 def _extract_splits(raw_transactions: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -106,10 +161,12 @@ def aggregate_top_categories(splits: list[dict[str, Any]]) -> list[CategorySumma
 async def get_finance_summary(
     db: aiosqlite.Connection,
     range_type: Literal["today", "month"] = "month",
+    currency: str | None = None,
     reference_date: date | None = None,
 ) -> FinanceSummaryResponse:
-    """Compute today's spending, monthly spending, budget remaining, and top-4 categories."""
+    """Compute spending summary strictly filtered by a single currency (never mix currencies)."""
     client, default_currency = await _build_firefly_client(db)
+    target_currency = (currency or default_currency).strip().upper()
     today = reference_date or date.today()
     today_str = today.isoformat()
     month_start_str = today.replace(day=1).isoformat()
@@ -124,23 +181,31 @@ async def get_finance_summary(
         end_date=today_str,
     )
 
-    month_splits = _extract_splits(month_tx_raw)
+    all_splits = _extract_splits(month_tx_raw)
+    observed_currencies: set[str] = {default_currency, target_currency}
+    for sp in all_splits:
+        code = str(sp.get("currency_code") or default_currency).strip().upper()
+        if code:
+            observed_currencies.add(code)
+
+    month_splits = [
+        sp
+        for sp in all_splits
+        if str(sp.get("currency_code") or default_currency).strip().upper() == target_currency
+    ]
     today_splits = [
         sp for sp in month_splits if str(sp.get("date", "")).startswith(today_str)
     ]
 
-    month_spent = round(
-        sum(abs(float(sp.get("amount", 0.0))) for sp in month_splits),
-        2,
-    )
-    today_spent = round(
-        sum(abs(float(sp.get("amount", 0.0))) for sp in today_splits),
-        2,
-    )
+    month_spent = round(sum(abs(float(sp.get("amount", 0.0))) for sp in month_splits), 2)
+    today_spent = round(sum(abs(float(sp.get("amount", 0.0))) for sp in today_splits), 2)
 
     month_budget = 0.0
     for b_item in budgets_raw:
         b_attrs = b_item.get("attributes", {})
+        b_curr = str(b_attrs.get("currency_code") or default_currency).strip().upper()
+        if b_curr != target_currency:
+            continue
         try:
             month_budget += float(b_attrs.get("amount", 0.0))
         except (TypeError, ValueError):
@@ -153,7 +218,8 @@ async def get_finance_summary(
 
     return FinanceSummaryResponse(
         range_type=range_type,
-        currency=default_currency,
+        currency=target_currency,
+        available_currencies=sorted(observed_currencies),
         today_spent=today_spent,
         month_spent=month_spent,
         month_budget=month_budget,
@@ -169,7 +235,7 @@ async def record_transaction(
     """Write a transaction to Firefly III and publish TransactionRecordedEvent to EventBus."""
     client, default_currency = await _build_firefly_client(db)
     tx_date = payload.date or date.today().isoformat()
-    currency = payload.currency or default_currency
+    currency = (payload.currency or default_currency).strip().upper()
 
     firefly_body = {
         "error_if_duplicate_hash": False,
@@ -192,7 +258,7 @@ async def record_transaction(
     created = await client.create_transaction(firefly_body)
     tx_id = str(created.get("data", {}).get("id", "0"))
 
-    summary = await get_finance_summary(db, range_type="month")
+    summary = await get_finance_summary(db, range_type="month", currency=currency)
     await event_bus.publish(
         TransactionRecordedEvent(
             title=payload.title,
@@ -214,4 +280,6 @@ async def record_transaction(
         tx_type=payload.tx_type,
         currency=currency,
         date=tx_date,
+        source_name=payload.source_name,
+        destination_name=payload.destination_name,
     )

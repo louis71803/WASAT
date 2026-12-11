@@ -1,0 +1,108 @@
+"""Pydantic v2 schemas for Agent conversations, SSE chat, personas, and memory."""
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class ChatRequest(BaseModel):
+    """Payload for POST /api/v1/agent/chat."""
+
+    message: str = Field(..., min_length=1, max_length=4000)
+    conversation_id: int | None = None
+    channel: Literal["web", "discord", "cubic"] = "web"
+    stream: bool = True
+
+
+class ToolExecutionCard(BaseModel):
+    """Structured tool call and result summary returned in chat responses."""
+
+    tool_name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    result: Any = None
+
+
+class ChatResponse(BaseModel):
+    """Non-streaming response model for POST /api/v1/agent/chat (when stream=False)."""
+
+    conversation_id: int
+    reply: str
+    steps_used: int
+    tool_cards: list[ToolExecutionCard] = Field(default_factory=list)
+    transaction_drafts: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class MessageItem(BaseModel):
+    """Single message inside a conversation thread."""
+
+    id: int
+    conversation_id: int
+    role: str
+    content: str
+    tool_calls_json: str | None = None
+    created_at: str
+
+
+class ConversationSummary(BaseModel):
+    """Summary metadata for GET /api/v1/agent/conversations."""
+
+    id: int
+    title: str
+    channel: str
+    created_at: str
+    updated_at: str
+
+
+class ConversationDetailResponse(ConversationSummary):
+    """Full conversation thread with messages."""
+
+    messages: list[MessageItem] = Field(default_factory=list)
+
+
+class PersonaResponse(BaseModel):
+    """Response model for an Agent persona preset."""
+
+    id: int
+    name: str
+    content_md: str
+    is_active: bool
+    updated_at: str
+
+
+class PersonaUpdateRequest(BaseModel):
+    """Payload for PUT /api/v1/agent/personas/{id}."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    content_md: str | None = Field(default=None, min_length=1)
+    is_active: bool | None = None
+
+
+class ProfileFactResponse(BaseModel):
+    """Single L1 user profile fact with historical value tracking."""
+
+    id: int
+    category: str
+    fact_key: str
+    fact_value: str
+    previous_value: str | None = None
+    source_message_id: int | None = None
+    updated_at: str
+
+
+class ProfileFactUpsertRequest(BaseModel):
+    """Payload for adding or updating an L1 user profile fact."""
+
+    category: str = Field(default="preference", min_length=1, max_length=64)
+    fact_key: str = Field(..., min_length=1, max_length=120)
+    fact_value: str = Field(..., min_length=1, max_length=500)
+    source_message_id: int | None = None
+
+
+class MemorySearchHit(BaseModel):
+    """Single FTS5 or fallback keyword search hit from conversation history."""
+
+    message_id: int
+    conversation_id: int
+    role: str
+    content: str
+    created_at: str

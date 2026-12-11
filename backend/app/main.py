@@ -6,8 +6,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.agent.persona import ensure_default_persona
+from app.agent.router import router as agent_router
 from app.core.config import get_settings
-from app.core.database import init_db
+from app.core.database import get_db_connection, init_db
 from app.core.schemas import HealthResponse
 from app.cubic_gateway.hub import cubic_hub
 from app.cubic_gateway.router import router as cubic_router
@@ -19,8 +21,10 @@ from app.settings.router import router as settings_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Initialize SQLite WAL DB, bind Cubic EventBus, and manage APScheduler lifecycle."""
+    """Initialize SQLite WAL DB, default persona, Cubic EventBus, and APScheduler."""
     await init_db()
+    async with get_db_connection() as db:
+        await ensure_default_persona(db)
     cubic_hub.bind_event_bus()
     scheduler_engine.start()
     try:
@@ -46,10 +50,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    application.include_router(settings_router)
-    application.include_router(finance_router)
-    application.include_router(scheduler_router)
-    application.include_router(cubic_router)
+    for rtr in (settings_router, finance_router, scheduler_router, cubic_router, agent_router):
+        application.include_router(rtr)
 
     @application.get("/api/v1/health", response_model=HealthResponse, tags=["health"])
     async def health_check() -> HealthResponse:

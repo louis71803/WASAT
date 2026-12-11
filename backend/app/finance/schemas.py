@@ -1,12 +1,39 @@
-"""Pydantic v2 schemas for transactions, budgets, and top-4 category summaries."""
+"""Pydantic v2 schemas for transactions, drafts, multi-currency options, and summaries."""
 
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 
+class AssetAccountOption(BaseModel):
+    """Active Firefly III asset account with its default currency."""
+
+    id: str
+    name: str
+    currency_code: str = "TWD"
+    currency_symbol: str = "$"
+    current_balance: float = 0.0
+
+
+class CurrencyOption(BaseModel):
+    """Enabled currency in Firefly III."""
+
+    code: str
+    name: str
+    symbol: str = "$"
+
+
+class FinanceOptionsResponse(BaseModel):
+    """Response model for GET /api/v1/finance/options."""
+
+    default_currency: str = "TWD"
+    accounts: list[AssetAccountOption] = Field(default_factory=list)
+    currencies: list[CurrencyOption] = Field(default_factory=list)
+    categories: list[str] = Field(default_factory=list)
+
+
 class TransactionCreateRequest(BaseModel):
-    """Payload for POST /api/v1/finance/transactions."""
+    """Payload for POST /api/v1/finance/transactions and draft creation."""
 
     title: str = Field(..., min_length=1, max_length=120, description="Transaction description")
     amount: float = Field(..., gt=0, description="Transaction amount (positive number)")
@@ -22,6 +49,10 @@ class TransactionCreateRequest(BaseModel):
     )
     source_name: str = Field(default="Cash", description="Source asset account name")
     destination_name: str = Field(default="Expense", description="Destination account name")
+    conversation_id: int | None = Field(
+        default=None,
+        description="Optional originating conversation ID for HITL draft",
+    )
 
 
 class TransactionResponse(BaseModel):
@@ -34,6 +65,40 @@ class TransactionResponse(BaseModel):
     tx_type: str
     currency: str
     date: str
+    source_name: str = "Cash"
+    destination_name: str = "Expense"
+
+
+class TransactionDraftConfirmRequest(BaseModel):
+    """Optional overrides when confirming a pending transaction draft (HITL Step 2)."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    amount: float | None = Field(default=None, gt=0)
+    currency: str | None = Field(default=None, max_length=8)
+    tx_type: Literal["withdrawal", "deposit"] | None = None
+    source_name: str | None = None
+    destination_name: str | None = None
+    category: str | None = Field(default=None, max_length=64)
+    date: str | None = None
+
+
+class TransactionDraftResponse(BaseModel):
+    """Response model for a HITL transaction draft."""
+
+    id: int
+    conversation_id: int | None = None
+    title: str
+    amount: float
+    currency: str
+    tx_type: Literal["withdrawal", "deposit"]
+    source_name: str
+    destination_name: str
+    category: str
+    tx_date: str
+    status: Literal["pending", "confirmed", "cancelled"]
+    firefly_tx_id: str | None = None
+    created_at: str
+    updated_at: str
 
 
 class CategorySummaryItem(BaseModel):
@@ -50,6 +115,10 @@ class FinanceSummaryResponse(BaseModel):
 
     range_type: Literal["today", "month"] = Field(default="month")
     currency: str = Field(default="TWD")
+    available_currencies: list[str] = Field(
+        default_factory=list,
+        description="All currencies observed in accounts/transactions",
+    )
     today_spent: float = Field(default=0.0, ge=0)
     month_spent: float = Field(default=0.0, ge=0)
     month_budget: float = Field(default=0.0, ge=0)

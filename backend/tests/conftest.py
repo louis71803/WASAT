@@ -1,4 +1,4 @@
-"""Shared pytest fixtures isolating SQLite database and EventBus per test."""
+"""Shared pytest fixtures isolating SQLite database, EventBus, and LLM overrides per test."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from app.core.database import set_db_path_override
 from app.core.events import event_bus
+from app.llm.factory import set_llm_client_override
 
 
 @pytest.fixture(autouse=True)
@@ -14,8 +15,10 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     test_db = tmp_path / "test_wasat.db"
     set_db_path_override(test_db)
     event_bus.clear()
+    set_llm_client_override(None)
     try:
         yield test_db
     finally:
+        set_llm_client_override(None)
         event_bus.clear()
         set_db_path_override(None)

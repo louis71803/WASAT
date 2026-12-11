@@ -99,6 +99,24 @@ CREATE TABLE IF NOT EXISTS pomodoro_sessions (
     started_at TEXT NOT NULL DEFAULT (datetime('now')),
     ended_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS transaction_drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER,
+    title TEXT NOT NULL,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'TWD',
+    tx_type TEXT NOT NULL DEFAULT 'withdrawal',
+    source_name TEXT NOT NULL DEFAULT 'Cash',
+    destination_name TEXT NOT NULL DEFAULT 'Expense',
+    category TEXT NOT NULL DEFAULT '其他',
+    tx_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    firefly_tx_id TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE SET NULL
+);
 """
 
 _db_path_override: Path | None = None

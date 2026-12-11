@@ -1,23 +1,62 @@
-"""FastAPI router for /api/v1/finance endpoints with graceful 503 degradation."""
+"""FastAPI router for /api/v1/finance endpoints (options, summary, transactions, HITL drafts)."""
 
 from typing import Annotated, Literal
 
 import aiosqlite
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 
 from app.core.database import get_db
 from app.core.schemas import ErrorResponse
-from app.finance.client import FireflyUnavailableError
+from app.finance.client import FireflyUnavailableError, FireflyValidationError
+from app.finance.drafts import (
+    cancel_transaction_draft,
+    confirm_transaction_draft,
+    create_transaction_draft,
+    list_transaction_drafts,
+)
 from app.finance.schemas import (
+    FinanceOptionsResponse,
     FinanceSummaryResponse,
     TransactionCreateRequest,
+    TransactionDraftConfirmRequest,
+    TransactionDraftResponse,
     TransactionResponse,
 )
-from app.finance.service import get_finance_summary, record_transaction
+from app.finance.service import (
+    get_finance_options,
+    get_finance_summary,
+    record_transaction,
+)
 
 router = APIRouter(prefix="/api/v1/finance", tags=["finance"])
 DbConn = Annotated[aiosqlite.Connection, Depends(get_db)]
+
+
+def _error_503(message: str, detail: str) -> JSONResponse:
+    err = ErrorResponse(code="FIREFLY_UNAVAILABLE", message=message, detail=detail)
+    return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=err.model_dump())
+
+
+def _error_422(message: str, detail: str | None) -> JSONResponse:
+    err = ErrorResponse(code="FIREFLY_VALIDATION_ERROR", message=message, detail=detail)
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content=err.model_dump(),
+    )
+
+
+@router.get(
+    "/options",
+    response_model=FinanceOptionsResponse,
+    responses={503: {"model": ErrorResponse}},
+)
+async def read_finance_options(db: DbConn) -> FinanceOptionsResponse | JSONResponse:
+    """Get active asset accounts, enabled currencies, and categories from Firefly III."""
+    try:
+        return await get_finance_options(db)
+    except FireflyUnavailableError as exc:
+        return _error_503("Firefly III service is unavailable or not configured.", exc.message)
 
 
 @router.get(
@@ -28,42 +67,88 @@ DbConn = Annotated[aiosqlite.Connection, Depends(get_db)]
 async def read_finance_summary(
     db: DbConn,
     range_type: Annotated[Literal["today", "month"], Query(alias="range")] = "month",
+    currency: Annotated[str | None, Query()] = None,
 ) -> FinanceSummaryResponse | JSONResponse:
-    """Get spending summary, budget remaining, and top-4 categories."""
+    """Get spending summary, budget remaining, and top-4 categories for a specific currency."""
     try:
-        return await get_finance_summary(db, range_type=range_type)
+        return await get_finance_summary(db, range_type=range_type, currency=currency)
     except FireflyUnavailableError as exc:
-        err = ErrorResponse(
-            code="FIREFLY_UNAVAILABLE",
-            message="Firefly III service is unavailable or not configured.",
-            detail=exc.message,
-        )
-        return JSONResponse(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content=err.model_dump(),
-        )
+        return _error_503("Firefly III service is unavailable or not configured.", exc.message)
 
 
 @router.post(
     "/transactions",
     response_model=TransactionResponse,
     status_code=status.HTTP_201_CREATED,
-    responses={503: {"model": ErrorResponse}},
+    responses={422: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
 )
 async def create_finance_transaction(
     payload: TransactionCreateRequest,
     db: DbConn,
 ) -> TransactionResponse | JSONResponse:
-    """Record a new transaction in Firefly III and emit TransactionRecordedEvent."""
+    """Record a manual transaction in Firefly III and emit TransactionRecordedEvent."""
     try:
         return await record_transaction(db, payload)
+    except FireflyValidationError as exc:
+        return _error_422(exc.message, exc.detail)
     except FireflyUnavailableError as exc:
-        err = ErrorResponse(
-            code="FIREFLY_UNAVAILABLE",
-            message="Failed to record transaction because Firefly III is unavailable.",
-            detail=exc.message,
+        return _error_503(
+            "Failed to record transaction because Firefly III is unavailable.",
+            exc.message,
         )
-        return JSONResponse(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content=err.model_dump(),
+
+
+@router.get("/drafts", response_model=list[TransactionDraftResponse])
+async def get_drafts(
+    db: DbConn,
+    status_filter: Annotated[str | None, Query(alias="status")] = "pending",
+) -> list[TransactionDraftResponse]:
+    """List transaction drafts (defaults to pending drafts)."""
+    return await list_transaction_drafts(db, status_filter=status_filter)
+
+
+@router.post(
+    "/drafts",
+    response_model=TransactionDraftResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_draft(
+    payload: TransactionCreateRequest,
+    db: DbConn,
+) -> TransactionDraftResponse:
+    """Create a pending HITL transaction draft without writing to Firefly III."""
+    return await create_transaction_draft(db, payload)
+
+
+@router.post(
+    "/drafts/{draft_id}/confirm",
+    response_model=TransactionDraftResponse,
+    responses={422: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+)
+async def confirm_draft(
+    draft_id: int,
+    db: DbConn,
+    overrides: TransactionDraftConfirmRequest | None = None,
+) -> TransactionDraftResponse | JSONResponse:
+    """Confirm a transaction draft (applying optional overrides) and commit to Firefly III."""
+    try:
+        confirmed = await confirm_transaction_draft(db, draft_id, overrides)
+    except FireflyValidationError as exc:
+        return _error_422(exc.message, exc.detail)
+    except FireflyUnavailableError as exc:
+        return _error_503(
+            "Failed to confirm draft because Firefly III is unavailable.",
+            exc.message,
         )
+    if not confirmed:
+        raise HTTPException(status_code=404, detail="Transaction draft not found")
+    return confirmed
+
+
+@router.post("/drafts/{draft_id}/cancel", response_model=TransactionDraftResponse)
+async def cancel_draft(draft_id: int, db: DbConn) -> TransactionDraftResponse:
+    """Cancel a pending transaction draft."""
+    cancelled = await cancel_transaction_draft(db, draft_id)
+    if not cancelled:
+        raise HTTPException(status_code=404, detail="Transaction draft not found")
+    return cancelled

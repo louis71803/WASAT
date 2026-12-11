@@ -12,6 +12,7 @@ from app.core.security import (
     is_masked_secret,
     mask_secret,
 )
+from app.llm.factory import create_llm_client
 from app.settings.schemas import (
     AppSettingsResponse,
     AppSettingsUpdate,
@@ -160,35 +161,12 @@ async def test_firefly_connection(db: aiosqlite.Connection) -> ConnectionTestRes
 
 
 async def test_llm_connection(db: aiosqlite.Connection) -> ConnectionTestResponse:
-    """Perform baseline connectivity/configuration validation for the active LLM track."""
+    """Perform connectivity/configuration validation via the dual-track LLM factory."""
     rt = await get_runtime_settings(db)
-    provider = rt.llm_provider_mode
-    if not rt.llm_api_key.strip():
-        return ConnectionTestResponse(
-            ok=False,
-            provider=provider,
-            message="LLM API key is not configured.",
-        )
-
-    base_url = rt.llm_base_url.rstrip("/")
-    headers = {"Authorization": f"Bearer {rt.llm_api_key.strip()}"}
-    try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.get(f"{base_url}/models", headers=headers)
-        if resp.status_code == 200:
-            return ConnectionTestResponse(
-                ok=True,
-                provider=provider,
-                message=f"LLM endpoint reachable (model: {rt.llm_model})",
-            )
-        return ConnectionTestResponse(
-            ok=False,
-            provider=provider,
-            message=f"LLM endpoint returned HTTP {resp.status_code}",
-        )
-    except httpx.HTTPError as exc:
-        return ConnectionTestResponse(
-            ok=False,
-            provider=provider,
-            message=f"LLM endpoint unreachable: {exc}",
-        )
+    client = await create_llm_client(db)
+    ok, msg = await client.test_connection()
+    return ConnectionTestResponse(
+        ok=ok,
+        provider=rt.llm_provider_mode,
+        message=msg,
+    )

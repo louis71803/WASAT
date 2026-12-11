@@ -2,25 +2,37 @@
 
 import logging
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiosqlite
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from app.core.config import get_settings
 from app.core.database import get_db_connection
 from app.core.events import ReminderTriggeredEvent, event_bus
 
 logger = logging.getLogger("scheduler.engine")
 
 
-def _parse_iso_datetime(dt_str: str) -> datetime | None:
-    """Parse ISO formatted timestamp string into UTC datetime object."""
+def _resolve_tz(tz_name: str) -> ZoneInfo | type[UTC]:
+    """Return ZoneInfo for IANA timezone string, falling back to UTC if unavailable."""
+    try:
+        return ZoneInfo(tz_name.strip())
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        return UTC
+
+
+def _parse_iso_datetime(dt_str: str, default_tz_name: str = "UTC") -> datetime | None:
+    """Parse ISO timestamp into a timezone-aware UTC datetime object."""
     cleaned = dt_str.strip()
     if not cleaned:
         return None
     try:
-        # Support format YYYY-MM-DDTHH:MM:SS or with offset/Z
         dt = datetime.fromisoformat(cleaned)
-        return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+        if dt.tzinfo is None:
+            local_tz = _resolve_tz(default_tz_name)
+            dt = dt.replace(tzinfo=local_tz)
+        return dt.astimezone(UTC)
     except ValueError:
         return None
 
@@ -31,6 +43,12 @@ async def check_and_fire_reminders(db: aiosqlite.Connection | None = None) -> li
     fired_ids: list[int] = []
 
     async def _scan(conn: aiosqlite.Connection) -> None:
+        tz_cursor = await conn.execute(
+            "SELECT value FROM app_settings WHERE key = 'timezone'"
+        )
+        tz_row = await tz_cursor.fetchone()
+        user_tz = str(tz_row["value"]) if tz_row else get_settings().wasat_timezone
+
         cursor = await conn.execute(
             """
             SELECT id, kind, title, description, category, remind_at, max_delay_hours
@@ -40,7 +58,7 @@ async def check_and_fire_reminders(db: aiosqlite.Connection | None = None) -> li
         )
         rows = await cursor.fetchall()
         for row in rows:
-            remind_at = _parse_iso_datetime(row["remind_at"])
+            remind_at = _parse_iso_datetime(row["remind_at"], default_tz_name=user_tz)
             if not remind_at:
                 continue
 

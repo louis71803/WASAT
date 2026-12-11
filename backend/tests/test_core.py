@@ -27,6 +27,7 @@ EXPECTED_TABLES = {
     "user_profile_facts",
     "schedule_items",
     "pomodoro_sessions",
+    "transaction_drafts",
 }
 
 

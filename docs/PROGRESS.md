@@ -24,9 +24,16 @@
   - Cubic Gateway: Four-state machine (`IDLE`, `FINANCE_POPUP`, `POMODORO`, `AGENT_NOTIFY`), `/ws/cubic` WebSocket hub (virtual web + hardware), strict Unicode code-point (`len(str)`) truncation (`last_tx.title <= 16`, `category/name <= 8`, `top_categories <= 4`, `next_event <= 24`, `task_title <= 20`, `title <= 16`, `message <= 60`).
   - Architecture: Cubic Gateway subscribes to EventBus with zero imports from `agent/` or `llm/`.
   - Verified: `ruff check backend` (0 errors), `pytest backend/tests` (17 passed).
-- [ ] **Milestone 4 — Dual-Track LLM & Agent** *(Next)*
-  - Target: `llm/` (OpenAI SDK + lazy LiteLLM), `agent/` (persona MD, L1 profile + FTS5 memory, `max_steps=6` tool loop, SSE chat).
-- [ ] **Milestone 5 — Unified React Dashboard & Virtual Cubic**
+- [x] **Milestone 4 — Dual-Track LLM & Agent**
+  - Files: `backend/app/llm/*`, `backend/app/agent/*`, `backend/app/finance/drafts.py`.
+  - Dual-Track LLM: `OpenAICompatibleClient` (default) & `LiteLLMClient` (lazy import, graceful degradation when uninstalled) implementing `LLMClient` Protocol.
+  - Multi-Currency & HITL: Dynamic accounts/currencies/categories options (`/finance/options`), isolated currency summary (never mixed), and two-phase Draft -> Confirm/Cancel HITL accounting.
+  - Error Separation: Clear mapping between Firefly HTTP 422 (`FIREFLY_VALIDATION_ERROR`) and HTTP 503 (`FIREFLY_UNAVAILABLE`).
+  - Timezone-Aware Prompt: Injects user's exact local ISO datetime, weekday, and UTC offset from IANA timezone (e.g. `Asia/Taipei`, `Europe/Dublin`).
+  - Memory: L1 profile with `previous_value` history retention, plus FTS5 trigram full-text search with automatic 1-2 char CJK LIKE fallback.
+  - Controlled Loop: `StepOutcome` agent loop with `max_steps=6` guard, streaming text, tool calls, and structured draft cards over SSE.
+  - Verified: `ruff check backend` (0 errors), `pytest backend/tests` (23 passed), all files < 300 lines, `main.py` 72 lines (< 80).
+- [ ] **Milestone 5 — Unified React Dashboard & Virtual Cubic** *(Next)*
   - Target: `frontend/` (Vite + React + TS + Tailwind + Recharts) + 68×46mm `VirtualCubicFrame` connected to `/ws/cubic`.
 
 ## Key Decisions & Reminders

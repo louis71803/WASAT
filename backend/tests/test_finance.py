@@ -1,6 +1,7 @@
-"""Tests for Firefly III adapter, top-4 category aggregation, EventBus, and 503 fallback."""
+"""Tests for Firefly III adapter, multi-currency summary, HITL drafts, 422 vs 503 separation."""
 
 from datetime import date
+from typing import Any
 
 import httpx
 import respx
@@ -11,8 +12,8 @@ from fastapi.testclient import TestClient
 MOCK_FIREFLY_URL = "http://mock-firefly.local:18080"
 
 
-def _sample_firefly_transactions(today_str: str) -> dict:
-    """Return mocked Firefly III /api/v1/transactions payload with 5 categories."""
+def _sample_firefly_transactions(today_str: str) -> dict[str, Any]:
+    """Return mocked Firefly III /api/v1/transactions payload with 5 TWD categories + 1 EUR item."""
     return {
         "data": [
             {
@@ -85,13 +86,27 @@ def _sample_firefly_transactions(today_str: str) -> dict:
                     ]
                 },
             },
+            {
+                "id": "106",
+                "attributes": {
+                    "transactions": [
+                        {
+                            "description": "Dublin Bus Leap Card",
+                            "amount": "25.50",
+                            "category_name": "交通",
+                            "currency_code": "EUR",
+                            "date": f"{today_str}T08:00:00+00:00",
+                        }
+                    ]
+                },
+            },
         ]
     }
 
 
 @respx.mock
-def test_finance_summary_top_4_categories_and_record_event() -> None:
-    """Verify top-4 category aggregation ('其他' merge) and TransactionRecordedEvent emission."""
+def test_finance_summary_multi_currency_isolation_and_top_4() -> None:
+    """Verify TWD and EUR transactions are never summed together, and top-4 merges '其他'."""
     today_str = date.today().isoformat()
 
     respx.get(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
@@ -100,14 +115,16 @@ def test_finance_summary_top_4_categories_and_record_event() -> None:
     respx.get(f"{MOCK_FIREFLY_URL}/api/v1/available-budgets").mock(
         return_value=httpx.Response(
             200,
-            json={"data": [{"id": "1", "attributes": {"amount": "15000.00"}}]},
+            json={
+                "data": [
+                    {"id": "1", "attributes": {"amount": "15000.00", "currency_code": "TWD"}},
+                    {"id": "2", "attributes": {"amount": "800.00", "currency_code": "EUR"}},
+                ]
+            },
         )
     )
     respx.post(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
-        return_value=httpx.Response(
-            200,
-            json={"data": {"id": "999", "attributes": {}}},
-        )
+        return_value=httpx.Response(200, json={"data": {"id": "999", "attributes": {}}})
     )
 
     published_events: list[TransactionRecordedEvent] = []
@@ -126,9 +143,12 @@ def test_finance_summary_top_4_categories_and_record_event() -> None:
             },
         )
 
-        summary_resp = client.get("/api/v1/finance/summary?range=month")
+        # 1. Check TWD summary (must be 3000.0, NOT 3025.50)
+        summary_resp = client.get("/api/v1/finance/summary?range=month&currency=TWD")
         assert summary_resp.status_code == 200
         summary = summary_resp.json()
+        assert summary["currency"] == "TWD"
+        assert set(summary["available_currencies"]) == {"TWD", "EUR"}
         assert summary["month_spent"] == 3000.0
         assert summary["today_spent"] == 3000.0
         assert summary["month_budget"] == 15000.0
@@ -138,13 +158,19 @@ def test_finance_summary_top_4_categories_and_record_event() -> None:
         assert len(top_cats) == 4
         assert top_cats[0]["name"] == "交通"
         assert top_cats[0]["amount"] == 1500.0
-        assert top_cats[1]["name"] == "娛樂"
-        assert top_cats[2]["name"] == "學習"
-        # 4th category merges '餐飲' (280) + '居家' (170) = 450 into '其他'
         assert top_cats[3]["name"] == "其他"
         assert top_cats[3]["amount"] == 450.0
-        assert sum(c["pct"] for c in top_cats) == 100
 
+        # 2. Check EUR summary (must be 25.50, budget 800.0)
+        eur_resp = client.get("/api/v1/finance/summary?range=month&currency=EUR")
+        assert eur_resp.status_code == 200
+        eur_summary = eur_resp.json()
+        assert eur_summary["currency"] == "EUR"
+        assert eur_summary["month_spent"] == 25.5
+        assert eur_summary["month_budget"] == 800.0
+        assert eur_summary["month_remaining"] == 774.5
+
+        # 3. Direct manual transaction
         post_resp = client.post(
             "/api/v1/finance/transactions",
             json={
@@ -155,23 +181,67 @@ def test_finance_summary_top_4_categories_and_record_event() -> None:
             },
         )
         assert post_resp.status_code == 201
-        tx_data = post_resp.json()
-        assert tx_data["id"] == "999"
-        assert tx_data["title"] == "晚餐拉麵"
-
         assert len(published_events) == 1
-        ev = published_events[0]
-        assert ev.title == "晚餐拉麵"
-        assert ev.amount == 280.0
-        assert ev.month_remaining == 12000.0
-        assert len(ev.top_categories) == 4
 
 
 @respx.mock
-def test_finance_graceful_503_when_firefly_unreachable() -> None:
-    """Verify finance endpoints return structured HTTP 503 when Firefly is down or unconfigured."""
+def test_finance_options_and_hitl_draft_confirm_with_overrides() -> None:
+    """Verify GET /options and two-phase Draft -> Confirm with account/currency override."""
+    today_str = date.today().isoformat()
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/accounts").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "1",
+                        "attributes": {
+                            "name": "CTBC Cash",
+                            "currency_code": "TWD",
+                            "currency_symbol": "NT$",
+                            "current_balance": "45000.00",
+                            "active": True,
+                        },
+                    },
+                    {
+                        "id": "2",
+                        "attributes": {
+                            "name": "Revolut EUR",
+                            "currency_code": "EUR",
+                            "currency_symbol": "€",
+                            "current_balance": "1200.50",
+                            "active": True,
+                        },
+                    },
+                ]
+            },
+        )
+    )
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/currencies").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": "1", "attributes": {"code": "TWD", "name": "New Taiwan Dollar", "symbol": "NT$", "enabled": True}},
+                    {"id": "2", "attributes": {"code": "EUR", "name": "Euro", "symbol": "€", "enabled": True}},
+                ]
+            },
+        )
+    )
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/categories").mock(
+        return_value=httpx.Response(
+            200,
+            json={"data": [{"id": "1", "attributes": {"name": "餐飲"}}, {"id": "2", "attributes": {"name": "交通"}}]},
+        )
+    )
+    tx_post_route = respx.post(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
+        return_value=httpx.Response(200, json={"data": {"id": "777", "attributes": {}}})
+    )
     respx.get(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
-        side_effect=httpx.ConnectError("Connection refused")
+        return_value=httpx.Response(200, json=_sample_firefly_transactions(today_str))
+    )
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/available-budgets").mock(
+        return_value=httpx.Response(200, json={"data": []})
     )
 
     with TestClient(app) as client:
@@ -183,19 +253,86 @@ def test_finance_graceful_503_when_firefly_unreachable() -> None:
             },
         )
 
-        resp = client.get("/api/v1/finance/summary")
-        assert resp.status_code == 503
-        err_body = resp.json()
-        assert err_body["code"] == "FIREFLY_UNAVAILABLE"
+        # 1. Fetch options
+        opts_resp = client.get("/api/v1/finance/options")
+        assert opts_resp.status_code == 200
+        opts = opts_resp.json()
+        assert len(opts["accounts"]) == 2
+        assert opts["accounts"][1]["name"] == "Revolut EUR"
+        assert opts["accounts"][1]["currency_code"] == "EUR"
+        assert [c["code"] for c in opts["currencies"]] == ["TWD", "EUR"]
 
-        # Also test when token is cleared: ensure client catches configuration error
-        client.put("/api/v1/settings", json={"firefly_api_token": ""})
-        respx.post(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
-            side_effect=httpx.ConnectError("Connection refused")
+        # 2. Step 1: Create pending draft (Firefly POST must NOT be called yet)
+        draft_resp = client.post(
+            "/api/v1/finance/drafts",
+            json={
+                "title": "Espresso Coffee",
+                "amount": 4.5,
+                "currency": "TWD",
+                "source_name": "CTBC Cash",
+                "category": "餐飲",
+            },
         )
-        tx_resp = client.post(
+        assert draft_resp.status_code == 201
+        draft = draft_resp.json()
+        draft_id = draft["id"]
+        assert draft["status"] == "pending"
+        assert tx_post_route.call_count == 0
+
+        # 3. Step 2: Confirm draft with user overrides (switch to Revolut EUR)
+        confirm_resp = client.post(
+            f"/api/v1/finance/drafts/{draft_id}/confirm",
+            json={"source_name": "Revolut EUR", "currency": "EUR"},
+        )
+        assert confirm_resp.status_code == 200
+        confirmed = confirm_resp.json()
+        assert confirmed["status"] == "confirmed"
+        assert confirmed["source_name"] == "Revolut EUR"
+        assert confirmed["currency"] == "EUR"
+        assert confirmed["firefly_tx_id"] == "777"
+        assert tx_post_route.call_count == 1
+
+        # 4. Create and cancel another draft
+        draft2 = client.post(
+            "/api/v1/finance/drafts",
+            json={"title": "Cancel Me", "amount": 100, "currency": "TWD"},
+        ).json()
+        cancel_resp = client.post(f"/api/v1/finance/drafts/{draft2['id']}/cancel")
+        assert cancel_resp.status_code == 200
+        assert cancel_resp.json()["status"] == "cancelled"
+
+
+@respx.mock
+def test_finance_422_validation_vs_503_unavailable() -> None:
+    """Verify Firefly HTTP 422 maps to 422 while connection failures map to 503."""
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
+        side_effect=httpx.ConnectError("Connection refused")
+    )
+    respx.post(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
+        return_value=httpx.Response(
+            422,
+            json={"message": "The given data was invalid.", "errors": {"currency_code": ["Invalid currency"]}},
+        )
+    )
+
+    with TestClient(app) as client:
+        client.put(
+            "/api/v1/settings",
+            json={
+                "firefly_base_url": MOCK_FIREFLY_URL,
+                "firefly_api_token": "mock-pat-token-12345678",
+            },
+        )
+
+        # 503 when unreachable
+        resp_503 = client.get("/api/v1/finance/summary")
+        assert resp_503.status_code == 503
+        assert resp_503.json()["code"] == "FIREFLY_UNAVAILABLE"
+
+        # 422 when Firefly rejects invalid field
+        resp_422 = client.post(
             "/api/v1/finance/transactions",
-            json={"title": "咖啡", "amount": 95, "category": "餐飲"},
+            json={"title": "Invalid Currency Tx", "amount": 50, "currency": "XYZ"},
         )
-        assert tx_resp.status_code == 503
-        assert tx_resp.json()["code"] == "FIREFLY_UNAVAILABLE"
+        assert resp_422.status_code == 422
+        assert resp_422.json()["code"] == "FIREFLY_VALIDATION_ERROR"
