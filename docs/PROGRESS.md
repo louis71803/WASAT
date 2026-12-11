@@ -17,9 +17,14 @@
   - EventBus: Lightweight async EventBus (`TransactionRecordedEvent`, etc.).
   - Finance: Firefly III REST API v1 adapter, top-4 category aggregation ('其他' merge), and graceful 503 fallback.
   - Verified: `ruff check backend` (0 errors), `pytest backend/tests` (10 passed).
-- [ ] **Milestone 3 — Scheduler, Pomodoro & Cubic Gateway** *(Next)*
-  - Target: `scheduler/` (APScheduler + timeline day/week/month + Pomodoro), `cubic_gateway/` (4-state machine, Unicode truncation, `/ws/cubic` hub).
-- [ ] **Milestone 4 — Dual-Track LLM & Agent**
+- [x] **Milestone 3 — Scheduler, Pomodoro & Cubic Gateway**
+  - Files: `backend/app/scheduler/*`, `backend/app/cubic_gateway/*`.
+  - Scheduler: APScheduler engine lifecycle, `max_delay_hours` expiration window protection, CRUD & day/week/month timeline aggregation.
+  - Pomodoro: Timer state machine (`running`, `paused`, `completed`, `aborted`), tick loop, EventBus progress updates, and SQLite `pomodoro_sessions` persistence.
+  - Cubic Gateway: Four-state machine (`IDLE`, `FINANCE_POPUP`, `POMODORO`, `AGENT_NOTIFY`), `/ws/cubic` WebSocket hub (virtual web + hardware), strict Unicode code-point (`len(str)`) truncation (`last_tx.title <= 16`, `category/name <= 8`, `top_categories <= 4`, `next_event <= 24`, `task_title <= 20`, `title <= 16`, `message <= 60`).
+  - Architecture: Cubic Gateway subscribes to EventBus with zero imports from `agent/` or `llm/`.
+  - Verified: `ruff check backend` (0 errors), `pytest backend/tests` (17 passed).
+- [ ] **Milestone 4 — Dual-Track LLM & Agent** *(Next)*
   - Target: `llm/` (OpenAI SDK + lazy LiteLLM), `agent/` (persona MD, L1 profile + FTS5 memory, `max_steps=6` tool loop, SSE chat).
 - [ ] **Milestone 5 — Unified React Dashboard & Virtual Cubic**
   - Target: `frontend/` (Vite + React + TS + Tailwind + Recharts) + 68×46mm `VirtualCubicFrame` connected to `/ws/cubic`.
