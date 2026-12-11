@@ -452,3 +452,58 @@ def test_finance_whitelist_warnings_abs_amount_transfer_recent_and_delete() -> N
         del_resp = client.delete("/api/v1/finance/transactions/555")
         assert del_resp.status_code == 204
         assert del_route.call_count == 1
+
+
+@respx.mock
+def test_recent_transactions_filters_opening_balance_and_far_future() -> None:
+    """Verify list_recent_transactions filters opening balances and events beyond 30 days."""
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "901",
+                        "attributes": {
+                            "transactions": [
+                                {
+                                    "description": "Initial balance for Bank",
+                                    "amount": "10000.00",
+                                    "type": "opening balance",
+                                    "currency_code": "TWD",
+                                    "date": "2027-09-01T00:00:00+08:00",
+                                }
+                            ]
+                        },
+                    },
+                    {
+                        "id": "902",
+                        "attributes": {
+                            "transactions": [
+                                {
+                                    "description": "午餐",
+                                    "amount": "120.00",
+                                    "type": "withdrawal",
+                                    "currency_code": "TWD",
+                                    "date": "2026-12-12T12:00:00+08:00",
+                                }
+                            ]
+                        },
+                    },
+                ]
+            },
+        )
+    )
+
+    with TestClient(app) as client:
+        client.put(
+            "/api/v1/settings",
+            json={
+                "firefly_base_url": MOCK_FIREFLY_URL,
+                "firefly_api_token": "mock-pat-token-12345678",
+            },
+        )
+        recent = client.get("/api/v1/finance/transactions/recent?limit=10").json()
+        assert len(recent) == 1
+        assert recent[0]["id"] == "902"
+        assert recent[0]["title"] == "午餐"

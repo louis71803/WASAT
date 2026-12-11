@@ -49,8 +49,16 @@ class ConversationSummary(BaseModel):
     id: int
     title: str
     channel: str
+    is_archived: bool = False
     created_at: str
     updated_at: str
+
+
+class ConversationPatchRequest(BaseModel):
+    """Payload for PATCH /api/v1/agent/conversations/{id}."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    is_archived: bool | None = None
 
 
 class ConversationDetailResponse(ConversationSummary):

@@ -28,8 +28,14 @@ export interface ConversationSummary {
   id: number;
   title: string;
   channel: string;
+  is_archived: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ConversationPatchRequest {
+  title?: string;
+  is_archived?: boolean;
 }
 
 export interface ConversationDetailResponse extends ConversationSummary {
@@ -72,11 +78,24 @@ export interface SseEventMap {
 }
 
 export const agentApi = {
-  getConversations: () =>
-    request<ConversationSummary[]>("/api/v1/agent/conversations"),
+  getConversations: (includeArchived = false) =>
+    request<ConversationSummary[]>(
+      `/api/v1/agent/conversations?include_archived=${includeArchived}`
+    ),
 
   getConversationDetail: (id: number) =>
     request<ConversationDetailResponse>(`/api/v1/agent/conversations/${id}`),
+
+  updateConversation: (id: number, data: ConversationPatchRequest) =>
+    request<ConversationSummary>(`/api/v1/agent/conversations/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+
+  deleteConversation: (id: number) =>
+    request<void>(`/api/v1/agent/conversations/${id}`, {
+      method: "DELETE",
+    }),
 
   getPersonas: () =>
     request<PersonaResponse[]>("/api/v1/agent/personas"),

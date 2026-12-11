@@ -14,8 +14,11 @@ services:
       dockerfile: infra/Dockerfile.backend
     container_name: wasat-backend
     restart: unless-stopped
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
+    # Optional: Uncomment below if you need direct host access to backend API (avoids port 8000 conflict with local dev)
+    # ports:
+    #   - "${WASAT_PROD_BACKEND_PORT:-8081}:8000"
     extra_hosts:
       # Allows backend container to access host machine's Firefly III, Ollama, or LiteLLM Proxy
       - "host.docker.internal:host-gateway"
@@ -23,6 +26,7 @@ services:
       - ../data:/app/data
       - ../.env:/app/.env:ro
     environment:
+      - WASAT_ENV=production
       - WASAT_DB_PATH=/app/data/wasat.db
     networks:
       - wasat_net

@@ -345,3 +345,57 @@ def test_agent_save_user_preference_and_system_prompt_firefly_context() -> None:
         # Verify L1 profile fact persisted
         facts = client.get("/api/v1/agent/memory/profile").json()
         assert any(f["fact_key"] == "default_cash_account" and f["fact_value"] == "現金皮夾 (TWD)" for f in facts)
+
+
+def test_conversation_archive_and_delete_preserves_l1_profile(isolated_test_env: Path) -> None:
+    """Verify conversation hiding (is_archived) and deleting conversation preserves L1 profile facts."""
+    mock_llm = ScriptedMockLLM([LLMResponse(content="收到，已建立測試會話！")])
+    set_llm_client_override(mock_llm)
+
+    with TestClient(app) as client:
+        # 1. Create a conversation
+        chat_res = client.post(
+            "/api/v1/agent/chat",
+            json={"message": "測試隱藏與刪除會話", "stream": False},
+        ).json()
+        conv_id = chat_res["conversation_id"]
+        detail = client.get(f"/api/v1/agent/conversations/{conv_id}").json()
+        first_msg_id = detail["messages"][0]["id"]
+
+        # 2. Link an L1 profile fact to a message inside this conversation
+        fact_res = client.post(
+            "/api/v1/agent/memory/profile",
+            json={
+                "category": "naming",
+                "fact_key": "title_format",
+                "fact_value": "商店:品項",
+                "source_message_id": first_msg_id,
+            },
+        ).json()
+        assert fact_res["source_message_id"] == first_msg_id
+
+        # 3. Archive conversation -> excluded from default list, present with include_archived=true
+        patch_res = client.patch(
+            f"/api/v1/agent/conversations/{conv_id}",
+            json={"is_archived": True, "title": "已封存會話"},
+        ).json()
+        assert patch_res["is_archived"] is True
+        assert patch_res["title"] == "已封存會話"
+
+        active_list = client.get("/api/v1/agent/conversations").json()
+        assert all(c["id"] != conv_id for c in active_list)
+
+        all_list = client.get("/api/v1/agent/conversations?include_archived=true").json()
+        assert any(c["id"] == conv_id and c["is_archived"] is True for c in all_list)
+
+        # 4. Delete conversation -> L1 fact must remain intact with source_message_id set to None
+        del_res = client.delete(f"/api/v1/agent/conversations/{conv_id}")
+        assert del_res.status_code == 204
+        assert client.get(f"/api/v1/agent/conversations/{conv_id}").status_code == 404
+
+        facts = client.get("/api/v1/agent/memory/profile").json()
+        preserved = next((f for f in facts if f["fact_key"] == "title_format"), None)
+        assert preserved is not None
+        assert preserved["fact_value"] == "商店:品項"
+        assert preserved["source_message_id"] is None
+

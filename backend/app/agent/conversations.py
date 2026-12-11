@@ -1,0 +1,107 @@
+"""Conversation thread CRUD: listing, archiving, renaming, and L1-safe deletion."""
+
+import aiosqlite
+
+from app.agent.schemas import (
+    ConversationDetailResponse,
+    ConversationPatchRequest,
+    ConversationSummary,
+    MessageItem,
+)
+
+
+async def list_conversations(
+    db: aiosqlite.Connection,
+    include_archived: bool = False,
+) -> list[ConversationSummary]:
+    """List conversations ordered by most recently updated, optionally including archived."""
+    if include_archived:
+        cursor = await db.execute(
+            "SELECT * FROM conversations ORDER BY is_archived ASC, updated_at DESC, id DESC"
+        )
+    else:
+        cursor = await db.execute(
+            "SELECT * FROM conversations WHERE is_archived = 0 ORDER BY updated_at DESC, id DESC"
+        )
+    rows = await cursor.fetchall()
+    return [ConversationSummary(**dict(r)) for r in rows]
+
+
+async def get_conversation_detail(
+    db: aiosqlite.Connection,
+    conversation_id: int,
+) -> ConversationDetailResponse | None:
+    """Fetch a conversation and its full message history."""
+    cursor = await db.execute("SELECT * FROM conversations WHERE id = ?", (conversation_id,))
+    conv = await cursor.fetchone()
+    if not conv:
+        return None
+    msg_cursor = await db.execute(
+        "SELECT * FROM messages WHERE conversation_id = ? ORDER BY id ASC",
+        (conversation_id,),
+    )
+    msgs = [MessageItem(**dict(r)) for r in await msg_cursor.fetchall()]
+    return ConversationDetailResponse(**dict(conv), messages=msgs)
+
+
+async def update_conversation(
+    db: aiosqlite.Connection,
+    conversation_id: int,
+    patch: ConversationPatchRequest,
+) -> ConversationSummary | None:
+    """Update conversation title or archived status."""
+    cur = await db.execute("SELECT * FROM conversations WHERE id = ?", (conversation_id,))
+    existing = await cur.fetchone()
+    if not existing:
+        return None
+
+    updates: list[str] = ["updated_at = datetime('now')"]
+    params: list[object] = []
+
+    if patch.title is not None:
+        updates.append("title = ?")
+        params.append(patch.title.strip())
+    if patch.is_archived is not None:
+        updates.append("is_archived = ?")
+        params.append(1 if patch.is_archived else 0)
+
+    params.append(conversation_id)
+    await db.execute(
+        f"UPDATE conversations SET {', '.join(updates)} WHERE id = ?",
+        params,
+    )
+    await db.commit()
+
+    refreshed = await db.execute("SELECT * FROM conversations WHERE id = ?", (conversation_id,))
+    row = await refreshed.fetchone()
+    return ConversationSummary(**dict(row)) if row else None
+
+
+async def delete_conversation(
+    db: aiosqlite.Connection,
+    conversation_id: int,
+) -> bool:
+    """Delete a conversation while preserving L1 user_profile_facts and cleaning FTS5."""
+    cur = await db.execute("SELECT id FROM conversations WHERE id = ?", (conversation_id,))
+    if not await cur.fetchone():
+        return False
+
+    # 1. Preserve L1 memory: detach source_message_id before deleting messages
+    await db.execute(
+        """
+        UPDATE user_profile_facts
+        SET source_message_id = NULL
+        WHERE source_message_id IN (
+            SELECT id FROM messages WHERE conversation_id = ?
+        )
+        """,
+        (conversation_id,),
+    )
+
+    # 2. Explicitly delete messages so messages_ad FTS5 trigger fires cleanly
+    await db.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
+
+    # 3. Delete conversation record
+    del_cur = await db.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
+    await db.commit()
+    return del_cur.rowcount > 0

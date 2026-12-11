@@ -52,8 +52,9 @@ async def list_schedule_items(
     db: aiosqlite.Connection,
     kind: str | None = None,
     status: str | None = None,
+    within_days: int | None = 30,
 ) -> list[ScheduleItemResponse]:
-    """List schedule items with optional filtering by kind and status."""
+    """List schedule items with optional kind, status, and 30-day upcoming horizon filter."""
     query = "SELECT * FROM schedule_items WHERE 1=1"
     params: list[str] = []
     if kind:
@@ -62,7 +63,14 @@ async def list_schedule_items(
     if status:
         query += " AND status = ?"
         params.append(status)
-    query += " ORDER BY created_at DESC"
+    if within_days is not None and within_days >= 0:
+        cutoff_iso = (datetime.now() + timedelta(days=within_days)).strftime("%Y-%m-%dT%H:%M:%S")
+        query += (
+            " AND (COALESCE(start_at, remind_at) IS NULL "
+            "OR replace(COALESCE(start_at, remind_at), ' ', 'T') <= ?)"
+        )
+        params.append(cutoff_iso)
+    query += " ORDER BY COALESCE(start_at, remind_at, created_at) ASC"
     cursor = await db.execute(query, params)
     rows = await cursor.fetchall()
     return [ScheduleItemResponse(**dict(r)) for r in rows]

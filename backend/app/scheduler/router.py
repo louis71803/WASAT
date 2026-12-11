@@ -42,9 +42,15 @@ async def get_schedule_items(
     db: DbConn,
     kind: str | None = None,
     status_filter: str | None = Query(default=None, alias="status"),
+    within_days: Annotated[int | None, Query(ge=0, le=3650)] = 30,
 ) -> list[ScheduleItemResponse]:
-    """List schedule items with optional filtering by kind and status."""
-    return await list_schedule_items(db, kind=kind, status=status_filter)
+    """List schedule items with optional kind, status, and 30-day upcoming window filter."""
+    return await list_schedule_items(
+        db,
+        kind=kind,
+        status=status_filter,
+        within_days=within_days,
+    )
 
 
 @router.get("/api/v1/scheduler/items/{item_id}", response_model=ScheduleItemResponse)

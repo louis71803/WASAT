@@ -153,6 +153,36 @@ def test_pomodoro_endpoints_and_timeline_aggregation(isolated_test_env: Path) ->
         assert any(c["category"] == "work" for c in timeline["category_stats"])
 
 
+def test_scheduler_30_days_upcoming_filter(isolated_test_env: Path) -> None:
+    """Verify list_schedule_items filters out items further than 30 days while keeping closer ones."""
+    now = datetime.now()
+    soon_iso = (now + timedelta(days=5)).strftime("%Y-%m-%dT10:00:00")
+    far_iso = (now + timedelta(days=60)).strftime("%Y-%m-%dT10:00:00")
+
+    with TestClient(app) as client:
+        client.post(
+            "/api/v1/scheduler/items",
+            json={"title": "下週行程", "start_at": soon_iso, "category": "work"},
+        )
+        client.post(
+            "/api/v1/scheduler/items",
+            json={"title": "兩個月後行程", "start_at": far_iso, "category": "work"},
+        )
+
+        # Default within_days=30
+        res_30 = client.get("/api/v1/scheduler/items").json()
+        titles_30 = [item["title"] for item in res_30]
+        assert "下週行程" in titles_30
+        assert "兩個月後行程" not in titles_30
+
+        # Override within_days=90
+        res_90 = client.get("/api/v1/scheduler/items?within_days=90").json()
+        titles_90 = [item["title"] for item in res_90]
+        assert "下週行程" in titles_90
+        assert "兩個月後行程" in titles_90
+
+
+
 @pytest.mark.asyncio
 async def test_pomodoro_1s_background_tick_and_completion(isolated_test_env: Path) -> None:
     """Verify Pomodoro background asyncio task ticks every second and completes cleanly."""

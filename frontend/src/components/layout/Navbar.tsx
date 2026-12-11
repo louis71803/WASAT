@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { LayoutDashboard, MessageSquareText, CalendarRange, Settings, Sun, Moon } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
+import { settingsApi, type HealthResponse } from "@/api/settings";
 
 export type NavTab = "dashboard" | "agent" | "timeline" | "settings";
 
@@ -13,6 +14,16 @@ interface Props {
 export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
   const { darkMode, toggleDarkMode } = useAppStore();
   const { connected } = useCubicStore();
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+
+  useEffect(() => {
+    settingsApi.getHealth().then(setHealth).catch(() => null);
+  }, [activeTab]);
+
+  const isProd = health?.env === "production";
+  const envBadgeLabel = health
+    ? `${isProd ? "PROD" : "DEV"}${health.firefly_target ? ` · ${health.firefly_target}` : ""}`
+    : "Phase 1 MVP";
 
   const navItems = [
     { id: "dashboard" as const, label: "總覽儀表板", icon: LayoutDashboard },
@@ -34,8 +45,15 @@ export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
               <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-slate-100 font-mono">
                 W.A.S.A.T.
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 font-bold font-mono">
-                Phase 1 MVP
+              <span
+                title="目前連線之後端環境與 Firefly III 目標位址"
+                className={`text-[10px] px-2 py-0.5 rounded-full font-bold font-mono border ${
+                  isProd
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800"
+                    : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800"
+                }`}
+              >
+                {envBadgeLabel}
               </span>
             </div>
             <p className="text-[10px] text-slate-500 dark:text-slate-400">

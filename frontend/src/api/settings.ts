@@ -87,7 +87,20 @@ export interface ImportLiteLLMYamlRequest {
   activate?: boolean;
 }
 
+export interface HealthResponse {
+  status: string;
+  service: string;
+  version: string;
+  env: string;
+  environment: string;
+  firefly_target: string;
+  firefly_configured: boolean;
+  connected_terminals: number;
+}
+
 export const settingsApi = {
+  getHealth: () => request<HealthResponse>("/api/v1/health"),
+
   getSettings: () => request<AppSettingsResponse>("/api/v1/settings"),
 
   updateSettings: (data: AppSettingsUpdate) =>

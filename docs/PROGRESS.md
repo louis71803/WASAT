@@ -31,6 +31,13 @@
   - Reverse Proxy: `infra/nginx.conf` (try_files SPA, SSE streaming unbuffered/no-cache proxy for /api/, persistent WebSocket upgrade for /ws/).
   - Compose & License: `infra/docker-compose.yml` (backend + frontend on port 3000, extra_hosts gateway, optional `with-firefly` profile on port 8080) & `LICENSE` (MIT).
   - Verified: `docker compose config` (valid syntax & profiles), `docker compose build` (0 errors, backend & frontend successfully built).
+- [x] **Milestone 6.1 — Bugfix & UX Optimization (v0.1.1 Release)**
+  - [BUG-001] Backend in `docker-compose.yml` uses `expose: ["8000"]` (avoids port 8000 collision with dev mode); `GET /api/v1/health` adds `env` & `firefly_target` with frontend Navbar badge.
+  - [BUG-002] Conversation archive (`is_archived`) & safe delete (sets `source_message_id=NULL` on `user_profile_facts`, preserving L1 memory 100%).
+  - [BUG-003] `list_recent_transactions` filters opening balance & >30d events; `list_schedule_items` defaults to 30-day upcoming horizon.
+  - [BUG-004] `PersonaEditorModal.tsx` provides wide popup editor with variable chips (`{{USER_NAME}}`/`{{BOT_NAME}}`).
+  - [BUG-005] Chat textarea auto-resizes; supports Enter newline + Ctrl/Cmd + Enter send with IME protection.
+  - Verified: `ruff check` (0 errors), `pytest` (32 passed), `tsc --noEmit` (0 errors), `pnpm build` (built in 7.54s).
 
 ## Key Decisions & Reminders
 

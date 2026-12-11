@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS conversations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
     channel TEXT NOT NULL DEFAULT 'web',
+    is_archived INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -173,7 +174,13 @@ async def get_db() -> AsyncIterator[aiosqlite.Connection]:
 
 
 async def init_db(db_path: Path | None = None) -> None:
-    """Initialize SQLite WAL mode and create all Phase 1 tables and FTS5 triggers."""
+    """Initialize SQLite WAL mode, create Phase 1 tables/triggers, and run safe migrations."""
     async with get_db_connection(db_path) as conn:
         await conn.executescript(SCHEMA_SQL)
+        cur = await conn.execute("PRAGMA table_info(conversations)")
+        cols = {str(r["name"]) for r in await cur.fetchall()}
+        if "is_archived" not in cols:
+            await conn.execute(
+                "ALTER TABLE conversations ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0"
+            )
         await conn.commit()

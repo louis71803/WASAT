@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 
 def test_health_check_returns_200() -> None:
-    """Verify GET /api/v1/health responds with HTTP 200 and expected schema."""
+    """Verify GET /api/v1/health responds with HTTP 200 and expected schema including env and firefly_target."""
     with TestClient(app) as client:
         response = client.get("/api/v1/health")
 
@@ -17,6 +17,9 @@ def test_health_check_returns_200() -> None:
     assert payload["status"] == "ok"
     assert payload["service"] == "W.A.S.A.T."
     assert "version" in payload
+    assert payload["env"] in ("development", "production")
+    assert payload["environment"] in ("development", "production")
+    assert "firefly_target" in payload
     assert isinstance(payload["firefly_configured"], bool)
     assert payload["connected_terminals"] == 0
 

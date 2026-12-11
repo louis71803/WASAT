@@ -13,7 +13,12 @@ class HealthResponse(BaseModel):
     status: str = Field(default="ok", description="Overall service status")
     service: str = Field(default="W.A.S.A.T.", description="Service name")
     version: str = Field(default="0.1.0", description="Backend version")
-    environment: str = Field(default="development", description="Runtime environment")
+    env: str = Field(default="development", description="Active runtime environment")
+    environment: str = Field(default="development", description="Runtime environment (alias)")
+    firefly_target: str = Field(
+        default="",
+        description="Sanitized Firefly III host:port target (no tokens)",
+    )
     firefly_configured: bool = Field(
         default=False,
         description="Whether Firefly III API token is configured",

@@ -6,13 +6,11 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.conversations import get_conversation_detail, list_conversations
 from app.agent.memory import format_l1_profile_markdown
 from app.agent.persona import build_system_prompt
 from app.agent.schemas import (
     ChatResponse,
-    ConversationDetailResponse,
-    ConversationSummary,
-    MessageItem,
     ToolExecutionCard,
 )
 from app.agent.tools import AGENT_TOOLS_SCHEMA, dispatch_agent_tool
@@ -243,25 +241,9 @@ async def run_agent_chat_sync(
     )
 
 
-async def list_conversations(db: aiosqlite.Connection) -> list[ConversationSummary]:
-    """List all conversations ordered by most recently updated."""
-    cursor = await db.execute("SELECT * FROM conversations ORDER BY updated_at DESC, id DESC")
-    rows = await cursor.fetchall()
-    return [ConversationSummary(**dict(r)) for r in rows]
-
-
-async def get_conversation_detail(
-    db: aiosqlite.Connection,
-    conversation_id: int,
-) -> ConversationDetailResponse | None:
-    """Fetch a conversation and its full message history."""
-    cursor = await db.execute("SELECT * FROM conversations WHERE id = ?", (conversation_id,))
-    conv = await cursor.fetchone()
-    if not conv:
-        return None
-    msg_cursor = await db.execute(
-        "SELECT * FROM messages WHERE conversation_id = ? ORDER BY id ASC",
-        (conversation_id,),
-    )
-    msgs = [MessageItem(**dict(r)) for r in await msg_cursor.fetchall()]
-    return ConversationDetailResponse(**dict(conv), messages=msgs)
+__all__ = [
+    "get_conversation_detail",
+    "list_conversations",
+    "run_agent_chat_sync",
+    "stream_agent_chat",
+]

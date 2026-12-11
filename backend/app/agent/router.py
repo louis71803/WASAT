@@ -3,12 +3,16 @@
 from typing import Annotated
 
 import aiosqlite
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 
-from app.agent.loop import (
+from app.agent.conversations import (
+    delete_conversation,
     get_conversation_detail,
     list_conversations,
+    update_conversation,
+)
+from app.agent.loop import (
     run_agent_chat_sync,
     stream_agent_chat,
 )
@@ -22,6 +26,7 @@ from app.agent.schemas import (
     ChatRequest,
     ChatResponse,
     ConversationDetailResponse,
+    ConversationPatchRequest,
     ConversationSummary,
     MemorySearchHit,
     PersonaResponse,
@@ -60,9 +65,12 @@ async def chat_with_agent(
 
 
 @router.get("/conversations", response_model=list[ConversationSummary])
-async def read_conversations(db: DbConn) -> list[ConversationSummary]:
-    """List all conversation threads."""
-    return await list_conversations(db)
+async def read_conversations(
+    db: DbConn,
+    include_archived: Annotated[bool, Query()] = False,
+) -> list[ConversationSummary]:
+    """List conversation threads (excludes archived by default)."""
+    return await list_conversations(db, include_archived=include_archived)
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetailResponse)
@@ -75,6 +83,30 @@ async def read_conversation_detail(
     if not detail:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return detail
+
+
+@router.patch("/conversations/{conversation_id}", response_model=ConversationSummary)
+async def patch_conversation_endpoint(
+    conversation_id: int,
+    payload: ConversationPatchRequest,
+    db: DbConn,
+) -> ConversationSummary:
+    """Hide/unhide (is_archived) or rename a conversation thread."""
+    updated = await update_conversation(db, conversation_id, payload)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return updated
+
+
+@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_conversation_endpoint(
+    conversation_id: int,
+    db: DbConn,
+) -> None:
+    """Delete a conversation while preserving L1 user_profile_facts."""
+    deleted = await delete_conversation(db, conversation_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Conversation not found")
 
 
 @router.get("/personas", response_model=list[PersonaResponse])
