@@ -1,7 +1,7 @@
 # W.A.S.A.T. 系統架構設計書（Architecture Specification）
 
 > **專案名稱**：W.A.S.A.T. — Workflow, Accounting, Schedule & Ambient Terminal  
-> **版本**：v1.4（完整無刪減版：保留 v1.3 全部規格與 JSON 契約，並增量納入命名 LLM 供應商、`/v1/models` 探測、LiteLLM YAML 匯入、本機免 Key 與 Cubic/Pomodoro 即時同步規範）  
+> **版本**：v1.5（完整無刪減版：保留 v1.4 全部規格與 JSON 契約，並增量納入 Agent 記帳白名單校驗、語言自適應、L1 偏好寫入工具、Tier 1 轉帳/近期交易刪除/Firefly 快捷連結，以及 `main.py` 減壓拆分規範）  
 > **基準文件**：`docs/PROJECT_BLUEPRINT.md` (v1.2)、`docs/REFERENCE_AUDIT.md`  
 > **適用對象**：開發者、開源貢獻者，以及協作 AI（OpenClaw / Antigravity）
 
@@ -27,7 +27,7 @@ W.A.S.A.T. 採用 **「模組化單體後端（Modular Monolith）＋ 內部事�
      | agent/        |      | scheduler/      |      | finance/          |
      | - Loop & Tool |----->| - APScheduler   |      | - Firefly Adapter |---> Firefly III
      | - Persona     |----->| - Pomodoro Tick |      | - Draft & Confirm |     (REST API)
-     | - Memory/FTS5 |      | - Timeline CRUD |      | - Multi-Currency  |
+     | - Memory/FTS5 |      | - Timeline CRUD |      | - Transfer/Delete |
      +-------+-------+      +--------+--------+      +---------+---------+
              |                       |                         |
              v                       |                         |
@@ -77,8 +77,10 @@ backend/
 ├── requirements-dev.txt        # 開發測試套件（pytest, pytest-asyncio, respx, ruff）
 ├── tests/                      # pytest 單元與 API 測試（全數使用記憶體 SQLite 與 Mock Firefly）
 └── app/
-    ├── main.py                 # FastAPI 建立、Lifespan 啟動/關閉、掛載 Routers（< 80 行）
+    ├── main.py                 # 極簡 FastAPI 進入點（~35 行，遠低於 80 行紅線）
+    ├── api_router.py           # 集中掛載所有模組 Routers（v1.5 抽出減壓）
     ├── core/
+    │   ├── lifespan.py         # FastAPI Lifespan 啟停管理（DB / Scheduler / CubicHub，v1.5 抽出減壓）
     │   ├── config.py           # Pydantic BaseSettings（讀取 .env，全面使用 pathlib.Path）
     │   ├── database.py         # SQLite 連線管理、WAL 模式與 Schema/FTS5 初始化
     │   ├── security.py         # Fernet 對稱加密（資料庫內敏感 API Key 加解密與遮罩）
@@ -91,10 +93,11 @@ backend/
     │   ├── discovery.py        # 呼叫 GET {base_url}/models 探測模型清單，並解析 LiteLLM config.yaml
     │   └── factory.py          # 依據設定或啟用中之命名供應商建立並回傳對應 LLMClient 實例
     ├── finance/
-    │   ├── client.py           # Firefly III REST API v1 非同步封裝（含帳戶/幣別/分類查詢與 422/503 分流）
-    │   ├── schemas.py          # 交易、草稿確認、帳戶幣別選項與分類摘要 Pydantic 模型
-    │   ├── drafts.py           # 兩階段記帳草稿 CRUD、覆寫確認與取消邏輯
-    │   ├── service.py          # 記帳寫入、依幣別統計聚合、發佈事件
+    │   ├── client.py           # Firefly III REST API v1 非同步封裝（含帳戶/幣別/分類查詢、轉帳、刪除與 422/503 分流）
+    │   ├── schemas.py          # 交易、草稿確認（含 validation_warnings）、帳戶幣別選項與分類摘要 Pydantic 模型
+    │   ├── drafts.py           # 兩階段記帳草稿 CRUD、白名單校驗、abs(amount) 容錯、覆寫確認與取消邏輯
+    │   ├── transactions.py     # 近期交易查詢與一鍵刪除錯帳服務（v1.5 獨立小檔）
+    │   ├── service.py          # 記帳寫入（支出/收入/轉帳）、依幣別統計聚合、發佈事件
     │   └── router.py           # /api/v1/finance/*
     ├── scheduler/
     │   ├── engine.py           # APScheduler AsyncIOScheduler 封裝（由 FastAPI lifespan 單一啟停，統一 UTC 比對）
@@ -104,8 +107,9 @@ backend/
     │   └── router.py           # /api/v1/scheduler/* 與 /api/v1/timeline/*
     ├── agent/
     │   ├── loop.py             # 受控對話迴圈（StepOutcome 明確退出判斷、max_steps=6 與 SSE 卡片推送）
-    │   ├── tools.py            # 註冊表：get_finance_options, propose_transaction, confirm_transaction, cancel_transaction_draft, query_finance, create_schedule, list_schedules, start_pomodoro, search_memory
-    │   ├── persona.py          # Markdown 人設分節管理、變數替換 ({{USER_NAME}}, {{BOT_NAME}}) 與動態時區時間注入
+    │   ├── tools.py            # 註冊表：get_finance_options, propose_transaction, confirm_transaction, cancel_transaction_draft, query_finance, create_schedule, list_schedules, start_pomodoro, search_memory, save_user_preference
+    │   ├── profile_tools.py    # L1 長期用戶偏好寫入工具與行動驗證防呆（v1.5 獨立小檔）
+    │   ├── persona.py          # Markdown 人設管理、語言自適應、動態時區時間與 Firefly 可用帳戶/幣別摘要注入
     │   ├── memory.py           # L1 用戶畫像（遵循行動驗證原則、禁存易變狀態）+ FTS5/LIKE 全文檢索；預留 L2 VectorRetriever
     │   ├── schemas.py          # 對話請求/回應與 SSE 串流事件格式
     │   └── router.py           # /api/v1/agent/*
@@ -152,29 +156,35 @@ class LLMClient(Protocol):
   - 透過 `GET {base_url}/models` 解析標準 OpenAI JSON（`{"data": [{"id": "..."}]}`）回傳可用模型清單，供前端下拉選單直接點選，無須手打模型 ID。
   - 支援貼上或匯入 **LiteLLM `config.yaml`**（以 `yaml.safe_load` 安全解析 `model_list[].model_name` 與可選 Proxy Base URL），自動建立/更新命名供應商並將可用模型寫入 `cached_models_json`。
 
-### 2.3 Firefly III 雙軌保護、多幣別與兩階段確認適配器（`finance/`）
+### 2.3 Firefly III 雙軌保護、多幣別、Tier 1 擴充與兩階段確認適配器（`finance/`）
 
-- **零侵入原則**：僅呼叫 Firefly III 官方 `/api/v1/` 端點（使用 `Authorization: Bearer <PAT>` 與 `Accept: application/json`）：
+- **零侵入原則與 80/20 邊界**：僅呼叫 Firefly III 官方 `/api/v1/` 端點（使用 `Authorization: Bearer <PAT>` 與 `Accept: application/json`）。**嚴禁由 Agent 自動建立 Firefly 帳戶或幣別**，重度設定（新建帳戶/預算/規則/月底正式對帳）留給 Firefly 原生網頁並由 Dashboard 提供快捷深連結：
   - `GET /api/v1/about`（連線測試與版本檢查）
   - `GET /api/v1/accounts?type=asset`（動態取得使用者所有扣款/資產帳戶與各自預設幣別）
   - `GET /api/v1/currencies`（動態取得已啟用幣別，如 `TWD`、`EUR`、`USD`）
   - `GET /api/v1/categories`（動態取得既有分類，降低 LLM 亂造分類名）
-  - `POST /api/v1/transactions`（僅在二次確認或手動表單送出時寫入支出/收入）
-  - `GET /api/v1/transactions?start=YYYY-MM-DD&end=YYYY-MM-DD&type=withdrawal`（查今日/本月明細）
+  - `POST /api/v1/transactions`（支援 `withdrawal` 支出、`deposit` 收入、`transfer` 帳戶間轉帳；僅在二次確認或手動表單送出時寫入）
+  - `GET /api/v1/transactions?start=YYYY-MM-DD&end=YYYY-MM-DD&type=...`（查今日/本月明細與近期交易）
+  - `DELETE /api/v1/transactions/{id}`（近期交易一鍵刪除錯帳，v1.5 新增）
   - `GET /api/v1/budgets` 與 `/api/v1/available-budgets`（查本月總預算與剩餘額度）
 - **多幣別防呆統計與表單自動同步**：
   - 嚴禁將不同幣別金額（例如 `280 TWD` 與 `4.5 EUR`）直接相加。
   - `GET /api/v1/finance/summary?range=today|month&currency=TWD` 支援指定幣別；未指定時取預設/首個啟用幣別，並在回應附上 `currency` 與 `available_currencies` 清單供前端切換檢視。
-  - **手動記帳表單同步鐵律（v1.4 新增）**：前端 `QuickExpenseForm` 載入 `/api/v1/finance/options` 後，必須立即將預設帳戶設為第一個可用帳戶、並將預設幣別自動同步為該帳戶的 `currency_code`（絕不寫死 `"TWD"`），同時提供啟用中幣別的獨立下拉選單供使用者手動覆寫。
-- **兩階段記帳確認（Human-in-the-Loop, HITL）**：
-  - **原則**：透過 Agent 自然語言記帳時，**禁止第一輪直接寫入 Firefly III**。
-  - **Step 1（建立待確認草稿）**：Agent 先呼叫 `get_finance_options` 確認實際帳戶與幣別，再呼叫 `propose_transaction` 在 SQLite `transaction_drafts` 建立一筆 `status="pending"` 的草稿並回傳結構化確認卡片（含 `draft_id`、金額、幣別、扣款帳戶、對象、分類、日期與可用帳戶/幣別清單），主動向使用者二次確認。
-  - **Step 2（確認或修改後寫入）**：
-    - 使用者可透過**對話回覆**（如「確認」或「改用 Revolut EUR 帳戶扣款」）讓 Agent 呼叫 `confirm_transaction(draft_id, overrides)`，**或**直接在 Web UI 確認卡片上修改下拉選單並點擊 **[確認入帳]**（直接打 `POST /api/v1/finance/drafts/{id}/confirm`，免再消耗 LLM Token）。
-    - 確認入帳成功後才寫入 Firefly III、標記草稿為 `confirmed`，並發佈 `TransactionRecordedEvent` 觸發 Cubic 彈窗。
+  - **手動記帳表單同步鐵律（v1.4/v1.5）**：前端 `QuickExpenseForm` 載入 `/api/v1/finance/options` 後，必須立即將預設帳戶設為第一個可用帳戶、並將預設幣別自動同步為該帳戶的 `currency_code`（絕不寫死 `"TWD"`），同時支援切換 `withdrawal` / `deposit` / `transfer`（轉帳時顯示轉出與轉入兩個資產帳戶選單）。
+- **兩階段記帳確認（Human-in-the-Loop, HITL）與防呆校驗（v1.5 強化）**：
+  - **原則**：透過 Agent 自然語言記帳時，**禁止第一輪直接寫入 Firefly III**；整體確認流程嚴格控制在**最多 2 輪對話**（資訊齊全時第 1 輪直接出卡、第 2 輪確認入帳；資訊缺失或帳戶不存在時第 1 輪點出問題詢問、第 2 輪出卡確認）。
+  - **System Prompt 動態上下文注入**：組裝 Agent System Prompt 時，自動注入精簡一行目前 Firefly 可用資產帳戶（含幣別）與啟用幣別清單（連線失敗時靜默略過），讓小模型第一輪就能辨識缺失帳戶。
+  - **白名單嚴格校驗與正數容錯**：`propose_transaction` 自動將金額做 `abs(amount)` 容錯；同時比對 `source_name`（及轉帳時的 `destination_name`）與 `currency` 是否存在於 Firefly。若不存在，於草稿回應附上 `validation_warnings: list[str]`（與 `is_valid: bool`），並明確告知模型與前端卡片。
+  - **前端禁止靜默竄改**：`DraftConfirmCard` 收到缺失帳戶/幣別的草稿時，**嚴禁讓 HTML `<select>` 靜默選中第一個選項（如 `EUR`）**；必須顯示醒目紅框警告、將缺失欄位標示為「請選擇有效帳戶/幣別」，並**鎖住 [確認入帳] 按鈕**直到使用者修正為有效選項。
+  - **禁止手畫文字卡片與重複確認**：`propose_transaction` 回傳給 LLM 的工具訊息明確指示「互動確認卡片已渲染，請只用一句簡短回覆（跟隨使用者語言）請對方點擊按鈕確認，嚴禁手畫文字卡片」。
 - **錯誤分流與降級容錯**：
   - 上游 Firefly 回傳 `422`（帳戶不存在、幣別未啟用、金額格式錯誤）→ 回傳明確 HTTP `422` 與詳細原因。
   - Firefly 未設定或連線逾時 → 回傳結構化 `FireflyUnavailableError`（HTTP `503`），**絕不導致 W.A.S.A.T. 主服務崩潰**。
+
+### 2.4 Agent 語言自適應與 L1 長期偏好寫入（v1.5 新增）
+
+- **語言自適應（不綁死單一語系）**：預設人設明確指示 **「自動跟隨使用者輸入的語言回覆（Match the user's language）」**，兼顧開源多語系用戶與防止小模型隨機跳語系。
+- **L1 偏好寫入工具（`save_user_preference`）**：於 `agent/profile_tools.py` 註冊，讓 Agent 在使用者明確交代長期規則或習慣（例如「記住，我平常記帳沒講帳戶就預設用現金皮夾」）時寫入 `user_profile_facts` 表並保留 `previous_value` 歷史。嚴格遵守「行動驗證原則（Action-Verified Only）」與「禁存易變狀態（No Volatile State）」。
 
 ---
 
@@ -218,8 +228,9 @@ class LLMClient(Protocol):
 | **LiteLLM Import** | `POST /settings/providers/import-litellm-yaml` | 安全解析 LiteLLM `config.yaml`，萃取 `model_list` 與 Proxy URL 並建立/更新命名供應商 |
 | **Finance** | `GET /finance/options` | 取得 Firefly III 啟用中的資產帳戶（含各自幣別）、幣別與分類清單 |
 | **Finance** | `GET /finance/summary?range=today\|month&currency=` | 依指定幣別取得今日花費、本月花費、剩餘預算、前 4 大分類與可用幣別列表 |
-| **Finance** | `POST /finance/transactions` | 手動表單直接記帳（使用者已親手填完帳戶/幣別，寫入並觸發 `TransactionRecordedEvent`） |
-| **Finance Drafts** | `GET /finance/drafts?status=pending` / `POST /finance/drafts` | 列出待確認草稿 / 建立待確認記帳草稿 |
+| **Finance** | `POST /finance/transactions` | 手動表單直接記帳（支援 `withdrawal`/`deposit`/`transfer`，寫入並觸發 `TransactionRecordedEvent`） |
+| **Finance** | `GET /finance/transactions/recent?limit=10`<br>`DELETE /finance/transactions/{tx_id}` | 取得近期交易清單（含類型、帳戶、金額、幣別）與一鍵刪除錯帳（v1.5 新增） |
+| **Finance Drafts** | `GET /finance/drafts?status=pending` / `POST /finance/drafts` | 列出待確認草稿 / 建立待確認記帳草稿（附 `validation_warnings` 白名單校驗結果） |
 | **Finance Drafts** | `POST /finance/drafts/{id}/confirm` / `POST /finance/drafts/{id}/cancel` | 確認草稿（支援帶入帳戶/幣別/金額覆寫）並寫入 Firefly III，或取消草稿 |
 | **Agent** | `POST /agent/chat` | 與 Agent 對話（支援 SSE 串流、Tool 執行卡片與 `transaction_draft` 二次確認卡片） |
 | **Agent** | `GET /agent/conversations` / `GET /agent/conversations/{id}` | 對話列表與歷史訊息 |
@@ -375,7 +386,7 @@ frontend/src/
 ├── App.tsx                         # 路由、全域版面與頂層 /ws/cubic 持久連線管理
 ├── api/
 │   ├── client.ts                   # 統一 fetch / 錯誤攔截 / BaseURL 封裝
-│   ├── finance.ts                  # 記帳、帳戶/幣別選項與草稿確認 API
+│   ├── finance.ts                  # 記帳、帳戶/幣別選項、近期交易刪除與草稿確認 API
 │   ├── agent.ts                    # 對話 SSE 串流、人設、記憶 API
 │   ├── scheduler.ts                # 排程、時間線與番茄鐘 API
 │   ├── settings.ts                 # 全域設定、命名 LLM 供應商、/fetch-models 與 YAML 匯入 API
@@ -385,8 +396,8 @@ frontend/src/
 │   └── useAppStore.ts              # 系統設定狀態與主題（深/淺色）
 ├── components/
 │   ├── layout/                     # Sidebar, Topbar, StatusBadges
-│   ├── finance/                    # QuickExpenseForm（帳戶連動幣別+獨立幣別選單）, CategoryDonutCard
-│   ├── agent/                      # DraftConfirmCard（可編輯 HITL 二次確認卡）, AgentMemoryPanel
+│   ├── finance/                    # QuickExpenseForm（支援支出/收入/轉帳）, CategoryDonutCard, RecentTransactionsCard（近期交易+刪除+Firefly快捷連結）
+│   ├── agent/                      # DraftConfirmCard（可編輯 HITL 二次確認卡 + 缺失欄位紅框警告）, AgentMemoryPanel
 │   ├── timeline/                   # TimelineCharts（日/週/月統計圓餅圖與柱狀圖）
 │   ├── settings/                   # LlmProviderPanel（命名供應商/拉取模型/YAML匯入）, CubicSimulatorCard
 │   └── virtual-cubic/              # 68×46mm (aspect-[68/46]) 虛擬 HoloCubic 模擬器
@@ -396,7 +407,7 @@ frontend/src/
 │       ├── PomodoroView.tsx        # 任務與即時倒數進度條
 │       └── AgentNotifyView.tsx     # 提醒與對話氣泡
 └── pages/
-    ├── DashboardPage.tsx           # 總覽：多幣別切換卡片 + 快速記帳 + 今日行程 + VirtualCubic
+    ├── DashboardPage.tsx           # 總覽：多幣別切換卡片 + 快速記帳(含轉帳) + 近期交易刪除 + Firefly 快捷連結 + VirtualCubic
     ├── AgentPage.tsx               # 對話視窗（含可編輯帳戶/幣別的二次確認卡片）、人設編輯與記憶面板
     ├── TimelinePage.tsx            # 日/週/月時間線視圖、統計圖表、即時番茄鐘與待辦清單
     └── SettingsPage.tsx            # 命名 LLM 供應商管理、時區切換、Firefly 連線設定與終端測試按鈕

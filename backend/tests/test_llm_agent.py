@@ -277,3 +277,71 @@ def test_agent_loop_max_steps_guard() -> None:
         body = resp.json()
         assert body["steps_used"] == 6
         assert "max_steps=6" in body["reply"]
+
+
+@respx.mock
+def test_agent_save_user_preference_and_system_prompt_firefly_context() -> None:
+    """Verify save_user_preference tool updates L1 profile with history and prompt injects Firefly accounts."""
+    mock_url = "http://mock-firefly.local:18080"
+    respx.get(f"{mock_url}/api/v1/accounts").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": "1", "attributes": {"name": "現金皮夾", "currency_code": "TWD", "active": True}},
+                ]
+            },
+        )
+    )
+    respx.get(f"{mock_url}/api/v1/currencies").mock(
+        return_value=httpx.Response(
+            200,
+            json={"data": [{"id": "1", "attributes": {"code": "TWD", "name": "TWD", "symbol": "NT$", "enabled": True}}]},
+        )
+    )
+    respx.get(f"{mock_url}/api/v1/categories").mock(
+        return_value=httpx.Response(200, json={"data": []})
+    )
+
+    pref_llm = ScriptedMockLLM(
+        [
+            LLMResponse(
+                tool_calls=[
+                    ToolCall(
+                        id="pref_1",
+                        name="save_user_preference",
+                        arguments_json=json.dumps(
+                            {
+                                "category": "finance",
+                                "fact_key": "default_cash_account",
+                                "fact_value": "現金皮夾 (TWD)",
+                            }
+                        ),
+                    )
+                ]
+            ),
+            LLMResponse(content="好的，已為您記住日常預設使用「現金皮夾 (TWD)」。"),
+        ]
+    )
+    set_llm_client_override(pref_llm)
+
+    with TestClient(app) as client:
+        client.put(
+            "/api/v1/settings",
+            json={"firefly_base_url": mock_url, "firefly_api_token": "mock-pat-123456"},
+        )
+        resp = client.post(
+            "/api/v1/agent/chat",
+            json={"message": "記住我平常記帳都用現金皮夾", "stream": False},
+        )
+        assert resp.status_code == 200
+        assert "現金皮夾" in resp.json()["reply"]
+
+        # Verify System Prompt sent to LLM included the live Firefly accounts snapshot
+        sys_msg = pref_llm.calls[0][0]["content"]
+        assert "現金皮夾 (TWD)" in sys_msg
+        assert "match the user's input language" in sys_msg.lower()
+
+        # Verify L1 profile fact persisted
+        facts = client.get("/api/v1/agent/memory/profile").json()
+        assert any(f["fact_key"] == "default_cash_account" and f["fact_value"] == "現金皮夾 (TWD)" for f in facts)

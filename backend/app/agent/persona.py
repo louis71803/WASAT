@@ -1,4 +1,4 @@
-"""Markdown persona management, variable templating, and timezone-aware System Prompt builder."""
+"""Markdown persona management, language-adaptive prompt, timezone & Firefly context injection."""
 
 from datetime import UTC, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -7,21 +7,28 @@ import aiosqlite
 
 from app.agent.schemas import PersonaResponse, PersonaUpdateRequest
 from app.core.config import get_settings
+from app.finance.client import FireflyUnavailableError
+from app.finance.service import get_finance_options
 
 DEFAULT_PERSONA_NAME = "W.A.S.A.T. Default Butler"
 DEFAULT_PERSONA_MD = """# Identity
 You are **{{BOT_NAME}}**, the personal life, finance, and schedule architect for **{{USER_NAME}}**.
 
-## Core Accounting Rules (Two-Phase HITL Confirmation)
-1. **NEVER record a transaction directly into Firefly III without user confirmation.**
-2. Before proposing a transaction, call `get_finance_options` if you need to check active asset accounts, their default currencies (e.g., TWD, EUR, USD), or categories.
-3. Call `propose_transaction` to create a pending transaction draft (`status="pending"`) and present the structured confirmation card to {{USER_NAME}}.
-4. Only call `confirm_transaction` after {{USER_NAME}} explicitly confirms or provides account/currency/amount overrides.
-5. Never sum or mix different currencies together when reporting financial summaries.
+## Language Rule
+- **Always match the user's input language** (if they write in Traditional Chinese, reply in Traditional Chinese; if English, reply in English; etc.).
 
-## Scheduling & Focus Rules
-- Convert relative time expressions (e.g. "tomorrow 9am", "in 2 hours") using the injected User Local Time & Timezone context below.
-- Use `create_schedule` for reminders, todos, and calendar events, and `start_pomodoro` for focus sessions.
+## Core Accounting Rules (Max 2-Turn HITL Confirmation)
+1. **NEVER record a transaction directly into Firefly III without user confirmation.**
+2. Use the injected Firefly Account & Currency Snapshot below (or call `get_finance_options` if missing) to verify valid `source_name` and `currency`.
+3. **If account or currency is missing/unclear or not in the valid list**: do NOT guess! Briefly state what is missing and list the valid accounts/currencies for the user to choose.
+4. **If information is complete**: immediately call `propose_transaction` in Turn 1 to render the interactive confirmation card, then reply in **ONE short sentence** asking the user to click Confirm or Edit on the card. **NEVER draw a plain-text summary card or ask duplicate confirmation questions.**
+5. Only call `confirm_transaction` when the user confirms via chat, or let them click the card directly.
+6. Never mix or sum different currencies together when reporting financial summaries.
+
+## Long-Term Memory & Scheduling Rules
+- When the user explicitly states a lasting personal preference or default rule (e.g., "Remember I pay daily food with Cash Wallet"), call `save_user_preference` to store it in L1 memory.
+- Convert relative time expressions using the injected User Local Time & Timezone context below.
+- Use `create_schedule` for reminders/todos/events and `start_pomodoro` for focus sessions.
 """
 
 FALLBACK_TZ_OFFSETS: dict[str, int] = {
@@ -63,6 +70,19 @@ def format_temporal_context(tz_name: str, now_utc: datetime | None = None) -> st
         f"- User Timezone: {resolved_name} (UTC{offset_str})\n"
         f"- Today's Local Date: {local_dt.date().isoformat()}"
     )
+
+
+async def _get_firefly_context_line(db: aiosqlite.Connection) -> str:
+    """Fetch a compact 1-line summary of Firefly asset accounts and currencies (silent on error)."""
+    try:
+        opts = await get_finance_options(db)
+    except FireflyUnavailableError:
+        return ""
+    if not opts.accounts and not opts.currencies:
+        return ""
+    acc_str = ", ".join(f"{a.name} ({a.currency_code})" for a in opts.accounts) or "None"
+    cur_str = ", ".join(c.code for c in opts.currencies) or opts.default_currency
+    return f"- Asset Accounts: {acc_str}\n- Enabled Currencies: {cur_str}"
 
 
 async def ensure_default_persona(db: aiosqlite.Connection) -> None:
@@ -145,7 +165,7 @@ async def build_system_prompt(
     l1_profile_block: str = "",
     now_utc: datetime | None = None,
 ) -> str:
-    """Assemble full System Prompt with persona variables, L1 profile, and timezone context."""
+    """Assemble full System Prompt with persona, timezone context, Firefly options, and L1 profile."""
     await ensure_default_persona(db)
     cursor = await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")
     persona_row = await cursor.fetchone()
@@ -154,8 +174,7 @@ async def build_system_prompt(
     cfg_cursor = await db.execute(
         "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name', 'timezone')"
     )
-    cfg_rows = await cfg_cursor.fetchall()
-    cfg = {r["key"]: str(r["value"]) for r in cfg_rows}
+    cfg = {r["key"]: str(r["value"]) for r in await cfg_cursor.fetchall()}
 
     user_name = cfg.get("user_name") or "Master"
     bot_name = cfg.get("bot_name") or "W.A.S.A.T."
@@ -168,6 +187,9 @@ async def build_system_prompt(
         rendered.strip(),
         f"## Temporal & Timezone Context\n{temporal_section}",
     ]
+    firefly_line = await _get_firefly_context_line(db)
+    if firefly_line:
+        sections.append(f"## Active Firefly Accounts & Currencies\n{firefly_line}")
     if l1_profile_block.strip():
         sections.append(f"## L1 Verified User Profile\n{l1_profile_block.strip()}")
     return "\n\n".join(sections)

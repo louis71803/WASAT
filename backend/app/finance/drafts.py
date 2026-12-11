@@ -1,25 +1,79 @@
-"""HITL two-phase transaction draft service (pending -> confirmed/cancelled)."""
+"""HITL two-phase transaction draft service with Firefly whitelist validation."""
 
 from datetime import date
 
 import aiosqlite
 
+from app.finance.client import FireflyUnavailableError
 from app.finance.schemas import (
     TransactionCreateRequest,
     TransactionDraftConfirmRequest,
+    TransactionDraftCreateRequest,
     TransactionDraftResponse,
 )
-from app.finance.service import _build_firefly_client, record_transaction
+from app.finance.service import (
+    _build_firefly_client,
+    get_finance_options,
+    record_transaction,
+)
+
+
+async def _validate_against_firefly(
+    db: aiosqlite.Connection,
+    draft: TransactionDraftResponse,
+) -> TransactionDraftResponse:
+    """Validate draft source/destination accounts and currency against live Firefly options."""
+    if draft.status != "pending":
+        return draft
+    try:
+        opts = await get_finance_options(db)
+    except FireflyUnavailableError:
+        return draft
+
+    warnings: list[str] = []
+    valid_accounts = {a.name for a in opts.accounts}
+    valid_currencies = {c.code.upper() for c in opts.currencies}
+
+    if valid_currencies and draft.currency.upper() not in valid_currencies:
+        warnings.append(
+            f"幣別 '{draft.currency}' 未在 Firefly 啟用（可用: {', '.join(sorted(valid_currencies))}）。"
+        )
+
+    if valid_accounts and draft.source_name not in valid_accounts:
+        if draft.tx_type == "deposit":
+            # For deposits, Firefly uses destination_name as the asset account if source is revenue
+            pass
+        else:
+            warnings.append(
+                f"扣款帳戶 '{draft.source_name}' 不存在於 Firefly（可用: {', '.join(opts.accounts[i].name for i in range(len(opts.accounts)))}）。"
+            )
+
+    if draft.tx_type == "transfer":
+        if valid_accounts and draft.destination_name not in valid_accounts:
+            warnings.append(
+                f"轉入資產帳戶 '{draft.destination_name}' 不存在於 Firefly。"
+            )
+        if draft.source_name == draft.destination_name:
+            warnings.append("轉出帳戶與轉入帳戶不可相同。")
+
+    return draft.model_copy(
+        update={
+            "is_valid": len(warnings) == 0,
+            "validation_warnings": warnings,
+        }
+    )
 
 
 async def create_transaction_draft(
     db: aiosqlite.Connection,
-    payload: TransactionCreateRequest,
+    payload: TransactionDraftCreateRequest | TransactionCreateRequest,
 ) -> TransactionDraftResponse:
-    """Create a pending transaction draft in SQLite without writing to Firefly III yet."""
+    """Create a pending transaction draft in SQLite with abs(amount) tolerance and validation."""
     _, default_currency = await _build_firefly_client(db)
     tx_date = payload.date or date.today().isoformat()
     currency = (payload.currency or default_currency).strip().upper()
+    safe_amount = abs(float(payload.amount))
+
     cursor = await db.execute(
         """
         INSERT INTO transaction_drafts (
@@ -31,7 +85,7 @@ async def create_transaction_draft(
         (
             payload.conversation_id,
             payload.title,
-            payload.amount,
+            safe_amount,
             currency,
             payload.tx_type,
             payload.source_name,
@@ -51,17 +105,20 @@ async def get_transaction_draft(
     db: aiosqlite.Connection,
     draft_id: int,
 ) -> TransactionDraftResponse | None:
-    """Fetch a single transaction draft by ID."""
+    """Fetch a single transaction draft by ID and attach whitelist validation state."""
     cursor = await db.execute("SELECT * FROM transaction_drafts WHERE id = ?", (draft_id,))
     row = await cursor.fetchone()
-    return TransactionDraftResponse(**dict(row)) if row else None
+    if not row:
+        return None
+    draft = TransactionDraftResponse(**dict(row))
+    return await _validate_against_firefly(db, draft)
 
 
 async def list_transaction_drafts(
     db: aiosqlite.Connection,
     status_filter: str | None = "pending",
 ) -> list[TransactionDraftResponse]:
-    """List transaction drafts filtered by status."""
+    """List transaction drafts filtered by status with whitelist validation state."""
     if status_filter:
         cursor = await db.execute(
             "SELECT * FROM transaction_drafts WHERE status = ? ORDER BY id DESC",
@@ -70,7 +127,8 @@ async def list_transaction_drafts(
     else:
         cursor = await db.execute("SELECT * FROM transaction_drafts ORDER BY id DESC")
     rows = await cursor.fetchall()
-    return [TransactionDraftResponse(**dict(r)) for r in rows]
+    drafts = [TransactionDraftResponse(**dict(r)) for r in rows]
+    return [await _validate_against_firefly(db, d) for d in drafts]
 
 
 async def confirm_transaction_draft(
@@ -88,7 +146,7 @@ async def confirm_transaction_draft(
     patch = overrides.model_dump(exclude_none=True) if overrides else {}
     final_req = TransactionCreateRequest(
         title=patch.get("title", draft.title),
-        amount=patch.get("amount", draft.amount),
+        amount=abs(float(patch.get("amount", draft.amount))),
         currency=str(patch.get("currency", draft.currency)).upper(),
         tx_type=patch.get("tx_type", draft.tx_type),
         source_name=patch.get("source_name", draft.source_name),

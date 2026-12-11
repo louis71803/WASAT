@@ -4,6 +4,7 @@ import {
   financeApi,
   type FinanceOptionsResponse,
   type TransactionCreateRequest,
+  type TxType,
 } from "@/api/finance";
 
 interface Props {
@@ -19,19 +20,21 @@ export const QuickExpenseForm: React.FC<Props> = ({
   onCurrencyChange,
   onRecorded,
 }) => {
+  const [txType, setTxType] = useState<TxType>("withdrawal");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("餐飲");
   const [sourceName, setSourceName] = useState("");
+  const [destName, setDestName] = useState("");
   const [formCurrency, setFormCurrency] = useState(currency);
   const [posting, setPosting] = useState(false);
   const [msg, setMsg] = useState<{ text: string; isErr: boolean } | null>(null);
 
-  // Sync default account & its currency immediately when Firefly options load
   useEffect(() => {
     if (options && options.accounts.length > 0 && !sourceName) {
       const firstAcc = options.accounts[0];
       setSourceName(firstAcc.name);
+      if (options.accounts.length > 1) setDestName(options.accounts[1].name);
       if (firstAcc.currency_code) {
         setFormCurrency(firstAcc.currency_code);
         onCurrencyChange(firstAcc.currency_code);
@@ -51,33 +54,34 @@ export const QuickExpenseForm: React.FC<Props> = ({
     }
   };
 
-  const handleCurrencySelect = (currCode: string) => {
-    setFormCurrency(currCode);
-    onCurrencyChange(currCode);
-  };
-
   const handleQuickAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !amount || parseFloat(amount) <= 0) return;
     setPosting(true);
     setMsg(null);
     try {
+      const activeSource = sourceName || options?.accounts[0]?.name || "Cash";
       const req: TransactionCreateRequest = {
         title,
         amount: parseFloat(amount),
-        category,
+        category: txType === "transfer" ? "轉帳" : category,
         currency: formCurrency,
-        source_name: sourceName || "Cash",
-        tx_type: "withdrawal",
+        tx_type: txType,
+        source_name: txType === "deposit" ? title : activeSource,
+        destination_name:
+          txType === "transfer"
+            ? destName || options?.accounts[1]?.name || activeSource
+            : txType === "deposit"
+            ? activeSource
+            : "Expense",
       };
       await financeApi.createTransaction(req);
       setTitle("");
       setAmount("");
-      setMsg({ text: `成功記錄：${title} (${formCurrency} ${amount})`, isErr: false });
+      setMsg({ text: `成功記錄 (${txType})：${title} (${formCurrency} ${amount})`, isErr: false });
       await onRecorded();
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      setMsg({ text: `記帳失敗：${errMsg}`, isErr: true });
+      setMsg({ text: `記帳失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
       setPosting(false);
     }
@@ -86,35 +90,64 @@ export const QuickExpenseForm: React.FC<Props> = ({
   const enabledCurrencies = options?.currencies.length
     ? options.currencies
     : [
-        { code: "TWD", name: "New Taiwan Dollar", symbol: "NT$" },
-        { code: "EUR", name: "Euro", symbol: "€" },
-        { code: "USD", name: "US Dollar", symbol: "$" },
+        { code: "TWD", name: "TWD", symbol: "NT$" },
+        { code: "EUR", name: "EUR", symbol: "€" },
+        { code: "USD", name: "USD", symbol: "$" },
       ];
 
+  const accounts = options?.accounts.length
+    ? options.accounts
+    : [{ id: "1", name: "Cash", currency_code: "TWD", currency_symbol: "NT$", current_balance: 0 }];
+
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-      <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3 flex items-center gap-2">
-        <PlusCircle className="w-4 h-4 text-indigo-500" />
-        快速手動記帳
-      </h2>
+    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-bold flex items-center gap-2">
+          <PlusCircle className="w-4 h-4 text-indigo-500" /> 快速手動記帳
+        </h2>
+        <div className="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
+          {(
+            [
+              ["withdrawal", "支出"],
+              ["deposit", "收入"],
+              ["transfer", "轉帳"],
+            ] as const
+          ).map(([val, lbl]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setTxType(val)}
+              className={`px-2 py-0.5 rounded-md transition-all ${
+                txType === val
+                  ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
+                  : "text-slate-500"
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {msg && (
         <div
-          className={`p-2.5 mb-3 rounded-xl text-xs font-medium ${
-            msg.isErr
-              ? "bg-rose-50 dark:bg-rose-950/50 text-rose-600 border border-rose-200"
-              : "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 border border-emerald-200"
+          className={`p-2.5 rounded-xl text-xs font-medium ${
+            msg.isErr ? "bg-rose-50 text-rose-600 border border-rose-200" : "bg-emerald-50 text-emerald-600 border border-emerald-200"
           }`}
         >
           {msg.text}
         </div>
       )}
+
       <form onSubmit={handleQuickAdd} className="space-y-3">
         <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">品項描述</label>
+          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+            {txType === "transfer" ? "轉帳備註" : "品項描述"}
+          </label>
           <input
             type="text"
             required
-            placeholder="例：午餐拉麵、超市日用品"
+            placeholder={txType === "transfer" ? "例：從台銀轉入 Revolut" : "例：午餐拉麵、薪資入帳"}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -137,8 +170,11 @@ export const QuickExpenseForm: React.FC<Props> = ({
             <label className="block text-[11px] font-semibold text-slate-500 mb-1">幣別</label>
             <select
               value={formCurrency}
-              onChange={(e) => handleCurrencySelect(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              onChange={(e) => {
+                setFormCurrency(e.target.value);
+                onCurrencyChange(e.target.value);
+              }}
+              className="w-full px-2 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             >
               {enabledCurrencies.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -150,40 +186,57 @@ export const QuickExpenseForm: React.FC<Props> = ({
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-1">分類</label>
             <select
+              disabled={txType === "transfer"}
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              className="w-full px-2 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 disabled:opacity-50"
             >
-              {(options?.categories.length
-                ? options.categories
-                : ["餐飲", "交通", "娛樂", "學習", "其他"]
-              ).map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
+              {(options?.categories.length ? options.categories : ["餐飲", "交通", "娛樂", "學習", "其他"]).map(
+                (cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                )
+              )}
+            </select>
+          </div>
+        </div>
+
+        <div className={txType === "transfer" ? "grid grid-cols-2 gap-2.5" : ""}>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              {txType === "transfer" ? "轉出帳戶" : txType === "deposit" ? "入帳帳戶" : "扣款帳戶"}
+            </label>
+            <select
+              value={sourceName || accounts[0].name}
+              onChange={(e) => handleAccountSelect(e.target.value)}
+              className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+            >
+              {accounts.map((acc) => (
+                <option key={acc.name} value={acc.name}>
+                  {acc.name} ({acc.currency_code})
                 </option>
               ))}
             </select>
           </div>
+          {txType === "transfer" && (
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">轉入帳戶</label>
+              <select
+                value={destName || accounts[accounts.length > 1 ? 1 : 0].name}
+                onChange={(e) => setDestName(e.target.value)}
+                className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              >
+                {accounts.map((acc) => (
+                  <option key={acc.name} value={acc.name}>
+                    {acc.name} ({acc.currency_code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-            扣款帳戶 (切換時自動帶入帳戶預設幣別)
-          </label>
-          <select
-            value={sourceName || (options?.accounts[0]?.name ?? "Cash")}
-            onChange={(e) => handleAccountSelect(e.target.value)}
-            className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-          >
-            {(options?.accounts.length
-              ? options.accounts
-              : [{ name: "Cash", currency_code: "TWD" }]
-            ).map((acc) => (
-              <option key={acc.name} value={acc.name}>
-                {acc.name} ({acc.currency_code})
-              </option>
-            ))}
-          </select>
-        </div>
+
         <button
           type="submit"
           disabled={posting}

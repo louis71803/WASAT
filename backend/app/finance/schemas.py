@@ -1,8 +1,8 @@
-"""Pydantic v2 schemas for transactions, drafts, multi-currency options, and summaries."""
+"""Pydantic v2 schemas for transactions, drafts, multi-currency options, and recent list."""
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class AssetAccountOption(BaseModel):
@@ -33,12 +33,12 @@ class FinanceOptionsResponse(BaseModel):
 
 
 class TransactionCreateRequest(BaseModel):
-    """Payload for POST /api/v1/finance/transactions and draft creation."""
+    """Payload for POST /api/v1/finance/transactions (withdrawal, deposit, or transfer)."""
 
     title: str = Field(..., min_length=1, max_length=120, description="Transaction description")
     amount: float = Field(..., gt=0, description="Transaction amount (positive number)")
     category: str = Field(default="其他", max_length=64, description="Expense/income category")
-    tx_type: Literal["withdrawal", "deposit"] = Field(
+    tx_type: Literal["withdrawal", "deposit", "transfer"] = Field(
         default="withdrawal",
         description="Firefly III transaction type",
     )
@@ -55,6 +55,20 @@ class TransactionCreateRequest(BaseModel):
     )
 
 
+class TransactionDraftCreateRequest(TransactionCreateRequest):
+    """Payload for HITL draft creation with abs(amount) negative-number tolerance."""
+
+    amount: float = Field(..., description="Amount (negative values coerced to positive abs)")
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def coerce_positive_amount(cls, value: float) -> float:
+        num = abs(float(value))
+        if num <= 0:
+            raise ValueError("Transaction amount must be non-zero.")
+        return num
+
+
 class TransactionResponse(BaseModel):
     """Response model after recording a transaction in Firefly III."""
 
@@ -69,13 +83,27 @@ class TransactionResponse(BaseModel):
     destination_name: str = "Expense"
 
 
+class RecentTransactionItem(BaseModel):
+    """Summary entry for GET /api/v1/finance/transactions/recent."""
+
+    id: str
+    title: str
+    amount: float
+    currency: str
+    tx_type: str
+    category: str
+    source_name: str
+    destination_name: str
+    date: str
+
+
 class TransactionDraftConfirmRequest(BaseModel):
     """Optional overrides when confirming a pending transaction draft (HITL Step 2)."""
 
     title: str | None = Field(default=None, min_length=1, max_length=120)
     amount: float | None = Field(default=None, gt=0)
     currency: str | None = Field(default=None, max_length=8)
-    tx_type: Literal["withdrawal", "deposit"] | None = None
+    tx_type: Literal["withdrawal", "deposit", "transfer"] | None = None
     source_name: str | None = None
     destination_name: str | None = None
     category: str | None = Field(default=None, max_length=64)
@@ -83,20 +111,22 @@ class TransactionDraftConfirmRequest(BaseModel):
 
 
 class TransactionDraftResponse(BaseModel):
-    """Response model for a HITL transaction draft."""
+    """Response model for a HITL transaction draft with whitelist validation state."""
 
     id: int
     conversation_id: int | None = None
     title: str
     amount: float
     currency: str
-    tx_type: Literal["withdrawal", "deposit"]
+    tx_type: Literal["withdrawal", "deposit", "transfer"]
     source_name: str
     destination_name: str
     category: str
     tx_date: str
     status: Literal["pending", "confirmed", "cancelled"]
     firefly_tx_id: str | None = None
+    is_valid: bool = True
+    validation_warnings: list[str] = Field(default_factory=list)
     created_at: str
     updated_at: str
 

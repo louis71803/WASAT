@@ -336,3 +336,119 @@ def test_finance_422_validation_vs_503_unavailable() -> None:
         )
         assert resp_422.status_code == 422
         assert resp_422.json()["code"] == "FIREFLY_VALIDATION_ERROR"
+
+
+@respx.mock
+def test_finance_whitelist_warnings_abs_amount_transfer_recent_and_delete() -> None:
+    """Verify draft negative coercion, whitelist warnings, transfer, recent list, and delete."""
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/accounts").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": "1", "attributes": {"name": "CTBC Cash", "currency_code": "TWD", "active": True}},
+                    {"id": "2", "attributes": {"name": "Revolut EUR", "currency_code": "EUR", "active": True}},
+                ]
+            },
+        )
+    )
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/currencies").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": "1", "attributes": {"code": "TWD", "name": "TWD", "symbol": "NT$", "enabled": True}},
+                    {"id": "2", "attributes": {"code": "EUR", "name": "EUR", "symbol": "€", "enabled": True}},
+                ]
+            },
+        )
+    )
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/categories").mock(
+        return_value=httpx.Response(200, json={"data": []})
+    )
+    respx.post(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
+        return_value=httpx.Response(200, json={"data": {"id": "555", "attributes": {}}})
+    )
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "555",
+                        "attributes": {
+                            "transactions": [
+                                {
+                                    "description": "Transfer to Revolut",
+                                    "amount": "1000.00",
+                                    "type": "transfer",
+                                    "category_name": "轉帳",
+                                    "currency_code": "EUR",
+                                    "source_name": "CTBC Cash",
+                                    "destination_name": "Revolut EUR",
+                                    "date": "2026-12-11T10:00:00+08:00",
+                                }
+                            ]
+                        },
+                    }
+                ]
+            },
+        )
+    )
+    del_route = respx.delete(f"{MOCK_FIREFLY_URL}/api/v1/transactions/555").mock(
+        return_value=httpx.Response(204)
+    )
+
+    with TestClient(app) as client:
+        client.put(
+            "/api/v1/settings",
+            json={
+                "firefly_base_url": MOCK_FIREFLY_URL,
+                "firefly_api_token": "mock-pat-token-12345678",
+            },
+        )
+
+        # 1. Negative amount coerced to positive + invalid account/currency produces warnings
+        draft_resp = client.post(
+            "/api/v1/finance/drafts",
+            json={
+                "title": "Coffee",
+                "amount": -120,
+                "currency": "JPY",
+                "source_name": "NonExistentBank",
+            },
+        )
+        assert draft_resp.status_code == 201
+        d = draft_resp.json()
+        assert d["amount"] == 120.0
+        assert d["is_valid"] is False
+        assert len(d["validation_warnings"]) == 2
+
+        # 2. Transfer transaction
+        tr_resp = client.post(
+            "/api/v1/finance/transactions",
+            json={
+                "title": "Transfer to Revolut",
+                "amount": 1000,
+                "tx_type": "transfer",
+                "currency": "EUR",
+                "source_name": "CTBC Cash",
+                "destination_name": "Revolut EUR",
+            },
+        )
+        assert tr_resp.status_code == 201
+        assert tr_resp.json()["tx_type"] == "transfer"
+        assert tr_resp.json()["destination_name"] == "Revolut EUR"
+
+        # 3. Recent transactions list
+        recent_resp = client.get("/api/v1/finance/transactions/recent?limit=5")
+        assert recent_resp.status_code == 200
+        items = recent_resp.json()
+        assert len(items) == 1
+        assert items[0]["id"] == "555"
+        assert items[0]["tx_type"] == "transfer"
+
+        # 4. Delete transaction
+        del_resp = client.delete("/api/v1/finance/transactions/555")
+        assert del_resp.status_code == 204
+        assert del_route.call_count == 1

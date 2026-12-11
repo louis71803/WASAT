@@ -3,37 +3,49 @@ import {
   financeApi,
   type FinanceSummaryResponse,
   type FinanceOptionsResponse,
+  type RecentTransactionItem,
 } from "@/api/finance";
 import { schedulerApi, type ScheduleItemResponse } from "@/api/scheduler";
+import { settingsApi } from "@/api/settings";
 import { VirtualCubicFrame } from "@/components/virtual-cubic/VirtualCubicFrame";
 import { CategoryDonutCard } from "@/components/charts/CategoryDonutCard";
 import { QuickExpenseForm } from "@/components/finance/QuickExpenseForm";
+import { RecentTransactionsCard } from "@/components/finance/RecentTransactionsCard";
 import {
   Wallet,
   TrendingDown,
   CalendarCheck2,
   RefreshCw,
   CheckCircle2,
+  ExternalLink,
 } from "lucide-react";
 
 export const DashboardPage: React.FC = () => {
   const [currency, setCurrency] = useState("TWD");
   const [summary, setSummary] = useState<FinanceSummaryResponse | null>(null);
   const [options, setOptions] = useState<FinanceOptionsResponse | null>(null);
+  const [recentTxs, setRecentTxs] = useState<RecentTransactionItem[]>([]);
   const [todayTasks, setTodayTasks] = useState<ScheduleItemResponse[]>([]);
+  const [fireflyBaseUrl, setFireflyBaseUrl] = useState("http://localhost:18080");
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async (curr: string) => {
     setLoading(true);
     try {
-      const [sumRes, optRes, schedRes] = await Promise.all([
+      const [sumRes, optRes, recentRes, schedRes, settingsRes] = await Promise.all([
         financeApi.getSummary("month", curr).catch(() => null),
         financeApi.getOptions().catch(() => null),
+        financeApi.getRecentTransactions(10).catch(() => []),
         schedulerApi.listItems(undefined, "pending").catch(() => []),
+        settingsApi.getSettings().catch(() => null),
       ]);
       if (sumRes) setSummary(sumRes);
       if (optRes) setOptions(optRes);
+      setRecentTxs(recentRes || []);
       setTodayTasks(schedRes || []);
+      if (settingsRes?.firefly_base_url) {
+        setFireflyBaseUrl(settingsRes.firefly_base_url.replace(/\/+$/, ""));
+      }
     } finally {
       setLoading(false);
     }
@@ -60,11 +72,32 @@ export const DashboardPage: React.FC = () => {
             今日總覽儀表板
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            即時檢視各幣別收支（嚴格隔離不混加）、預算餘額與待辦排程
+            即時檢視各幣別收支（嚴格隔離不混加）、預算餘額、近期交易與待辦排程
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1 text-[11px] font-semibold">
+            <a
+              href={`${fireflyBaseUrl}/accounts/asset`}
+              target="_blank"
+              rel="noreferrer"
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 text-slate-600 dark:text-slate-300"
+            >
+              <span>Firefly 帳戶</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <a
+              href={`${fireflyBaseUrl}/budgets`}
+              target="_blank"
+              rel="noreferrer"
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 text-slate-600 dark:text-slate-300"
+            >
+              <span>預算設定</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+
           <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
             {currencies.map((c) => (
               <button
@@ -142,6 +175,11 @@ export const DashboardPage: React.FC = () => {
               categories={summary?.top_categories || []}
             />
           </div>
+
+          <RecentTransactionsCard
+            items={recentTxs}
+            onDeleted={() => loadData(currency)}
+          />
 
           <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3 flex items-center gap-2">

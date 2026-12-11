@@ -258,19 +258,20 @@ async def record_transaction(
     created = await client.create_transaction(firefly_body)
     tx_id = str(created.get("data", {}).get("id", "0"))
 
-    summary = await get_finance_summary(db, range_type="month", currency=currency)
-    await event_bus.publish(
-        TransactionRecordedEvent(
-            title=payload.title,
-            amount=payload.amount,
-            category=payload.category,
-            currency=currency,
-            today_spent=summary.today_spent,
-            month_budget=summary.month_budget,
-            month_remaining=summary.month_remaining,
-            top_categories=[item.model_dump() for item in summary.top_categories],
+    if payload.tx_type == "withdrawal":
+        summary = await get_finance_summary(db, range_type="month", currency=currency)
+        await event_bus.publish(
+            TransactionRecordedEvent(
+                title=payload.title,
+                amount=payload.amount,
+                category=payload.category,
+                currency=currency,
+                today_spent=summary.today_spent,
+                month_budget=summary.month_budget,
+                month_remaining=summary.month_remaining,
+                top_categories=[item.model_dump() for item in summary.top_categories],
+            )
         )
-    )
 
     return TransactionResponse(
         id=tx_id,

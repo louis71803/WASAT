@@ -39,11 +39,13 @@ export interface FinanceSummaryResponse {
   top_categories: CategorySummaryItem[];
 }
 
+export type TxType = "withdrawal" | "deposit" | "transfer";
+
 export interface TransactionCreateRequest {
   title: string;
   amount: number;
   category?: string;
-  tx_type?: "withdrawal" | "deposit";
+  tx_type?: TxType;
   currency?: string;
   date?: string;
   source_name?: string;
@@ -63,11 +65,23 @@ export interface TransactionResponse {
   destination_name: string;
 }
 
+export interface RecentTransactionItem {
+  id: string;
+  title: string;
+  amount: number;
+  currency: string;
+  tx_type: string;
+  category: string;
+  source_name: string;
+  destination_name: string;
+  date: string;
+}
+
 export interface TransactionDraftConfirmRequest {
   title?: string;
   amount?: number;
   currency?: string;
-  tx_type?: "withdrawal" | "deposit";
+  tx_type?: TxType;
   source_name?: string;
   destination_name?: string;
   category?: string;
@@ -80,13 +94,15 @@ export interface TransactionDraftResponse {
   title: string;
   amount: number;
   currency: string;
-  tx_type: "withdrawal" | "deposit";
+  tx_type: TxType;
   source_name: string;
   destination_name: string;
   category: string;
   tx_date: string;
   status: "pending" | "confirmed" | "cancelled";
   firefly_tx_id?: string;
+  is_valid: boolean;
+  validation_warnings: string[];
   created_at: string;
   updated_at: string;
 }
@@ -101,10 +117,18 @@ export const financeApi = {
     return request<FinanceSummaryResponse>(`/api/v1/finance/summary?${params.toString()}`);
   },
 
+  getRecentTransactions: (limit = 10) =>
+    request<RecentTransactionItem[]>(`/api/v1/finance/transactions/recent?limit=${limit}`),
+
   createTransaction: (data: TransactionCreateRequest) =>
     request<TransactionResponse>("/api/v1/finance/transactions", {
       method: "POST",
       body: JSON.stringify(data),
+    }),
+
+  deleteTransaction: (txId: string) =>
+    request<void>(`/api/v1/finance/transactions/${encodeURIComponent(txId)}`, {
+      method: "DELETE",
     }),
 
   listDrafts: (status = "pending") =>

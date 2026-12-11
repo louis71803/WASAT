@@ -86,6 +86,9 @@ class FireflyClient:
                 f"Firefly III API error (HTTP {resp.status_code}) on {path}",
                 status_code=503,
             )
+
+        if resp.status_code == 204 or not resp.content:
+            return {}
         return resp.json()
 
     async def get_about(self) -> dict[str, Any]:
@@ -111,21 +114,31 @@ class FireflyClient:
         return raw_list if isinstance(raw_list, list) else []
 
     async def create_transaction(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Call POST /api/v1/transactions to record an expense or deposit."""
+        """Call POST /api/v1/transactions to record an expense, deposit, or transfer."""
         return await self._request("POST", "/api/v1/transactions", json_body=payload)
+
+    async def delete_transaction(self, tx_id: str) -> None:
+        """Call DELETE /api/v1/transactions/{id} to remove a mistaken transaction."""
+        await self._request("DELETE", f"/api/v1/transactions/{tx_id}")
 
     async def list_transactions(
         self,
-        start_date: str,
-        end_date: str,
-        tx_type: str = "withdrawal",
+        start_date: str | None = None,
+        end_date: str | None = None,
+        tx_type: str | None = "withdrawal",
+        limit: int | None = None,
     ) -> list[dict[str, Any]]:
-        """Call GET /api/v1/transactions within a date range."""
-        data = await self._request(
-            "GET",
-            "/api/v1/transactions",
-            params={"start": start_date, "end": end_date, "type": tx_type},
-        )
+        """Call GET /api/v1/transactions with optional date range, type, and limit."""
+        params: dict[str, Any] = {}
+        if start_date:
+            params["start"] = start_date
+        if end_date:
+            params["end"] = end_date
+        if tx_type:
+            params["type"] = tx_type
+        if limit is not None:
+            params["limit"] = limit
+        data = await self._request("GET", "/api/v1/transactions", params=params)
         raw_list = data.get("data", [])
         return raw_list if isinstance(raw_list, list) else []
 
