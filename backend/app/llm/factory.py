@@ -1,4 +1,4 @@
-"""Factory for instantiating the configured LLMClient (OpenAI SDK or LiteLLM)."""
+"""Factory for instantiating the configured LLMClient (active provider, settings, or .env)."""
 
 import aiosqlite
 
@@ -17,11 +17,36 @@ def set_llm_client_override(client: LLMClient | None) -> None:
     _llm_client_override = client
 
 
+def build_client_from_params(
+    provider_mode: str,
+    base_url: str,
+    raw_secret: str,
+    model: str,
+) -> LLMClient:
+    """Instantiate an LLMClient directly from explicit parameters."""
+    if provider_mode == "litellm":
+        return LiteLLMClient(model=model, raw_secret=raw_secret, base_url=base_url)
+    return OpenAICompatibleClient(base_url=base_url, raw_secret=raw_secret, model=model)
+
+
 async def create_llm_client(db: aiosqlite.Connection) -> LLMClient:
-    """Build an LLMClient instance from SQLite app_settings or .env fallback."""
+    """Build an LLMClient from active llm_providers row, app_settings, or .env fallback."""
     if _llm_client_override is not None:
         return _llm_client_override
 
+    # 1. Check if there is an active named provider in llm_providers
+    prov_cursor = await db.execute(
+        """
+        SELECT provider_mode, base_url, api_key_encrypted, default_model
+        FROM llm_providers
+        WHERE is_active = 1
+        ORDER BY id DESC
+        LIMIT 1
+        """
+    )
+    active_prov = await prov_cursor.fetchone()
+
+    # 2. Load app_settings overrides
     env = get_settings()
     cursor = await db.execute(
         """
@@ -34,11 +59,24 @@ async def create_llm_client(db: aiosqlite.Connection) -> LLMClient:
     for row in rows:
         cfg[row["key"]] = decrypt_secret(row["value"]) if row["is_secret"] else row["value"]
 
-    mode = cfg.get("llm_provider_mode", env.llm_provider_mode)
-    base_url = cfg.get("llm_base_url", env.llm_base_url)
-    api_key = cfg.get("llm_api_key", env.llm_api_key)
-    model = cfg.get("llm_model", env.llm_model)
+    if cfg:
+        mode = cfg.get("llm_provider_mode", env.llm_provider_mode)
+        base_url = cfg.get("llm_base_url", env.llm_base_url)
+        raw_secret = cfg.get("llm_api_key", env.llm_api_key)
+        model = cfg.get("llm_model", env.llm_model)
+        return build_client_from_params(mode, base_url, raw_secret, model)
 
-    if mode == "litellm":
-        return LiteLLMClient(model=model, api_key=api_key, base_url=base_url)
-    return OpenAICompatibleClient(base_url=base_url, api_key=api_key, model=model)
+    if active_prov:
+        return build_client_from_params(
+            provider_mode=str(active_prov["provider_mode"]),
+            base_url=str(active_prov["base_url"]),
+            raw_secret=decrypt_secret(str(active_prov["api_key_encrypted"])),
+            model=str(active_prov["default_model"]),
+        )
+
+    return build_client_from_params(
+        env.llm_provider_mode,
+        env.llm_base_url,
+        env.llm_api_key,
+        env.llm_model,
+    )

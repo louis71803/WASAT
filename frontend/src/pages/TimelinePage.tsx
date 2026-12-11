@@ -5,6 +5,7 @@ import {
   type ScheduleItemResponse,
   type PomodoroStatusResponse,
 } from "@/api/scheduler";
+import { useCubicStore } from "@/stores/useCubicStore";
 import { TimelineCharts } from "@/components/charts/TimelineCharts";
 import {
   CalendarRange,
@@ -26,6 +27,8 @@ export const TimelinePage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [newTodoTitle, setNewTodoTitle] = useState("");
 
+  const { state: cubicState, pomodoroPayload } = useCubicStore();
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -46,38 +49,42 @@ export const TimelinePage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  const handleStartPomo = async () => {
-    const res = await schedulerApi.startPomodoro(pomoTitle, 1500);
-    setPomo(res);
-  };
+  useEffect(() => {
+    if (cubicState === "POMODORO" && pomodoroPayload) {
+      setPomo((prev) => ({
+        session_id: prev?.session_id ?? 1,
+        task_title: pomodoroPayload.task_title,
+        duration_sec: pomodoroPayload.total_sec,
+        elapsed_sec: pomodoroPayload.total_sec - pomodoroPayload.remaining_sec,
+        remaining_sec: pomodoroPayload.remaining_sec,
+        progress_pct: pomodoroPayload.progress_pct,
+        status: pomodoroPayload.status as PomodoroStatusResponse["status"],
+        started_at: prev?.started_at ?? null,
+        ended_at: prev?.ended_at ?? null,
+      }));
+    }
+  }, [cubicState, pomodoroPayload]);
 
-  const handlePausePomo = async () => {
-    const res = await schedulerApi.pausePomodoro();
-    setPomo(res);
-  };
-
-  const handleResumePomo = async () => {
-    const res = await schedulerApi.resumePomodoro();
-    setPomo(res);
-  };
-
-  const handleStopPomo = async () => {
-    const res = await schedulerApi.stopPomodoro();
-    setPomo(res);
-    await loadData();
-  };
+  useEffect(() => {
+    if (pomo?.status !== "running") return;
+    const interval = window.setInterval(() => {
+      schedulerApi
+        .getCurrentPomodoro()
+        .then((res) => {
+          setPomo(res);
+          if (res.status === "completed") loadData();
+        })
+        .catch(() => null);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [pomo?.status, loadData]);
 
   const handleAddTodo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTodoTitle.trim()) return;
-    await schedulerApi.createItem({
-      kind: "todo",
-      title: newTodoTitle.trim(),
-      category: "general",
-    });
+    await schedulerApi.createItem({ kind: "todo", title: newTodoTitle.trim(), category: "general" });
     setNewTodoTitle("");
-    const todoRes = await schedulerApi.listItems("todo", "pending");
-    setTodos(todoRes);
+    setTodos(await schedulerApi.listItems("todo", "pending"));
   };
 
   const handleToggleTodo = async (id: number) => {
@@ -87,23 +94,18 @@ export const TimelinePage: React.FC = () => {
   };
 
   const formatPomoTime = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+    const m = Math.floor(sec / 60).toString().padStart(2, "0");
+    const s = (sec % 60).toString().padStart(2, "0");
+    return `${m}:${s}`;
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
-          <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-            時間線 & 專注統計
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            聚合日、週、月行程與番茄鐘專注紀錄，精確分析時間分配
-          </p>
+          <h1 className="text-xl font-extrabold tracking-tight">時間線 & 專注統計</h1>
+          <p className="text-xs text-slate-500">聚合日、週、月行程與番茄鐘專注紀錄，精確分析時間分配</p>
         </div>
-
         <div className="flex items-center gap-3">
           <input
             type="date"
@@ -116,10 +118,8 @@ export const TimelinePage: React.FC = () => {
               <button
                 key={v}
                 onClick={() => setView(v)}
-                className={`px-3 py-1 rounded-lg uppercase transition-all ${
-                  view === v
-                    ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                    : "text-slate-500"
+                className={`px-3 py-1 rounded-lg uppercase ${
+                  view === v ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm" : "text-slate-500"
                 }`}
               >
                 {v}
@@ -134,19 +134,15 @@ export const TimelinePage: React.FC = () => {
           <div className="grid grid-cols-3 gap-4">
             <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <span className="text-xs text-slate-500 font-medium block">總事件數</span>
-              <span className="text-2xl font-extrabold font-mono mt-1 block">
-                {timeline?.total_events || 0}
-              </span>
+              <span className="text-2xl font-extrabold font-mono mt-1 block">{timeline?.total_events || 0}</span>
             </div>
             <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <span className="text-xs text-slate-500 font-medium block">完成事件</span>
-              <span className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 mt-1 block">
-                {timeline?.completed_events || 0}
-              </span>
+              <span className="text-2xl font-extrabold font-mono text-emerald-600 mt-1 block">{timeline?.completed_events || 0}</span>
             </div>
             <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <span className="text-xs text-slate-500 font-medium block">專注時數</span>
-              <span className="text-2xl font-extrabold font-mono text-indigo-600 dark:text-indigo-400 mt-1 block">
+              <span className="text-2xl font-extrabold font-mono text-indigo-600 mt-1 block">
                 {((timeline?.total_focus_minutes || 0) / 60).toFixed(1)} h
               </span>
             </div>
@@ -155,9 +151,8 @@ export const TimelinePage: React.FC = () => {
           <TimelineCharts stats={timeline?.category_stats || []} />
 
           <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <CalendarRange className="w-4 h-4 text-indigo-500" />
-              日程事件時間軸
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <CalendarRange className="w-4 h-4 text-indigo-500" /> 日程事件時間軸
             </h2>
             {loading ? (
               <div className="text-xs text-slate-400 py-6 text-center">載入中...</div>
@@ -188,9 +183,8 @@ export const TimelinePage: React.FC = () => {
 
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Timer className="w-4 h-4 text-rose-500" />
-              專注番茄鐘控制器
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <Timer className="w-4 h-4 text-rose-500" /> 專注番茄鐘控制器
             </h2>
             <input
               type="text"
@@ -201,41 +195,35 @@ export const TimelinePage: React.FC = () => {
             />
             <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-2">
               <span className="text-xs text-slate-500 font-medium">{pomo?.task_title || pomoTitle}</span>
-              <span className="text-4xl font-extrabold font-mono">
-                {formatPomoTime(pomo?.remaining_sec ?? 1500)}
-              </span>
+              <span className="text-4xl font-extrabold font-mono">{formatPomoTime(pomo?.remaining_sec ?? 1500)}</span>
+              <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div className="h-full bg-rose-500 transition-all duration-300" style={{ width: `${pomo?.progress_pct ?? 0}%` }} />
+              </div>
               <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">
-                {pomo?.status || "IDLE"}
+                {pomo?.status || "IDLE"} ({pomo?.progress_pct ?? 0}%)
               </span>
             </div>
             <div className="flex items-center gap-2">
               {pomo?.status === "running" ? (
-                <button
-                  onClick={handlePausePomo}
-                  className="flex-1 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs flex items-center justify-center gap-1.5"
-                >
+                <button onClick={async () => setPomo(await schedulerApi.pausePomodoro())} className="flex-1 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs flex items-center justify-center gap-1.5">
                   <Pause className="w-3.5 h-3.5" /> 暫停
                 </button>
               ) : pomo?.status === "paused" ? (
-                <button
-                  onClick={handleResumePomo}
-                  className="flex-1 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1.5"
-                >
+                <button onClick={async () => setPomo(await schedulerApi.resumePomodoro())} className="flex-1 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1.5">
                   <Play className="w-3.5 h-3.5" /> 繼續
                 </button>
               ) : (
-                <button
-                  onClick={handleStartPomo}
-                  className="flex-1 py-2 rounded-xl bg-rose-600 text-white font-bold text-xs flex items-center justify-center gap-1.5"
-                >
+                <button onClick={async () => setPomo(await schedulerApi.startPomodoro(pomoTitle, 1500))} className="flex-1 py-2 rounded-xl bg-rose-600 text-white font-bold text-xs flex items-center justify-center gap-1.5">
                   <Play className="w-3.5 h-3.5" /> 開始 25m 專注
                 </button>
               )}
               <button
-                onClick={handleStopPomo}
+                onClick={async () => {
+                  setPomo(await schedulerApi.stopPomodoro());
+                  await loadData();
+                }}
                 disabled={pomo?.status === "idle" || !pomo}
                 className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 disabled:opacity-40"
-                title="中止番茄鐘"
               >
                 <Square className="w-4 h-4" />
               </button>
@@ -243,9 +231,8 @@ export const TimelinePage: React.FC = () => {
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              待辦清單 (Todos)
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" /> 待辦清單 (Todos)
             </h2>
             <form onSubmit={handleAddTodo} className="flex gap-2">
               <input
@@ -261,15 +248,9 @@ export const TimelinePage: React.FC = () => {
             </form>
             <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
               {todos.map((t) => (
-                <div
-                  key={t.id}
-                  className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs"
-                >
+                <div key={t.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
                   <span className="truncate pr-2 font-medium">{t.title}</span>
-                  <button
-                    onClick={() => handleToggleTodo(t.id)}
-                    className="text-slate-400 hover:text-emerald-500"
-                  >
+                  <button onClick={() => handleToggleTodo(t.id)} className="text-slate-400 hover:text-emerald-500">
                     <CheckCircle2 className="w-4 h-4" />
                   </button>
                 </div>

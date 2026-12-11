@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for system settings and connectivity tests."""
+"""Pydantic v2 schemas for system settings, named LLM providers, and model discovery."""
 
 from typing import Literal
 
@@ -44,9 +44,84 @@ class AppSettingsUpdate(BaseModel):
     firefly_api_token: str | None = None
 
 
+class LLMInlineProbeRequest(BaseModel):
+    """Optional inline form values for POST /api/v1/settings/test-llm before saving."""
+
+    provider_id: int | None = None
+    provider_mode: Literal["openai_compatible", "litellm"] | None = None
+    base_url: str | None = None
+    api_key: str | None = None
+    model: str | None = None
+
+
 class ConnectionTestResponse(BaseModel):
     """Result of testing Firefly III or LLM provider connectivity."""
 
     ok: bool = Field(..., description="Whether connection test succeeded")
     provider: str = Field(..., description="Target provider or service name")
     message: str = Field(..., description="Human-readable status or version info")
+
+
+class LLMProviderCreate(BaseModel):
+    """Payload for creating a named LLM provider profile."""
+
+    name: str = Field(..., min_length=1, max_length=80)
+    provider_mode: Literal["openai_compatible", "litellm"] = "openai_compatible"
+    base_url: str = Field(default="http://localhost:11434/v1", max_length=255)
+    api_key: str = Field(default="", max_length=500)
+    default_model: str = Field(default="gpt-4o-mini", max_length=120)
+    cached_models: list[str] = Field(default_factory=list)
+    is_active: bool = False
+
+
+class LLMProviderUpdate(BaseModel):
+    """Payload for updating a named LLM provider profile."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    provider_mode: Literal["openai_compatible", "litellm"] | None = None
+    base_url: str | None = None
+    api_key: str | None = None
+    default_model: str | None = None
+    cached_models: list[str] | None = None
+    is_active: bool | None = None
+
+
+class LLMProviderResponse(BaseModel):
+    """Response model for a named LLM provider profile (with masked api_key)."""
+
+    id: int
+    name: str
+    provider_mode: Literal["openai_compatible", "litellm"]
+    base_url: str
+    api_key_masked: str
+    default_model: str
+    cached_models: list[str] = Field(default_factory=list)
+    is_active: bool
+    created_at: str
+    updated_at: str
+
+
+class FetchModelsRequest(BaseModel):
+    """Payload for POST /api/v1/settings/providers/fetch-models."""
+
+    provider_id: int | None = None
+    base_url: str = Field(..., min_length=1)
+    api_key: str = ""
+
+
+class FetchModelsResponse(BaseModel):
+    """Response containing discovered model IDs from /v1/models."""
+
+    ok: bool
+    models: list[str] = Field(default_factory=list)
+    message: str = ""
+
+
+class ImportLiteLLMYamlRequest(BaseModel):
+    """Payload for POST /api/v1/settings/providers/import-litellm-yaml."""
+
+    name: str = Field(default="LiteLLM Proxy", min_length=1, max_length=80)
+    base_url: str = Field(default="http://127.0.0.1:4000/v1", min_length=1)
+    api_key: str = ""
+    yaml_content: str = Field(..., min_length=1)
+    activate: bool = True

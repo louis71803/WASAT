@@ -181,3 +181,22 @@ def test_event_bus_triggers_cubic_broadcast(isolated_test_env: Path) -> None:
         assert notify_frame["type"] == "state_update"
         assert notify_frame["state"] == "AGENT_NOTIFY"
         assert notify_frame["payload"]["title"] == "喝水休息"
+
+
+def test_cubic_idle_context_refresh_loads_next_schedule(isolated_test_env: Path) -> None:
+    """Verify hello handshake refreshes IDLE next_event from pending SQLite schedule_items."""
+    with TestClient(app) as client:
+        client.post(
+            "/api/v1/scheduler/items",
+            json={
+                "kind": "schedule",
+                "title": "21:00 記帳回顧",
+                "start_at": "2026-12-11T21:00:00",
+                "status": "pending",
+            },
+        )
+        client.post("/api/v1/cubic/simulate", json={"state": "IDLE"})
+        with client.websocket_connect("/ws/cubic") as ws:
+            init_frame = ws.receive_json()
+            assert init_frame["state"] == "IDLE"
+            assert "記帳回顧" in init_frame["payload"]["next_event"]

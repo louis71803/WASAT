@@ -12,11 +12,13 @@ from app.core.security import (
     is_masked_secret,
     mask_secret,
 )
-from app.llm.factory import create_llm_client
+from app.llm.factory import build_client_from_params, create_llm_client
+from app.settings.providers import resolve_raw_api_key
 from app.settings.schemas import (
     AppSettingsResponse,
     AppSettingsUpdate,
     ConnectionTestResponse,
+    LLMInlineProbeRequest,
 )
 
 SECRET_KEYS = {"llm_api_key", "firefly_api_token"}
@@ -124,8 +126,8 @@ async def test_firefly_connection(db: aiosqlite.Connection) -> ConnectionTestRes
     """Test connectivity to Firefly III via GET /api/v1/about."""
     rt = await get_runtime_settings(db)
     base_url = rt.firefly_base_url.rstrip("/")
-    token = rt.firefly_api_token.strip()
-    if not token:
+    pat_val = rt.firefly_api_token.strip()
+    if not pat_val:
         return ConnectionTestResponse(
             ok=False,
             provider="firefly_iii",
@@ -133,7 +135,7 @@ async def test_firefly_connection(db: aiosqlite.Connection) -> ConnectionTestRes
         )
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        "Authorization": f"Bearer {pat_val}",
         "Accept": "application/json",
     }
     try:
@@ -160,9 +162,24 @@ async def test_firefly_connection(db: aiosqlite.Connection) -> ConnectionTestRes
         )
 
 
-async def test_llm_connection(db: aiosqlite.Connection) -> ConnectionTestResponse:
-    """Perform connectivity/configuration validation via the dual-track LLM factory."""
+async def test_llm_connection(
+    db: aiosqlite.Connection,
+    probe: LLMInlineProbeRequest | None = None,
+) -> ConnectionTestResponse:
+    """Perform connectivity validation using inline form parameters or saved settings."""
     rt = await get_runtime_settings(db)
+    if probe and any(
+        v is not None
+        for v in (probe.provider_mode, probe.base_url, probe.api_key, probe.model, probe.provider_id)
+    ):
+        mode = probe.provider_mode or rt.llm_provider_mode
+        base_url = probe.base_url if probe.base_url is not None else rt.llm_base_url
+        model = probe.model if probe.model is not None else rt.llm_model
+        raw_key = await resolve_raw_api_key(db, probe.api_key, probe.provider_id)
+        client = build_client_from_params(mode, base_url, raw_key, model)
+        ok, msg = await client.test_connection()
+        return ConnectionTestResponse(ok=ok, provider=mode, message=msg)
+
     client = await create_llm_client(db)
     ok, msg = await client.test_connection()
     return ConnectionTestResponse(

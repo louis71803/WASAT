@@ -1,13 +1,15 @@
 """Tests for scheduler CRUD, expiration window protection, Pomodoro manager, and timeline aggregation."""
 
+import asyncio
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from app.core.database import get_db_connection, init_db
-from app.core.events import ReminderTriggeredEvent, event_bus
+from app.core.events import PomodoroUpdatedEvent, ReminderTriggeredEvent, event_bus
 from app.main import app
 from app.scheduler.engine import check_and_fire_reminders
+from app.scheduler.pomodoro import pomodoro_manager
 from fastapi.testclient import TestClient
 
 
@@ -149,3 +151,22 @@ def test_pomodoro_endpoints_and_timeline_aggregation(isolated_test_env: Path) ->
         assert timeline["total_events"] >= 1
         assert timeline["completed_events"] >= 1
         assert any(c["category"] == "work" for c in timeline["category_stats"])
+
+
+@pytest.mark.asyncio
+async def test_pomodoro_1s_background_tick_and_completion(isolated_test_env: Path) -> None:
+    """Verify Pomodoro background asyncio task ticks every second and completes cleanly."""
+    await init_db(isolated_test_env)
+    ticks: list[PomodoroUpdatedEvent] = []
+
+    async def on_tick(event: PomodoroUpdatedEvent) -> None:
+        ticks.append(event)
+
+    event_bus.subscribe(PomodoroUpdatedEvent, on_tick)
+    await pomodoro_manager.start("Quick 1s Test", duration_sec=1)
+    await asyncio.sleep(1.3)
+
+    assert len(ticks) >= 2
+    assert ticks[0].status == "running"
+    assert ticks[-1].status == "completed"
+    assert ticks[-1].remaining_sec == 0

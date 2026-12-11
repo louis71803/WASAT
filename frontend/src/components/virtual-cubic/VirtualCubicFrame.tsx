@@ -1,6 +1,5 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { useCubicStore } from "@/stores/useCubicStore";
-import { cubicWsClient } from "@/api/cubicWs";
 import { IdleView } from "./IdleView";
 import { FinancePopupView } from "./FinancePopupView";
 import { PomodoroView } from "./PomodoroView";
@@ -16,27 +15,8 @@ export const VirtualCubicFrame: React.FC = () => {
     financePayload,
     pomodoroPayload,
     notifyPayload,
-    setUpdate,
-    setConnected,
-    tickTtl,
     sendKey,
   } = useCubicStore();
-
-  useEffect(() => {
-    cubicWsClient.connect(
-      (update) => setUpdate(update),
-      (conn) => setConnected(conn)
-    );
-
-    const ttlInterval = window.setInterval(() => {
-      tickTtl();
-    }, 1000);
-
-    return () => {
-      clearInterval(ttlInterval);
-      cubicWsClient.disconnect();
-    };
-  }, [setUpdate, setConnected, tickTtl]);
 
   const renderScreen = () => {
     switch (state) {
@@ -61,10 +41,14 @@ export const VirtualCubicFrame: React.FC = () => {
           <div className="flex items-center gap-1.5">
             <span
               className={`w-2 h-2 rounded-full ${
-                connected ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" : "bg-rose-500 animate-pulse"
+                connected
+                  ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"
+                  : "bg-rose-500 animate-pulse"
               }`}
             />
-            <span className="font-semibold">{connected ? "HoloCubic Online" : "Connecting..."}</span>
+            <span className="font-semibold">
+              {connected ? "HoloCubic Online" : "Connecting..."}
+            </span>
           </div>
           <div className="flex items-center gap-2">
             {remainingTtl > 0 && (

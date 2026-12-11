@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Clock, Calendar, Moon, Sparkles, AlertCircle } from "lucide-react";
 import type { IdlePayload } from "@/api/cubicWs";
 
@@ -6,7 +6,28 @@ interface Props {
   payload: IdlePayload;
 }
 
+const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+function computeLocalClock(): { timeStr: string; dateStr: string } {
+  const now = new Date();
+  const hh = now.getHours().toString().padStart(2, "0");
+  const mm = now.getMinutes().toString().padStart(2, "0");
+  const mon = (now.getMonth() + 1).toString().padStart(2, "0");
+  const day = now.getDate().toString().padStart(2, "0");
+  const wk = WEEKDAYS[now.getDay()];
+  return { timeStr: `${hh}:${mm}`, dateStr: `${mon}/${day} ${wk}` };
+}
+
 export const IdleView: React.FC<Props> = ({ payload }) => {
+  const [localClock, setLocalClock] = useState(computeLocalClock);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setLocalClock(computeLocalClock());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   const getMoodIcon = (mood: string) => {
     switch (mood) {
       case "sleepy":
@@ -24,7 +45,7 @@ export const IdleView: React.FC<Props> = ({ payload }) => {
       <div className="flex items-center justify-between text-xs text-slate-400">
         <span className="flex items-center gap-1.5 font-medium">
           <Calendar className="w-3.5 h-3.5" />
-          {payload.date_str || "12/10 THU"}
+          {localClock.dateStr || payload.date_str}
         </span>
         <div className="flex items-center gap-2">
           {payload.unread_count > 0 && (
@@ -40,7 +61,7 @@ export const IdleView: React.FC<Props> = ({ payload }) => {
       {/* Center Clock */}
       <div className="flex flex-col items-center justify-center my-auto">
         <span className="text-4xl font-extrabold tracking-tight font-mono text-slate-100 drop-shadow-md">
-          {payload.time_str || "20:24"}
+          {localClock.timeStr || payload.time_str}
         </span>
         <span className="text-[11px] text-slate-400 uppercase tracking-widest mt-1">
           {payload.mood} mode

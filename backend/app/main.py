@@ -16,20 +16,24 @@ from app.cubic_gateway.router import router as cubic_router
 from app.finance.router import router as finance_router
 from app.scheduler.engine import scheduler_engine
 from app.scheduler.router import router as scheduler_router
+from app.settings.providers import ensure_default_provider
 from app.settings.router import router as settings_router
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Initialize SQLite WAL DB, default persona, Cubic EventBus, and APScheduler."""
+    """Initialize SQLite WAL DB, defaults, Cubic EventBus + IDLE sync, and APScheduler."""
     await init_db()
     async with get_db_connection() as db:
         await ensure_default_persona(db)
+        await ensure_default_provider(db)
     cubic_hub.bind_event_bus()
+    cubic_hub.start_idle_sync()
     scheduler_engine.start()
     try:
         yield
     finally:
+        cubic_hub.stop_idle_sync()
         scheduler_engine.stop()
 
 

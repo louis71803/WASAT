@@ -1,7 +1,8 @@
 """Four-state machine for Cubic terminals (IDLE, FINANCE_POPUP, POMODORO, AGENT_NOTIFY)."""
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.cubic_gateway.protocol import (
     AgentNotifyPayload,
@@ -16,6 +17,26 @@ from app.cubic_gateway.protocol import (
 CubicState = Literal["IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY"]
 STATE_ROTATION: tuple[CubicState, ...] = ("IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY")
 
+FALLBACK_OFFSETS = {
+    "Asia/Taipei": 8,
+    "Asia/Tokyo": 9,
+    "UTC": 0,
+    "Europe/Dublin": 0,
+    "Europe/London": 0,
+    "Europe/Berlin": 1,
+    "America/New_York": -5,
+}
+
+
+def _now_in_tz(tz_name: str) -> datetime:
+    now_utc = datetime.now(UTC)
+    clean_tz = tz_name.strip() or "Asia/Taipei"
+    try:
+        return now_utc.astimezone(ZoneInfo(clean_tz))
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        hrs = FALLBACK_OFFSETS.get(clean_tz, 8)
+        return now_utc.astimezone(timezone(timedelta(hours=hrs)))
+
 
 class CubicStateMachine:
     """Maintains active Cubic display state, cached payloads, and key-press transitions."""
@@ -23,6 +44,7 @@ class CubicStateMachine:
     def __init__(self) -> None:
         self.current_state: CubicState = "IDLE"
         self.current_ttl_sec: int = 0
+        self.timezone_name: str = "Asia/Taipei"
         self.next_event_text: str = "無即將到來日程"
         self.unread_count: int = 0
         self.last_finance_payload: dict[str, Any] = FinancePopupPayload(
@@ -47,8 +69,8 @@ class CubicStateMachine:
         ).model_dump()
 
     def build_idle_payload(self) -> dict[str, Any]:
-        """Build fresh IDLE payload with current time and date string."""
-        now = datetime.now()
+        """Build fresh IDLE payload with current user-timezone time, date, and next_event."""
+        now = _now_in_tz(self.timezone_name)
         weekdays = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
         date_str = f"{now.strftime('%m/%d')} {weekdays[now.weekday()]}"
         mood = "sleepy" if (now.hour >= 23 or now.hour < 6) else "idle"

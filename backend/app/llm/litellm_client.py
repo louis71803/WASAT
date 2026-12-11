@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from app.llm.base import LLMChunk, LLMConfigurationError, LLMResponse, ToolCall
+from app.llm.discovery import resolve_effective_api_key
 
 
 def _load_litellm() -> Any:
@@ -25,13 +26,20 @@ class LiteLLMClient:
     def __init__(
         self,
         model: str,
-        api_key: str = "",
+        raw_secret: str = "",
         base_url: str = "",
         timeout: float = 30.0,
+        *,
+        api_key: str = "",
     ) -> None:
         self.model = model.strip() or "gpt-4o-mini"
-        self.api_key = api_key.strip()
         self.base_url = base_url.strip()
+        effective = raw_secret or api_key
+        self.secret_val = (
+            resolve_effective_api_key(self.base_url, effective)
+            if self.base_url
+            else effective.strip()
+        )
         self.timeout = timeout
 
     async def chat(
@@ -42,14 +50,14 @@ class LiteLLMClient:
     ) -> LLMResponse:
         """Perform async completion via litellm.acompletion."""
         litellm = _load_litellm()
-        if not self.api_key:
+        if not self.secret_val:
             raise LLMConfigurationError("LLM API key is not configured for LiteLLM.")
 
         kwargs: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
             "temperature": temperature,
-            "api_key": self.api_key,
+            "api_key": self.secret_val,
             "timeout": self.timeout,
         }
         if self.base_url:
@@ -105,6 +113,6 @@ class LiteLLMClient:
         except LLMConfigurationError as exc:
             return False, exc.message
 
-        if not self.api_key:
+        if not self.secret_val:
             return False, "LLM API key is not configured."
         return True, f"LiteLLM ready (model: {self.model})"

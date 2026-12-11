@@ -1,4 +1,4 @@
-"""Pomodoro session management, timer tick loop, and EventBus progress broadcast."""
+"""Pomodoro session management, 1-second timer tick loop, and EventBus progress broadcast."""
 
 import asyncio
 from datetime import UTC, datetime
@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import aiosqlite
 
 from app.core.database import get_db_connection
-from app.core.events import PomodoroUpdatedEvent, event_bus
+from app.core.events import AgentNotificationEvent, PomodoroUpdatedEvent, event_bus
 from app.scheduler.schemas import PomodoroStatusResponse
 
 
@@ -54,19 +54,33 @@ class PomodoroManager:
             )
         )
 
+    def _cancel_ticker(self) -> None:
+        if self._ticker_task and not self._ticker_task.done():
+            self._ticker_task.cancel()
+        self._ticker_task = None
+
     async def _run_ticker(self) -> None:
         try:
             while self.status == "running" and self.elapsed_sec < self.duration_sec:
                 await asyncio.sleep(1.0)
-                if self.status == "running":
-                    self.elapsed_sec += 1
-                    await self._emit_event()
+                if self.status != "running":
+                    return
+                self.elapsed_sec += 1
+                await self._emit_event()
 
             if self.status == "running" and self.elapsed_sec >= self.duration_sec:
                 self.status = "completed"
                 self.ended_at = datetime.now(UTC).isoformat()
                 await self._persist_session()
                 await self._emit_event()
+                await event_bus.publish(
+                    AgentNotificationEvent(
+                        title="番茄鐘完成",
+                        message=f"已完成專注任務：{self.task_title}，休息一下吧！",
+                        level="reminder",
+                        avatar_mood="happy",
+                    )
+                )
         except asyncio.CancelledError:
             pass
 
@@ -83,13 +97,15 @@ class PomodoroManager:
                 )
                 await conn.commit()
 
-    async def start(self, task_title: str, duration_sec: int, db: aiosqlite.Connection | None = None) -> PomodoroStatusResponse:
-        # Cancel running ticker if exists
-        if self._ticker_task and not self._ticker_task.done():
-            self._ticker_task.cancel()
-
+    async def start(
+        self,
+        task_title: str,
+        duration_sec: int,
+        db: aiosqlite.Connection | None = None,
+    ) -> PomodoroStatusResponse:
+        self._cancel_ticker()
         self.task_title = task_title.strip() or "Focus Session"
-        self.duration_sec = duration_sec
+        self.duration_sec = max(1, duration_sec)
         self.elapsed_sec = 0
         self.status = "running"
         self.started_at = datetime.now(UTC).isoformat()
@@ -98,7 +114,9 @@ class PomodoroManager:
         async def _insert(conn: aiosqlite.Connection) -> int:
             cursor = await conn.execute(
                 """
-                INSERT INTO pomodoro_sessions (task_title, duration_sec, elapsed_sec, status, started_at)
+                INSERT INTO pomodoro_sessions (
+                    task_title, duration_sec, elapsed_sec, status, started_at
+                )
                 VALUES (?, ?, ?, 'running', ?)
                 """,
                 (self.task_title, self.duration_sec, 0, self.started_at),
@@ -119,8 +137,7 @@ class PomodoroManager:
     async def pause(self) -> PomodoroStatusResponse:
         if self.status == "running":
             self.status = "paused"
-            if self._ticker_task and not self._ticker_task.done():
-                self._ticker_task.cancel()
+            self._cancel_ticker()
             await self._persist_session()
             await self._emit_event()
         return self.get_status()
@@ -136,8 +153,7 @@ class PomodoroManager:
         if self.status in ("running", "paused"):
             self.status = "aborted"
             self.ended_at = datetime.now(UTC).isoformat()
-            if self._ticker_task and not self._ticker_task.done():
-                self._ticker_task.cancel()
+            self._cancel_ticker()
             await self._persist_session()
             await self._emit_event()
         return self.get_status()

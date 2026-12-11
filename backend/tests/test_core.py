@@ -20,6 +20,7 @@ from app.core.security import (
 
 EXPECTED_TABLES = {
     "app_settings",
+    "llm_providers",
     "personas",
     "conversations",
     "messages",

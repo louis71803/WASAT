@@ -26,10 +26,65 @@ export interface AppSettingsUpdate {
   firefly_api_token?: string;
 }
 
+export interface LLMInlineProbeRequest {
+  provider_id?: number;
+  provider_mode?: "openai_compatible" | "litellm";
+  base_url?: string;
+  api_key?: string;
+  model?: string;
+}
+
 export interface ConnectionTestResponse {
   ok: boolean;
   provider: string;
   message: string;
+}
+
+export interface LLMProviderResponse {
+  id: number;
+  name: string;
+  provider_mode: "openai_compatible" | "litellm";
+  base_url: string;
+  api_key_masked: string;
+  default_model: string;
+  cached_models: string[];
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LLMProviderCreate {
+  name: string;
+  provider_mode?: "openai_compatible" | "litellm";
+  base_url: string;
+  api_key?: string;
+  default_model: string;
+  cached_models?: string[];
+  is_active?: boolean;
+}
+
+export interface LLMProviderUpdate {
+  name?: string;
+  provider_mode?: "openai_compatible" | "litellm";
+  base_url?: string;
+  api_key?: string;
+  default_model?: string;
+  cached_models?: string[];
+  is_active?: boolean;
+}
+
+export interface FetchModelsResponse {
+  ok: boolean;
+  models: string[];
+  message: string;
+}
+
+export interface ImportLiteLLMYamlRequest {
+  name: string;
+  base_url: string;
+  api_key?: string;
+  yaml_content: string;
+  activate?: boolean;
 }
 
 export const settingsApi = {
@@ -46,8 +101,46 @@ export const settingsApi = {
       method: "POST",
     }),
 
-  testLLM: () =>
+  testLLM: (probe?: LLMInlineProbeRequest) =>
     request<ConnectionTestResponse>("/api/v1/settings/test-llm", {
       method: "POST",
+      body: probe ? JSON.stringify(probe) : undefined,
+    }),
+
+  listProviders: () =>
+    request<LLMProviderResponse[]>("/api/v1/settings/providers"),
+
+  createProvider: (data: LLMProviderCreate) =>
+    request<LLMProviderResponse>("/api/v1/settings/providers", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  updateProvider: (id: number, data: LLMProviderUpdate) =>
+    request<LLMProviderResponse>(`/api/v1/settings/providers/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
+  deleteProvider: (id: number) =>
+    request<void>(`/api/v1/settings/providers/${id}`, {
+      method: "DELETE",
+    }),
+
+  activateProvider: (id: number) =>
+    request<LLMProviderResponse>(`/api/v1/settings/providers/${id}/activate`, {
+      method: "POST",
+    }),
+
+  fetchModels: (data: { provider_id?: number; base_url: string; api_key?: string }) =>
+    request<FetchModelsResponse>("/api/v1/settings/providers/fetch-models", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  importLiteLLMYaml: (data: ImportLiteLLMYamlRequest) =>
+    request<LLMProviderResponse>("/api/v1/settings/providers/import-litellm-yaml", {
+      method: "POST",
+      body: JSON.stringify(data),
     }),
 };
