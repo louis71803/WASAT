@@ -20,7 +20,12 @@
   - **Currency Auto-Inheritance:** Unspecified/empty currency in `propose_transaction` automatically inherits matched Firefly asset account native `currency_code`.
   - **Habit End Date & Tool:** `end_date` (YYYY-MM-DD) in `habits` schema & UI; `create_habit` Agent tool with duplicate-name guard.
   - **Discord UX:** `/help` zero-token command with usage & conversation examples; warning lock on `DraftConfirmView` confirm button; multi-draft Embed cards per turn.
-  - Verified: `ruff check` (0 errors), `pytest` (58 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors).
+
+- [x] **Milestone 10 — Reminder Personification & Google Calendar/Tasks One-Way Push (`proactive/`, `integrations/google/`)**
+  - **Reminder Personification:** `ReminderTriggeredEvent` converted into persona-guided chat message via Worker LLM, stored in latest active thread, and pushed via `ProactiveMessageEvent` (zero duplicate Cubic alerts, Discord DM/channel push, and friendly offline fallback).
+  - **Google Integration:** Zero-bloat `httpx` async client for Google OAuth 2.0, Calendar API v3 (`schedule` -> Event), and Tasks API v1 (`todo`/`reminder` and habits with `end_date` -> Task).
+  - **Architecture & UX:** HTTP 302 OAuth callback (zero HTML), CSRF state validation, Fernet-encrypted token auto-refresh (60s buffer), `GoogleSyncPanel.tsx` in Settings, and manual `sync-now` endpoint.
+  - Verified: `ruff check` (0 errors), `pytest` (62 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), all files <= 300 lines, `main.py` 67 lines.
 
 ## Key Decisions & Reminders
 

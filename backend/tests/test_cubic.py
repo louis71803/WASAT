@@ -165,13 +165,14 @@ def test_event_bus_triggers_cubic_broadcast(isolated_test_env: Path) -> None:
         assert pomo_frame["state"] == "POMODORO"
         assert pomo_frame["payload"]["task_title"] == "架構重構"
 
-        # Broadcast ReminderTriggeredEvent
+        # Broadcast ReminderTriggeredEvent (routed through proactive -> ProactiveMessageEvent -> Cubic)
         asyncio.run(
             event_bus.publish(
                 ReminderTriggeredEvent(
                     item_id=99,
                     kind="reminder",
                     title="喝水休息",
+                    description="已經專注 50 分鐘，站起來喝杯水吧！",
                     message="已經專注 50 分鐘，站起來喝杯水吧！",
                 )
             )

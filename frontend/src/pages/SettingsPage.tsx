@@ -5,6 +5,7 @@ import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
 import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
 import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
+import { GoogleSyncPanel } from "@/components/settings/GoogleSyncPanel";
 import { useAppStore } from "@/stores/useAppStore";
 import {
   Settings,
@@ -116,6 +117,7 @@ export const SettingsPage: React.FC = () => {
       <FeatureModulesPanel onUpdated={loadSettings} />
       <ProactiveCompanionPanel />
       <DiscordChannelPanel />
+      <GoogleSyncPanel />
       <LlmProviderPanel onActiveChanged={loadSettings} />
 
       {saveMsg && (

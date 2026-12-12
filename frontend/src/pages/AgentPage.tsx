@@ -132,19 +132,29 @@ export const AgentPage: React.FC = () => {
     await loadSideData();
   };
 
+  const handleConfirmDraft = async (
+    draftId: number,
+    overrides: TransactionDraftConfirmRequest
+  ) => {
+    await financeApi.confirmDraft(draftId, overrides);
+    setPendingDrafts((prev) => prev.filter((d) => d.id !== draftId));
+    await loadDraftsAndOptions();
+  };
+
+  const handleCancelDraft = async (draftId: number) => {
+    await financeApi.cancelDraft(draftId);
+    setPendingDrafts((prev) => prev.filter((d) => d.id !== draftId));
+  };
+
   const executeSend = async () => {
     if (!inputMsg.trim() || isStreaming) return;
-
     const message = inputMsg.trim();
     setInputMsg("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
-
-    // 0ms Optimistic UI bubble
     setOptimisticUserMsg(message);
     setIsStreaming(true);
     setStreamingDelta("");
     setLiveTools([]);
-
     let targetConvId = activeConvId;
 
     await agentApi.streamChat(
@@ -191,20 +201,6 @@ export const AgentPage: React.FC = () => {
       e.preventDefault();
       executeSend();
     }
-  };
-
-  const handleConfirmDraft = async (
-    draftId: number,
-    overrides: TransactionDraftConfirmRequest
-  ) => {
-    await financeApi.confirmDraft(draftId, overrides);
-    setPendingDrafts((prev) => prev.filter((d) => d.id !== draftId));
-    await loadDraftsAndOptions();
-  };
-
-  const handleCancelDraft = async (draftId: number) => {
-    await financeApi.cancelDraft(draftId);
-    setPendingDrafts((prev) => prev.filter((d) => d.id !== draftId));
   };
 
   return (

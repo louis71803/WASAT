@@ -12,7 +12,13 @@ import { useCubicStore } from "./stores/useCubicStore";
 import { useAppStore } from "./stores/useAppStore";
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.pathname.startsWith("/settings") || params.has("google_auth")) {
+      return "settings";
+    }
+    return "dashboard";
+  });
   const { setUpdate, setConnected, tickTtl } = useCubicStore();
   const { featureHabitsEnabled, setAppEnv, syncFeatureToggles } = useAppStore();
 

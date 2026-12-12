@@ -2,6 +2,7 @@
 
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiosqlite
@@ -41,6 +42,7 @@ async def check_and_fire_reminders(db: aiosqlite.Connection | None = None) -> li
     """Scan schedule_items for pending reminders within the valid max_delay_hours window."""
     now_utc = datetime.now(UTC)
     fired_ids: list[int] = []
+    events_to_publish: list[dict[str, Any]] = []
 
     async def _scan(conn: aiosqlite.Connection) -> None:
         tz_cursor = await conn.execute(
@@ -75,6 +77,17 @@ async def check_and_fire_reminders(db: aiosqlite.Connection | None = None) -> li
 
                 # Valid trigger window => fire event and update notified_at
                 fired_ids.append(row["id"])
+                events_to_publish.append(
+                    {
+                        "id": row["id"],
+                        "kind": row["kind"],
+                        "title": row["title"],
+                        "description": row["description"] or "",
+                        "remind_at": str(row["remind_at"] or ""),
+                        "message": row["description"] or row["title"],
+                        "category": row["category"],
+                    }
+                )
                 await conn.execute(
                     """
                     UPDATE schedule_items
@@ -83,22 +96,26 @@ async def check_and_fire_reminders(db: aiosqlite.Connection | None = None) -> li
                     """,
                     (row["id"],),
                 )
-                await event_bus.publish(
-                    ReminderTriggeredEvent(
-                        item_id=row["id"],
-                        kind=row["kind"],
-                        title=row["title"],
-                        message=row["description"] or row["title"],
-                        category=row["category"],
-                    )
-                )
-        await conn.commit()
-
     if db is not None:
         await _scan(db)
+        await db.commit()
     else:
         async with get_db_connection() as conn:
             await _scan(conn)
+            await conn.commit()
+
+    for item in events_to_publish:
+        await event_bus.publish(
+            ReminderTriggeredEvent(
+                item_id=item["id"],
+                kind=item["kind"],
+                title=item["title"],
+                description=item["description"],
+                remind_at=item["remind_at"],
+                message=item["message"],
+                category=item["category"],
+            )
+        )
 
     return fired_ids
 

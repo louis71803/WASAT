@@ -174,6 +174,17 @@ CREATE TABLE IF NOT EXISTS proactive_rules (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS external_sync_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity_type TEXT NOT NULL DEFAULT 'schedule_item',
+    local_item_id INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    external_etag TEXT NULL,
+    last_synced_at TEXT NOT NULL,
+    UNIQUE(entity_type, local_item_id, provider)
+);
 """
 
 DEFAULT_PROACTIVE_RULES: tuple[tuple[str, str, str, int | None, str | None, str | None, int | None, str], ...] = (

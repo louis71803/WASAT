@@ -1,0 +1,297 @@
+import React, { useState, useEffect, useCallback } from "react";
+import { googleApi, type GoogleStatusResponse } from "@/api/google";
+import { GoogleSyncActions } from "@/components/settings/GoogleSyncActions";
+import { GoogleSyncConfigFields } from "@/components/settings/GoogleSyncConfigFields";
+import { CalendarCheck, CheckCircle2, XCircle, Info } from "lucide-react";
+
+export const GoogleSyncPanel: React.FC = () => {
+  const [status, setStatus] = useState<GoogleStatusResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; isErr: boolean } | null>(null);
+
+  const [enabled, setEnabled] = useState(false);
+  const [syncCalendar, setSyncCalendar] = useState(true);
+  const [syncTasks, setSyncTasks] = useState(true);
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [calendarId, setCalendarId] = useState("primary");
+  const [tasklistId, setTasklistId] = useState("@default");
+
+  const syncFromResponse = (res: GoogleStatusResponse) => {
+    setStatus(res);
+    setEnabled(res.enabled);
+    setSyncCalendar(res.sync_calendar);
+    setSyncTasks(res.sync_tasks);
+    setClientId(res.client_id_masked || "");
+    setClientSecret(res.client_secret_masked || "");
+    setCalendarId(res.calendar_id || "primary");
+    setTasklistId(res.tasklist_id || "@default");
+  };
+
+  const loadStatus = useCallback(async () => {
+    try {
+      const res = await googleApi.getStatus();
+      syncFromResponse(res);
+    } catch (err) {
+      setFeedback({
+        text: `讀取 Google 同步狀態失敗：${err instanceof Error ? err.message : String(err)}`,
+        isErr: true,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authResult = params.get("google_auth");
+    if (authResult === "success") {
+      setFeedback({ text: "Google 帳號連結授權成功！已自動啟用同步。", isErr: false });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (authResult === "error") {
+      const reason = params.get("reason") || "授權未完成";
+      setFeedback({ text: `Google 授權失敗或已取消：${reason}`, isErr: true });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    loadStatus();
+  }, [loadStatus]);
+
+  const handleToggle = async (
+    field: "enabled" | "sync_calendar" | "sync_tasks",
+    nextVal: boolean
+  ) => {
+    if (field === "enabled") setEnabled(nextVal);
+    if (field === "sync_calendar") setSyncCalendar(nextVal);
+    if (field === "sync_tasks") setSyncTasks(nextVal);
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await googleApi.updateConfig({ [field]: nextVal });
+      syncFromResponse(res);
+    } catch (err) {
+      setFeedback({ text: `更新開關失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await googleApi.updateConfig({
+        enabled,
+        sync_calendar: syncCalendar,
+        sync_tasks: syncTasks,
+        client_id: clientId,
+        client_secret: clientSecret,
+        calendar_id: calendarId,
+        tasklist_id: tasklistId,
+      });
+      syncFromResponse(res);
+      setFeedback({ text: "Google 同步設定與憑證已安全儲存！", isErr: false });
+    } catch (err) {
+      setFeedback({
+        text: `儲存失敗：${err instanceof Error ? err.message : String(err)}`,
+        isErr: true,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConnectGoogle = async () => {
+    setConnecting(true);
+    setFeedback(null);
+    try {
+      if (clientId.trim() || clientSecret.trim()) {
+        await googleApi.updateConfig({
+          client_id: clientId,
+          client_secret: clientSecret,
+          calendar_id: calendarId,
+          tasklist_id: tasklistId,
+        });
+      }
+      const redirectUri = `${window.location.origin}/api/v1/integrations/google/callback`;
+      const res = await googleApi.getAuthorizeUrl(redirectUri);
+      window.location.href = res.authorize_url;
+    } catch (err) {
+      setFeedback({
+        text: `取得授權網址失敗：${err instanceof Error ? err.message : String(err)}`,
+        isErr: true,
+      });
+      setConnecting(false);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    if (!window.confirm("確定要中斷 Google 帳號連結嗎？（Client ID/Secret 將保留）")) return;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await googleApi.disconnect();
+      syncFromResponse(res);
+      setFeedback({ text: "已中斷 Google 帳號連結。", isErr: false });
+    } catch (err) {
+      setFeedback({ text: `中斷連結失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSyncNow = async () => {
+    setSyncing(true);
+    setFeedback(null);
+    try {
+      const res = await googleApi.syncNow();
+      await loadStatus();
+      if (res.errors.length > 0) {
+        setFeedback({
+          text: `同步完成（日曆 ${res.synced_events} 筆、Tasks ${res.synced_tasks} 筆），部分失敗：${res.errors[0]}`,
+          isErr: true,
+        });
+      } else {
+        setFeedback({
+          text: `立即推送完成！已同步 ${res.synced_events} 筆日曆行程與 ${res.synced_tasks} 筆 Google Tasks。`,
+          isErr: false,
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        text: `立即推送失敗：${err instanceof Error ? err.message : String(err)}`,
+        isErr: true,
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+        載入 Google 日曆與 Tasks 同步設定中...
+      </div>
+    );
+  }
+
+  const connected = status?.connected ?? false;
+
+  return (
+    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-extrabold flex items-center gap-2">
+              <CalendarCheck className="w-4 h-4 text-sky-500" />
+              Google 日曆 & Tasks 單向推送 (Google Calendar & Tasks)
+            </h2>
+            {connected ? (
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
+                🟢 已連結 {status?.account_email ? `(${status.account_email})` : ""}
+              </span>
+            ) : (
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-bold">
+                ⚪ 未連結
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            行程 (Schedule) 自動推送至 Google 日曆；待辦、提醒與帶截止日習慣自動推送至 Google Tasks
+          </p>
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={saving}
+            onChange={(e) => handleToggle("enabled", e.target.checked)}
+            className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+          />
+          <span>啟用 Google 同步總開關</span>
+        </label>
+      </div>
+
+      <div className="p-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-sky-800 dark:text-sky-200 text-[11px] flex items-start gap-2 leading-relaxed">
+        <Info className="w-4 h-4 shrink-0 mt-0.5 text-sky-600 dark:text-sky-400" />
+        <div>
+          <span className="font-bold">提示：</span>
+          開發測試模式（Testing）下 Google Refresh Token 有效期限為 7 天，逾期需重新連結授權；正式長期自用請於 GCP OAuth Consent Screen 切換為 Production。
+        </div>
+      </div>
+
+      {status?.last_error && (
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 text-xs font-mono flex items-center gap-2">
+          <XCircle className="w-4 h-4 shrink-0" />
+          <span>最近錯誤：{status.last_error}</span>
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+            feedback.isErr
+              ? "bg-rose-50 text-rose-600 border border-rose-200"
+              : "bg-emerald-50 text-emerald-600 border border-emerald-200"
+          }`}
+        >
+          {feedback.isErr ? <XCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+          <span>{feedback.text}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <label className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between cursor-pointer">
+          <span className="font-bold">同步行程（Schedule）至 Google 日曆</span>
+          <input
+            type="checkbox"
+            checked={syncCalendar}
+            disabled={saving}
+            onChange={(e) => handleToggle("sync_calendar", e.target.checked)}
+            className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+          />
+        </label>
+        <label className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between cursor-pointer">
+          <span className="font-bold">同步待辦、提醒與帶截止日習慣至 Google Tasks</span>
+          <input
+            type="checkbox"
+            checked={syncTasks}
+            disabled={saving}
+            onChange={(e) => handleToggle("sync_tasks", e.target.checked)}
+            className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+          />
+        </label>
+      </div>
+
+      <form onSubmit={handleSaveConfig} className="space-y-3 text-xs">
+        <GoogleSyncConfigFields
+          clientId={clientId}
+          clientSecret={clientSecret}
+          calendarId={calendarId}
+          tasklistId={tasklistId}
+          onChangeClientId={setClientId}
+          onChangeClientSecret={setClientSecret}
+          onChangeCalendarId={setCalendarId}
+          onChangeTasklistId={setTasklistId}
+        />
+
+        <GoogleSyncActions
+          linkedCount={status?.linked_count ?? 0}
+          lastSyncedAt={status?.last_synced_at ?? null}
+          saving={saving}
+          connecting={connecting}
+          syncing={syncing}
+          connected={connected}
+          enabled={enabled}
+          onConnect={handleConnectGoogle}
+          onSyncNow={handleSyncNow}
+          onDisconnect={handleDisconnect}
+        />
+      </form>
+    </div>
+  );
+};

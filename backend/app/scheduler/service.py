@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timedelta
 
 import aiosqlite
 
+from app.core.events import ScheduleChangedEvent, ScheduleDeletedEvent, event_bus
 from app.scheduler.schemas import (
     ScheduleItemCreate,
     ScheduleItemResponse,
@@ -36,7 +37,10 @@ async def create_schedule_item(db: aiosqlite.Connection, item: ScheduleItemCreat
     )
     await db.commit()
     item_id = cursor.lastrowid or 1
-    return await get_schedule_item(db, item_id)  # type: ignore[return-value]
+    created = await get_schedule_item(db, item_id)
+    assert created is not None
+    await event_bus.publish(ScheduleChangedEvent(item_id=created.id, kind=created.kind))
+    return created
 
 
 async def get_schedule_item(db: aiosqlite.Connection, item_id: int) -> ScheduleItemResponse | None:
@@ -90,14 +94,23 @@ async def update_schedule_item(
     params = [*list(data.values()), item_id]
     await db.execute(f"UPDATE schedule_items SET {', '.join(set_clauses)} WHERE id = ?", params)
     await db.commit()
-    return await get_schedule_item(db, item_id)
+    updated = await get_schedule_item(db, item_id)
+    if updated is not None:
+        await event_bus.publish(ScheduleChangedEvent(item_id=updated.id, kind=updated.kind))
+    return updated
 
 
 async def delete_schedule_item(db: aiosqlite.Connection, item_id: int) -> bool:
     """Delete a schedule item by ID."""
+    existing = await get_schedule_item(db, item_id)
     cursor = await db.execute("DELETE FROM schedule_items WHERE id = ?", (item_id,))
     await db.commit()
-    return cursor.rowcount > 0
+    if cursor.rowcount > 0:
+        await event_bus.publish(
+            ScheduleDeletedEvent(item_id=item_id, kind=existing.kind if existing else "schedule")
+        )
+        return True
+    return False
 
 
 def _compute_view_window(view: str, target_d: date) -> tuple[datetime, datetime]:

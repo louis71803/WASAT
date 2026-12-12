@@ -14,10 +14,12 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     """Redirect SQLite DB and secret key generation to a temporary directory per test."""
     # Clean up Discord bot manager state between tests
     from app.channels.discord.manager import discord_bot_manager
+    from app.integrations.google.oauth import clear_pending_oauth_states
     discord_bot_manager._client = None
     discord_bot_manager._tree = None
     discord_bot_manager._task = None
     discord_bot_manager._last_error = None
+    clear_pending_oauth_states()
 
     test_db = tmp_path / "test_wasat.db"
     set_db_path_override(test_db)
@@ -26,6 +28,7 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     try:
         yield test_db
     finally:
+        clear_pending_oauth_states()
         discord_bot_manager._client = None
         discord_bot_manager._tree = None
         discord_bot_manager._task = None

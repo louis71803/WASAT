@@ -17,17 +17,19 @@ export const ProactiveToast: React.FC<Props> = ({
   const { lastNotifyAt, notifyPayload } = useCubicStore();
   const [visible, setVisible] = useState(false);
 
+  const allowDisplay = featureProactiveEnabled || notifyPayload.level === "reminder";
+
   useEffect(() => {
-    if (!featureProactiveEnabled || lastNotifyAt === 0 || activeTab === "agent") {
+    if (!allowDisplay || lastNotifyAt === 0 || activeTab === "agent") {
       setVisible(false);
       return;
     }
     setVisible(true);
     const timer = window.setTimeout(() => setVisible(false), 12000);
     return () => clearTimeout(timer);
-  }, [lastNotifyAt, featureProactiveEnabled, activeTab]);
+  }, [lastNotifyAt, allowDisplay, activeTab]);
 
-  if (!visible || !featureProactiveEnabled || activeTab === "agent") {
+  if (!visible || !allowDisplay || activeTab === "agent") {
     return null;
   }
 

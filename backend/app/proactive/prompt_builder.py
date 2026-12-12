@@ -94,3 +94,52 @@ async def assemble_companion_prompt(
         {"role": "system", "content": sys_content},
         {"role": "user", "content": user_prompt},
     ]
+
+
+async def assemble_reminder_prompt(
+    db: aiosqlite.Connection,
+    *,
+    kind: str,
+    title: str,
+    description: str,
+    remind_at: str,
+    now_local: datetime,
+    tz_label: str,
+) -> list[dict[str, Any]]:
+    """Assemble persona and L1 context to rewrite a triggered user reminder naturally."""
+    await ensure_default_persona(db)
+    p_cur = await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")
+    p_row = await p_cur.fetchone()
+    raw_md = str(p_row["content_md"]) if p_row else DEFAULT_PERSONA_MD
+
+    s_cur = await db.execute(
+        "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name')"
+    )
+    s_map = {str(r["key"]): str(r["value"]) for r in await s_cur.fetchall()}
+    user_name = s_map.get("user_name") or "Master"
+    bot_name = s_map.get("bot_name") or "W.A.S.A.T."
+
+    persona_text = raw_md.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
+    l1_block = await format_l1_profile_markdown(db)
+
+    sys_content = (
+        f"{persona_text}\n\n"
+        f"## L1 User Profile\n{l1_block or 'None'}\n\n"
+        "## Scheduled Reminder Delivery\n"
+        "使用者主動設定的排程/提醒時間到了！請以你的人設語氣將以下提醒轉寫為 1～2 句溫暖自然的催促訊息"
+        "（例如提醒該開始了，可視情境順口問要不要幫忙啟動番茄鐘），跟隨使用者慣用語言，嚴禁出現『系統排程觸發』等機械用語。"
+    )
+    user_lines = [
+        f"- 當前當地時間: {now_local.strftime('%Y-%m-%d %H:%M')} ({tz_label})",
+        f"- 項目類型: {kind}",
+        f"- 提醒標題: {title}",
+    ]
+    if description.strip():
+        user_lines.append(f"- 補充說明: {description.strip()}")
+    if remind_at.strip():
+        user_lines.append(f"- 預定提醒時間: {remind_at.strip()}")
+
+    return [
+        {"role": "system", "content": sys_content},
+        {"role": "user", "content": "\n".join(user_lines)},
+    ]

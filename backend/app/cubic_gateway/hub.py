@@ -16,7 +16,6 @@ from app.core.events import (
     HabitLoggedEvent,
     PomodoroUpdatedEvent,
     ProactiveMessageEvent,
-    ReminderTriggeredEvent,
     TransactionRecordedEvent,
     event_bus,
 )
@@ -197,16 +196,6 @@ class CubicHub:
         )
         await self.broadcast(update)
 
-    async def _on_reminder_triggered(self, event: ReminderTriggeredEvent) -> None:
-        update = self.state_machine.to_agent_notify(
-            title=event.title,
-            message=event.message,
-            level=event.kind,
-            avatar_mood="happy",
-            ttl_sec=15,
-        )
-        await self.broadcast(update)
-
     async def _on_agent_notification(self, event: AgentNotificationEvent) -> None:
         update = self.state_machine.to_agent_notify(
             title=event.title,
@@ -246,7 +235,6 @@ class CubicHub:
         target_bus = bus or event_bus
         target_bus.subscribe(TransactionRecordedEvent, self._on_transaction_recorded)
         target_bus.subscribe(PomodoroUpdatedEvent, self._on_pomodoro_updated)
-        target_bus.subscribe(ReminderTriggeredEvent, self._on_reminder_triggered)
         target_bus.subscribe(AgentNotificationEvent, self._on_agent_notification)
         target_bus.subscribe(HabitLoggedEvent, self._on_habit_logged)
         target_bus.subscribe(ProactiveMessageEvent, self._on_proactive_message)

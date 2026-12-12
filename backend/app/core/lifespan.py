@@ -10,7 +10,9 @@ from app.channels.discord.config import get_discord_runtime_config
 from app.channels.discord.manager import discord_bot_manager, is_discord_installed
 from app.core.database import get_db_connection, init_db
 from app.cubic_gateway.hub import cubic_hub
+from app.integrations.google.sync_service import bind_google_sync_event_bus
 from app.proactive.scheduler import sync_proactive_jobs
+from app.proactive.service import bind_proactive_event_bus
 from app.scheduler.engine import scheduler_engine
 from app.settings.providers import ensure_default_provider
 
@@ -24,6 +26,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await ensure_default_provider(db)
     cubic_hub.bind_event_bus()
     cubic_hub.start_idle_sync()
+    bind_proactive_event_bus()
+    bind_google_sync_event_bus()
     discord_bot_manager.bind_event_bus()
     scheduler_engine.start()
     async with get_db_connection() as db:

@@ -7,7 +7,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import aiosqlite
 
 from app.core.config import get_settings
-from app.core.events import HabitLoggedEvent, event_bus
+from app.core.events import (
+    HabitChangedEvent,
+    HabitDeletedEvent,
+    HabitLoggedEvent,
+    event_bus,
+)
 from app.habits.schemas import (
     HabitCreate,
     HabitLogCreate,
@@ -155,6 +160,7 @@ async def create_habit(db: aiosqlite.Connection, payload: HabitCreate) -> HabitR
     new_id = ins.lastrowid or 1
     habit = await get_habit(db, new_id)
     assert habit is not None
+    await event_bus.publish(HabitChangedEvent(habit_id=habit.id))
     return habit
 
 
@@ -189,14 +195,20 @@ async def update_habit(
     params = [*list(updates.values()), habit_id]
     await db.execute(f"UPDATE habits SET {set_clause} WHERE id = ?", params)
     await db.commit()
-    return await get_habit(db, habit_id)
+    updated = await get_habit(db, habit_id)
+    if updated is not None:
+        await event_bus.publish(HabitChangedEvent(habit_id=updated.id))
+    return updated
 
 
 async def delete_habit(db: aiosqlite.Connection, habit_id: int) -> bool:
     """Delete a habit and cascade-remove its logs."""
     cur = await db.execute("DELETE FROM habits WHERE id = ?", (habit_id,))
     await db.commit()
-    return cur.rowcount > 0
+    if cur.rowcount > 0:
+        await event_bus.publish(HabitDeletedEvent(habit_id=habit_id))
+        return True
+    return False
 
 
 async def log_habit_checkin(

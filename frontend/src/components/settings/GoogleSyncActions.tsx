@@ -1,0 +1,86 @@
+import React from "react";
+import { Link2, RefreshCw, Save, Unlink } from "lucide-react";
+
+interface Props {
+  linkedCount: number;
+  lastSyncedAt: string | null;
+  saving: boolean;
+  connecting: boolean;
+  syncing: boolean;
+  connected: boolean;
+  enabled: boolean;
+  onConnect: () => void;
+  onSyncNow: () => void;
+  onDisconnect: () => void;
+}
+
+export const GoogleSyncActions: React.FC<Props> = ({
+  linkedCount,
+  lastSyncedAt,
+  saving,
+  connecting,
+  syncing,
+  connected,
+  enabled,
+  onConnect,
+  onSyncNow,
+  onDisconnect,
+}) => {
+  const syncLabel = lastSyncedAt
+    ? lastSyncedAt.slice(0, 19).replace("T", " ")
+    : "尚未同步";
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <div className="text-[11px] text-slate-500 font-mono">
+        已同步：{linkedCount} 筆 · 最後同步：{syncLabel}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+        >
+          <Save className="w-3.5 h-3.5" />
+          <span>儲存設定</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onConnect}
+          disabled={connecting || saving}
+          className="px-3.5 py-2 rounded-xl border border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-bold flex items-center gap-1.5 disabled:opacity-40"
+        >
+          <Link2 className="w-3.5 h-3.5" />
+          <span>
+            {connecting ? "導轉中..." : connected ? "重新連結 Google" : "連結 Google 帳號"}
+          </span>
+        </button>
+
+        {connected && (
+          <>
+            <button
+              type="button"
+              onClick={onSyncNow}
+              disabled={syncing || !enabled}
+              className="px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1.5 disabled:opacity-40"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
+              <span>{syncing ? "推送中..." : "立即推送同步"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onDisconnect}
+              disabled={saving}
+              className="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1.5"
+            >
+              <Unlink className="w-3.5 h-3.5" />
+              <span>中斷連結</span>
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -49,8 +49,44 @@ class ReminderTriggeredEvent:
     item_id: int
     kind: str
     title: str
-    message: str
+    description: str = ""
+    remind_at: str = ""
+    message: str = ""
     category: str = "general"
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
+class ScheduleChangedEvent:
+    """Published by scheduler module when a schedule item is created or updated."""
+
+    item_id: int
+    kind: str
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
+class ScheduleDeletedEvent:
+    """Published by scheduler module when a schedule item is deleted."""
+
+    item_id: int
+    kind: str
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
+class HabitChangedEvent:
+    """Published by habits module when a habit is created or updated."""
+
+    habit_id: int
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
+class HabitDeletedEvent:
+    """Published by habits module when a habit is deleted."""
+
+    habit_id: int
     timestamp: int = field(default_factory=_utc_timestamp)
 
 

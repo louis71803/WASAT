@@ -1,12 +1,17 @@
-"""Business logic for proactive rules CRUD, quiet hours, and Worker LLM execution."""
+"""Business logic for proactive rules CRUD, quiet hours, reminder personification, and Worker LLM execution."""
 
+import logging
 from datetime import datetime, time
 
 import aiosqlite
 
 from app.agent.persona import get_local_now
 from app.core.config import get_settings
-from app.core.events import ProactiveMessageEvent, event_bus
+from app.core.events import (
+    EventBus,
+    ProactiveMessageEvent,
+    event_bus,
+)
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_provider
 from app.proactive.prompt_builder import (
@@ -22,6 +27,8 @@ from app.proactive.schemas import (
     ProactiveRuleUpdate,
     ProactiveTriggerResponse,
 )
+
+logger = logging.getLogger("proactive.service")
 
 
 def _parse_hhmm(hhmm: str, fallback: time) -> time:
@@ -282,3 +289,9 @@ async def trigger_proactive_rule(
     return ProactiveTriggerResponse(
         status="triggered", rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id, message_id=msg_id, content=content
     )
+
+
+def bind_proactive_event_bus(bus: EventBus | None = None) -> None:
+    """Subscribe proactive reminder handler to the central EventBus."""
+    from app.proactive.reminders import bind_reminder_event_bus
+    bind_reminder_event_bus(bus)
