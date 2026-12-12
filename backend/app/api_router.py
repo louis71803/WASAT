@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from app.agent.router import router as agent_router
 from app.cubic_gateway.router import router as cubic_router
 from app.finance.router import router as finance_router
+from app.habits.router import router as habits_router
 from app.scheduler.router import router as scheduler_router
 from app.settings.router import router as settings_router
 
@@ -15,6 +16,7 @@ def register_routers(application: FastAPI) -> None:
         settings_router,
         finance_router,
         scheduler_router,
+        habits_router,
         cubic_router,
         agent_router,
     ):

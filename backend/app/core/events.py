@@ -65,6 +65,20 @@ class AgentNotificationEvent:
     timestamp: int = field(default_factory=_utc_timestamp)
 
 
+@dataclass(frozen=True, slots=True)
+class HabitLoggedEvent:
+    """Published by habits module when a user logs a habit check-in."""
+
+    habit_id: int
+    habit_name: str
+    count: int
+    today_total: int
+    target_per_day: int
+    current_streak: int
+    note: str = ""
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
 class EventBus:
     """In-process async publish/subscribe event bus."""
 

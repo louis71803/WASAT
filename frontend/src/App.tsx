@@ -3,6 +3,7 @@ import { Navbar, type NavTab } from "./components/layout/Navbar";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AgentPage } from "./pages/AgentPage";
 import { TimelinePage } from "./pages/TimelinePage";
+import { HabitsPage } from "./pages/HabitsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { cubicWsClient } from "./api/cubicWs";
 import { useCubicStore } from "./stores/useCubicStore";
@@ -34,6 +35,7 @@ export function App() {
         {activeTab === "dashboard" && <DashboardPage />}
         {activeTab === "agent" && <AgentPage />}
         {activeTab === "timeline" && <TimelinePage />}
+        {activeTab === "habits" && <HabitsPage />}
         {activeTab === "settings" && <SettingsPage />}
       </main>
     </div>

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { LayoutDashboard, MessageSquareText, CalendarRange, Settings, Sun, Moon } from "lucide-react";
+import { LayoutDashboard, MessageSquareText, CalendarRange, Flame, Settings, Sun, Moon } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
 import { settingsApi, type HealthResponse } from "@/api/settings";
 
-export type NavTab = "dashboard" | "agent" | "timeline" | "settings";
+export type NavTab = "dashboard" | "agent" | "timeline" | "habits" | "settings";
 
 interface Props {
   activeTab: NavTab;
@@ -29,6 +29,7 @@ export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
     { id: "dashboard" as const, label: "總覽儀表板", icon: LayoutDashboard },
     { id: "agent" as const, label: "生活助理 (Agent)", icon: MessageSquareText },
     { id: "timeline" as const, label: "時間線 & 專注", icon: CalendarRange },
+    { id: "habits" as const, label: "習慣追蹤", icon: Flame },
     { id: "settings" as const, label: "系統設定", icon: Settings },
   ];
 

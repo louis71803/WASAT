@@ -1,8 +1,8 @@
 # W.A.S.A.T. 系統架構設計書（Architecture Specification）
 
 > **專案名稱**：W.A.S.A.T. — Workflow, Accounting, Schedule & Ambient Terminal  
-> **版本**：v1.6（完整無刪減版：保留 v1.5 全部 Phase 1 規格與 JSON 契約，並新增第 7 節「Phase 2A 預留擴充契約」涵蓋人設對話式主動陪伴、選配 Worker 模型、習慣追蹤熱力圖與 Google Calendar/Tasks 聯動）  
-> **基準文件**：`docs/PROJECT_BLUEPRINT.md` (v1.3)、`docs/REFERENCE_AUDIT.md`  
+> **版本**：v1.7（完整無刪減版：保留 v1.6 全部 Phase 1 規格與 JSON 契約，同步 v0.1.1 Bugfix 細節，並詳定第 7.2 節 Milestone 7「習慣追蹤與 GitHub 風格熱力圖」完整 API、事件與元件契約）  
+> **基準文件**：`docs/PROJECT_BLUEPRINT.md` (v1.3)、`docs/REFERENCE_AUDIT.md`、`docs/PHASE2A_ROADMAP.md`  
 > **適用對象**：開發者、開源貢獻者，以及協作 AI（OpenClaw / Antigravity）
 
 ---
@@ -53,17 +53,17 @@ W.A.S.A.T. 採用 **「模組化單體後端（Modular Monolith）＋ 內部事�
 | 模組 | 允許依賴的內部模組 | 嚴格禁止依賴 |
 | :--- | :--- | :--- |
 | `core/` | 無（最底層基礎設施） | 禁止 import 任何業務模組 |
-| `llm/` | `core/` | `agent/`, `finance/`, `scheduler/`, `cubic_gateway/` |
-| `finance/` | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/`, `scheduler/` |
+| `llm/` | `core/` | `agent/`, `finance/`, `scheduler/`, `cubic_gateway/`, `habits/` |
+| `finance/` | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/`, `scheduler/`, `habits/` |
 | `scheduler/` | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/` |
-| `agent/` | `core/`, `llm/`, `finance/`（透過 Tool）, `scheduler/`（透過 Tool） | `cubic_gateway/`（通知一律透過 `EventBus` 發佈） |
+| `habits/` (P2A) | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/`, `llm/`, `finance/` |
+| `agent/` | `core/`, `llm/`, `finance/`（透過 Tool）, `scheduler/`（透過 Tool）, `habits/`（透過 Tool） | `cubic_gateway/`（通知一律透過 `EventBus` 發佈） |
 | `cubic_gateway/` | `core/`（訂閱 `EventBus` 並推播狀態） | `agent/`, `llm/` |
-| `habits/` (P2A) | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/` |
-| `proactive/` (P2A) | `core/`, `llm/`, `agent/`（讀取人設與畫像）, `scheduler/` | `cubic_gateway/`（透過 `EventBus` 推播） |
+| `proactive/` (P2A) | `core/`, `llm/`, `agent/`（讀取人設與畫像）, `scheduler/`, `habits/`（讀取今日未完成習慣） | `cubic_gateway/`（透過 `EventBus` 推播） |
 | `integrations/` (P2A) | `core/`（訂閱 `EventBus`）, `scheduler/` | `agent/`, `llm/`, `cubic_gateway/` |
-| `channels/` (P2A) | `core/`, `agent/`, `scheduler/`, `finance/` | `cubic_gateway/` |
+| `channels/` (P2A) | `core/`, `agent/`, `scheduler/`, `finance/`, `habits/` | `cubic_gateway/` |
 
-> **設計核心**：當 `finance` 確認並寫入一筆帳，它**不直接呼叫** `cubic_gateway`，而是向 `core/events.py` 發佈 `TransactionRecordedEvent`；由 `cubic_gateway` 監聽該事件後自動計算摘要並推送彈窗給所有連線中的終端（網頁虛擬模擬器與未來的實體 HoloCubic）。
+> **設計核心**：當 `finance` 確認並寫入一筆帳（或 `habits` 完成一次打卡），它**不直接呼叫** `cubic_gateway`，而是向 `core/events.py` 發佈領域事件；由 `cubic_gateway` 監聽該事件後自動計算摘要並推送畫面給所有連線中的終端（網頁虛擬模擬器與未來的實體 HoloCubic）。
 
 ---
 
@@ -99,19 +99,25 @@ backend/
     │   ├── client.py           # Firefly III REST API v1 非同步封裝（含帳戶/幣別/分類查詢、轉帳、刪除與 422/503 分流）
     │   ├── schemas.py          # 交易、草稿確認（含 validation_warnings）、帳戶幣別選項與分類摘要 Pydantic 模型
     │   ├── drafts.py           # 兩階段記帳草稿 CRUD、白名單校驗、abs(amount) 容錯、覆寫確認與取消邏輯
-    │   ├── transactions.py     # 近期交易查詢與一鍵刪除錯帳服務（v1.5 獨立小檔）
+    │   ├── transactions.py     # 近期交易查詢（30 天上限、過濾初始餘額）與一鍵刪除錯帳服務
     │   ├── service.py          # 記帳寫入（支出/收入/轉帳）、依幣別統計聚合、發佈事件
     │   └── router.py           # /api/v1/finance/*
     ├── scheduler/
     │   ├── engine.py           # APScheduler AsyncIOScheduler 封裝（由 FastAPI lifespan 單一啟停，統一 UTC 比對）
     │   ├── pomodoro.py         # 番茄鐘狀態機 + 背景 1 秒非同步 Tick 迴圈，即時透過 EventBus 推播進度
-    │   ├── service.py          # 排程、待辦、提醒 CRUD 與日/週/月時間線聚合
+    │   ├── service.py          # 排程、待辦、提醒 CRUD（預設 30 天視窗）與日/週/月時間線聚合
     │   ├── schemas.py          # 排程與時間線模型（含 max_delay_hours 過期保護視窗）
     │   └── router.py           # /api/v1/scheduler/* 與 /api/v1/timeline/*
+    ├── habits/                 # (Phase 2A — M7 新增) 習慣追蹤與熱力圖資料
+    │   ├── schemas.py          # 習慣、打卡紀錄、Streak 與熱力圖格點模型
+    │   ├── service.py          # 習慣 CRUD、依使用者時區打卡/取消打卡、Streak 與 365 天熱力圖聚合
+    │   └── router.py           # /api/v1/habits/*
     ├── agent/
     │   ├── loop.py             # 受控對話迴圈（StepOutcome 明確退出判斷、max_steps=6 與 SSE 卡片推送）
-    │   ├── tools.py            # 註冊表：get_finance_options, propose_transaction, confirm_transaction, cancel_transaction_draft, query_finance, create_schedule, list_schedules, start_pomodoro, search_memory, save_user_preference
-    │   ├── profile_tools.py    # L1 長期用戶偏好寫入工具與行動驗證防呆（v1.5 獨立小檔）
+    │   ├── conversations.py    # 歷史會話封存/隱藏、改名與刪除（100% 保護 L1 記憶）
+    │   ├── tools.py            # 工具註冊表（記帳、排程、番茄鐘、記憶、偏好、習慣打卡）
+    │   ├── profile_tools.py    # L1 長期用戶偏好寫入工具與行動驗證防呆
+    │   ├── habit_tools.py      # (Phase 2A — M7 新增) log_habit 與 list_habits 工具實作
     │   ├── persona.py          # Markdown 人設管理、語言自適應、動態時區時間與 Firefly 可用帳戶/幣別摘要注入
     │   ├── memory.py           # L1 用戶畫像（遵循行動驗證原則、禁存易變狀態）+ FTS5/LIKE 全文檢索；預留 L2 VectorRetriever
     │   ├── schemas.py          # 對話請求/回應與 SSE 串流事件格式
@@ -167,7 +173,7 @@ class LLMClient(Protocol):
   - `GET /api/v1/currencies`（動態取得已啟用幣別，如 `TWD`、`EUR`、`USD`）
   - `GET /api/v1/categories`（動態取得既有分類，降低 LLM 亂造分類名）
   - `POST /api/v1/transactions`（支援 `withdrawal` 支出、`deposit` 收入、`transfer` 帳戶間轉帳；僅在二次確認或手動表單送出時寫入）
-  - `GET /api/v1/transactions?start=YYYY-MM-DD&end=YYYY-MM-DD&type=...`（查今日/本月明細與近期交易）
+  - `GET /api/v1/transactions?start=YYYY-MM-DD&end=YYYY-MM-DD&type=...`（查今日/本月明細與近期交易；近期日常清單上限為 `today + 30 days` 並過濾 `opening balance` 初始餘額）
   - `DELETE /api/v1/transactions/{id}`（近期交易一鍵刪除錯帳，v1.5 新增）
   - `GET /api/v1/budgets` 與 `/api/v1/available-budgets`（查本月總預算與剩餘額度）
 - **多幣別防呆統計與表單自動同步**：
@@ -198,22 +204,24 @@ class LLMClient(Protocol):
 - `PRAGMA foreign_keys=ON;`
 - `PRAGMA busy_timeout=5000;`
 
-### 3.1 核心資料表（Phase 1）
+### 3.1 核心資料表（Phase 1 + M7）
 
 | 資料表 | 用途 | 關鍵欄位 |
 | :--- | :--- | :--- |
 | `app_settings` | 系統與全域設定 | `key` (PK), `value` (TEXT), `is_secret` (BOOL, 加密存放), `updated_at` |
 | `llm_providers` | **命名 LLM 供應商設定檔（v1.4 新增）** | `id` (PK), `name` (UNIQUE), `provider_mode` (`openai_compatible`/`litellm`), `base_url`, `api_key_encrypted`, `default_model`, `cached_models_json`, `is_active` (BOOL), `created_at`, `updated_at` |
 | `personas` | 人設 Markdown 預設 | `id` (PK), `name`, `content_md`, `is_active` (BOOL), `updated_at` |
-| `conversations` | 對話執行緒 | `id` (PK), `title`, `channel` (`web`/`discord`/`cubic`), `created_at`, `updated_at` |
+| `conversations` | 對話執行緒 | `id` (PK), `title`, `channel` (`web`/`discord`/`cubic`), `is_archived` (INT DEFAULT 0), `created_at`, `updated_at` |
 | `messages` | 對話訊息與工具紀錄 | `id` (PK), `conversation_id` (FK), `role` (`user`/`assistant`/`tool`), `content`, `tool_calls_json`, `created_at` |
 | `messages_fts` | **FTS5 全文檢索虛擬表** | 以 Trigger 與 `messages.content` 同步（`trigram` tokenizer；1–2 字 CJK 自動降級 `LIKE`），提供預設零依賴關鍵字記憶回溯 |
-| `user_profile_facts` | 長期用戶畫像（帶變更歷史） | `id` (PK), `category`, `fact_key`, `fact_value`, `previous_value`, `source_message_id`, `updated_at` |
+| `user_profile_facts` | 長期用戶畫像（帶變更歷史） | `id` (PK), `category`, `fact_key`, `fact_value`, `previous_value`, `source_message_id` (NULLABLE，刪會話時置 NULL 保護), `updated_at` |
 | `schedule_items` | 排程、待辦、提醒與時間線事件 | `id` (PK), `kind` (`schedule`/`todo`/`reminder`), `title`, `description`, `category`, `start_at`, `end_at`, `status` (`pending`/`done`/`cancelled`), `remind_at`, `max_delay_hours` (INT, 預設 `2`), `notified_at`, `created_at` |
 | `pomodoro_sessions` | 番茄鐘紀錄（同步寫入時間線） | `id` (PK), `task_title`, `duration_sec`, `elapsed_sec`, `status` (`running`/`paused`/`completed`/`aborted`), `started_at`, `ended_at` |
 | `transaction_drafts` | **記帳待確認草稿（HITL）** | `id` (PK), `conversation_id` (NULLABLE), `title`, `amount`, `currency`, `tx_type`, `source_name`, `destination_name`, `category`, `tx_date`, `status` (`pending`/`confirmed`/`cancelled`), `firefly_tx_id`, `created_at`, `updated_at` |
+| `habits` | **習慣追蹤定義（M7 新增）** | `id` (PK), `name` (UNIQUE), `icon`, `color` (Hex, 預設 `#22C55E`), `unit` (如 `次`/`分鐘`), `target_per_day` (INT DEFAULT 1), `archived` (INT DEFAULT 0), `created_at` |
+| `habit_logs` | **每日習慣打卡紀錄（M7 新增）** | `id` (PK), `habit_id` (FK → `habits.id` ON DELETE CASCADE), `log_date` (`YYYY-MM-DD`, 使用者當地時區日期), `count` (INT DEFAULT 1), `note`, `created_at` |
 
-> **Phase 2A 預留表**：`habits`、`habit_logs`、`proactive_rules`、`external_sync_links`、`memory_embeddings`（詳見第 7 節），按需建立不影響 Phase 1 結構。
+> **後續 Phase 2A 預留表（M8–M12）**：`proactive_rules`、`external_sync_links`、`monthly_reports`、`memory_embeddings`（詳見第 7 節）。
 
 ---
 
@@ -223,7 +231,7 @@ class LLMClient(Protocol):
 
 | 模組 | 方法與路徑 | 功能說明 |
 | :--- | :--- | :--- |
-| **Health** | `GET /health` | 服務健康狀態、Firefly 連線狀態、已連線終端數量 |
+| **Health** | `GET /health` | 服務健康狀態、`env`、脫敏 `firefly_target`、Firefly 連線狀態、已連線終端數量 |
 | **Settings** | `GET /settings` / `PUT /settings` | 讀取（API Key 遮罩）與更新 LLM / Firefly / 時區 / 使用者稱呼設定 |
 | **Settings** | `POST /settings/test-llm` / `POST /settings/test-firefly` | 測試連通性（`test-llm` 支援直接帶入未儲存表單欄位與本機免 Key） |
 | **LLM Providers** | `GET /settings/providers` / `POST /settings/providers`<br>`PUT /settings/providers/{id}` / `DELETE /settings/providers/{id}`<br>`POST /settings/providers/{id}/activate` | 命名供應商設定檔 CRUD、金鑰加密遮罩，以及一鍵切換啟用中供應商 |
@@ -232,16 +240,17 @@ class LLMClient(Protocol):
 | **Finance** | `GET /finance/options` | 取得 Firefly III 啟用中的資產帳戶（含各自幣別）、幣別與分類清單 |
 | **Finance** | `GET /finance/summary?range=today\|month&currency=` | 依指定幣別取得今日花費、本月花費、剩餘預算、前 4 大分類與可用幣別列表 |
 | **Finance** | `POST /finance/transactions` | 手動表單直接記帳（支援 `withdrawal`/`deposit`/`transfer`，寫入並觸發 `TransactionRecordedEvent`） |
-| **Finance** | `GET /finance/transactions/recent?limit=10`<br>`DELETE /finance/transactions/{tx_id}` | 取得近期交易清單（含類型、帳戶、金額、幣別）與一鍵刪除錯帳（v1.5 新增） |
+| **Finance** | `GET /finance/transactions/recent?limit=10`<br>`DELETE /finance/transactions/{tx_id}` | 取得近期交易清單（30 天視窗、過濾初始餘額）與一鍵刪除錯帳 |
 | **Finance Drafts** | `GET /finance/drafts?status=pending` / `POST /finance/drafts` | 列出待確認草稿 / 建立待確認記帳草稿（附 `validation_warnings` 白名單校驗結果） |
 | **Finance Drafts** | `POST /finance/drafts/{id}/confirm` / `POST /finance/drafts/{id}/cancel` | 確認草稿（支援帶入帳戶/幣別/金額覆寫）並寫入 Firefly III，或取消草稿 |
 | **Agent** | `POST /agent/chat` | 與 Agent 對話（支援 SSE 串流、Tool 執行卡片與 `transaction_draft` 二次確認卡片） |
-| **Agent** | `GET /agent/conversations` / `GET /agent/conversations/{id}` | 對話列表與歷史訊息 |
+| **Agent** | `GET /agent/conversations?include_archived=false`<br>`GET /PATCH /DELETE /agent/conversations/{id}` | 對話列表、歷史訊息、封存/改名與安全刪除（100% 保護 L1 記憶） |
 | **Agent** | `GET /agent/personas` / `PUT /agent/personas/{id}` | 人設列表、編輯與啟用 |
 | **Agent** | `GET /agent/memory/profile` / `GET /agent/memory/search?q=` | 用戶畫像瀏覽與 FTS5/LIKE 記憶檢索 |
-| **Scheduler** | `GET/POST/PATCH/DELETE /scheduler/items` | 排程、待辦與提醒 CRUD |
+| **Scheduler** | `GET/POST/PATCH/DELETE /scheduler/items` | 排程、待辦與提醒 CRUD（預設 30 天即將到來視窗） |
 | **Scheduler** | `GET /timeline?view=day\|week\|month&date=YYYY-MM-DD` | 日/週/月時間線事件列表、分類耗時佔比與趨勢統計 |
 | **Pomodoro** | `POST /scheduler/pomodoro/start\|pause\|resume\|stop` / `GET /scheduler/pomodoro/current` | 控制與查詢目前番茄鐘狀態 |
+| **Habits (M7)** | `GET/POST /habits` · `PATCH/DELETE /habits/{id}`<br>`POST /habits/{id}/log` · `DELETE /habits/logs/{log_id}`<br>`GET /habits/heatmap?days=365&habit_id=` | 習慣 CRUD、依使用者時區打卡/撤銷、連續天數（Streak）與 GitHub 風格熱力圖資料 |
 | **Cubic** | `GET /cubic/status` / `POST /cubic/simulate` | 查看已連線終端（虛擬/實體）並支援手動觸發測試畫面 |
 
 ---
@@ -390,19 +399,21 @@ frontend/src/
 ├── api/
 │   ├── client.ts                   # 統一 fetch / 錯誤攔截 / BaseURL 封裝
 │   ├── finance.ts                  # 記帳、帳戶/幣別選項、近期交易刪除與草稿確認 API
-│   ├── agent.ts                    # 對話 SSE 串流、人設、記憶 API
+│   ├── agent.ts                    # 對話 SSE 串流、會話封存/刪除、人設、記憶 API
 │   ├── scheduler.ts                # 排程、時間線與番茄鐘 API
+│   ├── habits.ts                   # (M7 新增) 習慣 CRUD、打卡與熱力圖 API
 │   ├── settings.ts                 # 全域設定、命名 LLM 供應商、/fetch-models 與 YAML 匯入 API
 │   └── cubicWs.ts                  # /ws/cubic WebSocket Client（含指數退避重連與 30s 心跳）
 ├── stores/
 │   ├── useCubicStore.ts            # 虛擬終端即時狀態、全域連線狀態與 TTL 倒數
 │   └── useAppStore.ts              # 系統設定狀態與主題（深/淺色）
 ├── components/
-│   ├── layout/                     # Sidebar, Topbar, StatusBadges
-│   ├── finance/                    # QuickExpenseForm（支援支出/收入/轉帳）, CategoryDonutCard, RecentTransactionsCard（近期交易+刪除+Firefly快捷連結）
-│   ├── agent/                      # DraftConfirmCard（可編輯 HITL 二次確認卡 + 缺失欄位紅框警告）, AgentMemoryPanel
+│   ├── layout/                     # Navbar (含 DEV/PROD 環境標章), StatusBadges
+│   ├── finance/                    # QuickExpenseForm（支出/收入/轉帳）, CategoryDonutCard, RecentTransactionsCard
+│   ├── agent/                      # DraftConfirmCard, AgentMemoryPanel, PersonaEditorModal
 │   ├── timeline/                   # TimelineCharts（日/週/月統計圓餅圖與柱狀圖）
-│   ├── settings/                   # LlmProviderPanel（命名供應商/拉取模型/YAML匯入）, CubicSimulatorCard
+│   ├── habits/                     # (M7 新增) HabitHeatmap（純 SVG GitHub 熱力圖）, HabitFormModal
+│   ├── settings/                   # LlmProviderPanel, CubicSimulatorCard
 │   └── virtual-cubic/              # 68×46mm (aspect-[68/46]) 虛擬 HoloCubic 模擬器
 │       ├── VirtualCubicFrame.tsx   # 外框 + 5 顆模擬實體鍵 (L/R/U/D/HOME)
 │       ├── IdleView.tsx            # 待機時鐘（含本地即時同步）與下一行程
@@ -411,8 +422,9 @@ frontend/src/
 │       └── AgentNotifyView.tsx     # 提醒與對話氣泡
 └── pages/
     ├── DashboardPage.tsx           # 總覽：多幣別切換卡片 + 快速記帳(含轉帳) + 近期交易刪除 + Firefly 快捷連結 + VirtualCubic
-    ├── AgentPage.tsx               # 對話視窗（含可編輯帳戶/幣別的二次確認卡片）、人設編輯與記憶面板
+    ├── AgentPage.tsx               # 對話視窗（Enter 換行 / Ctrl+Enter 送出、會話隱藏/刪除）、人設 Modal 與記憶面板
     ├── TimelinePage.tsx            # 日/週/月時間線視圖、統計圖表、即時番茄鐘與待辦清單
+    ├── HabitsPage.tsx              # (M7 新增) 習慣清單打卡、連續天數 (Streak) 與 52 週 GitHub 風格熱力圖
     └── SettingsPage.tsx            # 命名 LLM 供應商管理、時區切換、Firefly 連線設定與終端測試按鈕
 ```
 
@@ -420,8 +432,8 @@ frontend/src/
 
 - **不自製 `scan_i18n.py` 掃描腳本**：避免重蹈舊式腳本維護成本高、消耗大量 AI Token 的覆轍。
 - **前後端職責分離**：
-  - **後端**：所有 API 欄位名、系統日誌與錯誤代碼（如 `FIREFLY_UNAVAILABLE`）維持純英文；使用者資料（記帳品項、排程、人設、對話）原生支援完整 UTF-8。
-  - **前端**：Phase 1 衝刺期專注功能落地（先維持單一清晰 UI 語言，不重複維護多份翻譯檔）；待 Phase 2A 對外開源打磨時，再一次性導入 React 標準輕量 `react-i18next`（`locales/en.json` + `locales/zh-TW.json`）。
+  - **後端**：所有 API 欄位名、系統日誌與錯誤代碼（如 `FIREFLY_UNAVAILABLE`）維持純英文；使用者資料（記帳品項、排程、習慣、人設、對話）原生支援完整 UTF-8。
+  - **前端**：Phase 1 與 Phase 2A 核心開發期維持單一清晰 UI 語言；待所有 Phase 2A 頁面穩定後再於選配 M13 導入 `react-i18next`。
 
 ---
 
@@ -433,8 +445,8 @@ frontend/src/
    - 僅啟動隔離的 `wasat-firefly-dev`（對映本機 Port **`18080`**）與獨立資料庫 `wasat-firefly-dev-db`（Volume: `wasat_dev_firefly_db`）。
    - **完全不碰宿主機原本運行的 `firefly-iii` 容器與資料卷**。
    - 後端直接於 Conda 環境啟動熱重載：`conda activate wasat` → `uvicorn app.main:app --app-dir backend --reload --port 8000`；前端使用 `pnpm dev`。
-2. **`infra/docker-compose.yml`（正式自用與開源發佈，Milestone 6）**：
-   - 預設啟動 `wasat-backend`（Port `8000`）與 `wasat-frontend`（Port `3000` / Nginx 反向代理 `/api` 與 `/ws` 至後端）。
+2. **`infra/docker-compose.yml`（正式自用與開源發佈，v0.1.1+）**：
+   - 預設啟動 `wasat-backend`（僅對容器內網 `expose: ["8000"]`，不佔用宿主機 Port `8000`，避免與開發期 `uvicorn` 衝突；掛載 `../data:/app/data` 與 `../.env:/app/.env:ro`）與 `wasat-frontend`（Port `3000` / Nginx 反向代理 `/api` 與 `/ws` 至後端）。
    - 透過 `extra_hosts: ["host.docker.internal:host-gateway"]` 確保容器內的後端可直接連線至宿主機既有的 Firefly III、本機 Ollama 或 LiteLLM Proxy。
    - 透過 `profiles: ["with-firefly"]` 選配啟動內建 Firefly III：
      - 已有 Firefly III 的用戶：執行 `docker compose -f infra/docker-compose.yml up -d`，於 `.env` 設 `FIREFLY_BASE_URL=http://host.docker.internal:<PORT>`。
@@ -447,16 +459,33 @@ frontend/src/
 
 ---
 
-## 7. Phase 2A 預留擴充契約（v1.6 新增，不影響 Phase 1）
+## 7. Phase 2A 擴充契約（v1.7 詳定 M7，預留 M8–M12）
 
-為確保後續進入 Milestone 7+ 時維持低耦合與零重寫，以下三個 Phase 2A 模組皆以增量外掛形式對接現有 `EventBus` 與 SQLite：
+為確保 Phase 2A 維持低耦合與零重寫，所有新模組皆以增量外掛形式對接現有 `EventBus` 與 SQLite：
 
-1. **人設對話式主動陪伴引擎（`backend/app/proactive/`）**：
-   - 新增資料表 `proactive_rules`（`id`, `name`, `rule_type` [`hydration|stretch|checkin|finance_review|custom`], `cron_expr`, `prompt_hint`, `quiet_start`, `quiet_end`, `enabled`, `last_triggered_at`）。
-   - 觸發時由 `proactive/service.py` 讀取當前啟用人設（`personas`）＋ L1 用戶畫像，呼叫 **選配背景 Worker LLM**（於 `app_settings` 設 `worker_provider_id`，未指定則沿用主供應商）生成一段有溫度的自然對話訊息，寫入對話串 `messages`，並透過 `EventBus` 發佈 `AgentNotificationEvent` 同步推播至 **Web 聊天室、HoloCubic 與 Discord Bot**。
-2. **GitHub 風格習慣追蹤熱力圖（`backend/app/habits/`）**：
-   - 新增資料表 `habits`（`id`, `name`, `color`, `target_per_day`, `archived`, `created_at`）與 `habit_logs`（`id`, `habit_id`, `log_date`, `count`, `note`, `created_at`）。
-   - 註冊 Agent 工具 `log_habit`（支援對話打卡），並提供 `GET /api/v1/habits/heatmap?days=365` 供前端渲染 GitHub 風格 SVG 熱力圖與連續天數（Streak）。
-3. **Google Calendar & Tasks 選配聯動（`backend/app/integrations/google/`）**：
-   - 新增資料表 `external_sync_links`（`id`, `local_item_id`, `provider` [`google_calendar|google_tasks`], `external_id`, `external_etag`, `last_synced_at`）。
-   - 於 `core/events.py` 補發 `ScheduleChangedEvent` / `ScheduleDeletedEvent`，由 `integrations/google/sync_service.py` 訂閱推送（零侵入 `agent/`），OAuth Token 複用 `app_settings` Fernet 加密存放。
+### 7.1 Milestone 7 — GitHub 風格習慣追蹤熱力圖（`backend/app/habits/`，本次執行）
+
+- **資料表**：`habits` 與 `habit_logs`（見第 3.1 節）。`log_date` 一律預設採用使用者目前設定時區（IANA Timezone，如 `Asia/Taipei` / `Europe/Dublin`）下的當地日期 `YYYY-MM-DD`，絕不使用 UTC 造成台灣上午打卡被算成前一天。
+- **REST API（`/api/v1/habits`）**：
+  - `GET /habits?include_archived=false`：回傳所有習慣及其「今日進度（`today_count` / `target_per_day`）」、「目前連續天數（`current_streak`）」與「最長連續天數（`longest_streak`）」。
+  - `POST /habits` / `PATCH /habits/{id}` / `DELETE /habits/{id}`：建立、編輯（含封存 `archived`）與刪除習慣。
+  - `POST /habits/{id}/log`：記錄打卡（參數 `count` 預設 `1`、`log_date` 可選、`note` 可選），成功後透過 `EventBus` 發佈 **`HabitLoggedEvent`**。
+  - `DELETE /habits/logs/{log_id}`：撤銷手滑多按的打卡紀錄。
+  - `GET /habits/heatmap?days=365&habit_id=`：回傳過去 N 天（預設 365 天）每日聚合陣列 `[{ date, count, level (0..4), details }]`、`total_logs` 與 `active_days`，供前端純 SVG 元件直接渲染 GitHub 貢獻方格。
+- **事件回饋（`EventBus` → `cubic_gateway`）**：
+  - `HabitLoggedEvent` 由 `cubic_gateway` 訂閱；收到後推播一則簡短 `AGENT_NOTIFY`（`level="info"`, `avatar_mood="happy"`, `ttl_sec=8`，如 `「健身打卡成功！連續第 5 天」`），與網頁模擬器及未來實體小電視無縫連動。
+- **Agent 工具（`backend/app/agent/habit_tools.py`）**：
+  - 註冊 `list_habits`（查詢習慣清單與今日完成狀態）與 `log_habit`（依名稱模糊匹配或建立打卡，支援「我剛健身完 40 分鐘」對話自動打卡，並將結果簡短回覆使用者）。
+- **前端獨立頁面（`frontend/src/pages/HabitsPage.tsx`）**：
+  - 導覽列新增 **「習慣追蹤」** 頁籤，提供完整橫向寬度渲染 52 週純 SVG GitHub 熱力圖（含月份標籤、Mon/Wed/Fri 週標籤、Hover Tooltip 日期與次數、Less → More 圖例、單一習慣/全部習慣篩選），以及下方習慣卡片快速 `+1` 打卡、撤銷、新增與封存管理。
+
+### 7.2 Milestone 8 — 人設對話式主動陪伴引擎（`backend/app/proactive/`，下一步）
+
+- 新增資料表 `proactive_rules`（`id`, `name`, `rule_type` [`hydration|stretch|checkin|finance_review|custom`], `cron_expr`, `prompt_hint`, `quiet_start`, `quiet_end`, `enabled`, `last_triggered_at`）。
+- 觸發時由 `proactive/service.py` 讀取當前啟用人設（`personas`）＋ L1 用戶畫像 ＋ `habits` 今日未完成清單，呼叫 **選配背景 Worker LLM**（於 `app_settings` 設 `worker_provider_id`，未指定則沿用主供應商）生成一段有溫度的自然對話訊息，寫入對話串 `messages`，並透過 `EventBus` 發佈 `AgentNotificationEvent` 同步推播至 **Web 聊天室、HoloCubic 與未來的 Discord Bot**。
+
+### 7.3 Milestone 9–12 — Discord、Google Calendar/Tasks 與月報/向量（後續排程）
+
+- **Discord Bot（`backend/app/channels/discord/`，M9）**：延遲載入 `discord.py`，支援私訊/Slash 指令對話、互動按鈕記帳二次確認與接收人設主動陪伴推播。
+- **Google Calendar & Tasks（`backend/app/integrations/google/`，M10 單向 / M12 雙向）**：新增 `external_sync_links` 映射表，於 `core/events.py` 補發 `ScheduleChangedEvent` / `ScheduleDeletedEvent`，純 `httpx` 呼叫 Google API，OAuth Token 複用 `app_settings` Fernet 加密。
+- **月度自動總結報表（`backend/app/reports/`）與 `sqlite-vec` 選配記憶（M11）**：彙整 Firefly 收支、時間線專注時數與習慣達成率生成月報，並以延遲載入方式提供可開關的語意向量檢索。

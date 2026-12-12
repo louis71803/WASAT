@@ -5,8 +5,10 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.habit_tools import execute_list_habits, execute_log_habit
 from app.agent.memory import search_conversation_memory
-from app.agent.profile_tools import SAVE_USER_PREFERENCE_SCHEMA, save_user_preference
+from app.agent.profile_tools import save_user_preference
+from app.agent.tool_definitions import AGENT_TOOLS_SCHEMA
 from app.finance.client import FireflyUnavailableError, FireflyValidationError
 from app.finance.drafts import (
     cancel_transaction_draft,
@@ -22,6 +24,8 @@ from app.scheduler.pomodoro import pomodoro_manager
 from app.scheduler.schemas import ScheduleItemCreate
 from app.scheduler.service import create_schedule_item, list_schedule_items
 
+__all__ = ["AGENT_TOOLS_SCHEMA", "StepOutcome", "dispatch_agent_tool"]
+
 
 @dataclass(slots=True)
 class StepOutcome:
@@ -31,148 +35,6 @@ class StepOutcome:
     next_prompt: str | None = None
     should_exit: bool = False
     draft_card: dict[str, Any] | None = None
-
-
-AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
-    {
-        "type": "function",
-        "function": {
-            "name": "get_finance_options",
-            "description": "Get active Firefly III asset accounts (with their currencies), enabled currencies, and categories.",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "propose_transaction",
-            "description": "Step 1 of HITL accounting: create a pending transaction draft (withdrawal/deposit/transfer) for user confirmation. NEVER write directly without confirmation.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "title": {"type": "string", "description": "Item or expense description"},
-                    "amount": {"type": "number", "description": "Transaction amount"},
-                    "currency": {"type": "string", "description": "ISO currency code (e.g. TWD, EUR, USD)"},
-                    "category": {"type": "string", "description": "Category name (e.g. 餐飲, 交通)"},
-                    "source_name": {"type": "string", "description": "Asset account name to debit (or source for transfer)"},
-                    "destination_name": {"type": "string", "description": "Merchant/expense account, or destination asset account for transfer"},
-                    "tx_type": {"type": "string", "enum": ["withdrawal", "deposit", "transfer"]},
-                    "date": {"type": "string", "description": "YYYY-MM-DD"},
-                },
-                "required": ["title", "amount"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "confirm_transaction",
-            "description": "Step 2 of HITL accounting: confirm a pending transaction draft (with optional user overrides) and commit it to Firefly III.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "draft_id": {"type": "integer", "description": "ID of the pending draft"},
-                    "title": {"type": "string"},
-                    "amount": {"type": "number"},
-                    "currency": {"type": "string"},
-                    "source_name": {"type": "string"},
-                    "destination_name": {"type": "string"},
-                    "category": {"type": "string"},
-                    "date": {"type": "string"},
-                },
-                "required": ["draft_id"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "cancel_transaction_draft",
-            "description": "Cancel a pending transaction draft.",
-            "parameters": {
-                "type": "object",
-                "properties": {"draft_id": {"type": "integer"}},
-                "required": ["draft_id"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "query_finance",
-            "description": "Query spending summary and top categories for a single currency (never mixes currencies).",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "range": {"type": "string", "enum": ["today", "month"]},
-                    "currency": {"type": "string", "description": "Currency code such as TWD, EUR, USD"},
-                },
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "create_schedule",
-            "description": "Create a schedule event, todo item, or reminder.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "kind": {"type": "string", "enum": ["schedule", "todo", "reminder"]},
-                    "title": {"type": "string"},
-                    "description": {"type": "string"},
-                    "category": {"type": "string"},
-                    "start_at": {"type": "string", "description": "ISO datetime YYYY-MM-DDTHH:MM:SS"},
-                    "end_at": {"type": "string", "description": "ISO datetime YYYY-MM-DDTHH:MM:SS"},
-                    "remind_at": {"type": "string", "description": "ISO datetime for reminder trigger"},
-                },
-                "required": ["title"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "list_schedules",
-            "description": "List existing schedules, todos, or reminders.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "kind": {"type": "string", "enum": ["schedule", "todo", "reminder"]},
-                    "status": {"type": "string", "enum": ["pending", "done", "cancelled"]},
-                },
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "start_pomodoro",
-            "description": "Start a Pomodoro focus timer session.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "task_title": {"type": "string"},
-                    "duration_sec": {"type": "integer", "description": "Duration in seconds (default 1500)"},
-                },
-                "required": ["task_title"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "search_memory",
-            "description": "Search past conversations for keywords or facts.",
-            "parameters": {
-                "type": "object",
-                "properties": {"query": {"type": "string"}},
-                "required": ["query"],
-            },
-        },
-    },
-    SAVE_USER_PREFERENCE_SCHEMA,
-]
 
 
 async def dispatch_agent_tool(
@@ -281,6 +143,18 @@ async def dispatch_agent_tool(
                 category=str(args.get("category", "preference")),
                 fact_key=str(args.get("fact_key", "")),
                 fact_value=str(args.get("fact_value", "")),
+            )
+            return StepOutcome(data=res)
+
+        if tool_name == "list_habits":
+            return StepOutcome(data=await execute_list_habits(db))
+
+        if tool_name == "log_habit":
+            res = await execute_log_habit(
+                db,
+                habit_name=str(args.get("habit_name", "")),
+                count=int(args.get("count", 1) or 1),
+                note=str(args.get("note", "")),
             )
             return StepOutcome(data=res)
 

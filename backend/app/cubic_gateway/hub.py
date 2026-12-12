@@ -13,6 +13,7 @@ from app.core.database import get_db_connection
 from app.core.events import (
     AgentNotificationEvent,
     EventBus,
+    HabitLoggedEvent,
     PomodoroUpdatedEvent,
     ReminderTriggeredEvent,
     TransactionRecordedEvent,
@@ -215,6 +216,20 @@ class CubicHub:
         )
         await self.broadcast(update)
 
+    async def _on_habit_logged(self, event: HabitLoggedEvent) -> None:
+        msg = (
+            f"{event.habit_name}今日 {event.today_total}/{event.target_per_day}，"
+            f"已連續 {event.current_streak} 天！"
+        )
+        update = self.state_machine.to_agent_notify(
+            title="習慣打卡成功",
+            message=msg,
+            level="info",
+            avatar_mood="happy",
+            ttl_sec=8,
+        )
+        await self.broadcast(update)
+
     def bind_event_bus(self, bus: EventBus | None = None) -> None:
         """Subscribe CubicHub handlers to the core EventBus."""
         target_bus = bus or event_bus
@@ -222,6 +237,7 @@ class CubicHub:
         target_bus.subscribe(PomodoroUpdatedEvent, self._on_pomodoro_updated)
         target_bus.subscribe(ReminderTriggeredEvent, self._on_reminder_triggered)
         target_bus.subscribe(AgentNotificationEvent, self._on_agent_notification)
+        target_bus.subscribe(HabitLoggedEvent, self._on_habit_logged)
         self._subscribed = True
 
 
