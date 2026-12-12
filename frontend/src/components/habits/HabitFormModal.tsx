@@ -33,6 +33,7 @@ export const HabitFormModal: React.FC<Props> = ({
   const [color, setColor] = useState("#22C55E");
   const [unit, setUnit] = useState("次");
   const [targetPerDay, setTargetPerDay] = useState(1);
+  const [endDate, setEndDate] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,12 +44,14 @@ export const HabitFormModal: React.FC<Props> = ({
       setColor(initialHabit.color);
       setUnit(initialHabit.unit);
       setTargetPerDay(initialHabit.target_per_day);
+      setEndDate(initialHabit.end_date || "");
     } else {
       setName("");
       setIcon("💪");
       setColor("#22C55E");
       setUnit("次");
       setTargetPerDay(1);
+      setEndDate("");
     }
     setError(null);
   }, [initialHabit, open]);
@@ -70,6 +73,7 @@ export const HabitFormModal: React.FC<Props> = ({
         color,
         unit: unit.trim() || "次",
         target_per_day: Math.max(1, Number(targetPerDay) || 1),
+        end_date: endDate.trim() ? endDate.trim() : null,
       });
       onClose();
     } catch (err) {
@@ -206,6 +210,18 @@ export const HabitFormModal: React.FC<Props> = ({
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="font-bold text-slate-700 dark:text-slate-300">
+              目標截止日期（選填，留空代表長期無期限習慣）
+            </label>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono"
+            />
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">

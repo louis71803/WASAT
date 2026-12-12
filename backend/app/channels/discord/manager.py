@@ -166,10 +166,13 @@ class DiscordBotManager:
             for idx, chunk in enumerate(chunks):
                 is_last = idx == len(chunks) - 1
                 if is_last and chat_resp.transaction_drafts:
-                    draft = chat_resp.transaction_drafts[0]
-                    embed = build_draft_embed(draft)
-                    view = create_draft_confirm_view(draft)
-                    await message.reply(chunk, embed=embed, view=view, mention_author=False)
+                    for d_idx, draft in enumerate(chat_resp.transaction_drafts):
+                        embed = build_draft_embed(draft)
+                        view = create_draft_confirm_view(draft)
+                        if d_idx == 0:
+                            await message.reply(chunk, embed=embed, view=view, mention_author=False)
+                        else:
+                            await message.channel.send(embed=embed, view=view)
                 else:
                     await message.reply(chunk, mention_author=False)
 

@@ -43,7 +43,7 @@ class TransactionCreateRequest(BaseModel):
         default="withdrawal",
         description="Firefly III transaction type",
     )
-    currency: str = Field(default="TWD", max_length=8, description="ISO currency code")
+    currency: str = Field(default="", max_length=8, description="ISO currency code (leave empty to inherit from account)")
     date: str | None = Field(
         default=None,
         description="Optional ISO date YYYY-MM-DD (defaults to today)",

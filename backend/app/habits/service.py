@@ -15,6 +15,7 @@ from app.habits.schemas import (
     HabitResponse,
     HabitUpdate,
 )
+from app.habits.streaks import compute_streaks
 
 FALLBACK_OFFSETS: dict[str, int] = {
     "Asia/Taipei": 8,
@@ -43,39 +44,6 @@ async def get_user_local_today(
     except (ZoneInfoNotFoundError, KeyError, ValueError):
         hrs = FALLBACK_OFFSETS.get(tz_name, 8)
         return base_utc.astimezone(timezone(timedelta(hours=hrs))).date()
-
-
-def compute_streaks(active_dates: set[date], today: date) -> tuple[int, int]:
-    """Compute (current_streak, longest_streak) from a set of dates with count > 0."""
-    if not active_dates:
-        return 0, 0
-
-    sorted_dates = sorted(active_dates)
-    longest = 1
-    run = 1
-    for i in range(1, len(sorted_dates)):
-        if (sorted_dates[i] - sorted_dates[i - 1]).days == 1:
-            run += 1
-            longest = max(longest, run)
-        else:
-            run = 1
-
-    anchor: date | None = None
-    if today in active_dates:
-        anchor = today
-    elif (today - timedelta(days=1)) in active_dates:
-        anchor = today - timedelta(days=1)
-
-    if anchor is None:
-        return 0, longest
-
-    current = 0
-    cursor_d = anchor
-    while cursor_d in active_dates:
-        current += 1
-        cursor_d -= timedelta(days=1)
-
-    return current, max(longest, current)
 
 
 async def enrich_habit_row(
@@ -113,6 +81,8 @@ async def enrich_habit_row(
                 continue
 
     cur_streak, max_streak = compute_streaks(active_dates, today)
+    row_dict = dict(row)
+    raw_end = row_dict.get("end_date")
     return HabitResponse(
         id=habit_id,
         name=str(row["name"]),
@@ -120,6 +90,7 @@ async def enrich_habit_row(
         color=str(row["color"]),
         unit=str(row["unit"]),
         target_per_day=int(row["target_per_day"]),
+        end_date=str(raw_end) if raw_end else None,
         archived=bool(row["archived"]),
         created_at=str(row["created_at"]),
         today_count=today_count,
@@ -168,10 +139,17 @@ async def create_habit(db: aiosqlite.Connection, payload: HabitCreate) -> HabitR
 
     ins = await db.execute(
         """
-        INSERT INTO habits (name, icon, color, unit, target_per_day, archived, created_at)
-        VALUES (?, ?, ?, ?, ?, 0, datetime('now'))
+        INSERT INTO habits (name, icon, color, unit, target_per_day, end_date, archived, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 0, datetime('now'))
         """,
-        (payload.name, payload.icon, payload.color, payload.unit, payload.target_per_day),
+        (
+            payload.name,
+            payload.icon,
+            payload.color,
+            payload.unit,
+            payload.target_per_day,
+            payload.end_date,
+        ),
     )
     await db.commit()
     new_id = ins.lastrowid or 1
@@ -185,12 +163,14 @@ async def update_habit(
     habit_id: int,
     patch: HabitUpdate,
 ) -> HabitResponse | None:
-    """Update fields of an existing habit."""
+    """Update fields of an existing habit (supports clearing end_date when passed in fields_set)."""
     existing = await get_habit(db, habit_id)
     if not existing:
         return None
 
     updates = patch.model_dump(exclude_none=True)
+    if "end_date" in patch.model_fields_set and patch.end_date is None:
+        updates["end_date"] = None
     if not updates:
         return existing
 
@@ -282,7 +262,15 @@ async def delete_habit_log(db: aiosqlite.Connection, log_id: int) -> bool:
     return cur.rowcount > 0
 
 
-from app.habits.heatmap import compute_heatmap_level, get_habits_heatmap
+def get_habits_heatmap(*args, **kwargs):
+    from app.habits.heatmap import get_habits_heatmap as _ghh
+    return _ghh(*args, **kwargs)
+
+
+def compute_heatmap_level(*args, **kwargs):
+    from app.habits.heatmap import compute_heatmap_level as _chl
+    return _chl(*args, **kwargs)
+
 
 __all__ = [
     "compute_heatmap_level",

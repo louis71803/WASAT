@@ -7,6 +7,7 @@ export interface HabitResponse {
   color: string;
   unit: string;
   target_per_day: number;
+  end_date?: string | null;
   archived: boolean;
   created_at: string;
   today_count: number;
@@ -21,6 +22,7 @@ export interface HabitCreate {
   color?: string;
   unit?: string;
   target_per_day?: number;
+  end_date?: string | null;
 }
 
 export interface HabitUpdate {
@@ -29,6 +31,7 @@ export interface HabitUpdate {
   color?: string;
   unit?: string;
   target_per_day?: number;
+  end_date?: string | null;
   archived?: boolean;
 }
 

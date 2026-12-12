@@ -39,6 +39,11 @@ export const HabitCard: React.FC<Props> = ({
             </h3>
             <p className="text-[11px] text-slate-400">
               目標：每日 {habit.target_per_day} {habit.unit}
+              {habit.end_date && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-mono text-[10px]">
+                  至 {habit.end_date}
+                </span>
+              )}
             </p>
           </div>
         </div>

@@ -126,9 +126,14 @@ async def remove_finance_transaction(tx_id: str, db: DbConn) -> Response:
 async def get_drafts(
     db: DbConn,
     status_filter: Annotated[str | None, Query(alias="status")] = "pending",
+    conversation_id: Annotated[int | None, Query()] = None,
 ) -> list[TransactionDraftResponse]:
-    """List transaction drafts (defaults to pending drafts)."""
-    return await list_transaction_drafts(db, status_filter=status_filter)
+    """List transaction drafts (defaults to pending drafts, optionally scoped to conversation_id)."""
+    return await list_transaction_drafts(
+        db,
+        status_filter=status_filter,
+        conversation_id=conversation_id,
+    )
 
 
 @router.post("/drafts", response_model=TransactionDraftResponse, status_code=status.HTTP_201_CREATED)

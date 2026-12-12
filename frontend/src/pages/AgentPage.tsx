@@ -55,14 +55,17 @@ export const AgentPage: React.FC = () => {
     [showArchived, activeConvId]
   );
 
-  const loadDraftsAndOptions = useCallback(async () => {
-    const [drafts, opts] = await Promise.all([
-      financeApi.listDrafts("pending").catch(() => []),
-      financeApi.getOptions().catch(() => null),
-    ]);
-    setPendingDrafts(drafts);
-    if (opts) setFinanceOpts(opts);
-  }, []);
+  const loadDraftsAndOptions = useCallback(
+    async (convId = activeConvId) => {
+      const [drafts, opts] = await Promise.all([
+        financeApi.listDrafts("pending", convId).catch(() => []),
+        financeApi.getOptions().catch(() => null),
+      ]);
+      setPendingDrafts(drafts);
+      if (opts) setFinanceOpts(opts);
+    },
+    [activeConvId]
+  );
 
   const loadSideData = useCallback(async () => {
     const [facts, personList] = await Promise.all([
@@ -75,15 +78,18 @@ export const AgentPage: React.FC = () => {
 
   useEffect(() => {
     loadConversations();
-    loadDraftsAndOptions();
+    loadDraftsAndOptions(activeConvId);
     loadSideData();
-  }, [loadConversations, loadDraftsAndOptions, loadSideData]);
+  }, [loadConversations, loadDraftsAndOptions, loadSideData, activeConvId]);
 
   useEffect(() => {
     if (activeConvId !== null) {
       agentApi.getConversationDetail(activeConvId).then(setActiveConv).catch(console.error);
+    } else {
+      setActiveConv(null);
     }
-  }, [activeConvId]);
+    loadDraftsAndOptions(activeConvId);
+  }, [activeConvId, loadDraftsAndOptions]);
 
   // Auto-refresh conversation when a proactive notification arrives
   useEffect(() => {

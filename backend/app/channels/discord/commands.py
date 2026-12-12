@@ -6,7 +6,11 @@ from typing import Any, Literal
 import aiosqlite
 
 from app.channels.discord.config import get_discord_runtime_config, is_user_allowed
-from app.channels.discord.views import build_summary_embed, build_today_embed
+from app.channels.discord.views import (
+    build_help_embed,
+    build_summary_embed,
+    build_today_embed,
+)
 from app.core.database import get_db_connection
 from app.finance.client import FireflyUnavailableError
 from app.finance.service import get_finance_summary
@@ -155,9 +159,15 @@ async def execute_new_conversation_command(db: aiosqlite.Connection) -> str:
 
 
 def register_slash_commands(tree: Any) -> None:
-    """Attach the 5 zero-token slash commands onto a discord.app_commands.CommandTree."""
+    """Attach the 6 zero-token slash commands onto a discord.app_commands.CommandTree."""
     discord = _load_discord()
     app_commands = discord.app_commands
+
+    @tree.command(name="help", description="查看 W.A.S.A.T. 隨身助理所有指令與對話範例教學")
+    async def cmd_help(interaction: Any) -> None:
+        if not await check_interaction_allowed(interaction):
+            return
+        await interaction.response.send_message(embed=build_help_embed())
 
     @tree.command(name="summary", description="查看今日或本月 Firefly III 收支摘要與前 4 大分類")
     @app_commands.describe(range="統計範圍 (today 或 month)", currency="指定幣別 (如 TWD, USD, EUR)")

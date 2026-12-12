@@ -2,7 +2,11 @@
 
 from typing import Any
 
-from app.agent.habit_tools import LIST_HABITS_SCHEMA, LOG_HABIT_SCHEMA
+from app.agent.habit_tools import (
+    CREATE_HABIT_SCHEMA,
+    LIST_HABITS_SCHEMA,
+    LOG_HABIT_SCHEMA,
+)
 from app.agent.profile_tools import (
     DELETE_USER_PREFERENCE_SCHEMA,
     SAVE_USER_PREFERENCE_SCHEMA,
@@ -21,13 +25,16 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "propose_transaction",
-            "description": "Step 1 of HITL: create a pending transaction draft for confirmation. Never write directly.",
+            "description": "Step 1 of HITL: create a pending transaction draft for confirmation. Never write directly. Call once per expense item if the user logs multiple items.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "title": {"type": "string", "description": "Expense description"},
                     "amount": {"type": "number", "description": "Transaction amount"},
-                    "currency": {"type": "string", "description": "ISO code (e.g. TWD, EUR)"},
+                    "currency": {
+                        "type": "string",
+                        "description": "Optional ISO code (e.g. TWD, EUR, USD). Leave empty (\"\") when the user did not specify a currency so the system automatically inherits the source asset account's currency.",
+                    },
                     "category": {"type": "string", "description": "Category name"},
                     "source_name": {"type": "string", "description": "Source asset account name"},
                     "destination_name": {"type": "string", "description": "Destination account"},
@@ -154,6 +161,7 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     },
     SAVE_USER_PREFERENCE_SCHEMA,
     DELETE_USER_PREFERENCE_SCHEMA,
+    CREATE_HABIT_SCHEMA,
     LIST_HABITS_SCHEMA,
     LOG_HABIT_SCHEMA,
 ]

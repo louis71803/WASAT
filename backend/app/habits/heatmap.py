@@ -5,8 +5,13 @@ from datetime import date, datetime, timedelta
 
 import aiosqlite
 
-from app.habits.schemas import HeatmapDayCell, HeatmapDetailItem, HeatmapResponse
-from app.habits.service import compute_streaks, get_user_local_today
+from app.habits.schemas import (
+    HeatmapDayCell,
+    HeatmapDetailItem,
+    HeatmapResponse,
+)
+from app.habits.service import get_user_local_today
+from app.habits.streaks import compute_streaks
 
 
 def compute_heatmap_level(count: int, target: int) -> int:

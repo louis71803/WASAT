@@ -16,6 +16,7 @@ class HabitCreate(BaseModel):
     color: str = Field(default="#22C55E")
     unit: str = Field(default="次", min_length=1, max_length=20)
     target_per_day: int = Field(default=1, ge=1, le=10000)
+    end_date: str | None = Field(default=None, description="Optional target end date YYYY-MM-DD")
 
     @field_validator("name", "icon", "unit")
     @classmethod
@@ -33,6 +34,16 @@ class HabitCreate(BaseModel):
             raise ValueError("Color must be a 6-digit hex code like #22C55E")
         return cleaned.upper()
 
+    @field_validator("end_date")
+    @classmethod
+    def validate_end_date(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        cleaned = v.strip()
+        if not ISO_DATE_RE.match(cleaned):
+            raise ValueError("end_date must be YYYY-MM-DD")
+        return cleaned
+
 
 class HabitUpdate(BaseModel):
     """Partial update payload for an existing habit."""
@@ -42,6 +53,7 @@ class HabitUpdate(BaseModel):
     color: str | None = None
     unit: str | None = Field(default=None, min_length=1, max_length=20)
     target_per_day: int | None = Field(default=None, ge=1, le=10000)
+    end_date: str | None = Field(default=None, description="Optional YYYY-MM-DD or empty to clear")
     archived: bool | None = None
 
     @field_validator("name", "icon", "unit")
@@ -64,6 +76,16 @@ class HabitUpdate(BaseModel):
             raise ValueError("Color must be a 6-digit hex code like #22C55E")
         return cleaned.upper()
 
+    @field_validator("end_date")
+    @classmethod
+    def validate_optional_end_date(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        cleaned = v.strip()
+        if not ISO_DATE_RE.match(cleaned):
+            raise ValueError("end_date must be YYYY-MM-DD")
+        return cleaned
+
 
 class HabitResponse(BaseModel):
     """Habit overview including today's progress, log IDs for undo, and streaks."""
@@ -74,6 +96,7 @@ class HabitResponse(BaseModel):
     color: str
     unit: str
     target_per_day: int
+    end_date: str | None = None
     archived: bool
     created_at: str
     today_count: int = 0

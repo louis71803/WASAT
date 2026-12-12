@@ -137,8 +137,13 @@ export const financeApi = {
       method: "DELETE",
     }),
 
-  listDrafts: (status = "pending") =>
-    request<TransactionDraftResponse[]>(`/api/v1/finance/drafts?status=${status}`),
+  listDrafts: (status = "pending", conversationId?: number | null) => {
+    const params = new URLSearchParams({ status });
+    if (conversationId !== undefined && conversationId !== null) {
+      params.append("conversation_id", String(conversationId));
+    }
+    return request<TransactionDraftResponse[]>(`/api/v1/finance/drafts?${params.toString()}`);
+  },
 
   createDraft: (data: TransactionCreateRequest) =>
     request<TransactionDraftResponse>("/api/v1/finance/drafts", {

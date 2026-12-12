@@ -79,6 +79,38 @@ async def _validate_against_firefly(
     )
 
 
+async def _resolve_draft_currency(
+    db: aiosqlite.Connection,
+    requested_currency: str | None,
+    source_name: str,
+    default_currency: str,
+) -> str:
+    """Resolve draft currency: inherit asset account currency when empty or unenabled default."""
+    cleaned = (requested_currency or "").strip().upper()
+    try:
+        opts = await get_finance_options(db)
+    except FireflyUnavailableError:
+        return cleaned or default_currency
+
+    valid_currencies = {c.code.upper() for c in opts.currencies}
+    src_lower = source_name.strip().lower()
+    matched_acc = next(
+        (a for a in opts.accounts if a.name.strip().lower() == src_lower),
+        None,
+    )
+
+    should_inherit = not cleaned or (
+        cleaned == default_currency.upper()
+        and bool(valid_currencies)
+        and cleaned not in valid_currencies
+    )
+    if should_inherit and matched_acc is not None:
+        return matched_acc.currency_code.upper()
+    if not cleaned:
+        return default_currency
+    return cleaned
+
+
 async def create_transaction_draft(
     db: aiosqlite.Connection,
     payload: TransactionDraftCreateRequest | TransactionCreateRequest,
@@ -86,7 +118,12 @@ async def create_transaction_draft(
     """Create a pending transaction draft in SQLite with abs(amount) tolerance and validation."""
     _, default_currency = await _build_firefly_client(db)
     tx_date = payload.date or date.today().isoformat()
-    currency = (payload.currency or default_currency).strip().upper()
+    currency = await _resolve_draft_currency(
+        db,
+        payload.currency,
+        payload.source_name,
+        default_currency,
+    )
     safe_amount = abs(float(payload.amount))
     tags_list = getattr(payload, "tags", []) or []
     tags_json = json.dumps(tags_list, ensure_ascii=False)
@@ -145,15 +182,19 @@ async def get_transaction_draft(
 async def list_transaction_drafts(
     db: aiosqlite.Connection,
     status_filter: str | None = "pending",
+    conversation_id: int | None = None,
 ) -> list[TransactionDraftResponse]:
-    """List transaction drafts filtered by status with whitelist validation state."""
+    """List transaction drafts filtered by status and optional conversation_id."""
+    query = "SELECT * FROM transaction_drafts WHERE 1=1"
+    params: list[object] = []
     if status_filter:
-        cursor = await db.execute(
-            "SELECT * FROM transaction_drafts WHERE status = ? ORDER BY id DESC",
-            (status_filter,),
-        )
-    else:
-        cursor = await db.execute("SELECT * FROM transaction_drafts ORDER BY id DESC")
+        query += " AND status = ?"
+        params.append(status_filter)
+    if conversation_id is not None:
+        query += " AND conversation_id = ?"
+        params.append(conversation_id)
+    query += " ORDER BY id DESC"
+    cursor = await db.execute(query, params)
     rows = await cursor.fetchall()
     drafts = [_row_to_draft(r) for r in rows]
     return [await _validate_against_firefly(db, d) for d in drafts]

@@ -1,11 +1,49 @@
-"""Agent habit tracking tools (list_habits and log_habit with fuzzy matching)."""
+"""Agent habit tracking tools (create_habit, list_habits, and log_habit with fuzzy matching)."""
 
 from typing import Any
 
 import aiosqlite
 
-from app.habits.schemas import HabitLogCreate
-from app.habits.service import list_habits, log_habit_checkin
+from app.habits.schemas import HabitCreate, HabitLogCreate
+from app.habits.service import create_habit, list_habits, log_habit_checkin
+
+CREATE_HABIT_SCHEMA: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": "create_habit",
+        "description": "Create a new daily tracked habit with an optional target end date (e.g. for reading challenges or temporary goals).",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Habit name (e.g. '每日閱讀《說理》50頁', '運動重訓', '早起一杯溫水')",
+                },
+                "target_per_day": {
+                    "type": "integer",
+                    "description": "Target count or units per day (default 1, >= 1)",
+                },
+                "unit": {
+                    "type": "string",
+                    "description": "Measurement unit (default '次', e.g. '頁', '分鐘', '杯', '公里')",
+                },
+                "icon": {
+                    "type": "string",
+                    "description": "Single emoji icon representing the habit (default '✨')",
+                },
+                "color": {
+                    "type": "string",
+                    "description": "6-digit hex color code for heatmaps (default '#22C55E')",
+                },
+                "end_date": {
+                    "type": "string",
+                    "description": "Optional target completion date formatted as YYYY-MM-DD. Leave empty or null for ongoing permanent habits.",
+                },
+            },
+            "required": ["name"],
+        },
+    },
+}
 
 LIST_HABITS_SCHEMA: dict[str, Any] = {
     "type": "function",
@@ -46,6 +84,46 @@ LOG_HABIT_SCHEMA: dict[str, Any] = {
 }
 
 
+async def execute_create_habit(
+    db: aiosqlite.Connection,
+    *,
+    name: str,
+    target_per_day: int = 1,
+    unit: str = "次",
+    icon: str = "✨",
+    color: str = "#22C55E",
+    end_date: str | None = None,
+) -> dict[str, Any]:
+    """Create a new habit or return friendly conflict message if already exists."""
+    clean_name = name.strip()
+    if not clean_name:
+        return {"status": "error", "message": "習慣名稱不可為空。"}
+
+    try:
+        habit = await create_habit(
+            db,
+            HabitCreate(
+                name=clean_name,
+                target_per_day=max(1, int(target_per_day)),
+                unit=unit.strip() or "次",
+                icon=icon.strip() or "✨",
+                color=color.strip() or "#22C55E",
+                end_date=end_date.strip() if end_date and end_date.strip() else None,
+            ),
+        )
+        return {
+            "status": "created",
+            "habit": habit.model_dump(),
+            "message": f"成功建立習慣「{habit.icon} {habit.name}」（每日目標 {habit.target_per_day} {habit.unit}）！",
+        }
+    except ValueError as exc:
+        return {
+            "status": "exists",
+            "message": f"習慣「{clean_name}」已存在，無需重複建立。您可以直接打卡！",
+            "error": str(exc),
+        }
+
+
 async def execute_list_habits(db: aiosqlite.Connection) -> dict[str, Any]:
     """Return active habits and their daily progress."""
     habits = await list_habits(db, include_archived=False)
@@ -56,8 +134,9 @@ async def execute_list_habits(db: aiosqlite.Connection) -> dict[str, Any]:
                 "name": h.name,
                 "icon": h.icon,
                 "unit": h.unit,
-                "today_count": h.today_count,
                 "target_per_day": h.target_per_day,
+                "end_date": h.end_date,
+                "today_count": h.today_count,
                 "current_streak": h.current_streak,
                 "longest_streak": h.longest_streak,
             }

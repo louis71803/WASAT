@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS habits (
     color TEXT NOT NULL DEFAULT '#22C55E',
     unit TEXT NOT NULL DEFAULT '次',
     target_per_day INTEGER NOT NULL DEFAULT 1,
+    end_date TEXT,
     archived INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -239,6 +240,11 @@ async def init_db(db_path: Path | None = None) -> None:
             await conn.execute(
                 "ALTER TABLE transaction_drafts ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'"
             )
+
+        hb_cur = await conn.execute("PRAGMA table_info(habits)")
+        hb_cols = {str(r["name"]) for r in await hb_cur.fetchall()}
+        if "end_date" not in hb_cols:
+            await conn.execute("ALTER TABLE habits ADD COLUMN end_date TEXT")
 
         pr_cur = await conn.execute("PRAGMA table_info(proactive_rules)")
         pr_cols = {str(r["name"]) for r in await pr_cur.fetchall()}

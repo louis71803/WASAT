@@ -5,7 +5,11 @@ from typing import Any
 
 import aiosqlite
 
-from app.agent.habit_tools import execute_list_habits, execute_log_habit
+from app.agent.habit_tools import (
+    execute_create_habit,
+    execute_list_habits,
+    execute_log_habit,
+)
 from app.agent.memory import search_conversation_memory
 from app.agent.profile_tools import delete_user_preference, save_user_preference
 from app.agent.tool_definitions import AGENT_TOOLS_SCHEMA
@@ -59,10 +63,12 @@ async def dispatch_agent_tool(
                 if isinstance(raw_tags, list)
                 else []
             )
+            raw_currency = args.get("currency")
+            currency_str = str(raw_currency).strip() if raw_currency is not None else ""
             req = TransactionDraftCreateRequest(
                 title=str(args.get("title", "未命名項目")),
                 amount=float(args.get("amount", 0.0)),
-                currency=str(args.get("currency", "TWD")),
+                currency=currency_str,
                 category=str(args.get("category", "")),
                 source_name=str(args.get("source_name", "Cash")),
                 destination_name=dest_name,
@@ -167,6 +173,18 @@ async def dispatch_agent_tool(
             res = await delete_user_preference(
                 db,
                 fact_key=str(args.get("fact_key", "")),
+            )
+            return StepOutcome(data=res)
+
+        if tool_name == "create_habit":
+            res = await execute_create_habit(
+                db,
+                name=str(args.get("name", "")),
+                target_per_day=int(args.get("target_per_day", 1) or 1),
+                unit=str(args.get("unit", "次") or "次"),
+                icon=str(args.get("icon", "✨") or "✨"),
+                color=str(args.get("color", "#22C55E") or "#22C55E"),
+                end_date=args.get("end_date"),
             )
             return StepOutcome(data=res)
 

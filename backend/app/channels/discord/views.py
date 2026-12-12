@@ -64,7 +64,7 @@ def build_draft_embed(draft: dict[str, Any]) -> Any:
     if warnings and status == "pending":
         warn_text = "\n".join(f"• {w}" for w in warnings)
         embed.add_field(
-            name="⚠️ 校驗警告（請直接回覆文字告知正確帳戶或幣別）",
+            name="⚠️ 校驗警告（「確認入帳」已鎖定，請回覆文字指定正確帳戶或幣別）",
             value=warn_text[:1024],
             inline=False,
         )
@@ -133,6 +133,36 @@ def build_today_embed(today_str: str, schedules: list[Any], habits: list[Any]) -
     return embed
 
 
+def build_help_embed() -> Any:
+    """Build a Discord Embed for /help listing all commands and conversation examples."""
+    discord = _load_discord()
+    embed = discord.Embed(
+        title="🧊 W.A.S.A.T. Discord 隨身助理使用指南",
+        description="支援自然語言對話與 6 顆零 Token 快捷指令（直接查詢後端服務，不消耗 LLM 額度）：",
+        color=0x6366F1,
+    )
+    cmd_list = (
+        "• `/help` — 顯示這份指令清單與功能教學\n"
+        "• `/summary [range] [currency]` — 查看今日或本月收支、剩餘預算與前 4 大分類\n"
+        "• `/habit [habit_name] [count]` — 查看今日習慣進度，或依習慣名稱模糊比對快速打卡\n"
+        "• `/today` — 彙整今日排程、待辦事項與尚未完成的習慣\n"
+        "• `/pomo [action] [task] [minutes]` — 操作番茄鐘（start|pause|resume|stop|status）並連動 HoloCubic\n"
+        "• `/new` — 封存目前 Discord 對話並開新對話串（100% 保留 L1 用戶畫像記憶）"
+    )
+    embed.add_field(name="⚡ 零 Token 快捷指令清單", value=cmd_list, inline=False)
+
+    examples = (
+        "• **一次記多筆帳**：「午餐排骨便當110元、午後買美式咖啡65元」（自動建立多張草稿卡片確認）\n"
+        "• **自動套用幣別**：「超商買水 25 元 用 現金皮夾」（自動帶入該帳戶的幣別）\n"
+        "• **建立習慣**：「幫我建立每日閱讀《說理》50頁，截止日 2026-11-21」\n"
+        "• **排程與打卡**：「提醒我下午3點開架構審計會議」、「剛喝完第3杯水」\n"
+        "• **偏好記憶**：「請記住我平常午餐都用台灣銀行帳戶扣款」"
+    )
+    embed.add_field(name="💬 自然語言對話範例", value=examples, inline=False)
+    embed.set_footer(text="W.A.S.A.T. Companion · 所有操作受 Allowed User ID 安全白名單保護")
+    return embed
+
+
 async def handle_draft_button_action(
     interaction: Any,
     draft_id: int,
@@ -184,7 +214,7 @@ async def handle_draft_button_action(
 
 
 def create_draft_confirm_view(draft: dict[str, Any]) -> Any:
-    """Create a discord.ui.View instance with Confirm and Cancel buttons."""
+    """Create a discord.ui.View instance with Confirm and Cancel buttons (locks confirm if warnings exist)."""
     discord = _load_discord()
     draft_id = int(draft.get("id", 0))
     warnings = list(draft.get("validation_warnings") or [])
