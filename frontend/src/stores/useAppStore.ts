@@ -1,17 +1,30 @@
 import { create } from "zustand";
+import type { AppSettingsResponse } from "@/api/settings";
+
+export type AppEnv = "development" | "production";
 
 interface AppStore {
   darkMode: boolean;
+  appEnv: AppEnv;
+  featureHabitsEnabled: boolean;
+  featureProactiveEnabled: boolean;
+  featureReviewsEnabled: boolean;
   activeConversationId: number | null;
   selectedCurrency: string;
   setDarkMode: (dark: boolean) => void;
   toggleDarkMode: () => void;
+  setAppEnv: (env: string) => void;
+  syncFeatureToggles: (settings: AppSettingsResponse) => void;
   setActiveConversationId: (id: number | null) => void;
   setSelectedCurrency: (currency: string) => void;
 }
 
 export const useAppStore = create<AppStore>((set) => ({
   darkMode: true,
+  appEnv: "development",
+  featureHabitsEnabled: true,
+  featureProactiveEnabled: true,
+  featureReviewsEnabled: true,
   activeConversationId: null,
   selectedCurrency: "TWD",
 
@@ -33,6 +46,18 @@ export const useAppStore = create<AppStore>((set) => ({
         document.documentElement.classList.remove("dark");
       }
       return { darkMode: next };
+    }),
+
+  setAppEnv: (env) =>
+    set({
+      appEnv: env === "production" ? "production" : "development",
+    }),
+
+  syncFeatureToggles: (settings) =>
+    set({
+      featureHabitsEnabled: settings.feature_habits_enabled,
+      featureProactiveEnabled: settings.feature_proactive_enabled,
+      featureReviewsEnabled: settings.feature_reviews_enabled,
     }),
 
   setActiveConversationId: (id) => set({ activeConversationId: id }),

@@ -11,6 +11,9 @@ export interface AppSettingsResponse {
   llm_model: string;
   firefly_base_url: string;
   firefly_api_token: string;
+  feature_habits_enabled: boolean;
+  feature_proactive_enabled: boolean;
+  feature_reviews_enabled: boolean;
 }
 
 export interface AppSettingsUpdate {
@@ -24,6 +27,9 @@ export interface AppSettingsUpdate {
   llm_model?: string;
   firefly_base_url?: string;
   firefly_api_token?: string;
+  feature_habits_enabled?: boolean;
+  feature_proactive_enabled?: boolean;
+  feature_reviews_enabled?: boolean;
 }
 
 export interface LLMInlineProbeRequest {

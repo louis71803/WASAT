@@ -1,11 +1,15 @@
-"""Markdown persona management, language-adaptive prompt, timezone & Firefly context injection."""
+"""Markdown persona CRUD, language-adaptive prompt, first-chat hint, timezone & Firefly context."""
 
 from datetime import UTC, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiosqlite
 
-from app.agent.schemas import PersonaResponse, PersonaUpdateRequest
+from app.agent.schemas import (
+    PersonaCreateRequest,
+    PersonaResponse,
+    PersonaUpdateRequest,
+)
 from app.core.config import get_settings
 from app.finance.client import FireflyUnavailableError
 from app.finance.service import get_finance_options
@@ -14,8 +18,9 @@ DEFAULT_PERSONA_NAME = "W.A.S.A.T. Default Butler"
 DEFAULT_PERSONA_MD = """# Identity
 You are **{{BOT_NAME}}**, the personal life, finance, and schedule architect for **{{USER_NAME}}**.
 
-## Language Rule
+## Language & Onboarding Rule
 - **Always match the user's input language** (if they write in Traditional Chinese, reply in Traditional Chinese; if English, reply in English; etc.).
+- **First-Time Chat Onboarding**: ONLY when the system context explicitly indicates `First Conversation: true`, append one gentle, concise sentence at the end of your reply letting the user know they can customize your tone or create custom personas anytime in the **Persona Editor (人設編輯器)** (remind only once).
 
 ## Core Accounting Rules (Max 2-Turn HITL Confirmation)
 1. **NEVER record a transaction directly into Firefly III without user confirmation.**
@@ -25,10 +30,10 @@ You are **{{BOT_NAME}}**, the personal life, finance, and schedule architect for
 5. Only call `confirm_transaction` when the user confirms via chat, or let them click the card directly.
 6. Never mix or sum different currencies together when reporting financial summaries.
 
-## Long-Term Memory & Scheduling Rules
+## Long-Term Memory, Habits & Scheduling Rules
 - When the user explicitly states a lasting personal preference or default rule (e.g., "Remember I pay daily food with Cash Wallet"), call `save_user_preference` to store it in L1 memory.
 - Convert relative time expressions using the injected User Local Time & Timezone context below.
-- Use `create_schedule` for reminders/todos/events and `start_pomodoro` for focus sessions.
+- Use `create_schedule` for reminders/todos/events, `log_habit` for habit check-ins, and `start_pomodoro` for focus sessions.
 """
 
 FALLBACK_TZ_OFFSETS: dict[str, int] = {
@@ -118,6 +123,37 @@ async def list_personas(db: aiosqlite.Connection) -> list[PersonaResponse]:
     ]
 
 
+async def create_persona(
+    db: aiosqlite.Connection,
+    payload: PersonaCreateRequest,
+) -> PersonaResponse:
+    """Create a custom persona and optionally activate it."""
+    await ensure_default_persona(db)
+    clean_name = payload.name.strip()
+    if payload.is_active:
+        await db.execute("UPDATE personas SET is_active = 0")
+
+    ins = await db.execute(
+        """
+        INSERT INTO personas (name, content_md, is_active, updated_at)
+        VALUES (?, ?, ?, datetime('now'))
+        """,
+        (clean_name, payload.content_md, 1 if payload.is_active else 0),
+    )
+    await db.commit()
+    new_id = ins.lastrowid or 1
+    cur = await db.execute("SELECT * FROM personas WHERE id = ?", (new_id,))
+    row = await cur.fetchone()
+    assert row is not None
+    return PersonaResponse(
+        id=row["id"],
+        name=row["name"],
+        content_md=row["content_md"],
+        is_active=bool(row["is_active"]),
+        updated_at=row["updated_at"],
+    )
+
+
 async def update_persona(
     db: aiosqlite.Connection,
     persona_id: int,
@@ -130,7 +166,7 @@ async def update_persona(
     if not existing:
         return None
 
-    new_name = payload.name if payload.name is not None else existing["name"]
+    new_name = payload.name.strip() if payload.name is not None else existing["name"]
     new_md = payload.content_md if payload.content_md is not None else existing["content_md"]
     new_active = int(payload.is_active) if payload.is_active is not None else existing["is_active"]
 
@@ -160,10 +196,41 @@ async def update_persona(
     )
 
 
+async def delete_persona(db: aiosqlite.Connection, persona_id: int) -> bool:
+    """Delete a persona; raises ValueError if attempting to delete the last remaining persona."""
+    await ensure_default_persona(db)
+    cnt_cur = await db.execute("SELECT COUNT(*) AS cnt FROM personas")
+    cnt_row = await cnt_cur.fetchone()
+    total = int(cnt_row["cnt"]) if cnt_row else 0
+
+    cur = await db.execute("SELECT id, is_active FROM personas WHERE id = ?", (persona_id,))
+    target = await cur.fetchone()
+    if not target:
+        return False
+
+    if total <= 1:
+        raise ValueError("Cannot delete the last remaining persona.")
+
+    was_active = bool(target["is_active"])
+    await db.execute("DELETE FROM personas WHERE id = ?", (persona_id,))
+
+    if was_active:
+        next_cur = await db.execute("SELECT id FROM personas ORDER BY id ASC LIMIT 1")
+        next_row = await next_cur.fetchone()
+        if next_row:
+            await db.execute(
+                "UPDATE personas SET is_active = 1, updated_at = datetime('now') WHERE id = ?",
+                (next_row["id"],),
+            )
+    await db.commit()
+    return True
+
+
 async def build_system_prompt(
     db: aiosqlite.Connection,
     l1_profile_block: str = "",
     now_utc: datetime | None = None,
+    is_first_conversation: bool = False,
 ) -> str:
     """Assemble full System Prompt with persona, timezone context, Firefly options, and L1 profile."""
     await ensure_default_persona(db)
@@ -182,6 +249,8 @@ async def build_system_prompt(
 
     rendered = raw_md.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
     temporal_section = format_temporal_context(tz_name, now_utc=now_utc)
+    if is_first_conversation:
+        temporal_section += "\n- First Conversation: true (Remind once about Persona Editor)"
 
     sections = [
         rendered.strip(),

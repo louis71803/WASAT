@@ -21,7 +21,12 @@ from app.agent.memory import (
     search_conversation_memory,
     upsert_profile_fact,
 )
-from app.agent.persona import list_personas, update_persona
+from app.agent.persona import (
+    create_persona,
+    delete_persona,
+    list_personas,
+    update_persona,
+)
 from app.agent.schemas import (
     ChatRequest,
     ChatResponse,
@@ -29,6 +34,7 @@ from app.agent.schemas import (
     ConversationPatchRequest,
     ConversationSummary,
     MemorySearchHit,
+    PersonaCreateRequest,
     PersonaResponse,
     PersonaUpdateRequest,
     ProfileFactResponse,
@@ -115,6 +121,12 @@ async def read_personas(db: DbConn) -> list[PersonaResponse]:
     return await list_personas(db)
 
 
+@router.post("/personas", response_model=PersonaResponse, status_code=status.HTTP_201_CREATED)
+async def add_persona(payload: PersonaCreateRequest, db: DbConn) -> PersonaResponse:
+    """Create a custom Agent persona preset."""
+    return await create_persona(db, payload)
+
+
 @router.put("/personas/{persona_id}", response_model=PersonaResponse)
 async def save_persona(
     persona_id: int,
@@ -126,6 +138,17 @@ async def save_persona(
     if not updated:
         raise HTTPException(status_code=404, detail="Persona not found")
     return updated
+
+
+@router.delete("/personas/{persona_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_persona(persona_id: int, db: DbConn) -> None:
+    """Delete a persona preset (forbids deleting the last remaining persona)."""
+    try:
+        deleted = await delete_persona(db, persona_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Persona not found")
 
 
 @router.get("/memory/profile", response_model=list[ProfileFactResponse])

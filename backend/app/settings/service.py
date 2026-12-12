@@ -38,6 +38,18 @@ class RuntimeSettings:
     llm_model: str
     firefly_base_url: str
     firefly_api_token: str
+    feature_habits_enabled: bool = True
+    feature_proactive_enabled: bool = True
+    feature_reviews_enabled: bool = True
+
+
+def _parse_bool(raw: str, default: bool = True) -> bool:
+    cleaned = raw.strip().lower()
+    if cleaned in ("0", "false", "no", "off"):
+        return False
+    if cleaned in ("1", "true", "yes", "on"):
+        return True
+    return default
 
 
 async def _load_db_map(db: aiosqlite.Connection) -> dict[str, tuple[str, bool]]:
@@ -74,6 +86,9 @@ async def get_runtime_settings(db: aiosqlite.Connection) -> RuntimeSettings:
         llm_model=_resolve_value("llm_model", db_map, env.llm_model),
         firefly_base_url=_resolve_value("firefly_base_url", db_map, env.firefly_base_url),
         firefly_api_token=_resolve_value("firefly_api_token", db_map, env.firefly_api_token),
+        feature_habits_enabled=_parse_bool(_resolve_value("feature_habits_enabled", db_map, "true")),
+        feature_proactive_enabled=_parse_bool(_resolve_value("feature_proactive_enabled", db_map, "true")),
+        feature_reviews_enabled=_parse_bool(_resolve_value("feature_reviews_enabled", db_map, "true")),
     )
 
 
@@ -92,6 +107,9 @@ async def get_masked_settings(db: aiosqlite.Connection) -> AppSettingsResponse:
         llm_model=rt.llm_model,
         firefly_base_url=rt.firefly_base_url,
         firefly_api_token=mask_secret(rt.firefly_api_token),
+        feature_habits_enabled=rt.feature_habits_enabled,
+        feature_proactive_enabled=rt.feature_proactive_enabled,
+        feature_reviews_enabled=rt.feature_reviews_enabled,
     )
 
 
@@ -102,7 +120,10 @@ async def update_settings(
     """Persist updated settings into SQLite, encrypting secrets and ignoring masked values."""
     updates = payload.model_dump(exclude_none=True)
     for key, val in updates.items():
-        str_val = str(val).strip()
+        if isinstance(val, bool):
+            str_val = "true" if val else "false"
+        else:
+            str_val = str(val).strip()
         is_sec = key in SECRET_KEYS
         if is_sec and is_masked_secret(str_val):
             continue
@@ -118,6 +139,16 @@ async def update_settings(
             """,
             (key, stored_val, 1 if is_sec else 0),
         )
+        # Keep proactive_enabled in sync when feature_proactive_enabled changes
+        if key == "feature_proactive_enabled":
+            await db.execute(
+                """
+                INSERT INTO app_settings (key, value, is_secret, updated_at)
+                VALUES ('proactive_enabled', ?, 0, datetime('now'))
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+                """,
+                (str_val,),
+            )
     await db.commit()
     return await get_masked_settings(db)
 

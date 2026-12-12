@@ -79,6 +79,19 @@ class HabitLoggedEvent:
     timestamp: int = field(default_factory=_utc_timestamp)
 
 
+@dataclass(frozen=True, slots=True)
+class ProactiveMessageEvent:
+    """Published by proactive companion engine when a persona message is generated."""
+
+    rule_id: int
+    rule_name: str
+    conversation_id: int
+    message_id: int
+    content: str
+    avatar_mood: str = "happy"
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
 class EventBus:
     """In-process async publish/subscribe event bus."""
 

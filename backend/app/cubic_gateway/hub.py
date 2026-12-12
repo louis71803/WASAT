@@ -15,6 +15,7 @@ from app.core.events import (
     EventBus,
     HabitLoggedEvent,
     PomodoroUpdatedEvent,
+    ProactiveMessageEvent,
     ReminderTriggeredEvent,
     TransactionRecordedEvent,
     event_bus,
@@ -230,6 +231,16 @@ class CubicHub:
         )
         await self.broadcast(update)
 
+    async def _on_proactive_message(self, event: ProactiveMessageEvent) -> None:
+        update = self.state_machine.to_agent_notify(
+            title=event.rule_name,
+            message=event.content,
+            level="reminder",
+            avatar_mood=event.avatar_mood,
+            ttl_sec=15,
+        )
+        await self.broadcast(update)
+
     def bind_event_bus(self, bus: EventBus | None = None) -> None:
         """Subscribe CubicHub handlers to the core EventBus."""
         target_bus = bus or event_bus
@@ -238,6 +249,7 @@ class CubicHub:
         target_bus.subscribe(ReminderTriggeredEvent, self._on_reminder_triggered)
         target_bus.subscribe(AgentNotificationEvent, self._on_agent_notification)
         target_bus.subscribe(HabitLoggedEvent, self._on_habit_logged)
+        target_bus.subscribe(ProactiveMessageEvent, self._on_proactive_message)
         self._subscribed = True
 
 

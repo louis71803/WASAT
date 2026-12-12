@@ -85,8 +85,16 @@ async def stream_agent_chat(
     conv_id = await _ensure_conversation(db, conversation_id, user_message, channel)
     yield _sse_event("meta", {"conversation_id": conv_id})
 
+    msg_cnt_cur = await db.execute("SELECT COUNT(*) AS cnt FROM messages")
+    msg_cnt_row = await msg_cnt_cur.fetchone()
+    is_first_chat = bool(msg_cnt_row and int(msg_cnt_row["cnt"]) == 0)
+
     l1_block = await format_l1_profile_markdown(db)
-    sys_prompt = await build_system_prompt(db, l1_profile_block=l1_block)
+    sys_prompt = await build_system_prompt(
+        db,
+        l1_profile_block=l1_block,
+        is_first_conversation=is_first_chat,
+    )
     history = await _load_history_messages(db, conv_id)
 
     await db.execute(

@@ -1,0 +1,284 @@
+"""Business logic for proactive rules CRUD, quiet hours, and Worker LLM execution."""
+
+from datetime import datetime, time
+
+import aiosqlite
+
+from app.agent.persona import get_local_now
+from app.core.config import get_settings
+from app.core.events import ProactiveMessageEvent, event_bus
+from app.llm.base import LLMConfigurationError
+from app.llm.factory import get_llm_client_for_provider
+from app.proactive.prompt_builder import (
+    REVIEW_RULE_TYPES,
+    assemble_companion_prompt,
+    parse_bool_setting,
+)
+from app.proactive.schemas import (
+    ProactiveConfigResponse,
+    ProactiveConfigUpdate,
+    ProactiveRuleCreate,
+    ProactiveRuleResponse,
+    ProactiveRuleUpdate,
+    ProactiveTriggerResponse,
+)
+
+
+def _parse_hhmm(hhmm: str, fallback: time) -> time:
+    try:
+        parts = hhmm.strip().split(":")
+        return time(int(parts[0]), int(parts[1]))
+    except (ValueError, IndexError):
+        return fallback
+
+
+def is_in_quiet_hours(now_local: datetime, quiet_start: str, quiet_end: str) -> bool:
+    """Return True if now_local falls inside [quiet_start, quiet_end), supporting overnight spans."""
+    start_t = _parse_hhmm(quiet_start, time(23, 0))
+    end_t = _parse_hhmm(quiet_end, time(8, 0))
+    if start_t == end_t:
+        return False
+    cur_t = time(now_local.hour, now_local.minute)
+    if start_t < end_t:
+        return start_t <= cur_t < end_t
+    return cur_t >= start_t or cur_t < end_t
+
+
+def _row_to_rule(row: aiosqlite.Row) -> ProactiveRuleResponse:
+    return ProactiveRuleResponse(
+        id=int(row["id"]),
+        name=str(row["name"]),
+        rule_type=str(row["rule_type"]),
+        trigger_type=str(row["trigger_type"]),
+        interval_minutes=int(row["interval_minutes"]) if row["interval_minutes"] is not None else None,
+        time_of_day=str(row["time_of_day"]) if row["time_of_day"] else None,
+        day_of_week=str(row["day_of_week"]) if row["day_of_week"] else None,
+        day_of_month=int(row["day_of_month"]) if row["day_of_month"] is not None else None,
+        cron_expr=str(row["cron_expr"]) if row["cron_expr"] else None,
+        prompt_hint=str(row["prompt_hint"] or ""),
+        enabled=bool(row["enabled"]),
+        last_triggered_at=str(row["last_triggered_at"]) if row["last_triggered_at"] else None,
+        created_at=str(row["created_at"]),
+        updated_at=str(row["updated_at"]),
+    )
+
+
+async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigResponse:
+    """Load proactive companion settings from app_settings."""
+    cur = await db.execute(
+        """
+        SELECT key, value FROM app_settings
+        WHERE key IN (
+            'proactive_enabled', 'feature_proactive_enabled', 'feature_reviews_enabled',
+            'proactive_quiet_start', 'proactive_quiet_end', 'worker_provider_id'
+        )
+        """
+    )
+    cfg = {str(r["key"]): str(r["value"]) for r in await cur.fetchall()}
+    feat_proactive = parse_bool_setting(cfg.get("feature_proactive_enabled"), True)
+    proactive_on = parse_bool_setting(cfg.get("proactive_enabled"), True) and feat_proactive
+    feat_reviews = parse_bool_setting(cfg.get("feature_reviews_enabled"), True)
+
+    raw_worker = (cfg.get("worker_provider_id") or "").strip()
+    worker_id = int(raw_worker) if raw_worker.isdigit() else None
+
+    return ProactiveConfigResponse(
+        proactive_enabled=proactive_on,
+        feature_proactive_enabled=feat_proactive,
+        feature_reviews_enabled=feat_reviews,
+        quiet_start=cfg.get("proactive_quiet_start") or "23:00",
+        quiet_end=cfg.get("proactive_quiet_end") or "08:00",
+        worker_provider_id=worker_id,
+    )
+
+
+async def update_proactive_config(
+    db: aiosqlite.Connection,
+    payload: ProactiveConfigUpdate,
+) -> ProactiveConfigResponse:
+    """Persist global proactive companion settings into app_settings."""
+    mapping: list[tuple[str, str]] = []
+    if payload.proactive_enabled is not None:
+        val = "true" if payload.proactive_enabled else "false"
+        mapping.append(("proactive_enabled", val))
+        mapping.append(("feature_proactive_enabled", val))
+    if payload.quiet_start is not None:
+        mapping.append(("proactive_quiet_start", payload.quiet_start))
+    if payload.quiet_end is not None:
+        mapping.append(("proactive_quiet_end", payload.quiet_end))
+    if "worker_provider_id" in payload.model_fields_set:
+        w_str = str(payload.worker_provider_id) if payload.worker_provider_id is not None else ""
+        mapping.append(("worker_provider_id", w_str))
+
+    for k, v in mapping:
+        await db.execute(
+            """
+            INSERT INTO app_settings (key, value, is_secret, updated_at)
+            VALUES (?, ?, 0, datetime('now'))
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+            """,
+            (k, v),
+        )
+    await db.commit()
+    return await get_proactive_config(db)
+
+
+async def list_proactive_rules(db: aiosqlite.Connection) -> list[ProactiveRuleResponse]:
+    """List all proactive rules ordered by id."""
+    cur = await db.execute("SELECT * FROM proactive_rules ORDER BY id ASC")
+    rows = await cur.fetchall()
+    return [_row_to_rule(r) for r in rows]
+
+
+async def get_proactive_rule(
+    db: aiosqlite.Connection,
+    rule_id: int,
+) -> ProactiveRuleResponse | None:
+    """Fetch a single proactive rule by ID."""
+    cur = await db.execute("SELECT * FROM proactive_rules WHERE id = ?", (rule_id,))
+    row = await cur.fetchone()
+    return _row_to_rule(row) if row else None
+
+
+async def create_proactive_rule(
+    db: aiosqlite.Connection,
+    payload: ProactiveRuleCreate,
+) -> ProactiveRuleResponse:
+    """Insert a new proactive rule."""
+    ins = await db.execute(
+        """
+        INSERT INTO proactive_rules (
+            name, rule_type, trigger_type, interval_minutes,
+            time_of_day, day_of_week, day_of_month, cron_expr,
+            prompt_hint, enabled, created_at, updated_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+        """,
+        (
+            payload.name,
+            payload.rule_type,
+            payload.trigger_type,
+            payload.interval_minutes,
+            payload.time_of_day,
+            payload.day_of_week,
+            payload.day_of_month,
+            payload.cron_expr,
+            payload.prompt_hint.strip(),
+            1 if payload.enabled else 0,
+        ),
+    )
+    await db.commit()
+    new_id = ins.lastrowid or 1
+    rule = await get_proactive_rule(db, new_id)
+    assert rule is not None
+    return rule
+
+
+async def update_proactive_rule(
+    db: aiosqlite.Connection,
+    rule_id: int,
+    patch: ProactiveRuleUpdate,
+) -> ProactiveRuleResponse | None:
+    """Update fields of an existing proactive rule."""
+    existing = await get_proactive_rule(db, rule_id)
+    if not existing:
+        return None
+    updates = patch.model_dump(exclude_none=True)
+    if not updates:
+        return existing
+    if "enabled" in updates:
+        updates["enabled"] = 1 if updates["enabled"] else 0
+    updates["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    params = [*list(updates.values()), rule_id]
+    await db.execute(f"UPDATE proactive_rules SET {set_clause} WHERE id = ?", params)
+    await db.commit()
+    return await get_proactive_rule(db, rule_id)
+
+
+async def delete_proactive_rule(db: aiosqlite.Connection, rule_id: int) -> bool:
+    """Delete a proactive rule by ID."""
+    cur = await db.execute("DELETE FROM proactive_rules WHERE id = ?", (rule_id,))
+    await db.commit()
+    return cur.rowcount > 0
+
+
+async def _record_proactive_message(
+    db: aiosqlite.Connection,
+    rule: ProactiveRuleResponse,
+    content: str,
+    now_local: datetime,
+) -> tuple[int, int]:
+    conv_cur = await db.execute(
+        "SELECT id FROM conversations WHERE channel = 'web' AND is_archived = 0 ORDER BY updated_at DESC, id DESC LIMIT 1"
+    )
+    conv_row = await conv_cur.fetchone()
+    if conv_row:
+        conv_id = int(conv_row["id"])
+    else:
+        ins = await db.execute(
+            "INSERT INTO conversations (title, channel, is_archived, created_at, updated_at) VALUES ('日常陪伴對話', 'web', 0, datetime('now'), datetime('now'))"
+        )
+        conv_id = ins.lastrowid or 1
+
+    ins_msg = await db.execute(
+        "INSERT INTO messages (conversation_id, role, content, created_at) VALUES (?, 'assistant', ?, datetime('now'))",
+        (conv_id, content),
+    )
+    msg_id = ins_msg.lastrowid or 1
+    now_iso = now_local.isoformat(timespec="seconds")
+    await db.execute("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?", (conv_id,))
+    await db.execute("UPDATE proactive_rules SET last_triggered_at = ?, updated_at = datetime('now') WHERE id = ?", (now_iso, rule.id))
+    await db.commit()
+    return conv_id, msg_id
+
+
+async def trigger_proactive_rule(
+    db: aiosqlite.Connection,
+    rule_id: int,
+    *,
+    force: bool = False,
+    now_utc: datetime | None = None,
+) -> ProactiveTriggerResponse | None:
+    """Execute a proactive rule (checking quiet hours & toggles unless force=True)."""
+    rule = await get_proactive_rule(db, rule_id)
+    if not rule:
+        return None
+
+    cfg = await get_proactive_config(db)
+    tz_cur = await db.execute("SELECT value FROM app_settings WHERE key = 'timezone'")
+    tz_row = await tz_cur.fetchone()
+    tz_name = (str(tz_row["value"]).strip() if tz_row else "") or get_settings().wasat_timezone
+    now_local, resolved_tz = get_local_now(tz_name, now_utc=now_utc)
+
+    if not force:
+        if not cfg.proactive_enabled or not cfg.feature_proactive_enabled:
+            return ProactiveTriggerResponse(
+                status="skipped", reason="Proactive companion module is disabled.", rule_id=rule.id, rule_name=rule.name
+            )
+        if rule.rule_type in REVIEW_RULE_TYPES and not cfg.feature_reviews_enabled:
+            return ProactiveTriggerResponse(
+                status="skipped", reason="Scheduled review module is disabled.", rule_id=rule.id, rule_name=rule.name
+            )
+        if is_in_quiet_hours(now_local, cfg.quiet_start, cfg.quiet_end):
+            return ProactiveTriggerResponse(
+                status="skipped", reason=f"Within quiet hours ({cfg.quiet_start}–{cfg.quiet_end}).", rule_id=rule.id, rule_name=rule.name
+            )
+
+    llm = await get_llm_client_for_provider(db, cfg.worker_provider_id)
+    messages = await assemble_companion_prompt(db, rule, now_local, resolved_tz)
+    try:
+        resp = await llm.chat(messages=messages, tools=None, temperature=0.7)
+        content = resp.content.strip() or f"（{rule.name}）記得照顧好自己喔！"
+    except LLMConfigurationError:
+        content = f"✨ {rule.name}：{rule.prompt_hint or '今天過得好嗎？記得休息一下喔！'}"
+
+    conv_id, msg_id = await _record_proactive_message(db, rule, content, now_local)
+    await event_bus.publish(
+        ProactiveMessageEvent(
+            rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id, message_id=msg_id, content=content, avatar_mood="happy"
+        )
+    )
+    return ProactiveTriggerResponse(
+        status="triggered", rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id, message_id=msg_id, content=content
+    )

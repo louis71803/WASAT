@@ -80,3 +80,32 @@ async def create_llm_client(db: aiosqlite.Connection) -> LLMClient:
         env.llm_api_key,
         env.llm_model,
     )
+
+
+async def get_llm_client_for_provider(
+    db: aiosqlite.Connection,
+    provider_id: int | None = None,
+) -> LLMClient:
+    """Resolve LLMClient for a specific worker provider_id, falling back to primary client."""
+    if _llm_client_override is not None:
+        return _llm_client_override
+
+    if provider_id is not None:
+        cursor = await db.execute(
+            """
+            SELECT provider_mode, base_url, api_key_encrypted, default_model
+            FROM llm_providers
+            WHERE id = ?
+            """,
+            (provider_id,),
+        )
+        row = await cursor.fetchone()
+        if row:
+            return build_client_from_params(
+                provider_mode=str(row["provider_mode"]),
+                base_url=str(row["base_url"]),
+                raw_secret=decrypt_secret(str(row["api_key_encrypted"])),
+                model=str(row["default_model"]),
+            )
+
+    return await create_llm_client(db)

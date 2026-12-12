@@ -14,6 +14,7 @@ interface CubicStore {
   ttlSec: number;
   remainingTtl: number;
   connected: boolean;
+  lastNotifyAt: number;
   idlePayload: IdlePayload;
   financePayload: FinancePopupPayload;
   pomodoroPayload: PomodoroPayload;
@@ -66,6 +67,7 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
   ttlSec: 0,
   remainingTtl: 0,
   connected: false,
+  lastNotifyAt: 0,
   idlePayload: defaultIdle,
   financePayload: defaultFinance,
   pomodoroPayload: defaultPomodoro,
@@ -93,6 +95,7 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
         next.pomodoroPayload = { ...prev.pomodoroPayload, ...(p as unknown as PomodoroPayload) };
       } else if (s === "AGENT_NOTIFY") {
         next.notifyPayload = { ...prev.notifyPayload, ...(p as unknown as AgentNotifyPayload) };
+        next.lastNotifyAt = Date.now();
       }
 
       return next;

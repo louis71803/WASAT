@@ -1,0 +1,124 @@
+import React, { useState } from "react";
+import { Blocks, Flame, Sparkles, CalendarCheck, BookHeart } from "lucide-react";
+import { settingsApi } from "@/api/settings";
+import { useAppStore } from "@/stores/useAppStore";
+
+interface Props {
+  onUpdated?: () => void;
+}
+
+export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
+  const {
+    featureHabitsEnabled,
+    featureProactiveEnabled,
+    featureReviewsEnabled,
+    syncFeatureToggles,
+  } = useAppStore();
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const handleToggle = async (
+    key: "feature_habits_enabled" | "feature_proactive_enabled" | "feature_reviews_enabled",
+    nextVal: boolean
+  ) => {
+    setBusyKey(key);
+    try {
+      const updated = await settingsApi.updateSettings({ [key]: nextVal });
+      syncFeatureToggles(updated);
+      onUpdated?.();
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  return (
+    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+      <div>
+        <h2 className="text-sm font-extrabold flex items-center gap-2">
+          <Blocks className="w-4 h-4 text-indigo-500" />
+          選配功能模組開關 (Feature Modules)
+        </h2>
+        <p className="text-[11px] text-slate-500 mt-0.5">
+          自由啟用或隱藏生活擴充模組。關閉模組僅隱藏導覽頁籤與暫停背景排程，絕不刪除既有歷史資料。
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        {/* Habits Toggle */}
+        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col justify-between gap-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold">
+              <Flame className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span>習慣追蹤與熱力圖</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={featureHabitsEnabled}
+              disabled={busyKey === "feature_habits_enabled"}
+              onChange={(e) => handleToggle("feature_habits_enabled", e.target.checked)}
+              className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+            />
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            顯示「習慣追蹤」導覽頁籤，並將今日習慣打卡進度納入主動關懷上下文。
+          </p>
+        </div>
+
+        {/* Proactive Companion Toggle */}
+        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col justify-between gap-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold">
+              <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>人設主動陪伴引擎</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={featureProactiveEnabled}
+              disabled={busyKey === "feature_proactive_enabled"}
+              onChange={(e) => handleToggle("feature_proactive_enabled", e.target.checked)}
+              className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+            />
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            啟用依人設語氣生成的定時喝水、排程關懷與 Web / Cubic 跨端主動推播。
+          </p>
+        </div>
+
+        {/* Scheduled Reviews Toggle */}
+        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col justify-between gap-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold">
+              <CalendarCheck className="w-4 h-4 text-sky-500 shrink-0" />
+              <span>日 / 週 / 月主動回顧</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={featureReviewsEnabled}
+              disabled={busyKey === "feature_reviews_enabled"}
+              onChange={(e) => handleToggle("feature_reviews_enabled", e.target.checked)}
+              className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+            />
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            執行睡前記帳回顧與每週/每月生活與收支總結規則。
+          </p>
+        </div>
+
+        {/* M11 Diary Placeholder */}
+        <div className="p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-900/30 flex flex-col justify-between gap-3 opacity-70">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold text-slate-500">
+              <BookHeart className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>個人日記模組</span>
+            </div>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
+              M11 開放
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            日記模組將於 M11 開放，支援對話寫日記並自動匯入週報與月報回顧。
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};

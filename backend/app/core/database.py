@@ -155,7 +155,31 @@ CREATE TABLE IF NOT EXISTS habit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_habit_logs_habit_date
 ON habit_logs(habit_id, log_date);
+
+CREATE TABLE IF NOT EXISTS proactive_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    rule_type TEXT NOT NULL DEFAULT 'custom',
+    trigger_type TEXT NOT NULL DEFAULT 'daily',
+    interval_minutes INTEGER,
+    time_of_day TEXT,
+    day_of_week TEXT,
+    day_of_month INTEGER,
+    cron_expr TEXT,
+    prompt_hint TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 0,
+    last_triggered_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
+
+DEFAULT_PROACTIVE_RULES: tuple[tuple[str, str, str, int | None, str | None, str | None, int | None, str], ...] = (
+    ("喝水與伸展提醒", "hydration", "interval", 90, None, None, None, "溫馨提醒主人喝杯水、伸展一下。"),
+    ("午後近況與排程關懷", "checkin", "daily", None, "15:00", None, None, "關心下午步調，順帶提醒待辦與習慣。"),
+    ("睡前記帳與習慣回顧", "finance_review", "daily", None, "21:30", None, None, "陪伴主人回顧今日收支與打卡並道晚安。"),
+    ("每週生活與習慣回顧", "weekly_review", "weekly", None, "20:30", "sun", None, "溫和總結本週習慣達成與生活亮點。"),
+)
 
 _db_path_override: Path | None = None
 
@@ -207,4 +231,39 @@ async def init_db(db_path: Path | None = None) -> None:
             await conn.execute(
                 "ALTER TABLE conversations ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0"
             )
+
+        pr_cur = await conn.execute("PRAGMA table_info(proactive_rules)")
+        pr_cols = {str(r["name"]) for r in await pr_cur.fetchall()}
+        cols_to_add = (
+            ("trigger_type", "TEXT NOT NULL DEFAULT 'daily'"),
+            ("interval_minutes", "INTEGER"),
+            ("time_of_day", "TEXT"),
+            ("day_of_week", "TEXT"),
+            ("day_of_month", "INTEGER"),
+            ("cron_expr", "TEXT"),
+            ("prompt_hint", "TEXT NOT NULL DEFAULT ''"),
+            ("enabled", "INTEGER NOT NULL DEFAULT 0"),
+            ("last_triggered_at", "TEXT"),
+            ("updated_at", "TEXT NOT NULL DEFAULT (datetime('now'))"),
+        )
+        for col_name, col_def in cols_to_add:
+            if col_name not in pr_cols:
+                await conn.execute(f"ALTER TABLE proactive_rules ADD COLUMN {col_name} {col_def}")
+
+        # Seed 4 default disabled template rules when proactive_rules is empty
+        cnt_cur = await conn.execute("SELECT COUNT(*) AS cnt FROM proactive_rules")
+        cnt_row = await cnt_cur.fetchone()
+        if cnt_row and int(cnt_row["cnt"]) == 0:
+            await conn.executemany(
+                """
+                INSERT INTO proactive_rules (
+                    name, rule_type, trigger_type, interval_minutes,
+                    time_of_day, day_of_week, day_of_month, prompt_hint,
+                    enabled, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'), datetime('now'))
+                """,
+                DEFAULT_PROACTIVE_RULES,
+            )
+
         await conn.commit()

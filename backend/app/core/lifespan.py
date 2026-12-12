@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from app.agent.persona import ensure_default_persona
 from app.core.database import get_db_connection, init_db
 from app.cubic_gateway.hub import cubic_hub
+from app.proactive.scheduler import sync_proactive_jobs
 from app.scheduler.engine import scheduler_engine
 from app.settings.providers import ensure_default_provider
 
@@ -22,6 +23,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     cubic_hub.bind_event_bus()
     cubic_hub.start_idle_sync()
     scheduler_engine.start()
+    async with get_db_connection() as db:
+        await sync_proactive_jobs(db)
     try:
         yield
     finally:

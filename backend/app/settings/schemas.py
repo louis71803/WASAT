@@ -27,6 +27,9 @@ class AppSettingsResponse(BaseModel):
         description="Firefly III instance base URL",
     )
     firefly_api_token: str = Field(default="", description="Masked Firefly III PAT")
+    feature_habits_enabled: bool = Field(default=True, description="Enable habit tracking module")
+    feature_proactive_enabled: bool = Field(default=True, description="Enable proactive companion engine")
+    feature_reviews_enabled: bool = Field(default=True, description="Enable daily/weekly/monthly reviews")
 
 
 class AppSettingsUpdate(BaseModel):
@@ -42,6 +45,9 @@ class AppSettingsUpdate(BaseModel):
     llm_model: str | None = None
     firefly_base_url: str | None = None
     firefly_api_token: str | None = None
+    feature_habits_enabled: bool | None = None
+    feature_proactive_enabled: bool | None = None
+    feature_reviews_enabled: bool | None = None
 
 
 class LLMInlineProbeRequest(BaseModel):

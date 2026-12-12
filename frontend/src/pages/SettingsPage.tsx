@@ -2,6 +2,9 @@ import React, { useState, useEffect, useCallback } from "react";
 import { settingsApi, type ConnectionTestResponse } from "@/api/settings";
 import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCard";
 import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
+import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
+import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
+import { useAppStore } from "@/stores/useAppStore";
 import {
   Settings,
   Flame,
@@ -23,6 +26,7 @@ const TIMEZONES = [
 ];
 
 export const SettingsPage: React.FC = () => {
+  const { syncFeatureToggles } = useAppStore();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<{ text: string; isErr: boolean } | null>(null);
@@ -40,6 +44,7 @@ export const SettingsPage: React.FC = () => {
   const loadSettings = useCallback(async () => {
     try {
       const res = await settingsApi.getSettings();
+      syncFeatureToggles(res);
       setUserName(res.user_name);
       setBotName(res.bot_name);
       setTimezone(res.timezone);
@@ -106,7 +111,9 @@ export const SettingsPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Named LLM Providers, Model Discovery & YAML Import */}
+      {/* Feature Modules & Named LLM Providers */}
+      <FeatureModulesPanel onUpdated={loadSettings} />
+      <ProactiveCompanionPanel />
       <LlmProviderPanel onActiveChanged={loadSettings} />
 
       {saveMsg && (

@@ -12,13 +12,19 @@ interface Props {
 }
 
 export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
-  const { darkMode, toggleDarkMode } = useAppStore();
+  const { darkMode, toggleDarkMode, featureHabitsEnabled, setAppEnv } = useAppStore();
   const { connected } = useCubicStore();
   const [health, setHealth] = useState<HealthResponse | null>(null);
 
   useEffect(() => {
-    settingsApi.getHealth().then(setHealth).catch(() => null);
-  }, [activeTab]);
+    settingsApi
+      .getHealth()
+      .then((res) => {
+        setHealth(res);
+        setAppEnv(res.env);
+      })
+      .catch(() => null);
+  }, [activeTab, setAppEnv]);
 
   const isProd = health?.env === "production";
   const envBadgeLabel = health
@@ -29,7 +35,9 @@ export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
     { id: "dashboard" as const, label: "總覽儀表板", icon: LayoutDashboard },
     { id: "agent" as const, label: "生活助理 (Agent)", icon: MessageSquareText },
     { id: "timeline" as const, label: "時間線 & 專注", icon: CalendarRange },
-    { id: "habits" as const, label: "習慣追蹤", icon: Flame },
+    ...(featureHabitsEnabled
+      ? [{ id: "habits" as const, label: "習慣追蹤", icon: Flame }]
+      : []),
     { id: "settings" as const, label: "系統設定", icon: Settings },
   ];
 

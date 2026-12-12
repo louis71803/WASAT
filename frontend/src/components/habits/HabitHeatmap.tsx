@@ -42,15 +42,14 @@ export const HabitHeatmap: React.FC<Props> = ({
   accentColor = "#22C55E",
 }) => {
   const { darkMode } = useAppStore();
-  const [hovered, setHovered] = useState<{
-    cell: HeatmapDayCell;
-    x: number;
-    y: number;
-  } | null>(null);
+  const [hoveredCell, setHoveredCell] = useState<HeatmapDayCell | null>(null);
 
   const { weeks, monthLabels } = useMemo(() => {
     if (cells.length === 0) {
-      return { weeks: [] as (HeatmapDayCell | null)[][], monthLabels: [] as { col: number; label: string }[] };
+      return {
+        weeks: [] as (HeatmapDayCell | null)[][],
+        monthLabels: [] as { col: number; label: string }[],
+      };
     }
 
     const firstParts = cells[0].date.split("-").map(Number);
@@ -76,7 +75,10 @@ export const HabitHeatmap: React.FC<Props> = ({
       const firstValid = col.find((c) => c !== null);
       if (!firstValid) return;
       const m = Number(firstValid.date.slice(5, 7)) - 1;
-      if (m !== lastMonth && (colIdx === 0 || colIdx - (labels[labels.length - 1]?.col ?? -4) >= 3)) {
+      if (
+        m !== lastMonth &&
+        (colIdx === 0 || colIdx - (labels[labels.length - 1]?.col ?? -4) >= 3)
+      ) {
         labels.push({ col: colIdx, label: MONTH_NAMES[m] ?? "" });
         lastMonth = m;
       }
@@ -96,15 +98,27 @@ export const HabitHeatmap: React.FC<Props> = ({
   const svgWidth = Math.max(LEFT_PAD + weeks.length * STEP + 12, 720);
   const svgHeight = TOP_PAD + 7 * STEP + 8;
 
+  const hoverSummaryText = useMemo(() => {
+    if (!hoveredCell) return null;
+    if (hoveredCell.details.length === 0) {
+      return `${hoveredCell.date} · 總計 ${hoveredCell.count} 次（當日尚無打卡紀錄）`;
+    }
+    const detailStr = hoveredCell.details
+      .map((d) => `${d.icon} ${d.habit_name} ${d.count}${d.unit}`)
+      .join("、");
+    return `${hoveredCell.date} · 總計 ${hoveredCell.count} 次（${detailStr}）`;
+  }, [hoveredCell]);
+
   return (
-    <div className="relative space-y-3">
-      <div className="overflow-x-auto pb-2">
+    <div className="space-y-2.5">
+      <div className="overflow-x-auto pb-1">
         <svg
           width={svgWidth}
           height={svgHeight}
           className="select-none block"
           role="img"
           aria-label="GitHub style habit contribution heatmap"
+          onMouseLeave={() => setHoveredCell(null)}
         >
           {/* Top Month Labels */}
           {monthLabels.map((m) => (
@@ -151,8 +165,7 @@ export const HabitHeatmap: React.FC<Props> = ({
                   ry={2.5}
                   fill={getLevelFill(cell.level)}
                   className="transition-opacity hover:stroke-slate-900 dark:hover:stroke-white hover:stroke-1 cursor-pointer"
-                  onMouseEnter={() => setHovered({ cell, x: cx, y: cy })}
-                  onMouseLeave={() => setHovered(null)}
+                  onMouseEnter={() => setHoveredCell(cell)}
                 />
               );
             })
@@ -160,36 +173,18 @@ export const HabitHeatmap: React.FC<Props> = ({
         </svg>
       </div>
 
-      {/* Hover Tooltip */}
-      {hovered && (
-        <div className="p-2.5 rounded-xl bg-slate-900/95 dark:bg-slate-800/95 text-white text-xs shadow-lg border border-slate-700 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 font-mono font-bold">
-            <span>{hovered.cell.date}</span>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              總計 {hovered.cell.count}
+      {/* Fixed single-line status bar + Legend (zero layout shift on hover) */}
+      <div className="h-6 flex items-center justify-between gap-4 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+        <div className="truncate flex-1">
+          {hoverSummaryText ? (
+            <span className="text-slate-800 dark:text-slate-200 font-semibold">
+              {hoverSummaryText}
             </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-            {hovered.cell.details.length === 0 ? (
-              <span>當日尚無打卡紀錄</span>
-            ) : (
-              hovered.cell.details.map((d) => (
-                <span
-                  key={d.habit_id}
-                  className="px-2 py-0.5 rounded-md bg-slate-800 dark:bg-slate-900 border border-slate-700"
-                >
-                  {d.icon} {d.habit_name}: {d.count} {d.unit}
-                </span>
-              ))
-            )}
-          </div>
+          ) : (
+            <span>滑鼠移上方格可檢視當日打卡明細</span>
+          )}
         </div>
-      )}
-
-      {/* Bottom Legend: Less □□□□□ More */}
-      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-        <span>滑鼠移上方格可檢視當日打卡明細</span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <span>Less</span>
           {[0, 1, 2, 3, 4].map((lvl) => (
             <span

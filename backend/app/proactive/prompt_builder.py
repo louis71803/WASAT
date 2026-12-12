@@ -1,0 +1,96 @@
+"""Life context assembly and prompt building for proactive companion rules."""
+
+from datetime import datetime
+from typing import Any
+
+import aiosqlite
+
+from app.agent.memory import format_l1_profile_markdown
+from app.agent.persona import DEFAULT_PERSONA_MD, ensure_default_persona
+from app.finance.client import FireflyUnavailableError
+from app.finance.service import get_finance_summary
+from app.habits.service import list_habits
+from app.proactive.schemas import ProactiveRuleResponse
+from app.scheduler.service import list_schedule_items
+
+REVIEW_RULE_TYPES = {"finance_review", "weekly_review", "monthly_review"}
+
+
+def parse_bool_setting(raw: str | None, default: bool = True) -> bool:
+    """Parse boolean flag from app_settings text value."""
+    if raw is None:
+        return default
+    cleaned = raw.strip().lower()
+    if cleaned in ("0", "false", "no", "off"):
+        return False
+    if cleaned in ("1", "true", "yes", "on"):
+        return True
+    return default
+
+
+async def assemble_companion_prompt(
+    db: aiosqlite.Connection,
+    rule: ProactiveRuleResponse,
+    now_local: datetime,
+    tz_label: str,
+) -> list[dict[str, Any]]:
+    """Assemble life context (Persona, L1 profile, local time, habits, schedule, finance) for Worker LLM."""
+    await ensure_default_persona(db)
+    p_cur = await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")
+    p_row = await p_cur.fetchone()
+    raw_md = str(p_row["content_md"]) if p_row else DEFAULT_PERSONA_MD
+
+    s_cur = await db.execute(
+        "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name', 'feature_habits_enabled')"
+    )
+    s_map = {str(r["key"]): str(r["value"]) for r in await s_cur.fetchall()}
+    user_name = s_map.get("user_name") or "Master"
+    bot_name = s_map.get("bot_name") or "W.A.S.A.T."
+    habits_enabled = parse_bool_setting(s_map.get("feature_habits_enabled"), True)
+
+    persona_text = raw_md.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
+    l1_block = await format_l1_profile_markdown(db)
+
+    ctx_lines = [
+        f"- 當前當地時間: {now_local.strftime('%Y-%m-%d %H:%M')} ({now_local.strftime('%A')}, {tz_label})",
+        f"- 關懷主題: {rule.name} ({rule.rule_type})",
+    ]
+    if rule.prompt_hint:
+        ctx_lines.append(f"- 關懷指引: {rule.prompt_hint}")
+
+    if habits_enabled:
+        habits = await list_habits(db, include_archived=False)
+        if habits:
+            h_summary = ", ".join(
+                f"{h.icon}{h.name}({h.today_count}/{h.target_per_day}{h.unit}, 連續{h.current_streak}天)"
+                for h in habits
+            )
+            ctx_lines.append(f"- 今日習慣打卡進度: {h_summary}")
+
+    scheds = await list_schedule_items(db, status="pending", within_days=3)
+    if scheds:
+        s_summary = ", ".join(f"{s.title}({s.start_at or s.remind_at or '待辦'})" for s in scheds[:4])
+        ctx_lines.append(f"- 近期排程與待辦: {s_summary}")
+
+    if rule.rule_type in REVIEW_RULE_TYPES:
+        try:
+            rng = "today" if rule.rule_type == "finance_review" else "month"
+            fin = await get_finance_summary(db, range_type=rng)
+            ctx_lines.append(
+                f"- 財務摘要 ({fin.currency}): 今日支出 {fin.today_spent}, 本月支出 {fin.month_spent}"
+            )
+        except FireflyUnavailableError:
+            pass
+
+    sys_content = (
+        f"{persona_text}\n\n"
+        f"## L1 User Profile\n{l1_block or 'None'}\n\n"
+        "## Proactive Companion Rule\n"
+        "請根據下方當前生活情境，以你的人設語氣主動向使用者發出一則溫暖、自然的日常問候或回顧（1～3 句話內）。"
+        "嚴禁出現『系統通知』『排程觸發』等生硬字眼，並跟隨使用者慣用語言。"
+    )
+    user_prompt = "## 當前生活情境\n" + "\n".join(ctx_lines)
+    return [
+        {"role": "system", "content": sys_content},
+        {"role": "user", "content": user_prompt},
+    ]

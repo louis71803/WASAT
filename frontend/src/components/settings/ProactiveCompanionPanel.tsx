@@ -1,0 +1,226 @@
+import React, { useState, useEffect, useCallback } from "react";
+import {
+  proactiveApi,
+  type ProactiveConfigResponse,
+  type ProactiveRuleCreate,
+  type ProactiveRuleResponse,
+} from "@/api/proactive";
+import { settingsApi, type LLMProviderResponse } from "@/api/settings";
+import { useAppStore } from "@/stores/useAppStore";
+import { DOW_OPTIONS, ProactiveRuleForm } from "@/components/settings/ProactiveRuleForm";
+import { Sparkles, Plus, Trash2, Zap, Moon, Cpu, CheckCircle2 } from "lucide-react";
+
+export const ProactiveCompanionPanel: React.FC = () => {
+  const { appEnv } = useAppStore();
+  const isDev = appEnv === "development";
+
+  const [config, setConfig] = useState<ProactiveConfigResponse | null>(null);
+  const [rules, setRules] = useState<ProactiveRuleResponse[]>([]);
+  const [providers, setProviders] = useState<LLMProviderResponse[]>([]);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [triggeringId, setTriggeringId] = useState<number | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    const [cfg, rList, pList] = await Promise.all([
+      proactiveApi.getConfig().catch(() => null),
+      proactiveApi.listRules().catch(() => []),
+      settingsApi.listProviders().catch(() => []),
+    ]);
+    if (cfg) setConfig(cfg);
+    setRules(rList);
+    setProviders(pList);
+  }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleSaveConfig = async (patch: {
+    quiet_start?: string;
+    quiet_end?: string;
+    worker_provider_id?: number | null;
+  }) => {
+    const updated = await proactiveApi.updateConfig(patch);
+    setConfig(updated);
+    setStatusMsg("主動陪伴設定已更新");
+    setTimeout(() => setStatusMsg(null), 2500);
+  };
+
+  const handleToggleRule = async (rule: ProactiveRuleResponse) => {
+    await proactiveApi.updateRule(rule.id, { enabled: !rule.enabled });
+    await loadAll();
+  };
+
+  const handleDeleteRule = async (rule: ProactiveRuleResponse) => {
+    if (!window.confirm(`確定要刪除規則「${rule.name}」嗎？`)) return;
+    await proactiveApi.deleteRule(rule.id);
+    await loadAll();
+  };
+
+  const handleTriggerNow = async (rule: ProactiveRuleResponse) => {
+    setTriggeringId(rule.id);
+    setStatusMsg(null);
+    try {
+      const res = await proactiveApi.triggerRule(rule.id, true);
+      setStatusMsg(
+        res.status === "triggered"
+          ? `已試跑「${rule.name}」並寫入聊天室：${res.content.slice(0, 36)}...`
+          : `跳過執行：${res.reason}`
+      );
+      await loadAll();
+    } finally {
+      setTriggeringId(null);
+    }
+  };
+
+  const handleCreateRule = async (payload: ProactiveRuleCreate) => {
+    await proactiveApi.createRule(payload);
+    setShowAdd(false);
+    await loadAll();
+  };
+
+  const formatScheduleDesc = (r: ProactiveRuleResponse) => {
+    if (r.trigger_type === "interval") return `每 ${r.interval_minutes ?? 60} 分鐘`;
+    if (r.trigger_type === "daily") return `每日 ${r.time_of_day ?? "15:00"}`;
+    if (r.trigger_type === "weekly") {
+      const dow = DOW_OPTIONS.find((d) => d.value === r.day_of_week)?.label ?? r.day_of_week;
+      return `每${dow} ${r.time_of_day ?? "20:30"}`;
+    }
+    if (r.trigger_type === "monthly") return `每月 ${r.day_of_month ?? 1} 日 ${r.time_of_day ?? "20:00"}`;
+    return `Cron: ${r.cron_expr}`;
+  };
+
+  return (
+    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-extrabold flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-amber-500" />
+            人設對話式主動陪伴與定期回顧 (Proactive Companion)
+          </h2>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            定時結合啟用人設、L1 畫像、今日習慣與排程生成溫暖問候，自動寫入主對話串並推播至 Cubic
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAdd((v) => !v)}
+          className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>新增陪伴規則</span>
+        </button>
+      </div>
+
+      {statusMsg && (
+        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span className="truncate">{statusMsg}</span>
+        </div>
+      )}
+
+      {config && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Moon className="w-4 h-4 text-indigo-500" />
+            <span className="font-bold">免打擾時段 (依使用者時區):</span>
+            <input
+              type="time"
+              value={config.quiet_start}
+              onChange={(e) => handleSaveConfig({ quiet_start: e.target.value })}
+              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+            />
+            <span>至</span>
+            <input
+              type="time"
+              value={config.quiet_end}
+              onChange={(e) => handleSaveConfig({ quiet_end: e.target.value })}
+              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Cpu className="w-4 h-4 text-sky-500" />
+            <span className="font-bold">背景 Worker 供應商:</span>
+            <select
+              value={config.worker_provider_id ?? ""}
+              onChange={(e) =>
+                handleSaveConfig({
+                  worker_provider_id: e.target.value ? Number(e.target.value) : null,
+                })
+              }
+              className="flex-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+            >
+              <option value="">沿用目前啟用主供應商 (預設)</option>
+              {providers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.default_model})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      {showAdd && <ProactiveRuleForm onCreate={handleCreateRule} />}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {rules.map((r) => (
+          <div
+            key={r.id}
+            className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-2.5 bg-slate-50/40 dark:bg-slate-900/40"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-extrabold">{r.name}</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 font-mono">
+                    {formatScheduleDesc(r)}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
+                  {r.prompt_hint || "依目前生活上下文自然問候"}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={r.enabled}
+                onChange={() => handleToggleRule(r)}
+                title="啟用或停用此規則"
+                className="w-4 h-4 rounded text-indigo-600 cursor-pointer shrink-0 mt-0.5"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-slate-800 text-[11px]">
+              <span className="text-slate-400 font-mono">
+                {r.last_triggered_at ? `上次觸發: ${r.last_triggered_at.slice(0, 16)}` : "尚未觸發"}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {isDev && (
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerNow(r)}
+                    disabled={triggeringId === r.id}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-bold flex items-center gap-1"
+                  >
+                    <Zap className="w-3 h-3" />
+                    <span>{triggeringId === r.id ? "生成中..." : "⚡ 立即試跑"}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleDeleteRule(r)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-rose-500"
+                  title="刪除規則"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

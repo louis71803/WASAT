@@ -100,10 +100,21 @@ export const agentApi = {
   getPersonas: () =>
     request<PersonaResponse[]>("/api/v1/agent/personas"),
 
+  createPersona: (data: { name: string; content_md: string; is_active?: boolean }) =>
+    request<PersonaResponse>("/api/v1/agent/personas", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
   updatePersona: (id: number, data: { name?: string; content_md?: string; is_active?: boolean }) =>
     request<PersonaResponse>(`/api/v1/agent/personas/${id}`, {
       method: "PUT",
       body: JSON.stringify(data),
+    }),
+
+  deletePersona: (id: number) =>
+    request<void>(`/api/v1/agent/personas/${id}`, {
+      method: "DELETE",
     }),
 
   getMemoryProfile: () =>

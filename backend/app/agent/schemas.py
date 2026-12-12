@@ -77,6 +77,14 @@ class PersonaResponse(BaseModel):
     updated_at: str
 
 
+class PersonaCreateRequest(BaseModel):
+    """Payload for POST /api/v1/agent/personas."""
+
+    name: str = Field(..., min_length=1, max_length=80)
+    content_md: str = Field(..., min_length=1)
+    is_active: bool = True
+
+
 class PersonaUpdateRequest(BaseModel):
     """Payload for PUT /api/v1/agent/personas/{id}."""
 
