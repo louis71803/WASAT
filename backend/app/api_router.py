@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 
 from app.agent.router import router as agent_router
+from app.channels.discord.router import router as discord_router
 from app.cubic_gateway.router import router as cubic_router
 from app.finance.router import router as finance_router
 from app.habits.router import router as habits_router
@@ -19,6 +20,7 @@ def register_routers(application: FastAPI) -> None:
         scheduler_router,
         habits_router,
         proactive_router,
+        discord_router,
         cubic_router,
         agent_router,
     ):

@@ -102,6 +102,8 @@ If you already run Firefly III or local LLM instances (Ollama / LiteLLM Proxy) o
    - Frontend SPA + Nginx Reverse Proxy: `http://localhost:3000`
    - FastAPI Backend API: `http://localhost:8000` (docs at `http://localhost:8000/docs`)
    - Persistent SQLite DB is automatically mounted at `./data/wasat.db`.
+   - **Discord Bot Ready Out-of-the-Box:** Lightweight `discord.py` is bundled in the default image — you can enable and configure your Discord Bot anytime in **Settings** without rebuilding containers.
+   - **Optional Heavy Packages (`litellm` / future `sqlite-vec`):** Set `INSTALL_OPTIONAL=true` in `.env` and rebuild with `docker compose -f infra/docker-compose.yml up -d --build` if you need native in-process LiteLLM SDK support.
 
 ---
 

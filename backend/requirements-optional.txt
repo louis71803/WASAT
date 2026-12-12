@@ -12,8 +12,8 @@ litellm>=1.50.0
 
 
 
-# --- Phase 2A (Uncomment when implementing Phase 2A) ---
-
-# discord.py>=2.4.0
-
+# --- Phase 2A ---
+# Note: lightweight discord.py>=2.4.0 is included in core backend/requirements.txt
+# for out-of-the-box Docker usability while remaining lazy-imported in code.
+# Uncomment sqlite-vec when implementing Milestone 11:
 # sqlite-vec>=0.1.6

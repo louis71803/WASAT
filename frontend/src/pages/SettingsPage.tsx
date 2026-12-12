@@ -4,6 +4,7 @@ import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCar
 import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
 import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
+import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
 import { useAppStore } from "@/stores/useAppStore";
 import {
   Settings,
@@ -114,6 +115,7 @@ export const SettingsPage: React.FC = () => {
       {/* Feature Modules & Named LLM Providers */}
       <FeatureModulesPanel onUpdated={loadSettings} />
       <ProactiveCompanionPanel />
+      <DiscordChannelPanel />
       <LlmProviderPanel onActiveChanged={loadSettings} />
 
       {saveMsg && (

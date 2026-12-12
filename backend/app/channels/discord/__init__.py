@@ -1,0 +1,1 @@
+"""Discord companion channel module."""

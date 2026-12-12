@@ -12,6 +12,13 @@ from app.llm.factory import set_llm_client_override
 @pytest.fixture(autouse=True)
 def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     """Redirect SQLite DB and secret key generation to a temporary directory per test."""
+    # Clean up Discord bot manager state between tests
+    from app.channels.discord.manager import discord_bot_manager
+    discord_bot_manager._client = None
+    discord_bot_manager._tree = None
+    discord_bot_manager._task = None
+    discord_bot_manager._last_error = None
+
     test_db = tmp_path / "test_wasat.db"
     set_db_path_override(test_db)
     event_bus.clear()
@@ -19,6 +26,10 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     try:
         yield test_db
     finally:
+        discord_bot_manager._client = None
+        discord_bot_manager._tree = None
+        discord_bot_manager._task = None
+        discord_bot_manager._last_error = None
         set_llm_client_override(None)
         event_bus.clear()
         set_db_path_override(None)

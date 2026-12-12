@@ -15,7 +15,11 @@
   - **Firefly & Tags:** `list_categories` & `list_tags` pagination; `options.tags` in `/api/v1/finance/options`; `tags_json` in `transaction_drafts`; `propose_transaction` resets unknown category to `""` (no silent auto-select) and filters unknown tags.
   - **Cash Account Guard:** `withdrawal` with empty/Cash destination omits `destination_name` key in payload, letting Firefly apply system `(Cash account)`.
   - **L1 Hygiene:** `PATCH`/`DELETE /api/v1/agent/memory/profile/{id}` API, `delete_user_preference` Agent tool (exact key deletion), `ProfileFactCard.tsx` inline edit/delete UI, and `TagSelector.tsx` for draft/expense forms.
-  - Verified: `ruff check` (0 errors), `pytest` (47 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors).
+- [x] **Milestone 9 — Discord Bot Companion Channel (`channels/discord/`)**
+  - **Core & Docker:** `discord.py>=2.4.0` in `requirements.txt` (lazy-imported); `INSTALL_OPTIONAL=false` build ARG in `Dockerfile.backend` & `docker-compose.yml`.
+  - **Backend Module:** Fernet-encrypted Bot Token, numeric allowlist guard, HITL `DraftConfirmView` with `validation_warnings` button lock, 5 zero-token slash commands (`/summary`, `/habit`, `/today`, `/pomo`, `/new`), EventBus `ProactiveMessageEvent` push, and dynamic start/stop lifecycle (`/api/v1/channels/discord/*`).
+  - **Frontend UI:** `DiscordChannelPanel.tsx` in `SettingsPage.tsx` with Message Content Intent reminder and live status badge.
+  - Verified: `ruff check` (0 errors), `pytest` (52 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), `docker compose config` (0 errors).
 
 ## Key Decisions & Reminders
 

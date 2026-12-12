@@ -12,6 +12,8 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile.backend
+      args:
+        INSTALL_OPTIONAL: ${INSTALL_OPTIONAL:-false}
     container_name: wasat-backend
     restart: unless-stopped
     expose:

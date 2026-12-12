@@ -6,6 +6,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.agent.persona import ensure_default_persona
+from app.channels.discord.config import get_discord_runtime_config
+from app.channels.discord.manager import discord_bot_manager, is_discord_installed
 from app.core.database import get_db_connection, init_db
 from app.cubic_gateway.hub import cubic_hub
 from app.proactive.scheduler import sync_proactive_jobs
@@ -22,11 +24,16 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await ensure_default_provider(db)
     cubic_hub.bind_event_bus()
     cubic_hub.start_idle_sync()
+    discord_bot_manager.bind_event_bus()
     scheduler_engine.start()
     async with get_db_connection() as db:
         await sync_proactive_jobs(db)
+        discord_cfg = await get_discord_runtime_config(db)
+        if discord_cfg.enabled and discord_cfg.bot_token and is_discord_installed():
+            await discord_bot_manager.start(db)
     try:
         yield
     finally:
+        await discord_bot_manager.stop()
         cubic_hub.stop_idle_sync()
         scheduler_engine.stop()

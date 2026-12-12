@@ -1,13 +1,18 @@
 FROM python:3.11-slim
 
+ARG INSTALL_OPTIONAL=false
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install runtime dependencies
-COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt
+# Install runtime dependencies (and optional heavy dependencies when INSTALL_OPTIONAL=true)
+COPY backend/requirements.txt backend/requirements-optional.txt ./backend/
+RUN pip install --no-cache-dir -r backend/requirements.txt \
+    && if [ "$INSTALL_OPTIONAL" = "true" ]; then \
+         pip install --no-cache-dir -r backend/requirements-optional.txt; \
+       fi
 
 # Copy backend source code
 COPY backend/ ./backend/
