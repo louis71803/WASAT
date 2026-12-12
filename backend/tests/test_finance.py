@@ -234,6 +234,9 @@ def test_finance_options_and_hitl_draft_confirm_with_overrides() -> None:
             json={"data": [{"id": "1", "attributes": {"name": "餐飲"}}, {"id": "2", "attributes": {"name": "交通"}}]},
         )
     )
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/tags").mock(
+        return_value=httpx.Response(200, json={"data": [], "meta": {"pagination": {"total_pages": 1}}})
+    )
     tx_post_route = respx.post(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
         return_value=httpx.Response(200, json={"data": {"id": "777", "attributes": {}}})
     )
@@ -365,6 +368,9 @@ def test_finance_whitelist_warnings_abs_amount_transfer_recent_and_delete() -> N
     )
     respx.get(f"{MOCK_FIREFLY_URL}/api/v1/categories").mock(
         return_value=httpx.Response(200, json={"data": []})
+    )
+    respx.get(f"{MOCK_FIREFLY_URL}/api/v1/tags").mock(
+        return_value=httpx.Response(200, json={"data": [], "meta": {"pagination": {"total_pages": 1}}})
     )
     respx.post(f"{MOCK_FIREFLY_URL}/api/v1/transactions").mock(
         return_value=httpx.Response(200, json={"data": {"id": "555", "attributes": {}}})

@@ -17,8 +17,10 @@ from app.agent.loop import (
     stream_agent_chat,
 )
 from app.agent.memory import (
+    delete_profile_fact,
     list_profile_facts,
     search_conversation_memory,
+    update_profile_fact,
     upsert_profile_fact,
 )
 from app.agent.persona import (
@@ -38,6 +40,7 @@ from app.agent.schemas import (
     PersonaResponse,
     PersonaUpdateRequest,
     ProfileFactResponse,
+    ProfileFactUpdateRequest,
     ProfileFactUpsertRequest,
 )
 from app.core.database import get_db
@@ -164,6 +167,30 @@ async def save_memory_profile_fact(
 ) -> ProfileFactResponse:
     """Upsert an L1 user profile fact (retaining previous_value history)."""
     return await upsert_profile_fact(db, payload)
+
+
+@router.patch("/memory/profile/{fact_id}", response_model=ProfileFactResponse)
+async def patch_memory_profile_fact(
+    fact_id: int,
+    payload: ProfileFactUpdateRequest,
+    db: DbConn,
+) -> ProfileFactResponse:
+    """Update an existing L1 user profile fact and preserve previous_value."""
+    updated = await update_profile_fact(db, fact_id, payload.fact_value, payload.category)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Profile fact not found")
+    return updated
+
+
+@router.delete("/memory/profile/{fact_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_memory_profile_fact(
+    fact_id: int,
+    db: DbConn,
+) -> None:
+    """Delete an L1 user profile fact by ID."""
+    deleted = await delete_profile_fact(db, fact_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Profile fact not found")
 
 
 @router.get("/memory/search", response_model=list[MemorySearchHit])

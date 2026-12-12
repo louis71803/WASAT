@@ -11,12 +11,11 @@
 
 - [x] **Milestone 7 — GitHub-Style Habit Tracker & Heatmap (`habits/`)**
   - `habits` & `habit_logs` tables, IANA timezone daily check-ins, Streak & 365-day level 0–4 SVG heatmap (`HabitHeatmap.tsx`), `HabitLoggedEvent` Cubic notify, Agent `list_habits`/`log_habit` tools, `HabitsPage.tsx`.
-- [x] **Milestone 8 — Proactive Companion, Feature Toggles, Persona CRUD & Chat UX (`proactive/`)**
-  - **M7 Fix:** Fixed-height single-line tooltip bar in `HabitHeatmap.tsx` + `<svg onMouseLeave>` (zero flicker).
-  - **Proactive Engine:** `proactive_rules` (4 disabled defaults), `is_in_quiet_hours` overnight check, Worker LLM routing (`get_llm_client_for_provider`), `interval/daily/weekly/monthly/cron` APScheduler sync, `ProactiveMessageEvent` -> Cubic `AGENT_NOTIFY` + Web `ProactiveToast`.
-  - **Feature Toggles & Persona CRUD:** `feature_{habits,proactive,reviews}_enabled` in `/api/v1/settings` + `FeatureModulesPanel`; `POST`/`DELETE /api/v1/agent/personas` (last-persona protection) + first-chat onboarding hint.
-  - **Chat & DEV/PROD UX:** `ChatMessageBubble.tsx` (Markdown + DEV-only tool debug cards), 0ms Optimistic UI, DEV-only test-run trigger in `ProactiveCompanionPanel.tsx`.
-  - Verified: `ruff check` (0 errors), `pytest` (42 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors).
+- [x] **Milestone 8.1 — Firefly Categories/Tags, Cash Destination & L1 Hygiene (`finance/`, `agent/`)**
+  - **Firefly & Tags:** `list_categories` & `list_tags` pagination; `options.tags` in `/api/v1/finance/options`; `tags_json` in `transaction_drafts`; `propose_transaction` resets unknown category to `""` (no silent auto-select) and filters unknown tags.
+  - **Cash Account Guard:** `withdrawal` with empty/Cash destination omits `destination_name` key in payload, letting Firefly apply system `(Cash account)`.
+  - **L1 Hygiene:** `PATCH`/`DELETE /api/v1/agent/memory/profile/{id}` API, `delete_user_preference` Agent tool (exact key deletion), `ProfileFactCard.tsx` inline edit/delete UI, and `TagSelector.tsx` for draft/expense forms.
+  - Verified: `ruff check` (0 errors), `pytest` (47 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors).
 
 ## Key Decisions & Reminders
 

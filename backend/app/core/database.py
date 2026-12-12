@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS transaction_drafts (
     tx_date TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     firefly_tx_id TEXT,
+    tags_json TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE SET NULL
@@ -230,6 +231,13 @@ async def init_db(db_path: Path | None = None) -> None:
         if "is_archived" not in cols:
             await conn.execute(
                 "ALTER TABLE conversations ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0"
+            )
+
+        td_cur = await conn.execute("PRAGMA table_info(transaction_drafts)")
+        td_cols = {str(r["name"]) for r in await td_cur.fetchall()}
+        if "tags_json" not in td_cols:
+            await conn.execute(
+                "ALTER TABLE transaction_drafts ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'"
             )
 
         pr_cur = await conn.execute("PRAGMA table_info(proactive_rules)")

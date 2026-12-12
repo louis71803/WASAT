@@ -3,7 +3,10 @@
 from typing import Any
 
 from app.agent.habit_tools import LIST_HABITS_SCHEMA, LOG_HABIT_SCHEMA
-from app.agent.profile_tools import SAVE_USER_PREFERENCE_SCHEMA
+from app.agent.profile_tools import (
+    DELETE_USER_PREFERENCE_SCHEMA,
+    SAVE_USER_PREFERENCE_SCHEMA,
+)
 
 AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
@@ -29,6 +32,11 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "source_name": {"type": "string", "description": "Source asset account name"},
                     "destination_name": {"type": "string", "description": "Destination account"},
                     "tx_type": {"type": "string", "enum": ["withdrawal", "deposit", "transfer"]},
+                    "tags": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Optional tag names from available tags list",
+                    },
                     "date": {"type": "string", "description": "YYYY-MM-DD"},
                 },
                 "required": ["title", "amount"],
@@ -50,6 +58,7 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "source_name": {"type": "string"},
                     "destination_name": {"type": "string"},
                     "category": {"type": "string"},
+                    "tags": {"type": "array", "items": {"type": "string"}},
                     "date": {"type": "string"},
                 },
                 "required": ["draft_id"],
@@ -144,6 +153,7 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
         },
     },
     SAVE_USER_PREFERENCE_SCHEMA,
+    DELETE_USER_PREFERENCE_SCHEMA,
     LIST_HABITS_SCHEMA,
     LOG_HABIT_SCHEMA,
 ]

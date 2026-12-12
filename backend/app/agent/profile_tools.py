@@ -1,8 +1,12 @@
-"""L1 user preference write tool enforcing Action-Verified principle and history tracking."""
+"""L1 user preference write and delete tools enforcing Action-Verified and anti-pollution rules."""
 
 import aiosqlite
 
-from app.agent.memory import upsert_profile_fact
+from app.agent.memory import (
+    delete_profile_fact_by_key,
+    list_profile_facts,
+    upsert_profile_fact,
+)
 from app.agent.schemas import ProfileFactUpsertRequest
 
 SAVE_USER_PREFERENCE_SCHEMA: dict[str, object] = {
@@ -34,6 +38,27 @@ SAVE_USER_PREFERENCE_SCHEMA: dict[str, object] = {
     },
 }
 
+DELETE_USER_PREFERENCE_SCHEMA: dict[str, object] = {
+    "type": "function",
+    "function": {
+        "name": "delete_user_preference",
+        "description": (
+            "Delete a specific L1 user preference or profile fact by exact fact_key when the user asks to forget "
+            "or clean up an outdated/wrong rule. Never guesses or fuzzy-deletes other facts."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "fact_key": {
+                    "type": "string",
+                    "description": "Exact fact_key to delete",
+                },
+            },
+            "required": ["fact_key"],
+        },
+    },
+}
+
 
 async def save_user_preference(
     db: aiosqlite.Connection,
@@ -61,4 +86,33 @@ async def save_user_preference(
     return {
         "status": "saved",
         "fact": saved.model_dump(),
+    }
+
+
+async def delete_user_preference(
+    db: aiosqlite.Connection,
+    *,
+    fact_key: str,
+) -> dict[str, object]:
+    """Delete an L1 user preference strictly by exact fact_key; list available keys if missing."""
+    clean_key = fact_key.strip()
+    if not clean_key:
+        facts = await list_profile_facts(db)
+        return {
+            "status": "not_found",
+            "message": "fact_key cannot be empty.",
+            "available_fact_keys": [f.fact_key for f in facts],
+        }
+
+    deleted = await delete_profile_fact_by_key(db, clean_key)
+    if not deleted:
+        facts = await list_profile_facts(db)
+        return {
+            "status": "not_found",
+            "message": f"No L1 preference found with exact fact_key '{clean_key}'.",
+            "available_fact_keys": [f.fact_key for f in facts],
+        }
+    return {
+        "status": "deleted",
+        "fact_key": clean_key,
     }

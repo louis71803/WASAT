@@ -126,6 +126,17 @@ export const agentApi = {
       body: JSON.stringify(data),
     }),
 
+  updateProfileFact: (factId: number, data: { fact_value: string; category?: string }) =>
+    request<ProfileFactResponse>(`/api/v1/agent/memory/profile/${factId}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+
+  deleteProfileFact: (factId: number) =>
+    request<void>(`/api/v1/agent/memory/profile/${factId}`, {
+      method: "DELETE",
+    }),
+
   searchMemory: (q: string) =>
     request<MemorySearchHit[]>(`/api/v1/agent/memory/search?q=${encodeURIComponent(q)}`),
 

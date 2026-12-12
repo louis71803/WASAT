@@ -50,6 +50,7 @@ async def get_finance_options(db: aiosqlite.Connection) -> FinanceOptionsRespons
     raw_accounts = await client.list_asset_accounts()
     raw_currencies = await client.list_currencies()
     raw_categories = await client.list_categories()
+    raw_tags = await client.list_tags()
 
     accounts: list[AssetAccountOption] = []
     for item in raw_accounts:
@@ -88,11 +89,13 @@ async def get_finance_options(db: aiosqlite.Connection) -> FinanceOptionsRespons
         for item in raw_categories
         if str(item.get("attributes", {}).get("name", "")).strip()
     ]
+    tags = [str(t).strip() for t in raw_tags if str(t).strip()]
     return FinanceOptionsResponse(
         default_currency=default_currency,
         accounts=accounts,
         currencies=currencies,
         categories=categories,
+        tags=tags,
     )
 
 
@@ -251,6 +254,7 @@ async def record_transaction(
                 "currency_code": currency,
                 "source_name": payload.source_name,
                 "destination_name": payload.destination_name,
+                "tags": payload.tags if payload.tags else [],
             }
         ],
     }
@@ -283,4 +287,5 @@ async def record_transaction(
         date=tx_date,
         source_name=payload.source_name,
         destination_name=payload.destination_name,
+        tags=payload.tags,
     )

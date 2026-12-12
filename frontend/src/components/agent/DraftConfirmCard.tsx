@@ -5,6 +5,7 @@ import type {
   TransactionDraftConfirmRequest,
   TransactionDraftResponse,
 } from "@/api/finance";
+import { TagSelector } from "@/components/finance/TagSelector";
 
 interface Props {
   draft: TransactionDraftResponse;
@@ -39,7 +40,8 @@ export const DraftConfirmCard: React.FC<Props> = ({
   const [currency, setCurrency] = useState(initCurrencyValid ? draft.currency : "");
   const [sourceName, setSourceName] = useState(initSourceValid ? draft.source_name : "");
   const [destName, setDestName] = useState(initDestValid ? draft.destination_name : "");
-  const [category, setCategory] = useState(draft.category);
+  const [category, setCategory] = useState(draft.category || "");
+  const [selectedTags, setSelectedTags] = useState<string[]>(draft.tags || []);
   const [submitting, setSubmitting] = useState(false);
 
   const currencies = options?.currencies.length
@@ -70,8 +72,9 @@ export const DraftConfirmCard: React.FC<Props> = ({
         amount: Math.abs(parseFloat(amount) || draft.amount),
         currency,
         source_name: sourceName || draft.source_name,
-        destination_name: draft.tx_type === "transfer" ? destName : draft.destination_name,
+        destination_name: draft.tx_type === "transfer" ? destName : (destName || ""),
         category,
+        tags: selectedTags,
       });
     } finally {
       setSubmitting(false);
@@ -196,6 +199,7 @@ export const DraftConfirmCard: React.FC<Props> = ({
               onChange={(e) => setCategory(e.target.value)}
               className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
             >
+              <option value="">（未分類）</option>
               {categories.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
@@ -205,6 +209,17 @@ export const DraftConfirmCard: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {options?.tags && options.tags.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+          <TagSelector
+            availableTags={options.tags}
+            selectedTags={selectedTags}
+            onChange={setSelectedTags}
+            disabled={submitting}
+          />
+        </div>
+      )}
 
       <div className="flex items-center justify-end gap-2 pt-1">
         <button

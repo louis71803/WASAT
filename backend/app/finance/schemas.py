@@ -30,6 +30,7 @@ class FinanceOptionsResponse(BaseModel):
     accounts: list[AssetAccountOption] = Field(default_factory=list)
     currencies: list[CurrencyOption] = Field(default_factory=list)
     categories: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
 
 
 class TransactionCreateRequest(BaseModel):
@@ -48,7 +49,8 @@ class TransactionCreateRequest(BaseModel):
         description="Optional ISO date YYYY-MM-DD (defaults to today)",
     )
     source_name: str = Field(default="Cash", description="Source asset account name")
-    destination_name: str = Field(default="Expense", description="Destination account name")
+    destination_name: str = Field(default="", description="Destination account name")
+    tags: list[str] = Field(default_factory=list, description="Optional Firefly tag names")
     conversation_id: int | None = Field(
         default=None,
         description="Optional originating conversation ID for HITL draft",
@@ -80,7 +82,8 @@ class TransactionResponse(BaseModel):
     currency: str
     date: str
     source_name: str = "Cash"
-    destination_name: str = "Expense"
+    destination_name: str = ""
+    tags: list[str] = Field(default_factory=list)
 
 
 class RecentTransactionItem(BaseModel):
@@ -94,6 +97,7 @@ class RecentTransactionItem(BaseModel):
     category: str
     source_name: str
     destination_name: str
+    tags: list[str] = Field(default_factory=list)
     date: str
 
 
@@ -107,6 +111,7 @@ class TransactionDraftConfirmRequest(BaseModel):
     source_name: str | None = None
     destination_name: str | None = None
     category: str | None = Field(default=None, max_length=64)
+    tags: list[str] | None = None
     date: str | None = None
 
 
@@ -122,6 +127,7 @@ class TransactionDraftResponse(BaseModel):
     source_name: str
     destination_name: str
     category: str
+    tags: list[str] = Field(default_factory=list)
     tx_date: str
     status: Literal["pending", "confirmed", "cancelled"]
     firefly_tx_id: str | None = None

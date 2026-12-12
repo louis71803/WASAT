@@ -108,14 +108,69 @@ class FireflyClient:
         return raw_list if isinstance(raw_list, list) else []
 
     async def list_categories(self) -> list[dict[str, Any]]:
-        """Call GET /api/v1/categories to fetch existing categories."""
-        data = await self._request("GET", "/api/v1/categories")
-        raw_list = data.get("data", [])
-        return raw_list if isinstance(raw_list, list) else []
+        """Call GET /api/v1/categories to fetch all existing categories across all pages."""
+        page = 1
+        all_items: list[dict[str, Any]] = []
+        while True:
+            data = await self._request("GET", "/api/v1/categories", params={"page": page})
+            raw_list = data.get("data", [])
+            if isinstance(raw_list, list):
+                all_items.extend(raw_list)
+            meta = data.get("meta", {}).get("pagination", {})
+            total_pages = int(meta.get("total_pages", 1))
+            if page >= total_pages or not raw_list:
+                break
+            page += 1
+        return all_items
+
+    async def list_tags(self) -> list[str]:
+        """Call GET /api/v1/tags to fetch all existing active tag names across all pages."""
+        page = 1
+        all_tags: list[str] = []
+        while True:
+            data = await self._request("GET", "/api/v1/tags", params={"page": page})
+            raw_list = data.get("data", [])
+            if isinstance(raw_list, list):
+                for item in raw_list:
+                    tag_str = str(item.get("attributes", {}).get("tag", "")).strip()
+                    if tag_str:
+                        all_tags.append(tag_str)
+            meta = data.get("meta", {}).get("pagination", {})
+            total_pages = int(meta.get("total_pages", 1))
+            if page >= total_pages or not raw_list:
+                break
+            page += 1
+        return all_tags
 
     async def create_transaction(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Call POST /api/v1/transactions to record an expense, deposit, or transfer."""
-        return await self._request("POST", "/api/v1/transactions", json_body=payload)
+        """Call POST /api/v1/transactions with optional destination/source omission for Cash accounts."""
+        clean_payload = dict(payload)
+        tx_list = clean_payload.get("transactions")
+        if isinstance(tx_list, list) and len(tx_list) > 0:
+            cleaned_splits: list[dict[str, Any]] = []
+            for split in tx_list:
+                sp = dict(split)
+                tx_type = str(sp.get("type", "withdrawal")).lower()
+                dest = str(sp.get("destination_name") or "").strip()
+                src = str(sp.get("source_name") or "").strip()
+
+                # For withdrawal: omit destination_name if empty or cash account placeholder
+                if tx_type == "withdrawal" and (not dest or dest.lower() in ("cash account", "(cash account)")):
+                    sp.pop("destination_name", None)
+
+                # For deposit: omit source_name if empty or cash account placeholder
+                if tx_type == "deposit" and (not src or src.lower() in ("cash account", "(cash account)")):
+                    sp.pop("source_name", None)
+
+                # For tags: omit if empty
+                tags = sp.get("tags")
+                if tags is not None and (not isinstance(tags, list) or len(tags) == 0):
+                    sp.pop("tags", None)
+
+                cleaned_splits.append(sp)
+            clean_payload["transactions"] = cleaned_splits
+
+        return await self._request("POST", "/api/v1/transactions", json_body=clean_payload)
 
     async def delete_transaction(self, tx_id: str) -> None:
         """Call DELETE /api/v1/transactions/{id} to remove a mistaken transaction."""

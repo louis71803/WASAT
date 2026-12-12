@@ -114,6 +114,13 @@ class ProfileFactUpsertRequest(BaseModel):
     source_message_id: int | None = None
 
 
+class ProfileFactUpdateRequest(BaseModel):
+    """Payload for PATCH /api/v1/agent/memory/profile/{id}."""
+
+    fact_value: str = Field(..., min_length=1, max_length=500)
+    category: str | None = Field(default=None, max_length=64)
+
+
 class MemorySearchHit(BaseModel):
     """Single FTS5 or fallback keyword search hit from conversation history."""
 

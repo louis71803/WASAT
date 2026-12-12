@@ -168,6 +168,9 @@ def test_agent_two_phase_hitl_transaction_flow_and_sse() -> None:
     respx.get(f"{mock_url}/api/v1/categories").mock(
         return_value=httpx.Response(200, json={"data": [{"id": "1", "attributes": {"name": "餐飲"}}]})
     )
+    respx.get(f"{mock_url}/api/v1/tags").mock(
+        return_value=httpx.Response(200, json={"data": [], "meta": {"pagination": {"total_pages": 1}}})
+    )
     ff_post = respx.post(f"{mock_url}/api/v1/transactions").mock(
         return_value=httpx.Response(200, json={"data": {"id": "888", "attributes": {}}})
     )
@@ -301,6 +304,9 @@ def test_agent_save_user_preference_and_system_prompt_firefly_context() -> None:
     )
     respx.get(f"{mock_url}/api/v1/categories").mock(
         return_value=httpx.Response(200, json={"data": []})
+    )
+    respx.get(f"{mock_url}/api/v1/tags").mock(
+        return_value=httpx.Response(200, json={"data": [], "meta": {"pagination": {"total_pages": 1}}})
     )
 
     pref_llm = ScriptedMockLLM(

@@ -19,6 +19,7 @@ export interface FinanceOptionsResponse {
   accounts: AssetAccountOption[];
   currencies: CurrencyOption[];
   categories: string[];
+  tags: string[];
 }
 
 export interface CategorySummaryItem {
@@ -50,6 +51,7 @@ export interface TransactionCreateRequest {
   date?: string;
   source_name?: string;
   destination_name?: string;
+  tags?: string[];
   conversation_id?: number;
 }
 
@@ -63,6 +65,7 @@ export interface TransactionResponse {
   date: string;
   source_name: string;
   destination_name: string;
+  tags?: string[];
 }
 
 export interface RecentTransactionItem {
@@ -74,6 +77,7 @@ export interface RecentTransactionItem {
   category: string;
   source_name: string;
   destination_name: string;
+  tags?: string[];
   date: string;
 }
 
@@ -85,6 +89,7 @@ export interface TransactionDraftConfirmRequest {
   source_name?: string;
   destination_name?: string;
   category?: string;
+  tags?: string[];
   date?: string;
 }
 
@@ -98,6 +103,7 @@ export interface TransactionDraftResponse {
   source_name: string;
   destination_name: string;
   category: string;
+  tags?: string[];
   tx_date: string;
   status: "pending" | "confirmed" | "cancelled";
   firefly_tx_id?: string;

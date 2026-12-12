@@ -6,6 +6,7 @@ import {
   type TransactionCreateRequest,
   type TxType,
 } from "@/api/finance";
+import { TagSelector } from "@/components/finance/TagSelector";
 
 interface Props {
   currency: string;
@@ -23,7 +24,8 @@ export const QuickExpenseForm: React.FC<Props> = ({
   const [txType, setTxType] = useState<TxType>("withdrawal");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState("餐飲");
+  const [category, setCategory] = useState("");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [sourceName, setSourceName] = useState("");
   const [destName, setDestName] = useState("");
   const [formCurrency, setFormCurrency] = useState(currency);
@@ -40,8 +42,8 @@ export const QuickExpenseForm: React.FC<Props> = ({
         onCurrencyChange(firstAcc.currency_code);
       }
     }
-    if (options && options.categories.length > 0 && !options.categories.includes(category)) {
-      setCategory(options.categories[0]);
+    if (options && category && options.categories.length > 0 && !options.categories.includes(category)) {
+      setCategory("");
     }
   }, [options, sourceName, category, onCurrencyChange]);
 
@@ -67,17 +69,19 @@ export const QuickExpenseForm: React.FC<Props> = ({
         category: txType === "transfer" ? "轉帳" : category,
         currency: formCurrency,
         tx_type: txType,
-        source_name: txType === "deposit" ? title : activeSource,
+        source_name: txType === "deposit" ? "" : activeSource,
         destination_name:
           txType === "transfer"
             ? destName || options?.accounts[1]?.name || activeSource
             : txType === "deposit"
             ? activeSource
-            : "Expense",
+            : "",
+        tags: selectedTags,
       };
       await financeApi.createTransaction(req);
       setTitle("");
       setAmount("");
+      setSelectedTags([]);
       setMsg({ text: `成功記錄 (${txType})：${title} (${formCurrency} ${amount})`, isErr: false });
       await onRecorded();
     } catch (err: unknown) {
@@ -191,6 +195,7 @@ export const QuickExpenseForm: React.FC<Props> = ({
               onChange={(e) => setCategory(e.target.value)}
               className="w-full px-2 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 disabled:opacity-50"
             >
+              <option value="">（未分類）</option>
               {(options?.categories.length ? options.categories : ["餐飲", "交通", "娛樂", "學習", "其他"]).map(
                 (cat) => (
                   <option key={cat} value={cat}>
@@ -201,6 +206,15 @@ export const QuickExpenseForm: React.FC<Props> = ({
             </select>
           </div>
         </div>
+
+        {options?.tags && options.tags.length > 0 && (
+          <TagSelector
+            availableTags={options.tags}
+            selectedTags={selectedTags}
+            onChange={setSelectedTags}
+            disabled={posting}
+          />
+        )}
 
         <div className={txType === "transfer" ? "grid grid-cols-2 gap-2.5" : ""}>
           <div>

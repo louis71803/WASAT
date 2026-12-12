@@ -7,7 +7,7 @@ import aiosqlite
 
 from app.agent.habit_tools import execute_list_habits, execute_log_habit
 from app.agent.memory import search_conversation_memory
-from app.agent.profile_tools import save_user_preference
+from app.agent.profile_tools import delete_user_preference, save_user_preference
 from app.agent.tool_definitions import AGENT_TOOLS_SCHEMA
 from app.finance.client import FireflyUnavailableError, FireflyValidationError
 from app.finance.drafts import (
@@ -50,14 +50,24 @@ async def dispatch_agent_tool(
             return StepOutcome(data=opts.model_dump(), next_prompt="Finance options retrieved.")
 
         if tool_name == "propose_transaction":
+            tx_type = args.get("tx_type", "withdrawal")
+            raw_dest = args.get("destination_name")
+            dest_name = str(raw_dest) if raw_dest is not None else ""
+            raw_tags = args.get("tags")
+            tags_list = (
+                [str(t).strip() for t in raw_tags if str(t).strip()]
+                if isinstance(raw_tags, list)
+                else []
+            )
             req = TransactionDraftCreateRequest(
                 title=str(args.get("title", "未命名項目")),
                 amount=float(args.get("amount", 0.0)),
                 currency=str(args.get("currency", "TWD")),
-                category=str(args.get("category", "其他")),
+                category=str(args.get("category", "")),
                 source_name=str(args.get("source_name", "Cash")),
-                destination_name=str(args.get("destination_name", "Expense")),
-                tx_type=args.get("tx_type", "withdrawal"),
+                destination_name=dest_name,
+                tx_type=tx_type,
+                tags=tags_list,
                 date=args.get("date"),
                 conversation_id=conversation_id,
             )
@@ -69,7 +79,7 @@ async def dispatch_agent_tool(
             )
             if not draft.is_valid:
                 instruction = (
-                    "草稿已建立但含有白名單校驗警告（帳戶或幣別不存在），"
+                    "草稿已建立但含有白名單校驗警告（帳戶、幣別或分類不存在），"
                     "請直接點出警告項目並請使用者在互動卡片下拉選單修正後再確認。"
                 )
             return StepOutcome(
@@ -80,6 +90,12 @@ async def dispatch_agent_tool(
 
         if tool_name == "confirm_transaction":
             draft_id = int(args["draft_id"])
+            raw_tags = args.get("tags")
+            tags_override = (
+                [str(t).strip() for t in raw_tags if str(t).strip()]
+                if isinstance(raw_tags, list)
+                else None
+            )
             overrides = TransactionDraftConfirmRequest(
                 title=args.get("title"),
                 amount=float(args["amount"]) if args.get("amount") is not None else None,
@@ -87,6 +103,7 @@ async def dispatch_agent_tool(
                 source_name=args.get("source_name"),
                 destination_name=args.get("destination_name"),
                 category=args.get("category"),
+                tags=tags_override,
                 date=args.get("date"),
             )
             confirmed = await confirm_transaction_draft(db, draft_id, overrides)
@@ -143,6 +160,13 @@ async def dispatch_agent_tool(
                 category=str(args.get("category", "preference")),
                 fact_key=str(args.get("fact_key", "")),
                 fact_value=str(args.get("fact_value", "")),
+            )
+            return StepOutcome(data=res)
+
+        if tool_name == "delete_user_preference":
+            res = await delete_user_preference(
+                db,
+                fact_key=str(args.get("fact_key", "")),
             )
             return StepOutcome(data=res)
 

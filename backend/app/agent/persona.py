@@ -78,16 +78,26 @@ def format_temporal_context(tz_name: str, now_utc: datetime | None = None) -> st
 
 
 async def _get_firefly_context_line(db: aiosqlite.Connection) -> str:
-    """Fetch a compact 1-line summary of Firefly asset accounts and currencies (silent on error)."""
+    """Fetch a compact summary of Firefly asset accounts, currencies, categories, and tags."""
     try:
         opts = await get_finance_options(db)
     except FireflyUnavailableError:
         return ""
     if not opts.accounts and not opts.currencies:
         return ""
+    lines: list[str] = []
     acc_str = ", ".join(f"{a.name} ({a.currency_code})" for a in opts.accounts) or "None"
     cur_str = ", ".join(c.code for c in opts.currencies) or opts.default_currency
-    return f"- Asset Accounts: {acc_str}\n- Enabled Currencies: {cur_str}"
+    lines.append(f"- Asset Accounts: {acc_str}")
+    lines.append(f"- Enabled Currencies: {cur_str}")
+    if opts.categories:
+        lines.append(f"- Available Categories: {', '.join(opts.categories)}")
+    if opts.tags:
+        lines.append(f"- Available Tags: {', '.join(opts.tags)}")
+    lines.append(
+        "- Accounting Selection Rule: 精準從上述 Categories 與 Tags 清單中挑選最符合的項目（挑選時優先遵循 L1 用戶畫像中的記帳習慣），無符合或無標籤時留空，嚴禁自行捏造。withdrawal 支出時 destination_name 預設留空 \"\"（商店名稱請寫於 title）。"
+    )
+    return "\n".join(lines)
 
 
 async def ensure_default_persona(db: aiosqlite.Connection) -> None:

@@ -1,5 +1,6 @@
 """HITL two-phase transaction draft service with Firefly whitelist validation."""
 
+import json
 from datetime import date
 
 import aiosqlite
@@ -33,6 +34,18 @@ async def _validate_against_firefly(
     warnings: list[str] = []
     valid_accounts = {a.name for a in opts.accounts}
     valid_currencies = {c.code.upper() for c in opts.currencies}
+    valid_categories = set(opts.categories)
+    valid_tags = set(opts.tags)
+
+    adjusted_category = draft.category
+    if valid_categories and draft.category and draft.category not in valid_categories:
+        warnings.append(f"分類 '{draft.category}' 不存在於 Firefly，已重設為未分類。")
+        adjusted_category = ""
+
+    filtered_tags = [t for t in draft.tags if not valid_tags or t in valid_tags]
+    if len(filtered_tags) != len(draft.tags):
+        unknown_tags = [t for t in draft.tags if valid_tags and t not in valid_tags]
+        warnings.append(f"標籤 {unknown_tags} 不存在於 Firefly，已略過。")
 
     if valid_currencies and draft.currency.upper() not in valid_currencies:
         warnings.append(
@@ -58,6 +71,8 @@ async def _validate_against_firefly(
 
     return draft.model_copy(
         update={
+            "category": adjusted_category,
+            "tags": filtered_tags,
             "is_valid": len(warnings) == 0,
             "validation_warnings": warnings,
         }
@@ -73,14 +88,16 @@ async def create_transaction_draft(
     tx_date = payload.date or date.today().isoformat()
     currency = (payload.currency or default_currency).strip().upper()
     safe_amount = abs(float(payload.amount))
+    tags_list = getattr(payload, "tags", []) or []
+    tags_json = json.dumps(tags_list, ensure_ascii=False)
 
     cursor = await db.execute(
         """
         INSERT INTO transaction_drafts (
             conversation_id, title, amount, currency, tx_type,
-            source_name, destination_name, category, tx_date, status
+            source_name, destination_name, category, tags_json, tx_date, status
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
         """,
         (
             payload.conversation_id,
@@ -91,6 +108,7 @@ async def create_transaction_draft(
             payload.source_name,
             payload.destination_name,
             payload.category,
+            tags_json,
             tx_date,
         ),
     )
@@ -99,6 +117,16 @@ async def create_transaction_draft(
     draft = await get_transaction_draft(db, draft_id)
     assert draft is not None
     return draft
+
+
+def _row_to_draft(row: aiosqlite.Row) -> TransactionDraftResponse:
+    d = dict(row)
+    raw_tags = d.pop("tags_json", "[]")
+    try:
+        d["tags"] = json.loads(raw_tags) if raw_tags else []
+    except (json.JSONDecodeError, TypeError, ValueError):
+        d["tags"] = []
+    return TransactionDraftResponse(**d)
 
 
 async def get_transaction_draft(
@@ -110,7 +138,7 @@ async def get_transaction_draft(
     row = await cursor.fetchone()
     if not row:
         return None
-    draft = TransactionDraftResponse(**dict(row))
+    draft = _row_to_draft(row)
     return await _validate_against_firefly(db, draft)
 
 
@@ -127,7 +155,7 @@ async def list_transaction_drafts(
     else:
         cursor = await db.execute("SELECT * FROM transaction_drafts ORDER BY id DESC")
     rows = await cursor.fetchall()
-    drafts = [TransactionDraftResponse(**dict(r)) for r in rows]
+    drafts = [_row_to_draft(r) for r in rows]
     return [await _validate_against_firefly(db, d) for d in drafts]
 
 
@@ -144,6 +172,7 @@ async def confirm_transaction_draft(
         return draft
 
     patch = overrides.model_dump(exclude_none=True) if overrides else {}
+    final_tags = patch.get("tags", draft.tags)
     final_req = TransactionCreateRequest(
         title=patch.get("title", draft.title),
         amount=abs(float(patch.get("amount", draft.amount))),
@@ -152,6 +181,7 @@ async def confirm_transaction_draft(
         source_name=patch.get("source_name", draft.source_name),
         destination_name=patch.get("destination_name", draft.destination_name),
         category=patch.get("category", draft.category),
+        tags=final_tags,
         date=patch.get("date", draft.tx_date),
         conversation_id=draft.conversation_id,
     )
@@ -161,7 +191,7 @@ async def confirm_transaction_draft(
         """
         UPDATE transaction_drafts
         SET title = ?, amount = ?, currency = ?, tx_type = ?,
-            source_name = ?, destination_name = ?, category = ?, tx_date = ?,
+            source_name = ?, destination_name = ?, category = ?, tags_json = ?, tx_date = ?,
             status = 'confirmed', firefly_tx_id = ?, updated_at = datetime('now')
         WHERE id = ?
         """,
@@ -173,6 +203,7 @@ async def confirm_transaction_draft(
             final_req.source_name,
             final_req.destination_name,
             final_req.category,
+            json.dumps(final_tags, ensure_ascii=False),
             recorded.date,
             recorded.id,
             draft_id,

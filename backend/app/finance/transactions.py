@@ -43,6 +43,9 @@ async def list_recent_transactions(
         if tx_date_str and tx_date_str > max_date_str:
             continue
 
+        raw_tags = first.get("tags", [])
+        tags_list = [str(t).strip() for t in raw_tags if str(t).strip()] if isinstance(raw_tags, list) else []
+
         try:
             amt = abs(float(first.get("amount", 0.0)))
         except (TypeError, ValueError):
@@ -57,6 +60,7 @@ async def list_recent_transactions(
                 category=str(first.get("category_name") or "其他"),
                 source_name=str(first.get("source_name") or ""),
                 destination_name=str(first.get("destination_name") or ""),
+                tags=tags_list,
                 date=tx_date_str,
             )
         )

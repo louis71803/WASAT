@@ -7,6 +7,7 @@ import {
   type ProfileFactResponse,
 } from "@/api/agent";
 import { PersonaEditorModal } from "./PersonaEditorModal";
+import { ProfileFactCard } from "./ProfileFactCard";
 
 interface Props {
   profileFacts: ProfileFactResponse[];
@@ -26,6 +27,17 @@ export const AgentMemoryPanel: React.FC<Props> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const activePersona = personas.find((p) => p.is_active) || personas[0];
+
+  const handleUpdateFact = async (factId: number, factValue: string, category?: string) => {
+    await agentApi.updateProfileFact(factId, { fact_value: factValue, category });
+    await onRefresh();
+  };
+
+  const handleDeleteFact = async (factId: number, factKey: string) => {
+    if (!window.confirm(`確定要刪除 L1 記憶「${factKey}」嗎？`)) return;
+    await agentApi.deleteProfileFact(factId);
+    await onRefresh();
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,25 +96,12 @@ export const AgentMemoryPanel: React.FC<Props> = ({
               <p className="text-[11px] text-slate-400 py-4 text-center">尚無記錄畫像事實。</p>
             ) : (
               profileFacts.map((f) => (
-                <div
+                <ProfileFactCard
                   key={f.id}
-                  className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60"
-                >
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
-                    <span className="font-bold text-indigo-600 dark:text-indigo-400 uppercase">
-                      {f.category}
-                    </span>
-                    <span>{f.fact_key}</span>
-                  </div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200 text-xs">
-                    {f.fact_value}
-                  </div>
-                  {f.previous_value && (
-                    <div className="text-[10px] text-slate-400 mt-1 line-through">
-                      舊值: {f.previous_value}
-                    </div>
-                  )}
-                </div>
+                  fact={f}
+                  onUpdate={handleUpdateFact}
+                  onDelete={handleDeleteFact}
+                />
               ))
             )}
           </div>

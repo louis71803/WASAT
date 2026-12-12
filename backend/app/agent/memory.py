@@ -74,6 +74,55 @@ async def list_profile_facts(db: aiosqlite.Connection) -> list[ProfileFactRespon
     return [ProfileFactResponse(**dict(r)) for r in rows]
 
 
+async def update_profile_fact(
+    db: aiosqlite.Connection,
+    fact_id: int,
+    fact_value: str,
+    category: str | None = None,
+) -> ProfileFactResponse | None:
+    """Update an existing L1 profile fact value, recording previous_value."""
+    cursor = await db.execute(
+        "SELECT id, category, fact_key, fact_value, previous_value, source_message_id FROM user_profile_facts WHERE id = ?",
+        (fact_id,),
+    )
+    existing = await cursor.fetchone()
+    if not existing:
+        return None
+
+    clean_val = fact_value.strip()
+    old_val = str(existing["fact_value"])
+    prev_val = old_val if old_val != clean_val else existing["previous_value"]
+    new_cat = category.strip() if category and category.strip() else existing["category"]
+
+    await db.execute(
+        """
+        UPDATE user_profile_facts
+        SET fact_value = ?, previous_value = ?, category = ?, updated_at = datetime('now')
+        WHERE id = ?
+        """,
+        (clean_val, prev_val, new_cat, fact_id),
+    )
+    await db.commit()
+
+    cur = await db.execute("SELECT * FROM user_profile_facts WHERE id = ?", (fact_id,))
+    row = await cur.fetchone()
+    return ProfileFactResponse(**dict(row)) if row else None
+
+
+async def delete_profile_fact(db: aiosqlite.Connection, fact_id: int) -> bool:
+    """Delete an L1 profile fact by ID."""
+    cur = await db.execute("DELETE FROM user_profile_facts WHERE id = ?", (fact_id,))
+    await db.commit()
+    return cur.rowcount > 0
+
+
+async def delete_profile_fact_by_key(db: aiosqlite.Connection, fact_key: str) -> bool:
+    """Delete an L1 profile fact by exact fact_key."""
+    cur = await db.execute("DELETE FROM user_profile_facts WHERE fact_key = ?", (fact_key.strip(),))
+    await db.commit()
+    return cur.rowcount > 0
+
+
 async def format_l1_profile_markdown(db: aiosqlite.Connection) -> str:
     """Format L1 user profile facts as a compact pointer block for System Prompt."""
     facts = await list_profile_facts(db)
