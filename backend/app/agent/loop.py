@@ -18,6 +18,7 @@ from app.llm.base import LLMConfigurationError
 from app.llm.factory import create_llm_client
 
 MAX_AGENT_STEPS = 6
+HISTORY_MESSAGE_WINDOW = 40
 
 
 def _sse_event(event_type: str, data: dict[str, Any]) -> str:
@@ -54,24 +55,60 @@ async def _ensure_conversation(
 async def _load_history_messages(
     db: aiosqlite.Connection,
     conversation_id: int,
-    limit: int = 20,
+    limit: int = HISTORY_MESSAGE_WINDOW,
 ) -> list[dict[str, Any]]:
+    """Load the latest N messages in chronological order, restoring tool calls and pruning orphan tool outputs."""
     cursor = await db.execute(
         """
         SELECT role, content, tool_calls_json FROM messages
         WHERE conversation_id = ?
-        ORDER BY id ASC
+        ORDER BY id DESC
         LIMIT ?
         """,
         (conversation_id, limit),
     )
     rows = await cursor.fetchall()
-    history: list[dict[str, Any]] = []
-    for r in rows:
+    if not rows:
+        return []
+
+    # Reverse back to chronological order (oldest to newest)
+    raw_history: list[dict[str, Any]] = []
+    for r in reversed(rows):
         role = str(r["role"])
-        if role in ("user", "assistant"):
-            history.append({"role": role, "content": str(r["content"])})
-    return history
+        content = str(r["content"] or "")
+        tc_json = r["tool_calls_json"]
+
+        if role == "assistant" and tc_json:
+            try:
+                tc_payload = json.loads(tc_json)
+                raw_history.append({"role": "assistant", "content": content, "tool_calls": tc_payload})
+            except (json.JSONDecodeError, TypeError):
+                raw_history.append({"role": "assistant", "content": content})
+        elif role == "tool":
+            tool_call_id, tool_name = "call_fallback", "tool"
+            if tc_json:
+                try:
+                    meta = json.loads(tc_json)
+                    if isinstance(meta, dict):
+                        tool_call_id = meta.get("tool_call_id", tool_call_id)
+                        tool_name = meta.get("name", tool_name)
+                except (json.JSONDecodeError, TypeError):
+                    pass
+            raw_history.append({
+                "role": "tool",
+                "tool_call_id": tool_call_id,
+                "name": tool_name,
+                "content": content,
+            })
+        elif role in ("user", "assistant"):
+            raw_history.append({"role": role, "content": content})
+
+    # Guard: Prune any orphan 'tool' messages at the start of sliding window
+    # whose parent 'assistant(tool_calls)' was cut off by the LIMIT boundary
+    while raw_history and raw_history[0].get("role") == "tool":
+        raw_history.pop(0)
+
+    return raw_history
 
 
 async def stream_agent_chat(
@@ -95,14 +132,18 @@ async def stream_agent_chat(
         l1_profile_block=l1_block,
         is_first_conversation=is_first_chat,
     )
-    history = await _load_history_messages(db, conv_id)
 
+    # 1. Load latest history window before persisting current user message
+    history = await _load_history_messages(db, conv_id, limit=HISTORY_MESSAGE_WINDOW)
+
+    # 2. Persist current user message
     await db.execute(
         "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'user', ?)",
         (conv_id, user_message),
     )
     await db.commit()
 
+    # 3. Assemble messages for LLM: exactly 1 copy of current user_message at the end
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": sys_prompt},
         *history,
@@ -250,6 +291,7 @@ async def run_agent_chat_sync(
 
 
 __all__ = [
+    "HISTORY_MESSAGE_WINDOW",
     "get_conversation_detail",
     "list_conversations",
     "run_agent_chat_sync",

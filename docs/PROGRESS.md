@@ -26,12 +26,10 @@
   - **Google Integration:** Zero-bloat `httpx` async client for Google OAuth 2.0, Calendar API v3 (`schedule` -> Event), and Tasks API v1 (`todo`/`reminder` and habits with `end_date` -> Task).
   - **M10.1 Fixes:** Fixed `AgentPage.tsx` `+ New Chat` reset via `initializedRef`; hardened Google OAuth credentials handling.
 
-- [x] **Milestone 11A — Agent Sync Fix, Weekly Habits, Diary Module & Monthly Reports**
-  - **Agent Sync & Observability:** Ensured Agent `create_schedule`/`create_habit` tools invoke official services with EventBus emission for Google Sync; `synced_providers: list[str]` attached to schedule items via SQLite `LEFT JOIN external_sync_links`.
-  - **Weekly Habits:** `frequency_type` (`daily` | `weekly`) & `target_per_week` (1–7 days); ISO week calculations with in-progress week persistence; UI progress bars and Discord `/today`, `/habit` adaptation.
-  - **Diary Module (`diary/`):** SQLite `diary_entries` & `diary_fts` FTS5 trigram (1–2 char CJK fallback to LIKE); `feature_diary_enabled` toggle; Agent `write_diary`/`search_diary` tools; AgentPage left tab `[💬 對話] | [📓 日記]`.
-  - **Monthly Reports (`reports/`):** Multi-currency isolation aggregator (Firefly, Focus, Habits, Diary); Worker LLM persona monthly letter; APScheduler 1st of month 09:00 + Docker late catch-up; TimelinePage subtab `[📅 時間線與番茄鐘] | [📊 月度總結報表]`.
-  - **Verified:** `ruff check` (0 errors), `pytest` (67 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), all source files <= 300 lines, `main.py` 67 lines.
+- [x] **Milestone 11A & 11.1 — Agent Sync Fix, Weekly Habits, Diary Module, Monthly Reports & Sliding Window Fix**
+  - **M11A Features:** `synced_providers` in scheduler; weekly ISO habits (`target_per_week`); `diary/` module with CJK LIKE fallback & AgentPage tab; `reports/` multi-currency monthly letters.
+  - **M11.1 Emergency Fix:** Replaced frozen `ORDER BY id ASC LIMIT 20` in `_load_history_messages` with dynamic sliding window `ORDER BY id DESC LIMIT 40` (reversed to chronological); restored `tool_calls` and tool message results into context; added automatic pruning for leading orphan `tool` calls cut off by window boundaries; guaranteed latest user prompt appears exactly once at prompt end.
+  - **Verified:** `ruff check` (0 errors), `pytest` (69 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), all source files <= 300 lines, `main.py` 67 lines.
 
 ## Key Decisions & Reminders
 
