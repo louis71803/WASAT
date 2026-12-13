@@ -16,6 +16,8 @@ class HabitCreate(BaseModel):
     color: str = Field(default="#22C55E")
     unit: str = Field(default="次", min_length=1, max_length=20)
     target_per_day: int = Field(default=1, ge=1, le=10000)
+    frequency_type: str = Field(default="daily", description="'daily' or 'weekly'")
+    target_per_week: int | None = Field(default=None, ge=1, le=7, description="Target active days per week (1-7)")
     end_date: str | None = Field(default=None, description="Optional target end date YYYY-MM-DD")
 
     @field_validator("name", "icon", "unit")
@@ -53,6 +55,8 @@ class HabitUpdate(BaseModel):
     color: str | None = None
     unit: str | None = Field(default=None, min_length=1, max_length=20)
     target_per_day: int | None = Field(default=None, ge=1, le=10000)
+    frequency_type: str | None = None
+    target_per_week: int | None = Field(default=None, ge=1, le=7)
     end_date: str | None = Field(default=None, description="Optional YYYY-MM-DD or empty to clear")
     archived: bool | None = None
 
@@ -96,6 +100,10 @@ class HabitResponse(BaseModel):
     color: str
     unit: str
     target_per_day: int
+    frequency_type: str = "daily"
+    target_per_week: int | None = None
+    week_count: int = 0
+    streak_unit: str = "day"
     end_date: str | None = None
     archived: bool
     created_at: str

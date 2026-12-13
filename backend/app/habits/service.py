@@ -1,18 +1,16 @@
 """Business logic for habit CRUD, user-timezone check-ins, and streak calculation."""
 
-from collections import defaultdict
-from datetime import UTC, date, datetime, timedelta, timezone
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from datetime import datetime
 
 import aiosqlite
 
-from app.core.config import get_settings
 from app.core.events import (
     HabitChangedEvent,
     HabitDeletedEvent,
     HabitLoggedEvent,
     event_bus,
 )
+from app.habits.enrichment import enrich_habit_row, get_user_local_today
 from app.habits.schemas import (
     HabitCreate,
     HabitLogCreate,
@@ -21,88 +19,6 @@ from app.habits.schemas import (
     HabitUpdate,
 )
 from app.habits.streaks import compute_streaks
-
-FALLBACK_OFFSETS: dict[str, int] = {
-    "Asia/Taipei": 8,
-    "Asia/Tokyo": 9,
-    "UTC": 0,
-    "Europe/Dublin": 0,
-    "Europe/London": 0,
-    "Europe/Berlin": 1,
-    "America/New_York": -5,
-}
-
-
-async def get_user_local_today(
-    db: aiosqlite.Connection,
-    now_utc: datetime | None = None,
-) -> date:
-    """Resolve today's local date according to the user's configured IANA timezone."""
-    cursor = await db.execute("SELECT value FROM app_settings WHERE key = 'timezone'")
-    row = await cursor.fetchone()
-    tz_name = (str(row["value"]).strip() if row else "") or get_settings().wasat_timezone
-    base_utc = now_utc or datetime.now(UTC)
-    if base_utc.tzinfo is None:
-        base_utc = base_utc.replace(tzinfo=UTC)
-    try:
-        return base_utc.astimezone(ZoneInfo(tz_name)).date()
-    except (ZoneInfoNotFoundError, KeyError, ValueError):
-        hrs = FALLBACK_OFFSETS.get(tz_name, 8)
-        return base_utc.astimezone(timezone(timedelta(hours=hrs))).date()
-
-
-async def enrich_habit_row(
-    db: aiosqlite.Connection,
-    row: aiosqlite.Row,
-    today: date,
-) -> HabitResponse:
-    habit_id = int(row["id"])
-    today_iso = today.isoformat()
-
-    log_cur = await db.execute(
-        "SELECT id, log_date, count FROM habit_logs WHERE habit_id = ? ORDER BY id ASC",
-        (habit_id,),
-    )
-    log_rows = await log_cur.fetchall()
-
-    today_count = 0
-    today_log_ids: list[int] = []
-    daily_totals: dict[str, int] = defaultdict(int)
-
-    for lr in log_rows:
-        d_str = str(lr["log_date"])
-        cnt = int(lr["count"])
-        daily_totals[d_str] += cnt
-        if d_str == today_iso:
-            today_count += cnt
-            today_log_ids.append(int(lr["id"]))
-
-    active_dates: set[date] = set()
-    for d_str, total in daily_totals.items():
-        if total > 0:
-            try:
-                active_dates.add(date.fromisoformat(d_str))
-            except ValueError:
-                continue
-
-    cur_streak, max_streak = compute_streaks(active_dates, today)
-    row_dict = dict(row)
-    raw_end = row_dict.get("end_date")
-    return HabitResponse(
-        id=habit_id,
-        name=str(row["name"]),
-        icon=str(row["icon"]),
-        color=str(row["color"]),
-        unit=str(row["unit"]),
-        target_per_day=int(row["target_per_day"]),
-        end_date=str(raw_end) if raw_end else None,
-        archived=bool(row["archived"]),
-        created_at=str(row["created_at"]),
-        today_count=today_count,
-        today_log_ids=today_log_ids,
-        current_streak=cur_streak,
-        longest_streak=max_streak,
-    )
 
 
 async def list_habits(
@@ -144,8 +60,11 @@ async def create_habit(db: aiosqlite.Connection, payload: HabitCreate) -> HabitR
 
     ins = await db.execute(
         """
-        INSERT INTO habits (name, icon, color, unit, target_per_day, end_date, archived, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, 0, datetime('now'))
+        INSERT INTO habits (
+            name, icon, color, unit, target_per_day,
+            frequency_type, target_per_week, end_date, archived, created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))
         """,
         (
             payload.name,
@@ -153,6 +72,8 @@ async def create_habit(db: aiosqlite.Connection, payload: HabitCreate) -> HabitR
             payload.color,
             payload.unit,
             payload.target_per_day,
+            payload.frequency_type,
+            payload.target_per_week,
             payload.end_date,
         ),
     )

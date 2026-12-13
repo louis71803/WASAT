@@ -1,5 +1,6 @@
 """FastAPI lifespan management extracted from main.py."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -13,6 +14,10 @@ from app.cubic_gateway.hub import cubic_hub
 from app.integrations.google.sync_service import bind_google_sync_event_bus
 from app.proactive.scheduler import sync_proactive_jobs
 from app.proactive.service import bind_proactive_event_bus
+from app.reports.scheduler import (
+    check_and_run_missed_monthly_report,
+    register_monthly_report_scheduler,
+)
 from app.scheduler.engine import scheduler_engine
 from app.settings.providers import ensure_default_provider
 
@@ -30,6 +35,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     bind_google_sync_event_bus()
     discord_bot_manager.bind_event_bus()
     scheduler_engine.start()
+    register_monthly_report_scheduler()
+    asyncio.create_task(check_and_run_missed_monthly_report())
     async with get_db_connection() as db:
         await sync_proactive_jobs(db)
         discord_cfg = await get_discord_runtime_config(db)

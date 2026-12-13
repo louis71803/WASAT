@@ -5,6 +5,7 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.diary_tools import execute_search_diary, execute_write_diary
 from app.agent.habit_tools import (
     execute_create_habit,
     execute_list_habits,
@@ -181,6 +182,8 @@ async def dispatch_agent_tool(
                 db,
                 name=str(args.get("name", "")),
                 target_per_day=int(args.get("target_per_day", 1) or 1),
+                frequency_type=str(args.get("frequency_type", "daily") or "daily"),
+                target_per_week=int(args["target_per_week"]) if args.get("target_per_week") else None,
                 unit=str(args.get("unit", "次") or "次"),
                 icon=str(args.get("icon", "✨") or "✨"),
                 color=str(args.get("color", "#22C55E") or "#22C55E"),
@@ -197,6 +200,33 @@ async def dispatch_agent_tool(
                 habit_name=str(args.get("habit_name", "")),
                 count=int(args.get("count", 1) or 1),
                 note=str(args.get("note", "")),
+            )
+            return StepOutcome(data=res)
+
+        if tool_name == "write_diary":
+            from app.settings.service import get_runtime_settings
+            st = await get_runtime_settings(db)
+            if not st.feature_diary_enabled:
+                return StepOutcome(data={"error": "個人日記模組目前已停用。"})
+            res = await execute_write_diary(
+                db,
+                content=str(args.get("content", "")),
+                title=str(args.get("title", "")),
+                mood=str(args.get("mood", "neutral")),
+                entry_date=args.get("entry_date"),
+                tags=args.get("tags"),
+            )
+            return StepOutcome(data=res)
+
+        if tool_name == "search_diary":
+            from app.settings.service import get_runtime_settings
+            st = await get_runtime_settings(db)
+            if not st.feature_diary_enabled:
+                return StepOutcome(data={"error": "個人日記模組目前已停用。"})
+            res = await execute_search_diary(
+                db,
+                query=str(args.get("query", "")),
+                limit=int(args.get("limit", 5) or 5),
             )
             return StepOutcome(data=res)
 

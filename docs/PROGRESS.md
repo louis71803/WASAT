@@ -24,8 +24,14 @@
 - [x] **Milestone 10 & 10.1 — Reminder Personification & Google Calendar/Tasks One-Way Push (`proactive/`, `integrations/google/`)**
   - **Reminder Personification:** `ReminderTriggeredEvent` converted into persona-guided chat message via Worker LLM, stored in latest active thread, and pushed via `ProactiveMessageEvent` (zero duplicate Cubic alerts, Discord DM/channel push, and friendly offline fallback).
   - **Google Integration:** Zero-bloat `httpx` async client for Google OAuth 2.0, Calendar API v3 (`schedule` -> Event), and Tasks API v1 (`todo`/`reminder` and habits with `end_date` -> Task).
-  - **M10.1 Fixes:** Fixed `AgentPage.tsx` `+ New Chat` reset via `initializedRef` (preferring latest active `web` conversation on first load without jumping back to Discord threads); hardened Google OAuth `client_id`/`client_secret` with `.strip()`, `is_masked_or_empty` overwrite protection, and `autoComplete="new-password"` empty controlled inputs.
-  - Verified: `ruff check` (0 errors), `pytest` (63 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), all files <= 300 lines, `main.py` 67 lines.
+  - **M10.1 Fixes:** Fixed `AgentPage.tsx` `+ New Chat` reset via `initializedRef`; hardened Google OAuth credentials handling.
+
+- [x] **Milestone 11A — Agent Sync Fix, Weekly Habits, Diary Module & Monthly Reports**
+  - **Agent Sync & Observability:** Ensured Agent `create_schedule`/`create_habit` tools invoke official services with EventBus emission for Google Sync; `synced_providers: list[str]` attached to schedule items via SQLite `LEFT JOIN external_sync_links`.
+  - **Weekly Habits:** `frequency_type` (`daily` | `weekly`) & `target_per_week` (1–7 days); ISO week calculations with in-progress week persistence; UI progress bars and Discord `/today`, `/habit` adaptation.
+  - **Diary Module (`diary/`):** SQLite `diary_entries` & `diary_fts` FTS5 trigram (1–2 char CJK fallback to LIKE); `feature_diary_enabled` toggle; Agent `write_diary`/`search_diary` tools; AgentPage left tab `[💬 對話] | [📓 日記]`.
+  - **Monthly Reports (`reports/`):** Multi-currency isolation aggregator (Firefly, Focus, Habits, Diary); Worker LLM persona monthly letter; APScheduler 1st of month 09:00 + Docker late catch-up; TimelinePage subtab `[📅 時間線與番茄鐘] | [📊 月度總結報表]`.
+  - **Verified:** `ruff check` (0 errors), `pytest` (67 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), all source files <= 300 lines, `main.py` 67 lines.
 
 ## Key Decisions & Reminders
 

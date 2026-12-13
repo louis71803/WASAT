@@ -61,11 +61,18 @@ async def assemble_companion_prompt(
     if habits_enabled:
         habits = await list_habits(db, include_archived=False)
         if habits:
-            h_summary = ", ".join(
-                f"{h.icon}{h.name}({h.today_count}/{h.target_per_day}{h.unit}, 連續{h.current_streak}天)"
-                for h in habits
-            )
-            ctx_lines.append(f"- 今日習慣打卡進度: {h_summary}")
+            parts = []
+            for h in habits:
+                if h.frequency_type == "weekly":
+                    target_wk = h.target_per_week or 1
+                    parts.append(
+                        f"{h.icon}{h.name}(本週{h.week_count}/{target_wk}天, 連續{h.current_streak}週)"
+                    )
+                else:
+                    parts.append(
+                        f"{h.icon}{h.name}({h.today_count}/{h.target_per_day}{h.unit}, 連續{h.current_streak}天)"
+                    )
+            ctx_lines.append(f"- 今日與本週習慣打卡進度: {', '.join(parts)}")
 
     scheds = await list_schedule_items(db, status="pending", within_days=3)
     if scheds:

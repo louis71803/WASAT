@@ -12,12 +12,17 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
     featureHabitsEnabled,
     featureProactiveEnabled,
     featureReviewsEnabled,
+    featureDiaryEnabled,
     syncFeatureToggles,
   } = useAppStore();
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const handleToggle = async (
-    key: "feature_habits_enabled" | "feature_proactive_enabled" | "feature_reviews_enabled",
+    key:
+      | "feature_habits_enabled"
+      | "feature_proactive_enabled"
+      | "feature_reviews_enabled"
+      | "feature_diary_enabled",
     nextVal: boolean
   ) => {
     setBusyKey(key);
@@ -103,19 +108,23 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
           </p>
         </div>
 
-        {/* M11 Diary Placeholder */}
-        <div className="p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-900/30 flex flex-col justify-between gap-3 opacity-70">
+        {/* Diary Module Toggle */}
+        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col justify-between gap-3">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2 font-bold text-slate-500">
-              <BookHeart className="w-4 h-4 text-rose-400 shrink-0" />
-              <span>個人日記模組</span>
+            <div className="flex items-center gap-2 font-bold">
+              <BookHeart className="w-4 h-4 text-rose-500 shrink-0" />
+              <span>個人日記與心境回顧</span>
             </div>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
-              M11 開放
-            </span>
+            <input
+              type="checkbox"
+              checked={featureDiaryEnabled}
+              disabled={busyKey === "feature_diary_enabled"}
+              onChange={(e) => handleToggle("feature_diary_enabled", e.target.checked)}
+              className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+            />
           </div>
-          <p className="text-[11px] text-slate-400 leading-relaxed">
-            日記模組將於 M11 開放，支援對話寫日記並自動匯入週報與月報回顧。
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            在 Agent 頁面左側開啟「日記」分頁，支援 Markdown 編輯、搜尋與月度心情回顧。
           </p>
         </div>
       </div>

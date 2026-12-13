@@ -14,6 +14,7 @@ export interface AppSettingsResponse {
   feature_habits_enabled: boolean;
   feature_proactive_enabled: boolean;
   feature_reviews_enabled: boolean;
+  feature_diary_enabled?: boolean;
 }
 
 export interface AppSettingsUpdate {
@@ -30,6 +31,7 @@ export interface AppSettingsUpdate {
   feature_habits_enabled?: boolean;
   feature_proactive_enabled?: boolean;
   feature_reviews_enabled?: boolean;
+  feature_diary_enabled?: boolean;
 }
 
 export interface LLMInlineProbeRequest {

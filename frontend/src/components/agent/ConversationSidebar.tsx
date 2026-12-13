@@ -6,6 +6,9 @@ interface Props {
   conversations: ConversationSummary[];
   activeConvId: number | null;
   showArchived: boolean;
+  activeTab?: "chat" | "diary";
+  onTabChange?: (tab: "chat" | "diary") => void;
+  showDiaryTab?: boolean;
   onNewChat: () => void;
   onSelectConv: (id: number) => void;
   onToggleShowArchived: () => void;
@@ -17,6 +20,9 @@ export const ConversationSidebar: React.FC<Props> = ({
   conversations,
   activeConvId,
   showArchived,
+  activeTab = "chat",
+  onTabChange,
+  showDiaryTab = false,
   onNewChat,
   onSelectConv,
   onToggleShowArchived,
@@ -26,6 +32,33 @@ export const ConversationSidebar: React.FC<Props> = ({
   return (
     <div className="w-64 shrink-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 flex flex-col justify-between hidden md:flex">
       <div className="flex flex-col h-full overflow-hidden">
+        {showDiaryTab && onTabChange && (
+          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-3 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => onTabChange("chat")}
+              className={`py-1.5 rounded-lg transition-all ${
+                activeTab === "chat"
+                  ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+              }`}
+            >
+              💬 對話
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange("diary")}
+              className={`py-1.5 rounded-lg transition-all ${
+                activeTab === "diary"
+                  ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+              }`}
+            >
+              📓 日記
+            </button>
+          </div>
+        )}
+
         <button
           onClick={onNewChat}
           className="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm mb-3"

@@ -13,19 +13,18 @@ import {
   type FinanceOptionsResponse,
   type TransactionDraftConfirmRequest,
 } from "@/api/finance";
-import { DraftConfirmCard } from "@/components/agent/DraftConfirmCard";
 import { AgentMemoryPanel } from "@/components/agent/AgentMemoryPanel";
 import { ConversationSidebar } from "@/components/agent/ConversationSidebar";
-import { ChatMessageBubble, DevToolDebugCard } from "@/components/agent/ChatMessageBubble";
-import { AgentChatInput } from "@/components/agent/AgentChatInput";
+import { AgentChatArea } from "@/components/agent/AgentChatArea";
+import { AgentDiarySection } from "@/components/diary/AgentDiarySection";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
-import { Bot, Loader2 } from "lucide-react";
 
 export const AgentPage: React.FC = () => {
-  const { appEnv } = useAppStore();
+  const { appEnv, featureDiaryEnabled } = useAppStore();
   const { lastNotifyAt } = useCubicStore();
 
+  const [activeTab, setActiveTab] = useState<"chat" | "diary">("chat");
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [activeConvId, setActiveConvId] = useState<number | null>(null);
@@ -92,91 +91,85 @@ export const AgentPage: React.FC = () => {
 
   useEffect(() => {
     if (lastNotifyAt === 0 || isStreaming) return;
-    loadConversations();
-    if (activeConvId !== null) agentApi.getConversationDetail(activeConvId).then(setActiveConv).catch(() => null);
-  }, [lastNotifyAt, isStreaming, activeConvId, loadConversations]);
+    loadDraftsAndOptions();
+    if (activeConvId) agentApi.getConversationDetail(activeConvId).then(setActiveConv).catch(console.error);
+  }, [lastNotifyAt, isStreaming, loadDraftsAndOptions, activeConvId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [activeConv?.messages, optimisticUserMsg, streamingDelta, liveTools, pendingDrafts]);
-
-  useEffect(() => {
-    if (!textareaRef.current) return;
-    textareaRef.current.style.height = "auto";
-    textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 140)}px`;
-  }, [inputMsg]);
+  }, [activeConv?.messages, streamingDelta, liveTools, optimisticUserMsg]);
 
   const handleToggleArchive = async (e: React.MouseEvent, c: ConversationSummary) => {
     e.stopPropagation();
     await agentApi.updateConversation(c.id, { is_archived: !c.is_archived });
     await loadConversations();
-    if (!showArchived && !c.is_archived && activeConvId === c.id) {
-      setActiveConvId(null);
-      setActiveConv(null);
-    }
   };
 
   const handleDeleteConversation = async (e: React.MouseEvent, c: ConversationSummary) => {
     e.stopPropagation();
-    if (!window.confirm(`確定要刪除「${c.title}」對話紀錄嗎？（L1 記憶畫像將完整保留）`)) return;
+    if (!window.confirm(`確定要刪除會話「${c.title}」嗎？此操作無法還原（但會保留 L1 記憶）。`)) return;
     await agentApi.deleteConversation(c.id);
     if (activeConvId === c.id) {
       setActiveConvId(null);
       setActiveConv(null);
     }
     await loadConversations();
-    await loadSideData();
   };
 
-  const handleConfirmDraft = async (draftId: number, overrides: TransactionDraftConfirmRequest) => {
-    await financeApi.confirmDraft(draftId, overrides);
-    setPendingDrafts((prev) => prev.filter((d) => d.id !== draftId));
+  const handleConfirmDraft = async (id: number, overrides?: TransactionDraftConfirmRequest) => {
+    await financeApi.confirmDraft(id, overrides);
     await loadDraftsAndOptions();
   };
 
-  const handleCancelDraft = async (draftId: number) => {
-    await financeApi.cancelDraft(draftId);
-    setPendingDrafts((prev) => prev.filter((d) => d.id !== draftId));
+  const handleCancelDraft = async (id: number) => {
+    await financeApi.cancelDraft(id);
+    await loadDraftsAndOptions();
   };
 
-  const executeSend = async () => {
+  const executeSend = () => {
     if (!inputMsg.trim() || isStreaming) return;
-    const message = inputMsg.trim();
+    const userText = inputMsg.trim();
     setInputMsg("");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
-    setOptimisticUserMsg(message);
-    setIsStreaming(true);
+    setOptimisticUserMsg(userText);
     setStreamingDelta("");
     setLiveTools([]);
-    let targetConvId = activeConvId;
+    setIsStreaming(true);
 
-    await agentApi.streamChat(
-      { message, conversation_id: activeConvId || undefined, channel: "web" },
+    agentApi.streamChat(
+      {
+        message: userText,
+        conversation_id: activeConvId ?? undefined,
+        channel: "web",
+      },
       {
         onMeta: (data) => {
-          targetConvId = data.conversation_id;
-          setActiveConvId(data.conversation_id);
-          loadConversations();
+          if (!activeConvId) {
+            setActiveConvId(data.conversation_id);
+            loadConversations();
+          }
         },
         onDelta: (delta) => setStreamingDelta((prev) => prev + delta),
         onToolCall: (tc) =>
-          setLiveTools((prev) => [...prev, { tool_name: tc.tool_name, arguments: tc.arguments, result: null }]),
-        onToolResult: (tr) =>
+          setLiveTools((prev) => [
+            ...prev,
+            { tool_name: tc.tool_name, arguments: tc.arguments, result: null },
+          ]),
+        onToolResult: (res) => {
           setLiveTools((prev) =>
-            prev.map((item) =>
-              item.tool_name === tr.tool_name && item.result === null ? { ...item, result: tr.result } : item
-            )
-          ),
-        onDraft: (draft) => setPendingDrafts((prev) => [draft, ...prev.filter((d) => d.id !== draft.id)]),
+            prev.map((t) => (t.tool_name === res.tool_name ? { ...t, result: res.result } : t))
+          );
+        },
+        onDraft: () => loadDraftsAndOptions(),
         onDone: async () => {
-          if (targetConvId) {
-            const fresh = await agentApi.getConversationDetail(targetConvId).catch(() => null);
-            if (fresh) setActiveConv(fresh);
-          }
           setOptimisticUserMsg(null);
-          setIsStreaming(false);
           setStreamingDelta("");
+          setIsStreaming(false);
+          if (activeConvId) {
+            const detail = await agentApi.getConversationDetail(activeConvId);
+            setActiveConv(detail);
+          }
           loadDraftsAndOptions();
+          loadConversations();
           loadSideData();
         },
         onError: (err) => {
@@ -202,6 +195,9 @@ export const AgentPage: React.FC = () => {
         conversations={conversations}
         activeConvId={activeConvId}
         showArchived={showArchived}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        showDiaryTab={featureDiaryEnabled}
         onNewChat={() => {
           initializedRef.current = true;
           setActiveConvId(null);
@@ -209,8 +205,12 @@ export const AgentPage: React.FC = () => {
           setPendingDrafts([]);
           setLiveTools([]);
           setOptimisticUserMsg(null);
+          setActiveTab("chat");
         }}
-        onSelectConv={(id) => setActiveConvId(id)}
+        onSelectConv={(id) => {
+          setActiveConvId(id);
+          setActiveTab("chat");
+        }}
         onToggleShowArchived={() => {
           const next = !showArchived;
           setShowArchived(next);
@@ -220,68 +220,28 @@ export const AgentPage: React.FC = () => {
         onDeleteConv={handleDeleteConversation}
       />
 
-      {/* Main Chat Area */}
-      <div className="flex-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {(!activeConv?.messages || activeConv.messages.length === 0) &&
-            !optimisticUserMsg &&
-            !streamingDelta && (
-              <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 p-8 space-y-2">
-                <Bot className="w-10 h-10 text-indigo-400 opacity-60" />
-                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-                  我是您的個人助理 W.A.S.A.T.
-                </p>
-                <p className="text-xs text-slate-400 max-w-sm">
-                  支援跨時區排程、習慣打卡與多幣別記帳。記帳前會先產生待確認草稿卡片供您修改後入帳！
-                </p>
-              </div>
-            )}
-
-          {activeConv?.messages.map((m) => (
-            <ChatMessageBubble key={m.id} role={m.role} content={m.content} />
-          ))}
-
-          {optimisticUserMsg && (
-            <ChatMessageBubble role="user" content={optimisticUserMsg} />
-          )}
-
-          {appEnv === "development" &&
-            liveTools.map((tc, idx) => <DevToolDebugCard key={idx} tool={tc} />)}
-
-          {isStreaming && !streamingDelta && (
-            <div className="flex items-center gap-2 text-xs text-slate-400 pl-1">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />
-              <span>思考與處理中…</span>
-            </div>
-          )}
-
-          {streamingDelta && (
-            <ChatMessageBubble role="assistant" content={streamingDelta} isStreaming />
-          )}
-
-          {pendingDrafts.map((draft) => (
-            <DraftConfirmCard
-              key={draft.id}
-              draft={draft}
-              options={financeOpts}
-              onConfirm={handleConfirmDraft}
-              onCancel={handleCancelDraft}
-            />
-          ))}
-
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Input Bar */}
-        <AgentChatInput
-          inputMsg={inputMsg}
+      {activeTab === "diary" && featureDiaryEnabled ? (
+        <AgentDiarySection />
+      ) : (
+        <AgentChatArea
+          activeConv={activeConv}
+          optimisticUserMsg={optimisticUserMsg}
+          streamingDelta={streamingDelta}
           isStreaming={isStreaming}
+          appEnv={appEnv}
+          liveTools={liveTools}
+          pendingDrafts={pendingDrafts}
+          financeOpts={financeOpts}
+          inputMsg={inputMsg}
           textareaRef={textareaRef}
-          onChange={setInputMsg}
+          messagesEndRef={messagesEndRef}
+          onChangeInput={setInputMsg}
           onKeyDown={handleKeyDown}
           onSend={executeSend}
+          onConfirmDraft={handleConfirmDraft}
+          onCancelDraft={handleCancelDraft}
         />
-      </div>
+      )}
 
       <AgentMemoryPanel
         profileFacts={profileFacts}

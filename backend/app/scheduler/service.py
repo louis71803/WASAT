@@ -44,12 +44,26 @@ async def create_schedule_item(db: aiosqlite.Connection, item: ScheduleItemCreat
 
 
 async def get_schedule_item(db: aiosqlite.Connection, item_id: int) -> ScheduleItemResponse | None:
-    """Fetch single schedule item by ID."""
-    cursor = await db.execute("SELECT * FROM schedule_items WHERE id = ?", (item_id,))
+    """Fetch single schedule item by ID including synced_providers."""
+    cursor = await db.execute(
+        """
+        SELECT s.*, GROUP_CONCAT(esl.provider) AS synced_providers_raw
+        FROM schedule_items s
+        LEFT JOIN external_sync_links esl
+            ON esl.entity_type = 'schedule_item'
+            AND esl.local_item_id = s.id
+        WHERE s.id = ?
+        GROUP BY s.id
+        """,
+        (item_id,),
+    )
     row = await cursor.fetchone()
     if not row:
         return None
-    return ScheduleItemResponse(**dict(row))
+    d = dict(row)
+    raw_providers = d.pop("synced_providers_raw", None)
+    providers = [p.strip() for p in raw_providers.split(",") if p.strip()] if raw_providers else []
+    return ScheduleItemResponse(**d, synced_providers=providers)
 
 
 async def list_schedule_items(
@@ -59,25 +73,38 @@ async def list_schedule_items(
     within_days: int | None = 30,
 ) -> list[ScheduleItemResponse]:
     """List schedule items with optional kind, status, and 30-day upcoming horizon filter."""
-    query = "SELECT * FROM schedule_items WHERE 1=1"
+    query = (
+        "SELECT s.*, GROUP_CONCAT(esl.provider) AS synced_providers_raw "
+        "FROM schedule_items s "
+        "LEFT JOIN external_sync_links esl "
+        "    ON esl.entity_type = 'schedule_item' "
+        "    AND esl.local_item_id = s.id "
+        "WHERE 1=1"
+    )
     params: list[str] = []
     if kind:
-        query += " AND kind = ?"
+        query += " AND s.kind = ?"
         params.append(kind)
     if status:
-        query += " AND status = ?"
+        query += " AND s.status = ?"
         params.append(status)
     if within_days is not None and within_days >= 0:
         cutoff_iso = (datetime.now() + timedelta(days=within_days)).strftime("%Y-%m-%dT%H:%M:%S")
         query += (
-            " AND (COALESCE(start_at, remind_at) IS NULL "
-            "OR replace(COALESCE(start_at, remind_at), ' ', 'T') <= ?)"
+            " AND (COALESCE(s.start_at, s.remind_at) IS NULL "
+            "OR replace(COALESCE(s.start_at, s.remind_at), ' ', 'T') <= ?)"
         )
         params.append(cutoff_iso)
-    query += " ORDER BY COALESCE(start_at, remind_at, created_at) ASC"
+    query += " GROUP BY s.id ORDER BY COALESCE(s.start_at, s.remind_at, s.created_at) ASC"
     cursor = await db.execute(query, params)
     rows = await cursor.fetchall()
-    return [ScheduleItemResponse(**dict(r)) for r in rows]
+    results: list[ScheduleItemResponse] = []
+    for r in rows:
+        d = dict(r)
+        raw_providers = d.pop("synced_providers_raw", None)
+        providers = [p.strip() for p in raw_providers.split(",") if p.strip()] if raw_providers else []
+        results.append(ScheduleItemResponse(**d, synced_providers=providers))
+    return results
 
 
 async def update_schedule_item(

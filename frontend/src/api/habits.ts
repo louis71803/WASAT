@@ -7,6 +7,10 @@ export interface HabitResponse {
   color: string;
   unit: string;
   target_per_day: number;
+  frequency_type?: string;
+  target_per_week?: number | null;
+  week_count?: number;
+  streak_unit?: string;
   end_date?: string | null;
   archived: boolean;
   created_at: string;
@@ -22,6 +26,8 @@ export interface HabitCreate {
   color?: string;
   unit?: string;
   target_per_day?: number;
+  frequency_type?: string;
+  target_per_week?: number | null;
   end_date?: string | null;
 }
 
@@ -31,6 +37,8 @@ export interface HabitUpdate {
   color?: string;
   unit?: string;
   target_per_day?: number;
+  frequency_type?: string;
+  target_per_week?: number | null;
   end_date?: string | null;
   archived?: boolean;
 }

@@ -119,17 +119,26 @@ def build_today_embed(today_str: str, schedules: list[Any], habits: list[Any]) -
     else:
         embed.add_field(name="📌 今日排程與待辦", value="今日尚無排程或待辦事項 ✨", inline=False)
 
-    pending_habits = [h for h in habits if h.today_count < h.target_per_day]
+    pending_habits = []
+    for h in habits:
+        if h.frequency_type == "weekly":
+            target_wk = h.target_per_week or 1
+            if h.week_count < target_wk:
+                pending_habits.append(
+                    f"• {h.icon} **{h.name}**：`本週 {h.week_count}/{target_wk} 天`（🔥 {h.current_streak} 週）"
+                )
+        else:
+            if h.today_count < h.target_per_day:
+                pending_habits.append(
+                    f"• {h.icon} **{h.name}**：`{h.today_count}/{h.target_per_day} {h.unit}`（🔥 {h.current_streak} 天）"
+                )
+
     if pending_habits:
-        hab_lines = [
-            f"• {h.icon} **{h.name}**：`{h.today_count}/{h.target_per_day} {h.unit}`（🔥 {h.current_streak} 天）"
-            for h in pending_habits
-        ]
-        embed.add_field(name="🌱 今日尚未完成習慣", value="\n".join(hab_lines)[:1024], inline=False)
+        embed.add_field(name="🌱 今日與本週尚未完成習慣", value="\n".join(pending_habits)[:1024], inline=False)
     elif habits:
-        embed.add_field(name="🌱 今日習慣進度", value="🎉 今日所有追蹤習慣皆已達標！", inline=False)
+        embed.add_field(name="🌱 今日與本週習慣進度", value="🎉 所有追蹤習慣皆已達標！", inline=False)
     else:
-        embed.add_field(name="🌱 今日習慣進度", value="尚未建立追蹤習慣", inline=False)
+        embed.add_field(name="🌱 今日與本週習慣進度", value="尚未建立追蹤習慣", inline=False)
     return embed
 
 

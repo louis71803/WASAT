@@ -55,6 +55,7 @@ class ScheduleItemResponse(ScheduleItemBase):
     id: int
     notified_at: str | None = None
     created_at: str
+    synced_providers: list[str] = Field(default_factory=list)
 
 
 class TimelineEventItem(BaseModel):

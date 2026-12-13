@@ -19,9 +19,15 @@ export const HabitCard: React.FC<Props> = ({
   onToggleArchive,
   onDelete,
 }) => {
-  const isCompleted = habit.today_count >= habit.target_per_day;
+  const isWeekly = habit.frequency_type === "weekly";
+  const targetWk = habit.target_per_week || 1;
+  const isCompleted = isWeekly
+    ? (habit.week_count ?? 0) >= targetWk
+    : habit.today_count >= habit.target_per_day;
   const lastLogId = habit.today_log_ids[habit.today_log_ids.length - 1];
-  const progressPct = Math.min(100, Math.round((habit.today_count / habit.target_per_day) * 100));
+  const progressPct = isWeekly
+    ? Math.min(100, Math.round(((habit.week_count ?? 0) / targetWk) * 100))
+    : Math.min(100, Math.round((habit.today_count / habit.target_per_day) * 100));
 
   return (
     <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-4 hover:border-slate-300 dark:hover:border-slate-700 transition-all">
@@ -38,7 +44,7 @@ export const HabitCard: React.FC<Props> = ({
               {habit.name}
             </h3>
             <p className="text-[11px] text-slate-400">
-              目標：每日 {habit.target_per_day} {habit.unit}
+              {isWeekly ? `目標：每週 ${targetWk} 天` : `目標：每日 ${habit.target_per_day} ${habit.unit}`}
               {habit.end_date && (
                 <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-mono text-[10px]">
                   至 {habit.end_date}
@@ -76,11 +82,15 @@ export const HabitCard: React.FC<Props> = ({
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs font-mono font-bold">
           <span className="text-slate-600 dark:text-slate-300">
-            今日進度：{habit.today_count} / {habit.target_per_day} {habit.unit}
+            {isWeekly
+              ? `本週進度：${habit.week_count ?? 0} / ${targetWk} 天`
+              : `今日進度：${habit.today_count} / ${habit.target_per_day} ${habit.unit}`}
           </span>
           <div className="flex items-center gap-1 text-amber-500">
             <Flame className="w-3.5 h-3.5 fill-current" />
-            <span>{habit.current_streak} 天連續</span>
+            <span>
+              {habit.current_streak} {isWeekly ? "週連續" : "天連續"}
+            </span>
           </div>
         </div>
 

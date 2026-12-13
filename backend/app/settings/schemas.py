@@ -30,6 +30,7 @@ class AppSettingsResponse(BaseModel):
     feature_habits_enabled: bool = Field(default=True, description="Enable habit tracking module")
     feature_proactive_enabled: bool = Field(default=True, description="Enable proactive companion engine")
     feature_reviews_enabled: bool = Field(default=True, description="Enable daily/weekly/monthly reviews")
+    feature_diary_enabled: bool = Field(default=True, description="Enable diary and journal notes module")
 
 
 class AppSettingsUpdate(BaseModel):
@@ -48,6 +49,7 @@ class AppSettingsUpdate(BaseModel):
     feature_habits_enabled: bool | None = None
     feature_proactive_enabled: bool | None = None
     feature_reviews_enabled: bool | None = None
+    feature_diary_enabled: bool | None = None
 
 
 class LLMInlineProbeRequest(BaseModel):

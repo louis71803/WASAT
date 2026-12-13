@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { googleApi, type GoogleStatusResponse } from "@/api/google";
 import { GoogleSyncActions } from "@/components/settings/GoogleSyncActions";
 import { GoogleSyncConfigFields } from "@/components/settings/GoogleSyncConfigFields";
+import { DismissibleNoticeBanner } from "@/components/settings/DismissibleNoticeBanner";
 import { CalendarCheck, CheckCircle2, XCircle, Info } from "lucide-react";
 
 export const GoogleSyncPanel: React.FC = () => {
@@ -213,13 +214,13 @@ export const GoogleSyncPanel: React.FC = () => {
         </label>
       </div>
 
-      <div className="p-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-sky-800 dark:text-sky-200 text-[11px] flex items-start gap-2 leading-relaxed">
-        <Info className="w-4 h-4 shrink-0 mt-0.5 text-sky-600 dark:text-sky-400" />
-        <div>
-          <span className="font-bold">提示：</span>
-          開發測試模式（Testing）下 Google Refresh Token 有效期限為 7 天，逾期需重新連結授權；正式長期自用請於 GCP OAuth Consent Screen 切換為 Production。
-        </div>
-      </div>
+      <DismissibleNoticeBanner
+        storageKey="google_testing_mode_notice"
+        title="提示："
+        description="開發測試模式（Testing）下 Google Refresh Token 有效期限為 7 天，逾期需重新連結授權；正式長期自用請於 GCP OAuth Consent Screen 切換為 Production。"
+        icon={<Info className="w-4 h-4 shrink-0 mt-0.5 text-sky-600 dark:text-sky-400" />}
+        bannerClassName="p-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-sky-800 dark:text-sky-200 text-[11px] flex flex-col sm:flex-row sm:items-start justify-between gap-3 leading-relaxed"
+      />
 
       {status?.last_error && (
         <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 text-xs font-mono flex items-center gap-2">

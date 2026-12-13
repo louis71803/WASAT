@@ -1,0 +1,181 @@
+import React, { useState, useEffect } from "react";
+import type { DiaryEntryResponse, DiaryEntryCreate } from "@/api/diary";
+import { Save, Trash2, Calendar, Smile, Tag, Eye, Edit3 } from "lucide-react";
+
+interface Props {
+  entry: DiaryEntryResponse | null;
+  onSave: (payload: DiaryEntryCreate) => Promise<void>;
+  onDelete: (id: number) => Promise<void>;
+  isNew: boolean;
+}
+
+const MOODS = [
+  { id: "happy", label: "開心 😊" },
+  { id: "calm", label: "平靜 🌿" },
+  { id: "excited", label: "熱血 🎉" },
+  { id: "tired", label: "疲憊 🥱" },
+  { id: "sad", label: "低落 😢" },
+  { id: "neutral", label: "日常 😐" },
+];
+
+export const DiaryWorkspace: React.FC<Props> = ({ entry, onSave, onDelete, isNew }) => {
+  const [title, setTitle] = useState("");
+  const [entryDate, setEntryDate] = useState("");
+  const [mood, setMood] = useState("neutral");
+  const [content, setContent] = useState("");
+  const [tagsInput, setTagsInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState(false);
+
+  useEffect(() => {
+    if (entry) {
+      setTitle(entry.title || "");
+      setEntryDate(entry.entry_date);
+      setMood(entry.mood || "neutral");
+      setContent(entry.content || "");
+      setTagsInput((entry.tags || []).join(", "));
+    } else {
+      const today = new Date().toISOString().split("T")[0];
+      setTitle("");
+      setEntryDate(today);
+      setMood("neutral");
+      setContent("");
+      setTagsInput("");
+    }
+    setPreview(false);
+  }, [entry, isNew]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!content.trim()) return;
+    setSaving(true);
+    try {
+      const tags = tagsInput
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+      await onSave({
+        title: title.trim(),
+        entry_date: entryDate,
+        mood,
+        content: content.trim(),
+        tags,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!entry) return;
+    if (window.confirm("確定要刪除這篇日記嗎？此操作無法還原。")) {
+      await onDelete(entry.id);
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-white dark:bg-slate-900">
+      <form onSubmit={handleSave} className="flex flex-col h-full">
+        {/* Top Action Bar */}
+        <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 text-xs text-slate-500 font-mono">
+              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <input
+                type="date"
+                value={entryDate}
+                onChange={(e) => setEntryDate(e.target.value)}
+                className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono focus:outline-none"
+                required
+              />
+            </div>
+
+            <div className="flex items-center gap-1">
+              <Smile className="w-3.5 h-3.5 text-slate-400" />
+              <select
+                value={mood}
+                onChange={(e) => setMood(e.target.value)}
+                className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none"
+              >
+                {MOODS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPreview(!preview)}
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400"
+              title={preview ? "切換至編輯模式" : "預覽 Markdown"}
+            >
+              {preview ? <Edit3 className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
+
+            {entry && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-500"
+                title="刪除日記"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            <button
+              type="submit"
+              disabled={saving || !content.trim()}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? "儲存中..." : "儲存日記"}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Title and tags */}
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800/80 space-y-2">
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="日記標題（選填）..."
+            className="w-full text-base font-extrabold bg-transparent border-none focus:outline-none placeholder-slate-400 text-slate-900 dark:text-slate-100"
+          />
+
+          <div className="flex items-center gap-1.5 text-xs text-slate-400">
+            <Tag className="w-3 h-3 text-slate-400 shrink-0" />
+            <input
+              type="text"
+              value={tagsInput}
+              onChange={(e) => setTagsInput(e.target.value)}
+              placeholder="標籤（逗號分隔，例如：思考, 工作, 散步）"
+              className="w-full bg-transparent border-none text-xs focus:outline-none placeholder-slate-400 text-slate-600 dark:text-slate-300"
+            />
+          </div>
+        </div>
+
+        {/* Content / Markdown Preview */}
+        <div className="flex-1 p-4 overflow-y-auto">
+          {preview ? (
+            <div className="prose dark:prose-invert max-w-none text-xs leading-relaxed whitespace-pre-wrap font-sans text-slate-800 dark:text-slate-200">
+              {content || "（無內容）"}
+            </div>
+          ) : (
+            <textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="寫下今天發生的事、想法或心情（支援 Markdown）..."
+              className="w-full h-full resize-none bg-transparent border-none focus:outline-none text-xs leading-relaxed text-slate-800 dark:text-slate-200 placeholder-slate-400"
+            />
+          )}
+        </div>
+      </form>
+    </div>
+  );
+};

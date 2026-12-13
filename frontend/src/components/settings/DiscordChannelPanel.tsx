@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { discordApi, type DiscordStatusResponse } from "@/api/discord";
+import { DismissibleNoticeBanner } from "@/components/settings/DismissibleNoticeBanner";
 import {
   MessageSquare,
   ShieldAlert,
@@ -149,7 +150,7 @@ export const DiscordChannelPanel: React.FC = () => {
             )}
           </div>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            支援手機隨時私訊記帳（附 HITL 確認按鈕）、5 顆零 Token 快捷指令（/summary, /habit, /today, /pomo, /new）與主動關懷推播
+            支援手機隨時私訊記帳（附 HITL 確認按鈕）、6 顆零 Token 快捷指令（/help, /summary, /habit, /today, /pomo, /new）與主動關懷推播
           </p>
         </div>
 
@@ -176,17 +177,12 @@ export const DiscordChannelPanel: React.FC = () => {
       </div>
 
       {/* Mandatory Developer Portal Intent Reminder */}
-      <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2.5">
-        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-        <div className="space-y-1 leading-relaxed">
-          <p className="font-extrabold">
-            ⚠️ 重要權限提醒：請務必至 Discord Developer Portal 的 Bot 頁面開啟「Message Content Intent」權限（並建議關閉 Public Bot）！
-          </p>
-          <p className="text-[11px] opacity-90">
-            若未開啟 Message Content Intent，Bot 連線時將無法讀取頻道或私訊文字內容；所有訊息與按鈕皆受下方「Allowed User ID」安全白名單保護。
-          </p>
-        </div>
-      </div>
+      <DismissibleNoticeBanner
+        storageKey="discord_intent_notice"
+        title="⚠️ 重要權限提醒：請務必至 Discord Developer Portal 的 Bot 頁面開啟「Message Content Intent」權限（並建議關閉 Public Bot）！"
+        description="若未開啟 Message Content Intent，Bot 連線時將無法讀取頻道或私訊文字內容；所有訊息與按鈕皆受下方「Allowed User ID」安全白名單保護。"
+        icon={<ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />}
+      />
 
       {status?.last_error && (
         <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 text-xs font-mono flex items-center gap-2">

@@ -44,10 +44,18 @@ export const HabitsPage: React.FC = () => {
   );
 
   const stats = useMemo(() => {
-    const totalHabits = habits.length;
-    const completedToday = habits.filter((h) => h.today_count >= h.target_per_day).length;
-    const completionRate = totalHabits > 0 ? Math.round((completedToday / totalHabits) * 100) : 0;
-    return { totalHabits, completedToday, completionRate };
+    const dailyHabits = habits.filter((h) => h.frequency_type !== "weekly");
+    const weeklyHabits = habits.filter((h) => h.frequency_type === "weekly");
+
+    const totalDaily = dailyHabits.length;
+    const completedDaily = dailyHabits.filter((h) => h.today_count >= h.target_per_day).length;
+    const dailyRate = totalDaily > 0 ? Math.round((completedDaily / totalDaily) * 100) : 0;
+
+    const totalWeekly = weeklyHabits.length;
+    const completedWeekly = weeklyHabits.filter((h) => (h.week_count ?? 0) >= (h.target_per_week || 1)).length;
+    const weeklyRate = totalWeekly > 0 ? Math.round((completedWeekly / totalWeekly) * 100) : 0;
+
+    return { totalDaily, completedDaily, dailyRate, totalWeekly, completedWeekly, weeklyRate };
   }, [habits]);
 
   const handleQuickLog = async (habitId: number) => {
@@ -135,13 +143,25 @@ export const HabitsPage: React.FC = () => {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">今日完成率</span>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">今日每日習慣完成率</span>
           <div className="flex items-baseline gap-1 mt-1">
             <span className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
-              {stats.completionRate}%
+              {stats.dailyRate}%
             </span>
             <span className="text-xs text-slate-400">
-              ({stats.completedToday}/{stats.totalHabits})
+              ({stats.completedDaily}/{stats.totalDaily})
+            </span>
+          </div>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">本週彈性習慣達標</span>
+          <div className="flex items-baseline gap-1 mt-1">
+            <span className="text-2xl font-extrabold font-mono text-sky-600 dark:text-sky-400">
+              {stats.completedWeekly} / {stats.totalWeekly}
+            </span>
+            <span className="text-xs text-slate-400">
+              ({stats.weeklyRate}%)
             </span>
           </div>
         </div>
@@ -157,22 +177,12 @@ export const HabitsPage: React.FC = () => {
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">最長連續天數</span>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">最長連續紀錄</span>
           <div className="flex items-baseline gap-1 mt-1">
             <span className="text-2xl font-extrabold font-mono text-amber-500">
               {heatmap?.max_streak ?? 0}
             </span>
             <span className="text-xs text-slate-400">天</span>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">打卡總次數</span>
-          <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-extrabold font-mono text-slate-800 dark:text-slate-100">
-              {heatmap?.total_logs ?? 0}
-            </span>
-            <span className="text-xs text-slate-400">次</span>
           </div>
         </div>
       </div>

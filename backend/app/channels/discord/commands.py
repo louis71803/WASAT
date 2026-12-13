@@ -64,12 +64,19 @@ async def execute_habit_command(
 
     query = (habit_name or "").strip()
     if not query:
-        lines = ["🌱 **今日習慣打卡進度：**"]
+        lines = ["🌱 **今日與本週習慣進度：**"]
         for h in habits:
-            done_mark = "✅" if h.today_count >= h.target_per_day else "⏳"
-            lines.append(
-                f"{done_mark} {h.icon} **{h.name}**：`{h.today_count}/{h.target_per_day} {h.unit}`（🔥 連續 {h.current_streak} 天）"
-            )
+            if h.frequency_type == "weekly":
+                target_wk = h.target_per_week or 1
+                done_mark = "✅" if h.week_count >= target_wk else "⏳"
+                lines.append(
+                    f"{done_mark} {h.icon} **{h.name}**：`本週 {h.week_count}/{target_wk} 天`（🔥 連續 {h.current_streak} 週）"
+                )
+            else:
+                done_mark = "✅" if h.today_count >= h.target_per_day else "⏳"
+                lines.append(
+                    f"{done_mark} {h.icon} **{h.name}**：`{h.today_count}/{h.target_per_day} {h.unit}`（🔥 連續 {h.current_streak} 天）"
+                )
         return "\n".join(lines)
 
     q_lower = query.lower()

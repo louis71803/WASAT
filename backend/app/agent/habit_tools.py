@@ -11,7 +11,7 @@ CREATE_HABIT_SCHEMA: dict[str, Any] = {
     "type": "function",
     "function": {
         "name": "create_habit",
-        "description": "Create a new daily tracked habit with an optional target end date (e.g. for reading challenges or temporary goals).",
+        "description": "Create a new daily or weekly tracked habit with an optional target end date (e.g. for reading challenges or temporary goals).",
         "parameters": {
             "type": "object",
             "properties": {
@@ -22,6 +22,15 @@ CREATE_HABIT_SCHEMA: dict[str, Any] = {
                 "target_per_day": {
                     "type": "integer",
                     "description": "Target count or units per day (default 1, >= 1)",
+                },
+                "frequency_type": {
+                    "type": "string",
+                    "enum": ["daily", "weekly"],
+                    "description": "Habit frequency type: 'daily' or 'weekly' (default 'daily')",
+                },
+                "target_per_week": {
+                    "type": "integer",
+                    "description": "Target active days per week for weekly habits (1-7, e.g. 4 for 4 days/week)",
                 },
                 "unit": {
                     "type": "string",
@@ -89,6 +98,8 @@ async def execute_create_habit(
     *,
     name: str,
     target_per_day: int = 1,
+    frequency_type: str = "daily",
+    target_per_week: int | None = None,
     unit: str = "次",
     icon: str = "✨",
     color: str = "#22C55E",
@@ -105,16 +116,23 @@ async def execute_create_habit(
             HabitCreate(
                 name=clean_name,
                 target_per_day=max(1, int(target_per_day)),
+                frequency_type="weekly" if frequency_type == "weekly" else "daily",
+                target_per_week=max(1, min(7, int(target_per_week))) if target_per_week else None,
                 unit=unit.strip() or "次",
                 icon=icon.strip() or "✨",
                 color=color.strip() or "#22C55E",
                 end_date=end_date.strip() if end_date and end_date.strip() else None,
             ),
         )
+        msg_target = (
+            f"每週目標 {habit.target_per_week or 1} 天"
+            if habit.frequency_type == "weekly"
+            else f"每日目標 {habit.target_per_day} {habit.unit}"
+        )
         return {
             "status": "created",
             "habit": habit.model_dump(),
-            "message": f"成功建立習慣「{habit.icon} {habit.name}」（每日目標 {habit.target_per_day} {habit.unit}）！",
+            "message": f"成功建立習慣「{habit.icon} {habit.name}」（{msg_target}）！",
         }
     except ValueError as exc:
         return {
@@ -125,7 +143,7 @@ async def execute_create_habit(
 
 
 async def execute_list_habits(db: aiosqlite.Connection) -> dict[str, Any]:
-    """Return active habits and their daily progress."""
+    """Return active habits and their daily / weekly progress."""
     habits = await list_habits(db, include_archived=False)
     return {
         "habits": [
@@ -134,7 +152,11 @@ async def execute_list_habits(db: aiosqlite.Connection) -> dict[str, Any]:
                 "name": h.name,
                 "icon": h.icon,
                 "unit": h.unit,
+                "frequency_type": h.frequency_type,
                 "target_per_day": h.target_per_day,
+                "target_per_week": h.target_per_week,
+                "week_count": h.week_count,
+                "streak_unit": h.streak_unit,
                 "end_date": h.end_date,
                 "today_count": h.today_count,
                 "current_streak": h.current_streak,

@@ -9,6 +9,7 @@ interface AppStore {
   featureHabitsEnabled: boolean;
   featureProactiveEnabled: boolean;
   featureReviewsEnabled: boolean;
+  featureDiaryEnabled: boolean;
   activeConversationId: number | null;
   selectedCurrency: string;
   setDarkMode: (dark: boolean) => void;
@@ -25,6 +26,7 @@ export const useAppStore = create<AppStore>((set) => ({
   featureHabitsEnabled: true,
   featureProactiveEnabled: true,
   featureReviewsEnabled: true,
+  featureDiaryEnabled: true,
   activeConversationId: null,
   selectedCurrency: "TWD",
 
@@ -58,6 +60,7 @@ export const useAppStore = create<AppStore>((set) => ({
       featureHabitsEnabled: settings.feature_habits_enabled,
       featureProactiveEnabled: settings.feature_proactive_enabled,
       featureReviewsEnabled: settings.feature_reviews_enabled,
+      featureDiaryEnabled: settings.feature_diary_enabled ?? true,
     }),
 
   setActiveConversationId: (id) => set({ activeConversationId: id }),
