@@ -34,18 +34,19 @@ async def request_token_refresh(
     resp = await client.post(
         GOOGLE_TOKEN_ENDPOINT,
         data={
-            "client_id": rt.client_id,
-            "client_secret": rt.client_secret,
-            "refresh_token": rt.refresh_token,
+            "client_id": rt.client_id.strip(),
+            "client_secret": rt.client_secret.strip(),
+            "refresh_token": rt.refresh_token.strip(),
             "grant_type": "refresh_token",
         },
     )
     if resp.status_code != 200:
-        hint = (
-            "Refresh Token 已失效（若 GCP 處於 Testing 模式，憑證每 7 天會過期），請重新連結 Google 帳號。"
-            if "invalid_grant" in resp.text
-            else f"Google Token 更新失敗 ({resp.status_code})：{resp.text[:160]}"
-        )
+        if resp.status_code == 401 or "invalid_client" in resp.text:
+            hint = "Google OAuth 用戶端驗證失敗 (invalid_client)，請確認 Client Secret 未填錯並重新輸入儲存。"
+        elif "invalid_grant" in resp.text:
+            hint = "Refresh Token 已失效（若 GCP 處於 Testing 模式，憑證每 7 天會過期），請重新連結 Google 帳號。"
+        else:
+            hint = f"Google Token 更新失敗 ({resp.status_code})：{resp.text[:160]}"
         raise RuntimeError(hint)
 
     data = resp.json()

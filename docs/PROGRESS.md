@@ -21,11 +21,11 @@
   - **Habit End Date & Tool:** `end_date` (YYYY-MM-DD) in `habits` schema & UI; `create_habit` Agent tool with duplicate-name guard.
   - **Discord UX:** `/help` zero-token command with usage & conversation examples; warning lock on `DraftConfirmView` confirm button; multi-draft Embed cards per turn.
 
-- [x] **Milestone 10 — Reminder Personification & Google Calendar/Tasks One-Way Push (`proactive/`, `integrations/google/`)**
+- [x] **Milestone 10 & 10.1 — Reminder Personification & Google Calendar/Tasks One-Way Push (`proactive/`, `integrations/google/`)**
   - **Reminder Personification:** `ReminderTriggeredEvent` converted into persona-guided chat message via Worker LLM, stored in latest active thread, and pushed via `ProactiveMessageEvent` (zero duplicate Cubic alerts, Discord DM/channel push, and friendly offline fallback).
   - **Google Integration:** Zero-bloat `httpx` async client for Google OAuth 2.0, Calendar API v3 (`schedule` -> Event), and Tasks API v1 (`todo`/`reminder` and habits with `end_date` -> Task).
-  - **Architecture & UX:** HTTP 302 OAuth callback (zero HTML), CSRF state validation, Fernet-encrypted token auto-refresh (60s buffer), `GoogleSyncPanel.tsx` in Settings, and manual `sync-now` endpoint.
-  - Verified: `ruff check` (0 errors), `pytest` (62 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), all files <= 300 lines, `main.py` 67 lines.
+  - **M10.1 Fixes:** Fixed `AgentPage.tsx` `+ New Chat` reset via `initializedRef` (preferring latest active `web` conversation on first load without jumping back to Discord threads); hardened Google OAuth `client_id`/`client_secret` with `.strip()`, `is_masked_or_empty` overwrite protection, and `autoComplete="new-password"` empty controlled inputs.
+  - Verified: `ruff check` (0 errors), `pytest` (63 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), all files <= 300 lines, `main.py` 67 lines.
 
 ## Key Decisions & Reminders
 

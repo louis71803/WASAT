@@ -52,6 +52,18 @@ class GoogleRuntimeConfig:
     last_synced_at: str
 
 
+def is_masked_or_empty(val: str | None) -> bool:
+    """Return True if value is None, blank, contains '****', or consists solely of '*' / '•'."""
+    if val is None:
+        return True
+    cleaned = val.strip()
+    if not cleaned:
+        return True
+    if "****" in cleaned:
+        return True
+    return all(ch in ("*", "•") for ch in cleaned)
+
+
 def parse_bool(raw: str, default: bool = False) -> bool:
     """Parse boolean value from string setting."""
     cleaned = raw.strip().lower()

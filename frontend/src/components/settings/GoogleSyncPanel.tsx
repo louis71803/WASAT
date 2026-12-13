@@ -25,8 +25,6 @@ export const GoogleSyncPanel: React.FC = () => {
     setEnabled(res.enabled);
     setSyncCalendar(res.sync_calendar);
     setSyncTasks(res.sync_tasks);
-    setClientId(res.client_id_masked || "");
-    setClientSecret(res.client_secret_masked || "");
     setCalendarId(res.calendar_id || "primary");
     setTasklistId(res.tasklist_id || "@default");
   };
@@ -69,8 +67,7 @@ export const GoogleSyncPanel: React.FC = () => {
     setSaving(true);
     setFeedback(null);
     try {
-      const res = await googleApi.updateConfig({ [field]: nextVal });
-      syncFromResponse(res);
+      syncFromResponse(await googleApi.updateConfig({ [field]: nextVal }));
     } catch (err) {
       setFeedback({ text: `更新開關失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
@@ -83,22 +80,23 @@ export const GoogleSyncPanel: React.FC = () => {
     setSaving(true);
     setFeedback(null);
     try {
+      const trimmedId = clientId.trim();
+      const trimmedSecret = clientSecret.trim();
       const res = await googleApi.updateConfig({
         enabled,
         sync_calendar: syncCalendar,
         sync_tasks: syncTasks,
-        client_id: clientId,
-        client_secret: clientSecret,
+        client_id: trimmedId || undefined,
+        client_secret: trimmedSecret || undefined,
         calendar_id: calendarId,
         tasklist_id: tasklistId,
       });
+      setClientId("");
+      setClientSecret("");
       syncFromResponse(res);
       setFeedback({ text: "Google 同步設定與憑證已安全儲存！", isErr: false });
     } catch (err) {
-      setFeedback({
-        text: `儲存失敗：${err instanceof Error ? err.message : String(err)}`,
-        isErr: true,
-      });
+      setFeedback({ text: `儲存失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
       setSaving(false);
     }
@@ -108,10 +106,12 @@ export const GoogleSyncPanel: React.FC = () => {
     setConnecting(true);
     setFeedback(null);
     try {
-      if (clientId.trim() || clientSecret.trim()) {
+      const trimmedId = clientId.trim();
+      const trimmedSecret = clientSecret.trim();
+      if (trimmedId || trimmedSecret) {
         await googleApi.updateConfig({
-          client_id: clientId,
-          client_secret: clientSecret,
+          client_id: trimmedId || undefined,
+          client_secret: trimmedSecret || undefined,
           calendar_id: calendarId,
           tasklist_id: tasklistId,
         });
@@ -120,10 +120,7 @@ export const GoogleSyncPanel: React.FC = () => {
       const res = await googleApi.getAuthorizeUrl(redirectUri);
       window.location.href = res.authorize_url;
     } catch (err) {
-      setFeedback({
-        text: `取得授權網址失敗：${err instanceof Error ? err.message : String(err)}`,
-        isErr: true,
-      });
+      setFeedback({ text: `取得授權網址失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
       setConnecting(false);
     }
   };
@@ -271,6 +268,8 @@ export const GoogleSyncPanel: React.FC = () => {
         <GoogleSyncConfigFields
           clientId={clientId}
           clientSecret={clientSecret}
+          clientIdMasked={status?.client_id_masked ?? ""}
+          clientSecretMasked={status?.client_secret_masked ?? ""}
           calendarId={calendarId}
           tasklistId={tasklistId}
           onChangeClientId={setClientId}

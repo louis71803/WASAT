@@ -43,16 +43,19 @@ export const AgentPage: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const initializedRef = useRef(false);
 
   const loadConversations = useCallback(
     async (includeArch = showArchived) => {
       const list = await agentApi.getConversations(includeArch).catch(() => []);
       setConversations(list);
-      if (list.length > 0 && activeConvId === null) {
-        setActiveConvId(list[0].id);
+      if (!initializedRef.current) {
+        initializedRef.current = true;
+        const latestWeb = list.find((c) => c.channel === "web" && !c.is_archived);
+        if (latestWeb) setActiveConvId(latestWeb.id);
       }
     },
-    [showArchived, activeConvId]
+    [showArchived]
   );
 
   const loadDraftsAndOptions = useCallback(
@@ -78,26 +81,19 @@ export const AgentPage: React.FC = () => {
 
   useEffect(() => {
     loadConversations();
-    loadDraftsAndOptions(activeConvId);
     loadSideData();
-  }, [loadConversations, loadDraftsAndOptions, loadSideData, activeConvId]);
+  }, [loadConversations, loadSideData]);
 
   useEffect(() => {
-    if (activeConvId !== null) {
-      agentApi.getConversationDetail(activeConvId).then(setActiveConv).catch(console.error);
-    } else {
-      setActiveConv(null);
-    }
+    if (activeConvId !== null) agentApi.getConversationDetail(activeConvId).then(setActiveConv).catch(console.error);
+    else setActiveConv(null);
     loadDraftsAndOptions(activeConvId);
   }, [activeConvId, loadDraftsAndOptions]);
 
-  // Auto-refresh conversation when a proactive notification arrives
   useEffect(() => {
     if (lastNotifyAt === 0 || isStreaming) return;
     loadConversations();
-    if (activeConvId !== null) {
-      agentApi.getConversationDetail(activeConvId).then(setActiveConv).catch(() => null);
-    }
+    if (activeConvId !== null) agentApi.getConversationDetail(activeConvId).then(setActiveConv).catch(() => null);
   }, [lastNotifyAt, isStreaming, activeConvId, loadConversations]);
 
   useEffect(() => {
@@ -132,10 +128,7 @@ export const AgentPage: React.FC = () => {
     await loadSideData();
   };
 
-  const handleConfirmDraft = async (
-    draftId: number,
-    overrides: TransactionDraftConfirmRequest
-  ) => {
+  const handleConfirmDraft = async (draftId: number, overrides: TransactionDraftConfirmRequest) => {
     await financeApi.confirmDraft(draftId, overrides);
     setPendingDrafts((prev) => prev.filter((d) => d.id !== draftId));
     await loadDraftsAndOptions();
@@ -210,8 +203,10 @@ export const AgentPage: React.FC = () => {
         activeConvId={activeConvId}
         showArchived={showArchived}
         onNewChat={() => {
+          initializedRef.current = true;
           setActiveConvId(null);
           setActiveConv(null);
+          setPendingDrafts([]);
           setLiveTools([]);
           setOptimisticUserMsg(null);
         }}

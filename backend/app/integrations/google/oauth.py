@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 import aiosqlite
 import httpx
 
-from app.core.security import is_masked_secret, mask_secret
+from app.core.security import mask_secret
 from app.integrations.google.oauth_base import (
     GOOGLE_AUTH_ENDPOINT,
     GOOGLE_SCOPES,
@@ -17,6 +17,7 @@ from app.integrations.google.oauth_base import (
     STATE_TTL_SECONDS,
     GoogleRuntimeConfig,
     get_google_runtime_config,
+    is_masked_or_empty,
     upsert_google_setting,
 )
 from app.integrations.google.schemas import GoogleConfigUpdate, GoogleStatusResponse
@@ -71,15 +72,17 @@ async def update_google_config(
     if payload.tasklist_id is not None:
         await upsert_google_setting(db, "google_tasklist_id", payload.tasklist_id.strip() or "@default")
 
-    if payload.client_id is not None:
-        cid = payload.client_id.strip()
-        if cid and not is_masked_secret(cid):
-            await upsert_google_setting(db, "google_client_id", cid, is_secret=False)
+    if not is_masked_or_empty(payload.client_id):
+        assert payload.client_id is not None
+        await upsert_google_setting(
+            db, "google_client_id", payload.client_id.strip(), is_secret=False
+        )
 
-    if payload.client_secret is not None:
-        csec = payload.client_secret.strip()
-        if csec and not is_masked_secret(csec):
-            await upsert_google_setting(db, "google_client_secret", csec, is_secret=True)
+    if not is_masked_or_empty(payload.client_secret):
+        assert payload.client_secret is not None
+        await upsert_google_setting(
+            db, "google_client_secret", payload.client_secret.strip(), is_secret=True
+        )
 
     await db.commit()
     return await get_google_status(db)
@@ -137,7 +140,9 @@ async def exchange_code_for_tokens(
         raise ValueError("OAuth state expired.")
 
     rt = await get_google_runtime_config(db)
-    if not rt.client_id or not rt.client_secret:
+    client_id = rt.client_id.strip()
+    client_secret = rt.client_secret.strip()
+    if not client_id or not client_secret:
         raise ValueError("Google Client ID 或 Client Secret 尚未設定。")
 
     async with httpx.AsyncClient(timeout=12.0) as client:
@@ -145,13 +150,17 @@ async def exchange_code_for_tokens(
             GOOGLE_TOKEN_ENDPOINT,
             data={
                 "code": code,
-                "client_id": rt.client_id,
-                "client_secret": rt.client_secret,
+                "client_id": client_id,
+                "client_secret": client_secret,
                 "redirect_uri": redirect_uri,
                 "grant_type": "authorization_code",
             },
         )
         if token_resp.status_code != 200:
+            if token_resp.status_code == 401 or "invalid_client" in token_resp.text:
+                raise ValueError(
+                    "Google OAuth 驗證失敗 (invalid_client)：請確認 Client ID 與 Client Secret 未填錯或含空白，並重新輸入儲存。"
+                )
             raise ValueError(f"Token exchange failed ({token_resp.status_code}): {token_resp.text[:200]}")
 
         token_data = token_resp.json()

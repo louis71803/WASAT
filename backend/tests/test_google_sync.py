@@ -418,3 +418,49 @@ def test_google_sync_now_batch_endpoint(isolated_test_env: Path) -> None:
 
         status_data = client.get("/api/v1/integrations/google/status").json()
         assert status_data["linked_count"] == 2
+
+
+def test_google_credentials_strip_and_masked_values_never_overwrite(
+    isolated_test_env: Path,
+) -> None:
+    """Verify client_id/client_secret are stripped on save and never overwritten by blanks, masks, or dots."""
+    import asyncio
+
+    from app.integrations.google.oauth import get_google_runtime_config
+
+    with TestClient(app) as client:
+        # 1. Save credentials with surrounding whitespace and newlines
+        res1 = client.put(
+            "/api/v1/integrations/google/config",
+            json={
+                "client_id": "  my-real-client-id.apps.googleusercontent.com \n",
+                "client_secret": " \t GOCSPX-RealSecretValue9876 \n ",
+            },
+        )
+        assert res1.status_code == 200
+
+        async def _read_raw() -> tuple[str, str]:
+            async with get_db_connection(isolated_test_env) as db:
+                rt = await get_google_runtime_config(db)
+                return rt.client_id, rt.client_secret
+
+        cid, csec = asyncio.run(_read_raw())
+        assert cid == "my-real-client-id.apps.googleusercontent.com"
+        assert csec == "GOCSPX-RealSecretValue9876"
+
+        # 2. Toggle switches only & send masked/blank/dotted payloads -> must NOT overwrite real credentials
+        for bad_val in ("", "   ", "****1234", "GO****9876", "**********", "••••••••••"):
+            res2 = client.put(
+                "/api/v1/integrations/google/config",
+                json={
+                    "enabled": True,
+                    "sync_calendar": False,
+                    "client_id": bad_val,
+                    "client_secret": bad_val,
+                },
+            )
+            assert res2.status_code == 200
+            cid_after, csec_after = asyncio.run(_read_raw())
+            assert cid_after == "my-real-client-id.apps.googleusercontent.com"
+            assert csec_after == "GOCSPX-RealSecretValue9876"
+
