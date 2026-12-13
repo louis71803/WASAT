@@ -17,6 +17,7 @@ from app.integrations.google.oauth import (
     update_google_config,
     upsert_google_setting,
 )
+from app.integrations.google.scheduler import reload_google_pull_scheduler
 from app.integrations.google.schemas import (
     GoogleAuthorizeUrlResponse,
     GoogleConfigUpdate,
@@ -38,7 +39,9 @@ async def read_google_status(db: DbConn) -> GoogleStatusResponse:
 @router.put("/config", response_model=GoogleStatusResponse)
 async def save_google_config(payload: GoogleConfigUpdate, db: DbConn) -> GoogleStatusResponse:
     """Update Google OAuth Client ID/Secret and sync toggles."""
-    return await update_google_config(db, payload)
+    res = await update_google_config(db, payload)
+    await reload_google_pull_scheduler(db)
+    return res
 
 
 @router.get("/auth-url", response_model=GoogleAuthorizeUrlResponse)
@@ -101,10 +104,15 @@ async def google_oauth_callback(
 @router.post("/disconnect", response_model=GoogleStatusResponse)
 async def disconnect_google_account(db: DbConn) -> GoogleStatusResponse:
     """Disconnect Google account and clear stored OAuth tokens."""
-    return await disconnect_google(db)
+    res = await disconnect_google(db)
+    await reload_google_pull_scheduler(db)
+    return res
 
 
 @router.post("/sync-now", response_model=GoogleSyncNowResponse)
-async def trigger_google_sync_now(db: DbConn) -> GoogleSyncNowResponse:
-    """Manually push all active schedule items and end_date habits to Google Calendar & Tasks."""
-    return await sync_all_now(db)
+async def trigger_google_sync_now(
+    db: DbConn,
+    direction: Annotated[str, Query(pattern="^(both|push|pull)$")] = "both",
+) -> GoogleSyncNowResponse:
+    """Manually push or pull active schedule items and end_date habits with Google Calendar & Tasks."""
+    return await sync_all_now(db, direction=direction)

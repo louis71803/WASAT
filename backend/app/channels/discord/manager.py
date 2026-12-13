@@ -19,7 +19,7 @@ from app.channels.discord.config import (
 from app.channels.discord.schemas import DiscordStatusResponse, TestNotifyResponse
 from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
 from app.core.database import get_db_connection
-from app.core.events import ProactiveMessageEvent, event_bus
+from app.core.events import ProactiveMessageEvent, UserRepliedEvent, event_bus
 
 logger = logging.getLogger("channels.discord")
 
@@ -155,6 +155,8 @@ class DiscordBotManager:
 
             async with message.channel.typing(), get_db_connection() as db:
                 conv_id = await _resolve_discord_conversation(db)
+                # Notify EventBus that user replied, immediately clearing transient notifications on terminals
+                await event_bus.publish(UserRepliedEvent(channel="discord", conversation_id=conv_id))
                 chat_resp = await run_agent_chat_sync(
                     db,
                     user_message=clean_text,
@@ -281,15 +283,12 @@ class DiscordBotManager:
         """EventBus callback: push persona proactive companion greetings to Discord."""
         if not self.is_running:
             return
-        prefix = f"✨ **{event.rule_name}**\n"
-        full_text = f"{prefix}{event.content}"
         async with get_db_connection() as db:
-            await self.send_notification(full_text, db)
+            await self.send_notification(f"✨ **{event.rule_name}**\n{event.content}", db)
 
     async def send_test_notification(self, db: aiosqlite.Connection) -> TestNotifyResponse:
         """Send a test notification from the Settings panel."""
-        test_msg = "🔔 **W.A.S.A.T. Discord Bot 測試推播**：您的隨身通道連線已正常運作！"
-        ok, target = await self.send_notification(test_msg, db)
+        ok, target = await self.send_notification("🔔 **W.A.S.A.T. Discord Bot 測試推播**：您的隨身通道連線已正常運作！", db)
         return TestNotifyResponse(
             ok=ok,
             message="測試推播已發送成功！" if ok else target,

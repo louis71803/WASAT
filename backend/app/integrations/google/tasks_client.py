@@ -96,3 +96,52 @@ async def delete_task(
         raise RuntimeError(
             f"Google Tasks DELETE failed ({resp.status_code}): {resp.text[:200]}"
         )
+
+
+async def list_tasks_incremental(
+    token: str,
+    tasklist_id: str,
+    updated_min: str | None = None,
+) -> list[dict[str, Any]]:
+    """Fetch all tasks including completed, hidden, and deleted with pagination support."""
+    encoded_list = quote(tasklist_id.strip() or "@default", safe="")
+    url = f"{GOOGLE_TASKS_API_BASE}/lists/{encoded_list}/tasks"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+    }
+
+    base_params: dict[str, str] = {
+        "maxResults": "100",
+        "showCompleted": "true",
+        "showHidden": "true",
+        "showDeleted": "true",
+    }
+    if updated_min and updated_min.strip():
+        base_params["updatedMin"] = updated_min.strip()
+
+    all_tasks: list[dict[str, Any]] = []
+    page_token: str | None = None
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        while True:
+            params = dict(base_params)
+            if page_token:
+                params["pageToken"] = page_token
+
+            resp = await client.get(url, headers=headers, params=params)
+            if resp.status_code != 200:
+                raise RuntimeError(
+                    f"Google Tasks list failed ({resp.status_code}): {resp.text[:200]}"
+                )
+
+            data = resp.json()
+            items = data.get("items", [])
+            if isinstance(items, list):
+                all_tasks.extend(items)
+
+            page_token = data.get("nextPageToken")
+            if not page_token:
+                break
+
+    return all_tasks

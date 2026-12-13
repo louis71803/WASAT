@@ -13,6 +13,13 @@ from app.agent.habit_tools import (
 )
 from app.agent.memory import search_conversation_memory
 from app.agent.profile_tools import delete_user_preference, save_user_preference
+from app.agent.schedule_tools import (
+    execute_complete_schedule,
+    execute_create_schedule,
+    execute_delete_schedule,
+    execute_list_schedules,
+    execute_update_schedule,
+)
 from app.agent.tool_definitions import AGENT_TOOLS_SCHEMA
 from app.finance.client import FireflyUnavailableError, FireflyValidationError
 from app.finance.drafts import (
@@ -26,8 +33,6 @@ from app.finance.schemas import (
 )
 from app.finance.service import get_finance_options, get_finance_summary
 from app.scheduler.pomodoro import pomodoro_manager
-from app.scheduler.schemas import ScheduleItemCreate
-from app.scheduler.service import create_schedule_item, list_schedule_items
 
 __all__ = ["AGENT_TOOLS_SCHEMA", "StepOutcome", "dispatch_agent_tool"]
 
@@ -134,8 +139,9 @@ async def dispatch_agent_tool(
             return StepOutcome(data=summary.model_dump())
 
         if tool_name == "create_schedule":
-            item_req = ScheduleItemCreate(
-                kind=args.get("kind", "schedule"),
+            res = await execute_create_schedule(
+                db,
+                kind=str(args.get("kind", "schedule")),
                 title=str(args.get("title", "Untitled")),
                 description=str(args.get("description", "")),
                 category=str(args.get("category", "general")),
@@ -143,11 +149,49 @@ async def dispatch_agent_tool(
                 end_at=args.get("end_at"),
                 remind_at=args.get("remind_at"),
             )
-            return StepOutcome(data=(await create_schedule_item(db, item_req)).model_dump())
+            return StepOutcome(data=res)
 
         if tool_name == "list_schedules":
-            items = await list_schedule_items(db, kind=args.get("kind"), status=args.get("status"))
-            return StepOutcome(data={"items": [i.model_dump() for i in items]})
+            raw_inc = args.get("include_completed")
+            inc_comp = bool(raw_inc) if raw_inc is not None else False
+            res = await execute_list_schedules(
+                db,
+                start_date=args.get("start_date"),
+                end_date=args.get("end_date"),
+                kind=args.get("kind"),
+                include_completed=inc_comp,
+            )
+            return StepOutcome(data=res)
+
+        if tool_name == "update_schedule":
+            res = await execute_update_schedule(
+                db,
+                item_id=int(args["item_id"]),
+                title=args.get("title"),
+                description=args.get("description"),
+                start_at=args.get("start_at"),
+                end_at=args.get("end_at"),
+                remind_at=args.get("remind_at"),
+                status=args.get("status"),
+            )
+            return StepOutcome(data=res)
+
+        if tool_name == "complete_schedule":
+            raw_comp = args.get("completed")
+            comp_flag = True if raw_comp is None else bool(raw_comp)
+            res = await execute_complete_schedule(
+                db,
+                item_id=int(args["item_id"]),
+                completed=comp_flag,
+            )
+            return StepOutcome(data=res)
+
+        if tool_name == "delete_schedule":
+            res = await execute_delete_schedule(
+                db,
+                item_id=int(args["item_id"]),
+            )
+            return StepOutcome(data=res)
 
         if tool_name == "start_pomodoro":
             pomo = await pomodoro_manager.start(

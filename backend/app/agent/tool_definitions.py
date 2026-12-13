@@ -15,6 +15,13 @@ from app.agent.profile_tools import (
     DELETE_USER_PREFERENCE_SCHEMA,
     SAVE_USER_PREFERENCE_SCHEMA,
 )
+from app.agent.schedule_tools import (
+    COMPLETE_SCHEDULE_SCHEMA,
+    CREATE_SCHEDULE_SCHEMA,
+    DELETE_SCHEDULE_SCHEMA,
+    LIST_SCHEDULES_SCHEMA,
+    UPDATE_SCHEDULE_SCHEMA,
+)
 
 AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
@@ -102,40 +109,11 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
             },
         },
     },
-    {
-        "type": "function",
-        "function": {
-            "name": "create_schedule",
-            "description": "Create a schedule event, todo item, or reminder.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "kind": {"type": "string", "enum": ["schedule", "todo", "reminder"]},
-                    "title": {"type": "string"},
-                    "description": {"type": "string"},
-                    "category": {"type": "string"},
-                    "start_at": {"type": "string", "description": "ISO datetime"},
-                    "end_at": {"type": "string", "description": "ISO datetime"},
-                    "remind_at": {"type": "string", "description": "ISO datetime"},
-                },
-                "required": ["title"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "list_schedules",
-            "description": "List existing schedules, todos, or reminders.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "kind": {"type": "string", "enum": ["schedule", "todo", "reminder"]},
-                    "status": {"type": "string", "enum": ["pending", "done", "cancelled"]},
-                },
-            },
-        },
-    },
+    CREATE_SCHEDULE_SCHEMA,
+    LIST_SCHEDULES_SCHEMA,
+    UPDATE_SCHEDULE_SCHEMA,
+    COMPLETE_SCHEDULE_SCHEMA,
+    DELETE_SCHEDULE_SCHEMA,
     {
         "type": "function",
         "function": {

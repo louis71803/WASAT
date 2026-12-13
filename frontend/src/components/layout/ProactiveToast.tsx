@@ -14,22 +14,37 @@ export const ProactiveToast: React.FC<Props> = ({
   onNavigateToAgent,
 }) => {
   const { featureProactiveEnabled } = useAppStore();
-  const { lastNotifyAt, notifyPayload } = useCubicStore();
+  const { state, lastNotifyAt, dismissedNotifyTimestamp, dismissNotify, notifyPayload } = useCubicStore();
   const [visible, setVisible] = useState(false);
 
   const allowDisplay = featureProactiveEnabled || notifyPayload.level === "reminder";
+  const isFresh = lastNotifyAt > 0 && lastNotifyAt > dismissedNotifyTimestamp;
 
   useEffect(() => {
-    if (!allowDisplay || lastNotifyAt === 0 || activeTab === "agent") {
+    if (!allowDisplay || state !== "AGENT_NOTIFY" || !isFresh || activeTab === "agent") {
       setVisible(false);
       return;
     }
     setVisible(true);
-    const timer = window.setTimeout(() => setVisible(false), 12000);
+    const timer = window.setTimeout(() => {
+      setVisible(false);
+      dismissNotify(lastNotifyAt);
+    }, 12000);
     return () => clearTimeout(timer);
-  }, [lastNotifyAt, allowDisplay, activeTab]);
+  }, [state, lastNotifyAt, isFresh, allowDisplay, activeTab, dismissNotify]);
 
-  if (!visible || !allowDisplay || activeTab === "agent") {
+  const handleDismiss = () => {
+    setVisible(false);
+    dismissNotify(lastNotifyAt);
+  };
+
+  const handleNavigate = () => {
+    setVisible(false);
+    dismissNotify(lastNotifyAt);
+    onNavigateToAgent();
+  };
+
+  if (!visible || !allowDisplay || activeTab === "agent" || state !== "AGENT_NOTIFY") {
     return null;
   }
 
@@ -46,7 +61,7 @@ export const ProactiveToast: React.FC<Props> = ({
         </div>
         <button
           type="button"
-          onClick={() => setVisible(false)}
+          onClick={handleDismiss}
           className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
         >
           <X className="w-3.5 h-3.5" />
@@ -60,10 +75,7 @@ export const ProactiveToast: React.FC<Props> = ({
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => {
-            setVisible(false);
-            onNavigateToAgent();
-          }}
+          onClick={handleNavigate}
           className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"
         >
           <span>前往回覆</span>

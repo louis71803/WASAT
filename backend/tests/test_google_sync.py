@@ -372,6 +372,12 @@ def test_google_sync_now_batch_endpoint(isolated_test_env: Path) -> None:
     respx.post("https://tasks.googleapis.com/tasks/v1/lists/%40default/tasks").mock(
         return_value=httpx.Response(200, json={"id": "batch_task_1", "etag": '"t1"'})
     )
+    respx.get("https://www.googleapis.com/calendar/v3/calendars/primary/events").mock(
+        return_value=httpx.Response(200, json={"items": []})
+    )
+    respx.get("https://tasks.googleapis.com/tasks/v1/lists/%40default/tasks").mock(
+        return_value=httpx.Response(200, json={"items": []})
+    )
 
     with TestClient(app) as client:
         # Create items while Google sync is disabled

@@ -21,6 +21,11 @@ from app.integrations.google.oauth_base import (
     get_google_runtime_config,
     upsert_google_setting,
 )
+from app.integrations.google.pull_service import (
+    get_sync_lock,
+    pull_google_calendar_incremental,
+    pull_google_tasks_incremental,
+)
 from app.integrations.google.schemas import GoogleSyncNowResponse
 from app.integrations.google.sync_handlers import (
     find_sync_link,
@@ -147,54 +152,82 @@ async def sync_single_habit(
     return True
 
 
-async def sync_all_now(db: aiosqlite.Connection) -> GoogleSyncNowResponse:
-    """Manually push all active schedule items (within 90 days) and end_date habits to Google."""
-    cfg = await get_google_runtime_config(db)
-    if not cfg.enabled:
-        return GoogleSyncNowResponse(errors=["請先啟用 Google 同步總開關。"])
-    token = await get_valid_access_token(db)
-    if not token:
-        status_err = (await get_google_runtime_config(db)).last_error or "尚未完成 Google OAuth 授權連線。"
-        return GoogleSyncNowResponse(errors=[status_err])
+async def sync_all_now(
+    db: aiosqlite.Connection,
+    direction: str = "both",
+) -> GoogleSyncNowResponse:
+    """Manually sync schedule items and habits with Google (direction: 'both' | 'push' | 'pull')."""
+    async with get_sync_lock():
+        cfg = await get_google_runtime_config(db)
+        if not cfg.enabled:
+            return GoogleSyncNowResponse(errors=["請先啟用 Google 同步總開關。"])
+        token = await get_valid_access_token(db)
+        if not token:
+            status_err = (await get_google_runtime_config(db)).last_error or "尚未完成 Google OAuth 授權連線。"
+            return GoogleSyncNowResponse(errors=[status_err])
 
-    tz_str = await get_timezone(db)
-    synced_events = 0
-    synced_tasks = 0
-    errors: list[str] = []
+        tz_str = await get_timezone(db)
+        synced_events = 0
+        synced_tasks = 0
+        pulled_events = 0
+        pulled_tasks = 0
+        errors: list[str] = []
 
-    items = await list_schedule_items(db, within_days=90)
-    for item in items:
-        if item.status == "cancelled":
-            continue
-        try:
-            kind_synced = await sync_single_schedule_item(db, item, cfg, token, tz_str)
-            if kind_synced == "event":
-                synced_events += 1
-            elif kind_synced == "task":
-                synced_tasks += 1
-        except (httpx.HTTPError, RuntimeError, ValueError) as exc:
-            err_str = f"Schedule #{item.id} ({item.title}): {exc}"
-            errors.append(err_str)
-            await record_sync_error(db, err_str)
+        if direction in ("both", "push"):
+            items = await list_schedule_items(db, within_days=90)
+            for item in items:
+                if item.status == "cancelled":
+                    continue
+                try:
+                    kind_synced = await sync_single_schedule_item(db, item, cfg, token, tz_str)
+                    if kind_synced == "event":
+                        synced_events += 1
+                    elif kind_synced == "task":
+                        synced_tasks += 1
+                except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+                    err_str = f"Schedule #{item.id} ({item.title}): {exc}"
+                    errors.append(err_str)
+                    await record_sync_error(db, err_str)
 
-    if cfg.sync_tasks:
-        habits = await list_habits(db, include_archived=False)
-        for h in habits:
-            if not h.end_date:
-                continue
+            if cfg.sync_tasks:
+                habits = await list_habits(db, include_archived=False)
+                for h in habits:
+                    if not h.end_date:
+                        continue
+                    try:
+                        if await sync_single_habit(db, h, cfg, token):
+                            synced_tasks += 1
+                    except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+                        err_str = f"Habit #{h.id} ({h.name}): {exc}"
+                        errors.append(err_str)
+                        await record_sync_error(db, err_str)
+
+        if direction in ("both", "pull") and cfg.bidirectional_enabled:
             try:
-                if await sync_single_habit(db, h, cfg, token):
-                    synced_tasks += 1
+                pulled_events = await pull_google_calendar_incremental(db, cfg, token)
             except (httpx.HTTPError, RuntimeError, ValueError) as exc:
-                err_str = f"Habit #{h.id} ({h.name}): {exc}"
+                err_str = f"Pull Calendar error: {exc}"
                 errors.append(err_str)
                 await record_sync_error(db, err_str)
 
-    return GoogleSyncNowResponse(
-        synced_events=synced_events,
-        synced_tasks=synced_tasks,
-        errors=errors,
-    )
+            try:
+                pulled_tasks = await pull_google_tasks_incremental(db, cfg, token)
+            except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+                err_str = f"Pull Tasks error: {exc}"
+                errors.append(err_str)
+                await record_sync_error(db, err_str)
+
+        now_iso = datetime.now(UTC).isoformat(timespec="seconds")
+        await upsert_google_setting(db, "google_last_synced_at", now_iso)
+        await db.commit()
+
+        return GoogleSyncNowResponse(
+            synced_events=synced_events,
+            synced_tasks=synced_tasks,
+            pulled_events=pulled_events,
+            pulled_tasks=pulled_tasks,
+            errors=errors,
+        )
 
 
 def bind_google_sync_event_bus(bus: EventBus | None = None) -> None:

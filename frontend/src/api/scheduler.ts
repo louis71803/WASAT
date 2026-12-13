@@ -13,6 +13,7 @@ export interface ScheduleItemResponse {
   max_delay_hours: number;
   notified_at: string | null;
   created_at: string;
+  synced_providers?: string[];
 }
 
 export interface ScheduleItemCreate {
@@ -55,6 +56,7 @@ export interface TimelineEventItem {
   start_at: string | null;
   end_at: string | null;
   duration_min: number;
+  synced_providers?: string[];
 }
 
 export interface TimelineResponse {

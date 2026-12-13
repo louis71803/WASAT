@@ -37,11 +37,27 @@ async def get_conversation_detail(
     if not conv:
         return None
     msg_cursor = await db.execute(
-        "SELECT * FROM messages WHERE conversation_id = ? ORDER BY id ASC",
+        """
+        SELECT * FROM messages
+        WHERE conversation_id = ?
+        ORDER BY id ASC
+        """,
         (conversation_id,),
     )
-    msgs = [MessageItem(**dict(r)) for r in await msg_cursor.fetchall()]
-    return ConversationDetailResponse(**dict(conv), messages=msgs)
+    raw_msgs = [dict(r) for r in await msg_cursor.fetchall()]
+
+    # Filter out internal tool result records (role == 'tool') and empty intermediate assistant messages
+    filtered_msgs: list[MessageItem] = []
+    for m in raw_msgs:
+        role = str(m.get("role", ""))
+        content = str(m.get("content") or "").strip()
+        if role == "tool":
+            continue
+        if role == "assistant" and not content and m.get("tool_calls_json"):
+            continue
+        filtered_msgs.append(MessageItem(**m))
+
+    return ConversationDetailResponse(**dict(conv), messages=filtered_msgs)
 
 
 async def update_conversation(

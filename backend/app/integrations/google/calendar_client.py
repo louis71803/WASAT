@@ -12,6 +12,10 @@ from app.scheduler.schemas import ScheduleItemResponse
 GOOGLE_CALENDAR_API_BASE = "https://www.googleapis.com/calendar/v3"
 
 
+class SyncTokenExpiredError(Exception):
+    """Raised when Google Calendar returns 410 Gone for an expired syncToken."""
+
+
 def _parse_local_datetime(dt_str: str | None, timezone_str: str) -> datetime:
     """Parse an ISO timestamp string, defaulting to now or attaching the user's IANA timezone."""
     try:
@@ -119,3 +123,61 @@ async def delete_event(
         raise RuntimeError(
             f"Google Calendar DELETE failed ({resp.status_code}): {resp.text[:200]}"
         )
+
+
+async def list_events_incremental(
+    token: str,
+    calendar_id: str,
+    sync_token: str | None = None,
+    time_min: str | None = None,
+    time_max: str | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Fetch incremental or initial events from Google Calendar API v3 with pagination support."""
+    encoded_cal = quote(calendar_id.strip() or "primary", safe="")
+    url = f"{GOOGLE_CALENDAR_API_BASE}/calendars/{encoded_cal}/events"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+    }
+
+    base_params: dict[str, str] = {
+        "maxResults": "250",
+    }
+    if sync_token and sync_token.strip():
+        base_params["syncToken"] = sync_token.strip()
+    else:
+        base_params["singleEvents"] = "true"
+        if time_min:
+            base_params["timeMin"] = time_min
+        if time_max:
+            base_params["timeMax"] = time_max
+
+    all_items: list[dict[str, Any]] = []
+    next_page_token: str | None = None
+    next_sync_token: str | None = None
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        while True:
+            params = dict(base_params)
+            if next_page_token:
+                params["pageToken"] = next_page_token
+
+            resp = await client.get(url, headers=headers, params=params)
+            if resp.status_code == 410:
+                raise SyncTokenExpiredError("Google Calendar syncToken expired (HTTP 410 Gone)")
+            if resp.status_code != 200:
+                raise RuntimeError(
+                    f"Google Calendar list failed ({resp.status_code}): {resp.text[:200]}"
+                )
+
+            data = resp.json()
+            items = data.get("items", [])
+            if isinstance(items, list):
+                all_items.extend(items)
+
+            next_page_token = data.get("nextPageToken")
+            next_sync_token = data.get("nextSyncToken") or next_sync_token
+            if not next_page_token:
+                break
+
+    return all_items, next_sync_token

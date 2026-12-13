@@ -39,6 +39,8 @@ async def get_google_status(db: aiosqlite.Connection) -> GoogleStatusResponse:
         configured=bool(rt.client_id and rt.client_secret),
         connected=bool(rt.refresh_token or rt.access_token),
         enabled=rt.enabled,
+        bidirectional_enabled=rt.bidirectional_enabled,
+        pull_interval_minutes=rt.pull_interval_minutes,
         account_email=rt.account_email,
         sync_calendar=rt.sync_calendar,
         sync_tasks=rt.sync_tasks,
@@ -46,6 +48,7 @@ async def get_google_status(db: aiosqlite.Connection) -> GoogleStatusResponse:
         tasklist_id=rt.tasklist_id,
         linked_count=linked_count,
         last_synced_at=rt.last_synced_at or None,
+        last_pulled_at=rt.tasks_last_pulled_at or None,
         last_error=rt.last_error or None,
         client_id_masked=mask_secret(rt.client_id),
         client_secret_masked=mask_secret(rt.client_secret),
@@ -59,6 +62,14 @@ async def update_google_config(
     """Persist Google OAuth client credentials and sync toggles without overwriting masked values."""
     if payload.enabled is not None:
         await upsert_google_setting(db, "google_enabled", "true" if payload.enabled else "false")
+    if payload.bidirectional_enabled is not None:
+        await upsert_google_setting(
+            db, "google_bidirectional_enabled", "true" if payload.bidirectional_enabled else "false"
+        )
+    if payload.pull_interval_minutes is not None:
+        await upsert_google_setting(
+            db, "google_pull_interval_minutes", str(payload.pull_interval_minutes)
+        )
     if payload.sync_calendar is not None:
         await upsert_google_setting(
             db, "google_sync_calendar", "true" if payload.sync_calendar else "false"
@@ -199,6 +210,8 @@ async def disconnect_google(db: aiosqlite.Connection) -> GoogleStatusResponse:
         "google_token_expires_at",
         "google_account_email",
         "google_last_error",
+        "google_calendar_sync_token",
+        "google_tasks_last_pulled_at",
     ):
         await upsert_google_setting(db, key, "", is_secret=False)
     await upsert_google_setting(db, "google_enabled", "false")

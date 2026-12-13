@@ -18,6 +18,8 @@ STATE_TTL_SECONDS = 600
 
 GOOGLE_SETTING_KEYS = (
     "google_enabled",
+    "google_bidirectional_enabled",
+    "google_pull_interval_minutes",
     "google_client_id",
     "google_client_secret",
     "google_access_token",
@@ -28,6 +30,8 @@ GOOGLE_SETTING_KEYS = (
     "google_sync_tasks",
     "google_calendar_id",
     "google_tasklist_id",
+    "google_calendar_sync_token",
+    "google_tasks_last_pulled_at",
     "google_last_error",
     "google_last_synced_at",
 )
@@ -38,6 +42,8 @@ class GoogleRuntimeConfig:
     """Decrypted Google OAuth and sync settings."""
 
     enabled: bool
+    bidirectional_enabled: bool
+    pull_interval_minutes: int
     client_id: str
     client_secret: str
     access_token: str
@@ -48,6 +54,8 @@ class GoogleRuntimeConfig:
     sync_tasks: bool
     calendar_id: str
     tasklist_id: str
+    calendar_sync_token: str
+    tasks_last_pulled_at: str
     last_error: str
     last_synced_at: str
 
@@ -109,8 +117,16 @@ async def get_google_runtime_config(db: aiosqlite.Connection) -> GoogleRuntimeCo
         raw_val = str(row["value"])
         mapping[str(row["key"])] = decrypt_secret(raw_val) if row["is_secret"] else raw_val
 
+    raw_interval = mapping.get("google_pull_interval_minutes", "10").strip()
+    try:
+        pull_interval = max(5, min(60, int(raw_interval)))
+    except ValueError:
+        pull_interval = 10
+
     return GoogleRuntimeConfig(
         enabled=parse_bool(mapping.get("google_enabled", "false"), default=False),
+        bidirectional_enabled=parse_bool(mapping.get("google_bidirectional_enabled", "true"), default=True),
+        pull_interval_minutes=pull_interval,
         client_id=mapping.get("google_client_id", "").strip(),
         client_secret=mapping.get("google_client_secret", "").strip(),
         access_token=mapping.get("google_access_token", "").strip(),
@@ -121,6 +137,8 @@ async def get_google_runtime_config(db: aiosqlite.Connection) -> GoogleRuntimeCo
         sync_tasks=parse_bool(mapping.get("google_sync_tasks", "true"), default=True),
         calendar_id=mapping.get("google_calendar_id", "").strip() or "primary",
         tasklist_id=mapping.get("google_tasklist_id", "").strip() or "@default",
+        calendar_sync_token=mapping.get("google_calendar_sync_token", "").strip(),
+        tasks_last_pulled_at=mapping.get("google_tasks_last_pulled_at", "").strip(),
         last_error=mapping.get("google_last_error", "").strip(),
         last_synced_at=mapping.get("google_last_synced_at", "").strip(),
     )

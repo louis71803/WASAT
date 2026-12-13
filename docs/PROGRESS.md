@@ -12,24 +12,18 @@
 - [x] **Milestone 7 — GitHub-Style Habit Tracker & Heatmap (`habits/`)**
   - `habits` & `habit_logs` tables, IANA timezone daily check-ins, Streak & 365-day level 0–4 SVG heatmap (`HabitHeatmap.tsx`), `HabitLoggedEvent` Cubic notify, Agent `list_habits`/`log_habit` tools, `HabitsPage.tsx`.
 - [x] **Milestone 8.1 — Firefly Categories/Tags, Cash Destination & L1 Hygiene (`finance/`, `agent/`)**
-  - **Firefly & Tags:** `list_categories` & `list_tags` pagination; `options.tags` in `/api/v1/finance/options`; `tags_json` in `transaction_drafts`; `propose_transaction` resets unknown category to `""` (no silent auto-select) and filters unknown tags.
-  - **Cash Account Guard:** `withdrawal` with empty/Cash destination omits `destination_name` key in payload, letting Firefly apply system `(Cash account)`.
-  - **L1 Hygiene:** `PATCH`/`DELETE /api/v1/agent/memory/profile/{id}` API, `delete_user_preference` Agent tool (exact key deletion), `ProfileFactCard.tsx` inline edit/delete UI, and `TagSelector.tsx` for draft/expense forms.
+  - **Firefly & Tags:** `list_categories`/`list_tags`; `tags_json` in drafts; withdrawal Cash account default; L1 inline edit/delete.
 - [x] **Milestone 9 & 9.1 — Discord Bot & Channel Enhancements (`channels/discord/`, `habits/`, `finance/`)**
-  - **Multi-Draft & Isolation:** Multi-draft collecting per turn; `GET /api/v1/finance/drafts?conversation_id=` scoped isolation prevents stale cross-thread draft cards.
-  - **Currency Auto-Inheritance:** Unspecified/empty currency in `propose_transaction` automatically inherits matched Firefly asset account native `currency_code`.
-  - **Habit End Date & Tool:** `end_date` (YYYY-MM-DD) in `habits` schema & UI; `create_habit` Agent tool with duplicate-name guard.
-  - **Discord UX:** `/help` zero-token command with usage & conversation examples; warning lock on `DraftConfirmView` confirm button; multi-draft Embed cards per turn.
-
-- [x] **Milestone 10 & 10.1 — Reminder Personification & Google Calendar/Tasks One-Way Push (`proactive/`, `integrations/google/`)**
-  - **Reminder Personification:** `ReminderTriggeredEvent` converted into persona-guided chat message via Worker LLM, stored in latest active thread, and pushed via `ProactiveMessageEvent` (zero duplicate Cubic alerts, Discord DM/channel push, and friendly offline fallback).
-  - **Google Integration:** Zero-bloat `httpx` async client for Google OAuth 2.0, Calendar API v3 (`schedule` -> Event), and Tasks API v1 (`todo`/`reminder` and habits with `end_date` -> Task).
-  - **M10.1 Fixes:** Fixed `AgentPage.tsx` `+ New Chat` reset via `initializedRef`; hardened Google OAuth credentials handling.
-
-- [x] **Milestone 11A & 11.1 — Agent Sync Fix, Weekly Habits, Diary Module, Monthly Reports & Sliding Window Fix**
-  - **M11A Features:** `synced_providers` in scheduler; weekly ISO habits (`target_per_week`); `diary/` module with CJK LIKE fallback & AgentPage tab; `reports/` multi-currency monthly letters.
-  - **M11.1 Emergency Fix:** Replaced frozen `ORDER BY id ASC LIMIT 20` in `_load_history_messages` with dynamic sliding window `ORDER BY id DESC LIMIT 40` (reversed to chronological); restored `tool_calls` and tool message results into context; added automatic pruning for leading orphan `tool` calls cut off by window boundaries; guaranteed latest user prompt appears exactly once at prompt end.
-  - **Verified:** `ruff check` (0 errors), `pytest` (69 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), all source files <= 300 lines, `main.py` 67 lines.
+  - Multi-draft collecting per turn; `conversation_id` isolation; asset account native currency inheritance; habit `end_date`; `/help` slash command.
+- [x] **Milestone 10 & 10.1 — Reminder Personification & Google Calendar/Tasks Push (`proactive/`, `integrations/google/`)**
+  - Reminder personification via Worker LLM; Google OAuth 2.0; Calendar v3 & Tasks v1 one-way push.
+- [x] **Milestone 11A & 11.1 — Agent Sync, Weekly Habits, Diary Module, Monthly Reports & Sliding Window Fix**
+  - `synced_providers` in scheduler; weekly ISO habits; `diary/` module; `reports/` monthly letter; dynamic sliding window `DESC LIMIT 40`.
+- [x] **Milestone 12 — Loop Splitting, Muting, Schedule Tools & Google Two-Way Sync (`agent/`, `cubic_gateway/`, `integrations/google/`)**
+  - **Loop & Muting:** Split `history.py` (loop.py 235L); persisted tool call/result turns into SQLite; filtered internal tool records in conversation detail; `UserRepliedEvent` + transient TTL auto-clear notify toast across channels (`wasat_dismissed_notify_ts`).
+  - **Agent Schedule Tools:** `schedule_tools.py` with `list_schedules` (date/status filters), `update_schedule`, `complete_schedule`, `delete_schedule` with safety guards.
+  - **Google Bidirectional Sync:** `pull_service.py` with `emit_event=False` anti-loop, `syncToken` + `410 Gone` reset for Calendar, `updatedMin` + habit protection for Tasks; APScheduler pull job (`5..60m`) & `POST /sync-now?direction=both|push|pull`; Google sync badges in Timeline.
+  - **Verified:** `ruff check` (0 errors), `pytest` (75 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), all files <= 300 lines (`main.py` 67L).
 
 ## Key Decisions & Reminders
 

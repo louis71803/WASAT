@@ -15,6 +15,7 @@ interface CubicStore {
   remainingTtl: number;
   connected: boolean;
   lastNotifyAt: number;
+  dismissedNotifyTimestamp: number;
   idlePayload: IdlePayload;
   financePayload: FinancePopupPayload;
   pomodoroPayload: PomodoroPayload;
@@ -23,6 +24,7 @@ interface CubicStore {
   setUpdate: (update: ServerStateUpdate) => void;
   setConnected: (connected: boolean) => void;
   tickTtl: () => void;
+  dismissNotify: (timestamp?: number) => void;
   sendKey: (key: "LEFT" | "RIGHT" | "UP" | "DOWN" | "HOME", action?: "SHORT" | "LONG") => void;
 }
 
@@ -62,18 +64,40 @@ const defaultNotify: AgentNotifyPayload = {
   avatar_mood: "happy",
 };
 
+const NOTIFY_DISMISSED_KEY = "wasat_dismissed_notify_ts";
+
+const getInitialDismissedTs = (): number => {
+  try {
+    const raw = sessionStorage.getItem(NOTIFY_DISMISSED_KEY);
+    return raw ? parseInt(raw, 10) || 0 : 0;
+  } catch {
+    return 0;
+  }
+};
+
 export const useCubicStore = create<CubicStore>((set, get) => ({
   state: "IDLE",
   ttlSec: 0,
   remainingTtl: 0,
   connected: false,
   lastNotifyAt: 0,
+  dismissedNotifyTimestamp: getInitialDismissedTs(),
   idlePayload: defaultIdle,
   financePayload: defaultFinance,
   pomodoroPayload: defaultPomodoro,
   notifyPayload: defaultNotify,
 
   setConnected: (connected) => set({ connected }),
+
+  dismissNotify: (timestamp) => {
+    const ts = timestamp ?? Date.now();
+    try {
+      sessionStorage.setItem(NOTIFY_DISMISSED_KEY, String(ts));
+    } catch {
+      // ignore storage failure
+    }
+    set({ dismissedNotifyTimestamp: ts });
+  },
 
   setUpdate: (update) => {
     const s = update.state;
@@ -95,7 +119,7 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
         next.pomodoroPayload = { ...prev.pomodoroPayload, ...(p as unknown as PomodoroPayload) };
       } else if (s === "AGENT_NOTIFY") {
         next.notifyPayload = { ...prev.notifyPayload, ...(p as unknown as AgentNotifyPayload) };
-        next.lastNotifyAt = Date.now();
+        next.lastNotifyAt = (update.timestamp ? update.timestamp * 1000 : Date.now());
       }
 
       return next;
@@ -103,10 +127,13 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
   },
 
   tickTtl: () => {
-    const { remainingTtl, state } = get();
+    const { remainingTtl, state, lastNotifyAt, dismissNotify } = get();
     if (remainingTtl > 0) {
       const nextTtl = remainingTtl - 1;
       if (nextTtl === 0 && state !== "IDLE" && state !== "POMODORO") {
+        if (state === "AGENT_NOTIFY") {
+          dismissNotify(lastNotifyAt || Date.now());
+        }
         set({ state: "IDLE", remainingTtl: 0, ttlSec: 0 });
       } else {
         set({ remainingTtl: nextTtl });

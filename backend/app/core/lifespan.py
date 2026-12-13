@@ -11,6 +11,7 @@ from app.channels.discord.config import get_discord_runtime_config
 from app.channels.discord.manager import discord_bot_manager, is_discord_installed
 from app.core.database import get_db_connection, init_db
 from app.cubic_gateway.hub import cubic_hub
+from app.integrations.google.scheduler import reload_google_pull_scheduler
 from app.integrations.google.sync_service import bind_google_sync_event_bus
 from app.proactive.scheduler import sync_proactive_jobs
 from app.proactive.service import bind_proactive_event_bus
@@ -39,6 +40,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     asyncio.create_task(check_and_run_missed_monthly_report())
     async with get_db_connection() as db:
         await sync_proactive_jobs(db)
+        await reload_google_pull_scheduler(db)
         discord_cfg = await get_discord_runtime_config(db)
         if discord_cfg.enabled and discord_cfg.bot_token and is_discord_installed():
             await discord_bot_manager.start(db)

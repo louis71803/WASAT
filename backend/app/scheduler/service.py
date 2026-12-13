@@ -16,7 +16,11 @@ from app.scheduler.schemas import (
 )
 
 
-async def create_schedule_item(db: aiosqlite.Connection, item: ScheduleItemCreate) -> ScheduleItemResponse:
+async def create_schedule_item(
+    db: aiosqlite.Connection,
+    item: ScheduleItemCreate,
+    emit_event: bool = True,
+) -> ScheduleItemResponse:
     """Insert a new schedule, todo, or reminder item into SQLite."""
     cursor = await db.execute(
         """
@@ -39,7 +43,8 @@ async def create_schedule_item(db: aiosqlite.Connection, item: ScheduleItemCreat
     item_id = cursor.lastrowid or 1
     created = await get_schedule_item(db, item_id)
     assert created is not None
-    await event_bus.publish(ScheduleChangedEvent(item_id=created.id, kind=created.kind))
+    if emit_event:
+        await event_bus.publish(ScheduleChangedEvent(item_id=created.id, kind=created.kind))
     return created
 
 
@@ -71,8 +76,10 @@ async def list_schedule_items(
     kind: str | None = None,
     status: str | None = None,
     within_days: int | None = 30,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> list[ScheduleItemResponse]:
-    """List schedule items with optional kind, status, and 30-day upcoming horizon filter."""
+    """List schedule items with optional kind, status, start/end dates, and within_days horizon filter."""
     query = (
         "SELECT s.*, GROUP_CONCAT(esl.provider) AS synced_providers_raw "
         "FROM schedule_items s "
@@ -88,7 +95,13 @@ async def list_schedule_items(
     if status:
         query += " AND s.status = ?"
         params.append(status)
-    if within_days is not None and within_days >= 0:
+    if start_date:
+        query += " AND (COALESCE(s.start_at, s.remind_at, s.created_at) >= ?)"
+        params.append(start_date)
+    if end_date:
+        query += " AND (COALESCE(s.start_at, s.remind_at, s.created_at) <= ?)"
+        params.append(f"{end_date}T23:59:59")
+    if within_days is not None and within_days >= 0 and not (start_date or end_date):
         cutoff_iso = (datetime.now() + timedelta(days=within_days)).strftime("%Y-%m-%dT%H:%M:%S")
         query += (
             " AND (COALESCE(s.start_at, s.remind_at) IS NULL "
@@ -111,6 +124,7 @@ async def update_schedule_item(
     db: aiosqlite.Connection,
     item_id: int,
     patch: ScheduleItemUpdate,
+    emit_event: bool = True,
 ) -> ScheduleItemResponse | None:
     """Update fields of an existing schedule item."""
     data = patch.model_dump(exclude_none=True)
@@ -122,20 +136,25 @@ async def update_schedule_item(
     await db.execute(f"UPDATE schedule_items SET {', '.join(set_clauses)} WHERE id = ?", params)
     await db.commit()
     updated = await get_schedule_item(db, item_id)
-    if updated is not None:
+    if updated is not None and emit_event:
         await event_bus.publish(ScheduleChangedEvent(item_id=updated.id, kind=updated.kind))
     return updated
 
 
-async def delete_schedule_item(db: aiosqlite.Connection, item_id: int) -> bool:
+async def delete_schedule_item(
+    db: aiosqlite.Connection,
+    item_id: int,
+    emit_event: bool = True,
+) -> bool:
     """Delete a schedule item by ID."""
     existing = await get_schedule_item(db, item_id)
     cursor = await db.execute("DELETE FROM schedule_items WHERE id = ?", (item_id,))
     await db.commit()
     if cursor.rowcount > 0:
-        await event_bus.publish(
-            ScheduleDeletedEvent(item_id=item_id, kind=existing.kind if existing else "schedule")
-        )
+        if emit_event:
+            await event_bus.publish(
+                ScheduleDeletedEvent(item_id=item_id, kind=existing.kind if existing else "schedule")
+            )
         return True
     return False
 
@@ -143,19 +162,14 @@ async def delete_schedule_item(db: aiosqlite.Connection, item_id: int) -> bool:
 def _compute_view_window(view: str, target_d: date) -> tuple[datetime, datetime]:
     """Compute start and end datetimes for day, week, or month views."""
     if view == "day":
-        start_dt = datetime.combine(target_d, time.min)
-        end_dt = datetime.combine(target_d, time.max)
-    elif view == "week":
-        # Monday to Sunday
+        return datetime.combine(target_d, time.min), datetime.combine(target_d, time.max)
+    if view == "week":
         start_day = target_d - timedelta(days=target_d.weekday())
-        start_dt = datetime.combine(start_day, time.min)
-        end_dt = datetime.combine(start_day + timedelta(days=6), time.max)
-    else:  # month
-        start_day = target_d.replace(day=1)
-        next_month = (start_day.replace(day=28) + timedelta(days=4)).replace(day=1)
-        end_dt = datetime.combine(next_month - timedelta(days=1), time.max)
-        start_dt = datetime.combine(start_day, time.min)
-    return start_dt, end_dt
+        return datetime.combine(start_day, time.min), datetime.combine(start_day + timedelta(days=6), time.max)
+    # month
+    start_day = target_d.replace(day=1)
+    next_month = (start_day.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return datetime.combine(start_day, time.min), datetime.combine(next_month - timedelta(days=1), time.max)
 
 
 async def get_timeline_view(
@@ -174,11 +188,16 @@ async def get_timeline_view(
     # 1. Fetch schedule items (match both ' ' and 'T' separated timestamps)
     sched_cursor = await db.execute(
         """
-        SELECT id, kind, title, category, status, start_at, end_at, created_at
-        FROM schedule_items
-        WHERE (start_at BETWEEN ? AND ? OR start_at BETWEEN ? AND ?)
-           OR (start_at IS NULL AND (created_at BETWEEN ? AND ? OR created_at BETWEEN ? AND ?))
-        ORDER BY COALESCE(start_at, created_at) ASC
+        SELECT s.id, s.kind, s.title, s.category, s.status, s.start_at, s.end_at, s.created_at,
+               GROUP_CONCAT(esl.provider) AS synced_providers_raw
+        FROM schedule_items s
+        LEFT JOIN external_sync_links esl
+            ON esl.entity_type = 'schedule_item'
+            AND esl.local_item_id = s.id
+        WHERE (s.start_at BETWEEN ? AND ? OR s.start_at BETWEEN ? AND ?)
+           OR (s.start_at IS NULL AND (s.created_at BETWEEN ? AND ? OR s.created_at BETWEEN ? AND ?))
+        GROUP BY s.id
+        ORDER BY COALESCE(s.start_at, s.created_at) ASC
         """,
         (start_iso, end_iso, start_t_iso, end_t_iso, start_iso, end_iso, start_t_iso, end_t_iso),
     )
@@ -203,22 +222,22 @@ async def get_timeline_view(
     completed_cnt = 0
 
     for r in sched_rows:
-        duration_min = 0
+        duration_min = 30
         if r["start_at"] and r["end_at"]:
             try:
-                s = datetime.fromisoformat(r["start_at"])
-                e = datetime.fromisoformat(r["end_at"])
+                s, e = datetime.fromisoformat(r["start_at"]), datetime.fromisoformat(r["end_at"])
                 duration_min = max(0, int((e - s).total_seconds() // 60))
             except ValueError:
-                duration_min = 30
-        else:
-            duration_min = 30  # default block
+                pass
 
         cat = r["category"] or "general"
         cat_minutes[cat] += duration_min
         cat_counts[cat] += 1
         if r["status"] == "done":
             completed_cnt += 1
+
+        raw_p = dict(r).get("synced_providers_raw")
+        p_list = [p.strip() for p in raw_p.split(",") if p.strip()] if raw_p else []
 
         events.append(
             TimelineEventItem(
@@ -230,6 +249,7 @@ async def get_timeline_view(
                 start_at=r["start_at"] or r["created_at"],
                 end_at=r["end_at"],
                 duration_min=duration_min,
+                synced_providers=p_list,
             )
         )
 

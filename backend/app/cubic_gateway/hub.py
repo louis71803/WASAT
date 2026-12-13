@@ -17,6 +17,7 @@ from app.core.events import (
     PomodoroUpdatedEvent,
     ProactiveMessageEvent,
     TransactionRecordedEvent,
+    UserRepliedEvent,
     event_bus,
 )
 from app.cubic_gateway.protocol import ServerPong, ServerStateUpdate
@@ -43,6 +44,7 @@ class CubicHub:
         self._subscribed = False
         self._idle_sync_task: asyncio.Task[None] | None = None
         self._last_idle_signature: tuple[str, str, str] | None = None
+        self._transient_expires_at: float | None = None
 
     @property
     def connected_count(self) -> int:
@@ -107,6 +109,12 @@ class CubicHub:
         try:
             while True:
                 await asyncio.sleep(interval_sec)
+                # Check transient state expiration (auto return to IDLE)
+                if self._transient_expires_at is not None and datetime.now(UTC).timestamp() >= self._transient_expires_at:
+                    self._transient_expires_at = None
+                    if self.state_machine.current_state in ("AGENT_NOTIFY", "FINANCE_POPUP"):
+                        await self.broadcast(self.state_machine.to_idle())
+
                 changed = await self.refresh_idle_context()
                 if changed and self.state_machine.current_state == "IDLE" and self._clients:
                     await self.broadcast(self.state_machine.get_current_snapshot())
@@ -128,6 +136,12 @@ class CubicHub:
         """Accept a WebSocket connection and send the fresh state snapshot."""
         await websocket.accept()
         self._clients[websocket] = ConnectedTerminal(websocket=websocket)
+        # Check transient expiration on new connection
+        if self._transient_expires_at is not None and datetime.now(UTC).timestamp() >= self._transient_expires_at:
+            self._transient_expires_at = None
+            if self.state_machine.current_state in ("AGENT_NOTIFY", "FINANCE_POPUP"):
+                self.state_machine.to_idle()
+
         await self.refresh_idle_context()
         snapshot = self.state_machine.get_current_snapshot()
         await websocket.send_json(snapshot.model_dump())
@@ -172,6 +186,13 @@ class CubicHub:
 
     # --- EventBus Handlers (Zero imports from agent/ or llm/) ---
 
+    async def _on_user_replied(self, _event: UserRepliedEvent) -> None:
+        """Clear active notification toast/popup immediately when user replies in any channel."""
+        self._transient_expires_at = None
+        if self.state_machine.current_state == "AGENT_NOTIFY":
+            update = self.state_machine.to_idle()
+            await self.broadcast(update)
+
     async def _on_transaction_recorded(self, event: TransactionRecordedEvent) -> None:
         update = self.state_machine.to_finance_popup(
             title=event.title,
@@ -184,9 +205,11 @@ class CubicHub:
             top_categories=event.top_categories,
             ttl_sec=12,
         )
+        self._transient_expires_at = datetime.now(UTC).timestamp() + 12
         await self.broadcast(update)
 
     async def _on_pomodoro_updated(self, event: PomodoroUpdatedEvent) -> None:
+        self._transient_expires_at = None
         update = self.state_machine.to_pomodoro(
             task_title=event.task_title,
             remaining_sec=event.remaining_sec,
@@ -204,6 +227,7 @@ class CubicHub:
             avatar_mood=event.avatar_mood,
             ttl_sec=15,
         )
+        self._transient_expires_at = datetime.now(UTC).timestamp() + 15
         await self.broadcast(update)
 
     async def _on_habit_logged(self, event: HabitLoggedEvent) -> None:
@@ -218,6 +242,7 @@ class CubicHub:
             avatar_mood="happy",
             ttl_sec=8,
         )
+        self._transient_expires_at = datetime.now(UTC).timestamp() + 8
         await self.broadcast(update)
 
     async def _on_proactive_message(self, event: ProactiveMessageEvent) -> None:
@@ -228,11 +253,13 @@ class CubicHub:
             avatar_mood=event.avatar_mood,
             ttl_sec=15,
         )
+        self._transient_expires_at = datetime.now(UTC).timestamp() + 15
         await self.broadcast(update)
 
     def bind_event_bus(self, bus: EventBus | None = None) -> None:
         """Subscribe CubicHub handlers to the core EventBus."""
         target_bus = bus or event_bus
+        target_bus.subscribe(UserRepliedEvent, self._on_user_replied)
         target_bus.subscribe(TransactionRecordedEvent, self._on_transaction_recorded)
         target_bus.subscribe(PomodoroUpdatedEvent, self._on_pomodoro_updated)
         target_bus.subscribe(AgentNotificationEvent, self._on_agent_notification)

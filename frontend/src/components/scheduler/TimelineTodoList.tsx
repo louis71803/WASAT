@@ -41,7 +41,18 @@ export const TimelineTodoList: React.FC<Props> = ({ todos, onAddTodo, onToggleTo
             key={t.id}
             className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs"
           >
-            <span className="truncate pr-2 font-medium">{t.title}</span>
+            <div className="flex items-center gap-1.5 truncate pr-2">
+              <span className="truncate font-medium">{t.title}</span>
+              {t.synced_providers && t.synced_providers.length > 0 && (
+                <span className="shrink-0 px-1.5 py-0.2 rounded text-[10px] font-mono bg-sky-100 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300">
+                  {t.synced_providers.includes("google_tasks")
+                    ? "Google Tasks"
+                    : t.synced_providers.includes("google_calendar")
+                    ? "Google 日曆"
+                    : "已同步"}
+                </span>
+              )}
+            </div>
             <button onClick={() => onToggleTodo(t.id)} className="text-slate-400 hover:text-emerald-500">
               <CheckCircle2 className="w-4 h-4" />
             </button>

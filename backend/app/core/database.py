@@ -110,4 +110,9 @@ async def init_db(db_path: Path | None = None) -> None:
                 DEFAULT_PROACTIVE_RULES,
             )
 
+        # M12: Ensure index on external_sync_links(provider, external_id)
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_ext_sync_provider_ext_id ON external_sync_links(provider, external_id)"
+        )
+
         await conn.commit()

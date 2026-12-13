@@ -14,6 +14,8 @@ export const GoogleSyncPanel: React.FC = () => {
   const [feedback, setFeedback] = useState<{ text: string; isErr: boolean } | null>(null);
 
   const [enabled, setEnabled] = useState(false);
+  const [bidirectionalEnabled, setBidirectionalEnabled] = useState(true);
+  const [pullIntervalMinutes, setPullIntervalMinutes] = useState(10);
   const [syncCalendar, setSyncCalendar] = useState(true);
   const [syncTasks, setSyncTasks] = useState(true);
   const [clientId, setClientId] = useState("");
@@ -24,6 +26,8 @@ export const GoogleSyncPanel: React.FC = () => {
   const syncFromResponse = (res: GoogleStatusResponse) => {
     setStatus(res);
     setEnabled(res.enabled);
+    setBidirectionalEnabled(res.bidirectional_enabled ?? true);
+    setPullIntervalMinutes(res.pull_interval_minutes ?? 10);
     setSyncCalendar(res.sync_calendar);
     setSyncTasks(res.sync_tasks);
     setCalendarId(res.calendar_id || "primary");
@@ -32,13 +36,9 @@ export const GoogleSyncPanel: React.FC = () => {
 
   const loadStatus = useCallback(async () => {
     try {
-      const res = await googleApi.getStatus();
-      syncFromResponse(res);
+      syncFromResponse(await googleApi.getStatus());
     } catch (err) {
-      setFeedback({
-        text: `讀取 Google 同步狀態失敗：${err instanceof Error ? err.message : String(err)}`,
-        isErr: true,
-      });
+      setFeedback({ text: `讀取 Google 狀態失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
       setLoading(false);
     }
@@ -48,11 +48,10 @@ export const GoogleSyncPanel: React.FC = () => {
     const params = new URLSearchParams(window.location.search);
     const authResult = params.get("google_auth");
     if (authResult === "success") {
-      setFeedback({ text: "Google 帳號連結授權成功！已自動啟用同步。", isErr: false });
+      setFeedback({ text: "Google 帳號授權成功！已自動啟用同步。", isErr: false });
       window.history.replaceState({}, document.title, window.location.pathname);
     } else if (authResult === "error") {
-      const reason = params.get("reason") || "授權未完成";
-      setFeedback({ text: `Google 授權失敗或已取消：${reason}`, isErr: true });
+      setFeedback({ text: `Google 授權未完成：${params.get("reason") || "已取消"}`, isErr: true });
       window.history.replaceState({}, document.title, window.location.pathname);
     }
     loadStatus();
@@ -70,7 +69,7 @@ export const GoogleSyncPanel: React.FC = () => {
     try {
       syncFromResponse(await googleApi.updateConfig({ [field]: nextVal }));
     } catch (err) {
-      setFeedback({ text: `更新開關失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
+      setFeedback({ text: `更新失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
       setSaving(false);
     }
@@ -85,6 +84,8 @@ export const GoogleSyncPanel: React.FC = () => {
       const trimmedSecret = clientSecret.trim();
       const res = await googleApi.updateConfig({
         enabled,
+        bidirectional_enabled: bidirectionalEnabled,
+        pull_interval_minutes: pullIntervalMinutes,
         sync_calendar: syncCalendar,
         sync_tasks: syncTasks,
         client_id: trimmedId || undefined,
@@ -131,8 +132,7 @@ export const GoogleSyncPanel: React.FC = () => {
     setSaving(true);
     setFeedback(null);
     try {
-      const res = await googleApi.disconnect();
-      syncFromResponse(res);
+      syncFromResponse(await googleApi.disconnect());
       setFeedback({ text: "已中斷 Google 帳號連結。", isErr: false });
     } catch (err) {
       setFeedback({ text: `中斷連結失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
@@ -145,22 +145,22 @@ export const GoogleSyncPanel: React.FC = () => {
     setSyncing(true);
     setFeedback(null);
     try {
-      const res = await googleApi.syncNow();
+      const res = await googleApi.syncNow("both");
       await loadStatus();
       if (res.errors.length > 0) {
         setFeedback({
-          text: `同步完成（日曆 ${res.synced_events} 筆、Tasks ${res.synced_tasks} 筆），部分失敗：${res.errors[0]}`,
+          text: `同步完成（推送 ${res.synced_events} 日曆 / ${res.synced_tasks} 任務 · 拉回 ${res.pulled_events} 日曆 / ${res.pulled_tasks} 任務），部分失敗：${res.errors[0]}`,
           isErr: true,
         });
       } else {
         setFeedback({
-          text: `立即推送完成！已同步 ${res.synced_events} 筆日曆行程與 ${res.synced_tasks} 筆 Google Tasks。`,
+          text: `立即雙向同步完成！推送 ${res.synced_events} 日曆 / ${res.synced_tasks} 任務 · 拉回 ${res.pulled_events} 日曆 / ${res.pulled_tasks} 任務。`,
           isErr: false,
         });
       }
     } catch (err) {
       setFeedback({
-        text: `立即推送失敗：${err instanceof Error ? err.message : String(err)}`,
+        text: `立即雙向同步失敗：${err instanceof Error ? err.message : String(err)}`,
         isErr: true,
       });
     } finally {
@@ -185,7 +185,7 @@ export const GoogleSyncPanel: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-extrabold flex items-center gap-2">
               <CalendarCheck className="w-4 h-4 text-sky-500" />
-              Google 日曆 & Tasks 單向推送 (Google Calendar & Tasks)
+              Google 日曆 & Tasks 雙向同步 (Google Calendar & Tasks)
             </h2>
             {connected ? (
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
@@ -198,7 +198,7 @@ export const GoogleSyncPanel: React.FC = () => {
             )}
           </div>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            行程 (Schedule) 自動推送至 Google 日曆；待辦、提醒與帶截止日習慣自動推送至 Google Tasks
+            行程 (Schedule) 雙向同步 Google 日曆；待辦、提醒與帶截止日習慣雙向同步 Google Tasks
           </p>
         </div>
 
@@ -230,13 +230,7 @@ export const GoogleSyncPanel: React.FC = () => {
       )}
 
       {feedback && (
-        <div
-          className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-            feedback.isErr
-              ? "bg-rose-50 text-rose-600 border border-rose-200"
-              : "bg-emerald-50 text-emerald-600 border border-emerald-200"
-          }`}
-        >
+        <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${feedback.isErr ? "bg-rose-50 text-rose-600 border border-rose-200" : "bg-emerald-50 text-emerald-600 border border-emerald-200"}`}>
           {feedback.isErr ? <XCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
           <span>{feedback.text}</span>
         </div>
@@ -250,7 +244,7 @@ export const GoogleSyncPanel: React.FC = () => {
             checked={syncCalendar}
             disabled={saving}
             onChange={(e) => handleToggle("sync_calendar", e.target.checked)}
-            className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+            className="w-4 h-4 rounded text-indigo-600"
           />
         </label>
         <label className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between cursor-pointer">
@@ -260,7 +254,7 @@ export const GoogleSyncPanel: React.FC = () => {
             checked={syncTasks}
             disabled={saving}
             onChange={(e) => handleToggle("sync_tasks", e.target.checked)}
-            className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+            className="w-4 h-4 rounded text-indigo-600"
           />
         </label>
       </div>
@@ -273,15 +267,20 @@ export const GoogleSyncPanel: React.FC = () => {
           clientSecretMasked={status?.client_secret_masked ?? ""}
           calendarId={calendarId}
           tasklistId={tasklistId}
+          bidirectionalEnabled={bidirectionalEnabled}
+          pullIntervalMinutes={pullIntervalMinutes}
           onChangeClientId={setClientId}
           onChangeClientSecret={setClientSecret}
           onChangeCalendarId={setCalendarId}
           onChangeTasklistId={setTasklistId}
+          onChangeBidirectionalEnabled={setBidirectionalEnabled}
+          onChangePullIntervalMinutes={setPullIntervalMinutes}
         />
 
         <GoogleSyncActions
           linkedCount={status?.linked_count ?? 0}
           lastSyncedAt={status?.last_synced_at ?? null}
+          lastPulledAt={status?.last_pulled_at ?? null}
           saving={saving}
           connecting={connecting}
           syncing={syncing}

@@ -180,6 +180,9 @@ CREATE TABLE IF NOT EXISTS external_sync_links (
     UNIQUE(entity_type, local_item_id, provider)
 );
 
+CREATE INDEX IF NOT EXISTS idx_ext_sync_provider_ext_id
+ON external_sync_links(provider, external_id);
+
 CREATE TABLE IF NOT EXISTS diary_entries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     entry_date TEXT NOT NULL,

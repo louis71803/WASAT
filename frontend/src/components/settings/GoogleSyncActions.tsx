@@ -4,6 +4,7 @@ import { Link2, RefreshCw, Save, Unlink } from "lucide-react";
 interface Props {
   linkedCount: number;
   lastSyncedAt: string | null;
+  lastPulledAt?: string | null;
   saving: boolean;
   connecting: boolean;
   syncing: boolean;
@@ -17,6 +18,7 @@ interface Props {
 export const GoogleSyncActions: React.FC<Props> = ({
   linkedCount,
   lastSyncedAt,
+  lastPulledAt,
   saving,
   connecting,
   syncing,
@@ -29,11 +31,15 @@ export const GoogleSyncActions: React.FC<Props> = ({
   const syncLabel = lastSyncedAt
     ? lastSyncedAt.slice(0, 19).replace("T", " ")
     : "尚未同步";
+  const pullLabel = lastPulledAt
+    ? lastPulledAt.slice(0, 19).replace("T", " ")
+    : null;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
       <div className="text-[11px] text-slate-500 font-mono">
-        已同步：{linkedCount} 筆 · 最後同步：{syncLabel}
+        已同步：{linkedCount} 筆 · 最後推送：{syncLabel}
+        {pullLabel && ` · 最後拉取：${pullLabel}`}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -67,7 +73,7 @@ export const GoogleSyncActions: React.FC<Props> = ({
               className="px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1.5 disabled:opacity-40"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
-              <span>{syncing ? "推送中..." : "立即推送同步"}</span>
+              <span>{syncing ? "同步中..." : "立即雙向同步"}</span>
             </button>
             <button
               type="button"

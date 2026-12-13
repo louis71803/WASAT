@@ -16,6 +16,15 @@ def _utc_timestamp() -> int:
 
 
 @dataclass(frozen=True, slots=True)
+class UserRepliedEvent:
+    """Published when a user sends a message in any channel (Web, Discord, etc.)."""
+
+    channel: str
+    conversation_id: int | None = None
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
 class TransactionRecordedEvent:
     """Published by finance module when a transaction is recorded."""
 
