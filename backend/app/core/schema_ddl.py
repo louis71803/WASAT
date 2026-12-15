@@ -226,6 +226,25 @@ CREATE TABLE IF NOT EXISTS monthly_reports (
     generated_at TEXT NOT NULL DEFAULT (datetime('now')),
     pushed_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS memory_embeddings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_type TEXT NOT NULL,
+    source_id INTEGER NOT NULL,
+    conversation_id INTEGER NULL,
+    content_preview TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    dimensions INTEGER NOT NULL,
+    embedding_blob BLOB NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(source_type, source_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_mem_emb_model_dim
+ON memory_embeddings(model_name, dimensions);
+
+CREATE INDEX IF NOT EXISTS idx_mem_emb_conv
+ON memory_embeddings(conversation_id);
 """
 
 DEFAULT_PROACTIVE_RULES: tuple[tuple[str, str, str, int | None, str | None, str | None, int | None, str], ...] = (

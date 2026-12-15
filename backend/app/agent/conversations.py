@@ -8,6 +8,7 @@ from app.agent.schemas import (
     ConversationSummary,
     MessageItem,
 )
+from app.core.events import MemoryDeleteRequestedEvent, event_bus
 
 
 async def list_conversations(
@@ -117,7 +118,18 @@ async def delete_conversation(
     # 2. Explicitly delete messages so messages_ad FTS5 trigger fires cleanly
     await db.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
 
-    # 3. Delete conversation record
+    # 3. Clean stored vector embeddings for this conversation
+    await db.execute(
+        "DELETE FROM memory_embeddings WHERE source_type = 'message' AND conversation_id = ?",
+        (conversation_id,),
+    )
+
+    # 4. Delete conversation record
     del_cur = await db.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
     await db.commit()
-    return del_cur.rowcount > 0
+    if del_cur.rowcount > 0:
+        await event_bus.publish(
+            MemoryDeleteRequestedEvent(source_type="message", conversation_id=conversation_id)
+        )
+        return True
+    return False

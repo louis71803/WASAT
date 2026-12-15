@@ -137,6 +137,26 @@ class ProactiveMessageEvent:
     timestamp: int = field(default_factory=_utc_timestamp)
 
 
+@dataclass(frozen=True, slots=True)
+class MemoryIndexRequestedEvent:
+    """Published when a conversation message or diary entry should be vector-indexed."""
+
+    source_type: str
+    source_id: int
+    conversation_id: int | None = None
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryDeleteRequestedEvent:
+    """Published when conversation messages or diary entries are deleted and vectors must be cleaned."""
+
+    source_type: str
+    source_id: int | None = None
+    conversation_id: int | None = None
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
 class EventBus:
     """In-process async publish/subscribe event bus."""
 

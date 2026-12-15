@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 
 from app.agent.router import router as agent_router
+from app.agent.semantic_router import router as semantic_memory_router
 from app.channels.discord.router import router as discord_router
 from app.cubic_gateway.router import router as cubic_router
 from app.diary.router import router as diary_router
@@ -29,5 +30,6 @@ def register_routers(application: FastAPI) -> None:
         google_router,
         cubic_router,
         agent_router,
+        semantic_memory_router,
     ):
         application.include_router(rtr)

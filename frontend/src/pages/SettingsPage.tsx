@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { settingsApi, type ConnectionTestResponse } from "@/api/settings";
 import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCard";
 import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
+import { SemanticMemoryPanel } from "@/components/settings/SemanticMemoryPanel";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
 import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
 import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
@@ -119,6 +120,7 @@ export const SettingsPage: React.FC = () => {
       <DiscordChannelPanel />
       <GoogleSyncPanel />
       <LlmProviderPanel onActiveChanged={loadSettings} />
+      <SemanticMemoryPanel />
 
       {saveMsg && (
         <div

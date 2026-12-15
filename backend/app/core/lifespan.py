@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.agent.persona import ensure_default_persona
+from app.agent.vector_memory import bind_vector_memory_events
 from app.channels.discord.config import get_discord_runtime_config
 from app.channels.discord.manager import discord_bot_manager, is_discord_installed
 from app.core.database import get_db_connection, init_db
@@ -34,6 +35,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     cubic_hub.start_idle_sync()
     bind_proactive_event_bus()
     bind_google_sync_event_bus()
+    bind_vector_memory_events()
     discord_bot_manager.bind_event_bus()
     scheduler_engine.start()
     register_monthly_report_scheduler()

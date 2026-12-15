@@ -5,6 +5,11 @@ from collections import Counter
 from datetime import UTC, datetime
 
 import aiosqlite
+from app.core.events import (
+    MemoryDeleteRequestedEvent,
+    MemoryIndexRequestedEvent,
+    event_bus,
+)
 from app.diary.schemas import (
     DiaryEntryCreate,
     DiaryEntryResponse,
@@ -55,6 +60,7 @@ async def create_diary_entry(db: aiosqlite.Connection, payload: DiaryEntryCreate
     )
     await db.commit()
     entry_id = cur.lastrowid or 1
+    await event_bus.publish(MemoryIndexRequestedEvent(source_type="diary", source_id=entry_id))
     res = await get_diary_entry(db, entry_id)
     assert res is not None
     return res
@@ -174,6 +180,7 @@ async def update_diary_entry(
     await db.commit()
     if cur.rowcount == 0:
         return None
+    await event_bus.publish(MemoryIndexRequestedEvent(source_type="diary", source_id=entry_id))
     return await get_diary_entry(db, entry_id)
 
 
@@ -181,7 +188,10 @@ async def delete_diary_entry(db: aiosqlite.Connection, entry_id: int) -> bool:
     """Delete a diary entry."""
     cur = await db.execute("DELETE FROM diary_entries WHERE id = ?", (entry_id,))
     await db.commit()
-    return cur.rowcount > 0
+    if cur.rowcount > 0:
+        await event_bus.publish(MemoryDeleteRequestedEvent(source_type="diary", source_id=entry_id))
+        return True
+    return False
 
 
 async def get_monthly_diary_summary(db: aiosqlite.Connection, month: str) -> MonthlyDiarySummary:

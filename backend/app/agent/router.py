@@ -197,6 +197,7 @@ async def remove_memory_profile_fact(
 async def search_memory_endpoint(
     db: DbConn,
     q: Annotated[str, Query(min_length=1)] = "",
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
 ) -> list[MemorySearchHit]:
-    """Search conversation history using FTS5 trigram or short-CJK LIKE fallback."""
-    return await search_conversation_memory(db, query=q)
+    """Search conversation and diary memory using hybrid FTS5/LIKE + optional vector RRF."""
+    return await search_conversation_memory(db, query=q, limit=limit)

@@ -243,8 +243,9 @@ async def build_system_prompt(
     l1_profile_block: str = "",
     now_utc: datetime | None = None,
     is_first_conversation: bool = False,
+    recalled_memory_block: str = "",
 ) -> str:
-    """Assemble full System Prompt with persona, timezone context, Firefly options, and L1 profile."""
+    """Assemble full System Prompt with persona, timezone, Firefly options, L1, and optional L2 recall."""
     await ensure_default_persona(db)
     cursor = await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")
     persona_row = await cursor.fetchone()
@@ -273,6 +274,8 @@ async def build_system_prompt(
         sections.append(f"## Active Firefly Accounts & Currencies\n{firefly_line}")
     if l1_profile_block.strip():
         sections.append(f"## L1 Verified User Profile\n{l1_profile_block.strip()}")
+    if recalled_memory_block.strip():
+        sections.append(recalled_memory_block.strip())
 
     pomo = pomodoro_manager.get_status()
     if pomo.status == "running":

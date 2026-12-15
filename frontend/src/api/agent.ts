@@ -66,6 +66,9 @@ export interface MemorySearchHit {
   role: string;
   content: string;
   created_at: string;
+  source_type?: "message" | "diary";
+  match_type?: "keyword" | "semantic" | "hybrid";
+  similarity?: number | null;
 }
 
 export interface SseEventMap {

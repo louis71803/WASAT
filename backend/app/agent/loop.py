@@ -14,11 +14,13 @@ from app.agent.history import (
     persist_tool_call_message,
     persist_tool_result_message,
 )
+from app.agent.hybrid_search import build_auto_recall_block
 from app.agent.memory import format_l1_profile_markdown
 from app.agent.persona import build_system_prompt
 from app.agent.schemas import ChatResponse, ToolExecutionCard
 from app.agent.tools import AGENT_TOOLS_SCHEMA, dispatch_agent_tool
-from app.core.events import UserRepliedEvent, event_bus
+from app.agent.vector_memory import MIN_MESSAGE_INDEX_LEN
+from app.core.events import MemoryIndexRequestedEvent, UserRepliedEvent, event_bus
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import create_llm_client
 
@@ -52,22 +54,41 @@ async def stream_agent_chat(
     msg_cnt_row = await msg_cnt_cur.fetchone()
     is_first_chat = bool(msg_cnt_row and int(msg_cnt_row["cnt"]) == 0)
 
+    # 1. Load latest history window and recent IDs before persisting current user message
+    recent_id_rows = await (
+        await db.execute(
+            "SELECT id FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
+            (conv_id, HISTORY_MESSAGE_WINDOW),
+        )
+    ).fetchall()
+    recent_message_ids = {int(r["id"]) for r in recent_id_rows}
+
     l1_block = await format_l1_profile_markdown(db)
+    recalled_block = await build_auto_recall_block(db, user_message, conv_id, recent_message_ids)
     sys_prompt = await build_system_prompt(
         db,
         l1_profile_block=l1_block,
         is_first_conversation=is_first_chat,
+        recalled_memory_block=recalled_block,
     )
 
-    # 1. Load latest history window before persisting current user message
     history = await load_history_messages(db, conv_id, limit=HISTORY_MESSAGE_WINDOW)
 
     # 2. Persist current user message
-    await db.execute(
+    user_ins = await db.execute(
         "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'user', ?)",
         (conv_id, user_message),
     )
+    user_msg_id = user_ins.lastrowid
     await db.commit()
+    if user_msg_id and len(user_message.strip()) >= MIN_MESSAGE_INDEX_LEN:
+        await event_bus.publish(
+            MemoryIndexRequestedEvent(
+                source_type="message",
+                source_id=int(user_msg_id),
+                conversation_id=conv_id,
+            )
+        )
 
     # 3. Assemble messages for LLM: exactly 1 copy of current user_message at the end
     messages: list[dict[str, Any]] = [
@@ -156,15 +177,24 @@ async def stream_agent_chat(
             final_reply = "已達單輪工具呼叫步數上限（max_steps=6），請確認目前結果或繼續指示。"
             yield _sse_event("text_delta", {"delta": final_reply})
 
-    await db.execute(
+    asst_ins = await db.execute(
         "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'assistant', ?)",
         (conv_id, final_reply),
     )
+    asst_msg_id = asst_ins.lastrowid
     await db.execute(
         "UPDATE conversations SET updated_at = datetime('now') WHERE id = ?",
         (conv_id,),
     )
     await db.commit()
+    if asst_msg_id and len(final_reply.strip()) >= MIN_MESSAGE_INDEX_LEN:
+        await event_bus.publish(
+            MemoryIndexRequestedEvent(
+                source_type="message",
+                source_id=int(asst_msg_id),
+                conversation_id=conv_id,
+            )
+        )
     yield _sse_event("done", {"conversation_id": conv_id, "steps_used": step})
 
 

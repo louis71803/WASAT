@@ -126,17 +126,42 @@ export const AgentMemoryPanel: React.FC<Props> = ({
               </button>
             </form>
             <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-              {searchHits.map((h) => (
-                <div
-                  key={h.message_id}
-                  className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-[11px]"
-                >
-                  <div className="text-slate-400 text-[9px] mb-0.5">
-                    {h.created_at.slice(0, 16)} · {h.role}
+              {searchHits.map((h) => {
+                const isDiary = h.source_type === "diary";
+                const srcBadge = isDiary ? "📓 日記" : "💬 對話";
+                const pct =
+                  typeof h.similarity === "number" ? ` ${Math.round(h.similarity * 100)}%` : "";
+                const matchLabel =
+                  h.match_type === "hybrid"
+                    ? `雙重命中${pct}`
+                    : h.match_type === "semantic"
+                    ? `語意${pct}`
+                    : "關鍵字";
+                const badgeClass =
+                  h.match_type === "hybrid"
+                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
+                    : h.match_type === "semantic"
+                    ? "bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300"
+                    : "bg-slate-200/80 text-slate-600 dark:bg-slate-700 dark:text-slate-300";
+                return (
+                  <div
+                    key={`${h.source_type ?? "message"}-${h.message_id}`}
+                    className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-[11px]"
+                  >
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <span className="text-slate-400 text-[9px]">
+                        {h.created_at.slice(0, 16)} · {h.role}
+                      </span>
+                      <span
+                        className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold whitespace-nowrap ${badgeClass}`}
+                      >
+                        {srcBadge} · {matchLabel}
+                      </span>
+                    </div>
+                    <div className="text-slate-800 dark:text-slate-200 line-clamp-3">{h.content}</div>
                   </div>
-                  <div className="text-slate-800 dark:text-slate-200 line-clamp-3">{h.content}</div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

@@ -122,10 +122,13 @@ class ProfileFactUpdateRequest(BaseModel):
 
 
 class MemorySearchHit(BaseModel):
-    """Single FTS5 or fallback keyword search hit from conversation history."""
+    """Single FTS5, semantic vector, or hybrid RRF search hit across chats and diaries."""
 
     message_id: int
     conversation_id: int
     role: str
     content: str
     created_at: str
+    source_type: Literal["message", "diary"] = "message"
+    match_type: Literal["keyword", "semantic", "hybrid"] = "keyword"
+    similarity: float | None = None

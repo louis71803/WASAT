@@ -137,52 +137,7 @@ async def search_conversation_memory(
     query: str,
     limit: int = 10,
 ) -> list[MemorySearchHit]:
-    """Search messages via FTS5 trigram (>=3 chars) or LIKE fallback (<3 chars e.g. '拉麵')."""
-    cleaned = query.strip()
-    if not cleaned:
-        return []
+    """Search chats and diaries using hybrid RRF (FTS5/LIKE + optional semantic vector)."""
+    from app.agent.hybrid_search import hybrid_search_memories
 
-    safe_limit = max(1, min(50, limit))
-    if len(cleaned) < 3:
-        # SQLite FTS5 trigram requires >= 3 chars; fallback to LIKE for 1-2 char CJK queries
-        cursor = await db.execute(
-            """
-            SELECT id AS message_id, conversation_id, role, content, created_at
-            FROM messages
-            WHERE content LIKE ?
-            ORDER BY id DESC
-            LIMIT ?
-            """,
-            (f"%{cleaned}%", safe_limit),
-        )
-        rows = await cursor.fetchall()
-        return [MemorySearchHit(**dict(r)) for r in rows]
-
-    escaped = cleaned.replace('"', '""')
-    cursor = await db.execute(
-        """
-        SELECT m.id AS message_id, m.conversation_id, m.role, m.content, m.created_at
-        FROM messages_fts f
-        JOIN messages m ON m.id = f.rowid
-        WHERE messages_fts MATCH ?
-        ORDER BY m.id DESC
-        LIMIT ?
-        """,
-        (f'"{escaped}"', safe_limit),
-    )
-    rows = await cursor.fetchall()
-    if rows:
-        return [MemorySearchHit(**dict(r)) for r in rows]
-
-    # Secondary fallback if exact phrase in trigram didn't match
-    like_cursor = await db.execute(
-        """
-        SELECT id AS message_id, conversation_id, role, content, created_at
-        FROM messages
-        WHERE content LIKE ?
-        ORDER BY id DESC
-        LIMIT ?
-        """,
-        (f"%{cleaned}%", safe_limit),
-    )
-    return [MemorySearchHit(**dict(r)) for r in await like_cursor.fetchall()]
+    return await hybrid_search_memories(db, query=query, limit=limit)

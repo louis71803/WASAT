@@ -114,5 +114,12 @@ async def init_db(db_path: Path | None = None) -> None:
         await conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_ext_sync_provider_ext_id ON external_sync_links(provider, external_id)"
         )
+        # M11B: Ensure indexes on memory_embeddings
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_mem_emb_model_dim ON memory_embeddings(model_name, dimensions)"
+        )
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_mem_emb_conv ON memory_embeddings(conversation_id)"
+        )
 
         await conn.commit()
