@@ -1,12 +1,40 @@
 """Agent conversation history loader, sliding window trimmer, and tool turn persistence."""
 
 import json
+from datetime import datetime
 from typing import Any
 
 import aiosqlite
 
+from app.agent.persona import get_local_now
+from app.core.config import get_settings
+
 HISTORY_MESSAGE_WINDOW = 40
 MAX_TOOL_RESULT_PERSIST_LENGTH = 2500
+
+
+async def _resolve_user_timezone(db: aiosqlite.Connection) -> str:
+    """Read user-configured IANA timezone from app_settings, falling back to env default."""
+    try:
+        cur = await db.execute("SELECT value FROM app_settings WHERE key = 'timezone'")
+        row = await cur.fetchone()
+        if row and str(row["value"]).strip():
+            return str(row["value"]).strip()
+    except aiosqlite.Error:
+        pass
+    return get_settings().wasat_timezone
+
+
+def _prepend_local_timestamp(content: str, created_at: str | None, tz_name: str) -> str:
+    """Attach [MM/DD HH:MM] local timestamp prefix for LLM context only (never mutates DB)."""
+    if not created_at or not content.strip():
+        return content
+    try:
+        utc_dt = datetime.fromisoformat(str(created_at).strip())
+        local_dt, _ = get_local_now(tz_name, now_utc=utc_dt)
+        return f"{local_dt.strftime('[%m/%d %H:%M] ')}{content}"
+    except ValueError:
+        return content
 
 
 async def ensure_conversation(
@@ -41,10 +69,10 @@ async def load_history_messages(
     conversation_id: int,
     limit: int = HISTORY_MESSAGE_WINDOW,
 ) -> list[dict[str, Any]]:
-    """Load latest N messages in chronological order, restoring tool calls and pruning orphan tool outputs."""
+    """Load latest N messages in chronological order, injecting local timestamps for LLM context."""
     cursor = await db.execute(
         """
-        SELECT role, content, tool_calls_json FROM messages
+        SELECT role, content, tool_calls_json, created_at FROM messages
         WHERE conversation_id = ?
         ORDER BY id DESC
         LIMIT ?
@@ -55,18 +83,22 @@ async def load_history_messages(
     if not rows:
         return []
 
+    tz_name = await _resolve_user_timezone(db)
     raw_history: list[dict[str, Any]] = []
     for r in reversed(rows):
-        role = str(r["role"])
-        content = str(r["content"] or "")
-        tc_json = r["tool_calls_json"]
+        row_dict = dict(r)
+        role = str(row_dict["role"])
+        content = str(row_dict["content"] or "")
+        tc_json = row_dict["tool_calls_json"]
+        created_at = row_dict.get("created_at")
 
         if role == "assistant" and tc_json:
+            prefixed = _prepend_local_timestamp(content, created_at, tz_name)
             try:
                 tc_payload = json.loads(tc_json)
-                raw_history.append({"role": "assistant", "content": content, "tool_calls": tc_payload})
+                raw_history.append({"role": "assistant", "content": prefixed, "tool_calls": tc_payload})
             except (json.JSONDecodeError, TypeError):
-                raw_history.append({"role": "assistant", "content": content})
+                raw_history.append({"role": "assistant", "content": prefixed})
         elif role == "tool":
             tool_call_id, tool_name = "call_fallback", "tool"
             if tc_json:
@@ -84,7 +116,10 @@ async def load_history_messages(
                 "content": content,
             })
         elif role in ("user", "assistant"):
-            raw_history.append({"role": role, "content": content})
+            raw_history.append({
+                "role": role,
+                "content": _prepend_local_timestamp(content, created_at, tz_name),
+            })
 
     # Guard: Prune any orphan 'tool' messages at the start of sliding window
     while raw_history and raw_history[0].get("role") == "tool":

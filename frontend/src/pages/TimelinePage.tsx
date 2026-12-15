@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   schedulerApi,
   type TimelineResponse,
+  type TimelineEventItem,
   type ScheduleItemResponse,
   type PomodoroStatusResponse,
 } from "@/api/scheduler";
@@ -90,6 +91,20 @@ export const TimelinePage: React.FC = () => {
     await schedulerApi.updateItem(id, { status: "done" });
     setTodos((prev) => prev.filter((t) => t.id !== id));
     await loadData();
+  };
+
+  const formatEventMeta = (ev: TimelineEventItem) => {
+    const timePart = ev.start_at && ev.start_at.length >= 16 ? ev.start_at.slice(11, 16) : "";
+    if (ev.source_type === "todo") {
+      return timePart && timePart !== "00:00" ? `${timePart} · 待辦` : "待辦";
+    }
+    if (ev.source_type === "reminder") {
+      return timePart && timePart !== "00:00" ? `${timePart} · 提醒` : "提醒";
+    }
+    if (ev.is_all_day || ev.duration_min === 0) {
+      return "全天";
+    }
+    return `${timePart || "全天"} · ${ev.duration_min} 分鐘`;
   };
 
   const formatPomoTime = (sec: number) => {
@@ -199,7 +214,7 @@ export const TimelinePage: React.FC = () => {
                         <div className="flex flex-col truncate pr-2">
                           <span className="font-semibold truncate">{ev.title}</span>
                           <span className="text-[10px] text-slate-400 font-mono">
-                            {ev.start_at?.slice(11, 16) || "全天"} · {ev.duration_min} 分鐘
+                            {formatEventMeta(ev)}
                           </span>
                         </div>
                         <span className="text-[10px] px-2 py-0.5 rounded font-bold uppercase bg-slate-200 dark:bg-slate-700">
@@ -262,7 +277,7 @@ export const TimelinePage: React.FC = () => {
               </div>
 
               <TimelineTodoList
-                todos={todos}
+                todos={todos.filter(t => t.kind === "todo" || t.kind === "reminder")}
                 onAddTodo={handleAddTodo}
                 onToggleTodo={handleToggleTodo}
               />

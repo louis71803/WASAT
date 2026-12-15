@@ -17,6 +17,7 @@ from app.agent.schedule_tools import (
     execute_complete_schedule,
     execute_create_schedule,
     execute_delete_schedule,
+    execute_get_pomodoro_status,
     execute_list_schedules,
     execute_update_schedule,
 )
@@ -192,6 +193,9 @@ async def dispatch_agent_tool(
                 item_id=int(args["item_id"]),
             )
             return StepOutcome(data=res)
+
+        if tool_name == "get_pomodoro_status":
+            return StepOutcome(data=execute_get_pomodoro_status())
 
         if tool_name == "start_pomodoro":
             pomo = await pomodoro_manager.start(

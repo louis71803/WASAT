@@ -10,6 +10,7 @@ interface Props {
 
 export const TimelineTodoList: React.FC<Props> = ({ todos, onAddTodo, onToggleTodo }) => {
   const [newTodoTitle, setNewTodoTitle] = useState("");
+  const actionableTodos = todos.filter((t) => t.kind === "todo" || t.kind === "reminder");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,7 +37,7 @@ export const TimelineTodoList: React.FC<Props> = ({ todos, onAddTodo, onToggleTo
         </button>
       </form>
       <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
-        {todos.map((t) => (
+        {actionableTodos.map((t) => (
           <div
             key={t.id}
             className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs"

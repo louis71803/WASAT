@@ -13,6 +13,7 @@ from app.agent.schemas import (
 from app.core.config import get_settings
 from app.finance.client import FireflyUnavailableError
 from app.finance.service import get_finance_options
+from app.scheduler.pomodoro import pomodoro_manager
 
 DEFAULT_PERSONA_NAME = "W.A.S.A.T. Default Butler"
 DEFAULT_PERSONA_MD = """# Identity
@@ -33,7 +34,8 @@ You are **{{BOT_NAME}}**, the personal life, finance, and schedule architect for
 ## Long-Term Memory, Habits & Scheduling Rules
 - When the user explicitly states a lasting personal preference or default rule (e.g., "Remember I pay daily food with Cash Wallet"), call `save_user_preference` to store it in L1 memory.
 - Convert relative time expressions using the injected User Local Time & Timezone context below.
-- Use `create_schedule` for reminders/todos/events, `log_habit` for habit check-ins, and `start_pomodoro` for focus sessions.
+- Use `create_schedule` for reminders/todos/events, `log_habit` for habit check-ins, and `start_pomodoro` / `get_pomodoro_status` for focus sessions.
+- When creating a pure todo/memo (`kind="todo"`), leave `end_at` empty (never fabricate 00:00–23:59). If the user reports finishing an activity and wants duration logged on the timeline, default `end_at` to the current reply time (or the just-finished Pomodoro interval) after briefly confirming whether it just finished or ended earlier.
 """
 
 FALLBACK_TZ_OFFSETS: dict[str, int] = {
@@ -271,4 +273,14 @@ async def build_system_prompt(
         sections.append(f"## Active Firefly Accounts & Currencies\n{firefly_line}")
     if l1_profile_block.strip():
         sections.append(f"## L1 Verified User Profile\n{l1_profile_block.strip()}")
+
+    pomo = pomodoro_manager.get_status()
+    if pomo.status == "running":
+        pomo_str = f'Pomodoro: Running "{pomo.task_title}" (remaining {pomo.remaining_sec // 60}m {pomo.remaining_sec % 60}s)'
+    elif pomo.status == "paused":
+        pomo_str = f'Pomodoro: Paused "{pomo.task_title}" (remaining {pomo.remaining_sec // 60}m {pomo.remaining_sec % 60}s)'
+    else:
+        pomo_str = "Pomodoro: None running"
+    sections.append(f"## Real-time Status\n- {pomo_str}")
+
     return "\n\n".join(sections)

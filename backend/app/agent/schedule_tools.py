@@ -4,6 +4,7 @@ from typing import Any
 
 import aiosqlite
 
+from app.scheduler.pomodoro import pomodoro_manager
 from app.scheduler.schemas import ScheduleItemCreate, ScheduleItemUpdate
 from app.scheduler.service import (
     create_schedule_item,
@@ -17,7 +18,7 @@ LIST_SCHEDULES_SCHEMA: dict[str, Any] = {
     "type": "function",
     "function": {
         "name": "list_schedules",
-        "description": "List existing schedules, todos, or reminders with optional date range and status filters.",
+        "description": "List existing schedules, todos, or reminders with optional date range and status filters. 當使用者詢問今天或某天日曆／有什麼安排時，請將 kind 留空不要限制，以查出所有日曆與待辦。",
         "parameters": {
             "type": "object",
             "properties": {
@@ -32,7 +33,7 @@ LIST_SCHEDULES_SCHEMA: dict[str, Any] = {
                 "kind": {
                     "type": "string",
                     "enum": ["schedule", "todo", "reminder"],
-                    "description": "Filter by kind",
+                    "description": "Filter by kind. 當使用者詢問今天或某天日曆／有什麼安排時，請將此留空不要限制。",
                 },
                 "include_completed": {
                     "type": "boolean",
@@ -47,7 +48,12 @@ CREATE_SCHEDULE_SCHEMA: dict[str, Any] = {
     "type": "function",
     "function": {
         "name": "create_schedule",
-        "description": "Create a schedule event, todo item, or reminder (triggers Google Calendar or Tasks sync if enabled).",
+        "description": (
+            "Create a schedule event, todo item, or reminder (triggers Google Calendar or Tasks sync if enabled). "
+            "記錄單純待辦或當日備忘（Google Task / todo）時 end_at 請留空；"
+            "若使用者回報剛完成某活動（如閱讀、運動）想紀錄實際耗時於時間軸，可預設以回話當下時間作為 end_at"
+            "（若剛結束番茄鐘可直接採用番茄鐘起訖時間），但應先簡短確認是剛剛完成還是稍早完成。"
+        ),
         "parameters": {
             "type": "object",
             "properties": {
@@ -56,11 +62,20 @@ CREATE_SCHEDULE_SCHEMA: dict[str, Any] = {
                 "description": {"type": "string"},
                 "category": {"type": "string"},
                 "start_at": {"type": "string", "description": "ISO datetime YYYY-MM-DDTHH:MM:SS"},
-                "end_at": {"type": "string", "description": "ISO datetime YYYY-MM-DDTHH:MM:SS"},
+                "end_at": {"type": "string", "description": "ISO datetime YYYY-MM-DDTHH:MM:SS (leave empty for pure todo/reminder)"},
                 "remind_at": {"type": "string", "description": "ISO datetime YYYY-MM-DDTHH:MM:SS"},
             },
             "required": ["title"],
         },
+    },
+}
+
+GET_POMODORO_STATUS_SCHEMA: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": "get_pomodoro_status",
+        "description": "Query the real-time Pomodoro focus timer status (idle, running, paused, completed) and remaining seconds.",
+        "parameters": {"type": "object", "properties": {}, "required": []},
     },
 }
 
@@ -259,15 +274,22 @@ async def execute_delete_schedule(
     }
 
 
+def execute_get_pomodoro_status() -> dict[str, Any]:
+    """Return real-time Pomodoro status calculated from UTC wall clock."""
+    return pomodoro_manager.get_status().model_dump()
+
+
 __all__ = [
     "COMPLETE_SCHEDULE_SCHEMA",
     "CREATE_SCHEDULE_SCHEMA",
     "DELETE_SCHEDULE_SCHEMA",
+    "GET_POMODORO_STATUS_SCHEMA",
     "LIST_SCHEDULES_SCHEMA",
     "UPDATE_SCHEDULE_SCHEMA",
     "execute_complete_schedule",
     "execute_create_schedule",
     "execute_delete_schedule",
+    "execute_get_pomodoro_status",
     "execute_list_schedules",
     "execute_update_schedule",
 ]

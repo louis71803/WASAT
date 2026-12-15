@@ -56,6 +56,7 @@ export interface TimelineEventItem {
   start_at: string | null;
   end_at: string | null;
   duration_min: number;
+  is_all_day?: boolean;
   synced_providers?: string[];
 }
 

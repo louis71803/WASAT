@@ -69,6 +69,7 @@ class TimelineEventItem(BaseModel):
     start_at: str | None = None
     end_at: str | None = None
     duration_min: int = 0
+    is_all_day: bool = False
     synced_providers: list[str] = Field(default_factory=list)
 
 

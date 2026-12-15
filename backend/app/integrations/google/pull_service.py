@@ -3,7 +3,6 @@
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 import aiosqlite
 import httpx
@@ -17,6 +16,12 @@ from app.integrations.google.oauth_base import (
     GoogleRuntimeConfig,
     get_google_runtime_config,
     upsert_google_setting,
+)
+from app.integrations.google.pull_helpers import (
+    find_link_by_ext_id,
+    remove_link_by_id,
+    resolve_calendar_event_status,
+    save_or_update_link,
 )
 from app.integrations.google.sync_handlers import record_sync_error
 from app.integrations.google.tasks_client import list_tasks_incremental
@@ -35,51 +40,6 @@ _sync_lock = asyncio.Lock()
 def get_sync_lock() -> asyncio.Lock:
     """Module-level lock to prevent concurrent push and pull conflicts."""
     return _sync_lock
-
-
-async def _find_link_by_ext_id(
-    db: aiosqlite.Connection,
-    provider: str,
-    external_id: str,
-) -> dict[str, Any] | None:
-    cur = await db.execute(
-        """
-        SELECT id, entity_type, local_item_id, provider, external_id, external_etag, last_synced_at
-        FROM external_sync_links
-        WHERE provider = ? AND external_id = ?
-        """,
-        (provider, external_id),
-    )
-    row = await cur.fetchone()
-    return dict(row) if row else None
-
-
-async def _save_or_update_link(
-    db: aiosqlite.Connection,
-    entity_type: str,
-    local_item_id: int,
-    provider: str,
-    external_id: str,
-    etag: str | None,
-) -> None:
-    now_iso = datetime.now(UTC).isoformat(timespec="seconds")
-    await db.execute(
-        """
-        INSERT INTO external_sync_links (
-            entity_type, local_item_id, provider, external_id, external_etag, last_synced_at
-        )
-        VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(entity_type, local_item_id, provider) DO UPDATE SET
-            external_id = excluded.external_id,
-            external_etag = excluded.external_etag,
-            last_synced_at = excluded.last_synced_at
-        """,
-        (entity_type, local_item_id, provider, external_id, etag, now_iso),
-    )
-
-
-async def _remove_link_by_id(db: aiosqlite.Connection, link_id: int) -> None:
-    await db.execute("DELETE FROM external_sync_links WHERE id = ?", (link_id,))
 
 
 async def pull_google_calendar_incremental(
@@ -124,15 +84,14 @@ async def pull_google_calendar_incremental(
         if not ext_id:
             continue
 
-        link = await _find_link_by_ext_id(db, "google_calendar", ext_id)
+        link = await find_link_by_ext_id(db, "google_calendar", ext_id)
         if link and link.get("external_etag") == etag:
             continue
 
         if status == "cancelled":
             if link:
-                local_id = int(link["local_item_id"])
-                await delete_schedule_item(db, local_id, emit_event=False)
-                await _remove_link_by_id(db, int(link["id"]))
+                await delete_schedule_item(db, int(link["local_item_id"]), emit_event=False)
+                await remove_link_by_id(db, int(link["id"]))
                 pulled_count += 1
             continue
 
@@ -142,6 +101,7 @@ async def pull_google_calendar_incremental(
         end_obj = ev.get("end", {})
         start_at = start_obj.get("dateTime") or start_obj.get("date")
         end_at = end_obj.get("dateTime") or end_obj.get("date")
+        target_status = resolve_calendar_event_status(start_at, end_at, now_utc)
 
         if link:
             local_id = int(link["local_item_id"])
@@ -150,9 +110,10 @@ async def pull_google_calendar_incremental(
                 description=description,
                 start_at=start_at,
                 end_at=end_at,
+                status=target_status,  # type: ignore[arg-type]
             )
             await update_schedule_item(db, local_id, patch, emit_event=False)
-            await _save_or_update_link(db, "schedule_item", local_id, "google_calendar", ext_id, etag)
+            await save_or_update_link(db, "schedule_item", local_id, "google_calendar", ext_id, etag)
             pulled_count += 1
         else:
             item_req = ScheduleItemCreate(
@@ -161,9 +122,10 @@ async def pull_google_calendar_incremental(
                 description=description,
                 start_at=start_at,
                 end_at=end_at,
+                status=target_status,  # type: ignore[arg-type]
             )
             created = await create_schedule_item(db, item_req, emit_event=False)
-            await _save_or_update_link(db, "schedule_item", created.id, "google_calendar", ext_id, etag)
+            await save_or_update_link(db, "schedule_item", created.id, "google_calendar", ext_id, etag)
             pulled_count += 1
 
     if next_sync:
@@ -196,22 +158,21 @@ async def pull_google_tasks_incremental(
         if not ext_id:
             continue
 
-        link = await _find_link_by_ext_id(db, "google_tasks", ext_id)
+        link = await find_link_by_ext_id(db, "google_tasks", ext_id)
         if link and link.get("external_etag") == etag:
             continue
 
         if link and link.get("entity_type") == "habit":
             if is_deleted:
-                await _remove_link_by_id(db, int(link["id"]))
+                await remove_link_by_id(db, int(link["id"]))
             else:
-                await _save_or_update_link(db, "habit", int(link["local_item_id"]), "google_tasks", ext_id, etag)
+                await save_or_update_link(db, "habit", int(link["local_item_id"]), "google_tasks", ext_id, etag)
             continue
 
         if is_deleted:
             if link:
-                local_id = int(link["local_item_id"])
-                await delete_schedule_item(db, local_id, emit_event=False)
-                await _remove_link_by_id(db, int(link["id"]))
+                await delete_schedule_item(db, int(link["local_item_id"]), emit_event=False)
+                await remove_link_by_id(db, int(link["id"]))
                 pulled_count += 1
             continue
 
@@ -229,7 +190,7 @@ async def pull_google_tasks_incremental(
                 status=target_status,  # type: ignore[arg-type]
             )
             await update_schedule_item(db, local_id, patch, emit_event=False)
-            await _save_or_update_link(db, "schedule_item", local_id, "google_tasks", ext_id, etag)
+            await save_or_update_link(db, "schedule_item", local_id, "google_tasks", ext_id, etag)
             pulled_count += 1
         else:
             item_req = ScheduleItemCreate(
@@ -240,7 +201,7 @@ async def pull_google_tasks_incremental(
                 status=target_status,  # type: ignore[arg-type]
             )
             created = await create_schedule_item(db, item_req, emit_event=False)
-            await _save_or_update_link(db, "schedule_item", created.id, "google_tasks", ext_id, etag)
+            await save_or_update_link(db, "schedule_item", created.id, "google_tasks", ext_id, etag)
             pulled_count += 1
 
     await upsert_google_setting(db, "google_tasks_last_pulled_at", pull_started_at)

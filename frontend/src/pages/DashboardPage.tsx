@@ -42,7 +42,9 @@ export const DashboardPage: React.FC = () => {
       if (sumRes) setSummary(sumRes);
       if (optRes) setOptions(optRes);
       setRecentTxs(recentRes || []);
-      setTodayTasks(schedRes || []);
+      setTodayTasks(
+        (schedRes || []).filter((item) => item.kind === "todo" || item.kind === "reminder"),
+      );
       if (settingsRes?.firefly_base_url) {
         setFireflyBaseUrl(settingsRes.firefly_base_url.replace(/\/+$/, ""));
       }
