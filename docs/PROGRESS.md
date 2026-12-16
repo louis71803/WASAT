@@ -34,6 +34,12 @@
   - **Diary Feedback & L4 Dreaming (`diary/feedback.py`, `memory_consolidation/`):** Standalone margin feedback preserving original diary text; silent `auto_digest` daily logs; `asyncio.Lock` + 4h cooldown + fast (`ConversationTurnCompletedEvent`) / slow (`03:30` cron + startup catch-up) consolidation protecting `user_explicit` rows; `/api/v1/memory/consolidation/{status,run,overview}`.
   - **Frontend:** Desk whitelist & `desk_only` controls (`ProactiveCompanionPanel.tsx`), `✨ 自動日誌` badge + standalone `💬 夥伴頁邊批註` (`DiaryWorkspace.tsx`), and `api/consolidation.ts`.
   - **Verified:** `ruff check` (0), `pytest` (101 passed), `tsc --noEmit` (0), `pnpm build` (0), `main.py` 67L, `persona.py <= 200L`, all source files `<= 300L`.
+- [x] **Milestone 13B-2 — `tools.py` Decompression, Two-Stage Safe Forget & Hash Tombstones, Entity CRUD, Export & Memory Dreaming Center**
+  - **Decompression & Shared Lock:** Extracted `agent/finance_tools.py` (`tools.py` 174L) and `core/locks.py` (`CONSOLIDATION_LOCK`) with zero `agent -> memory_consolidation` imports.
+  - **Safe Forget & Tombstones:** Added `forgotten_tombstones` & `forget_plans` (10-min TTL) DDL; `agent/tombstones.py` SHA-256 blocker integrated into `memory_consolidation/store.py`; `agent/forget_service.py` + `forget_tools.py` two-stage read-only scan → locked ID deletion → tombstone write → cleanup verification.
+  - **CRUD & Export (`memory_consolidation/`):** Added `/people` & `/policies` CRUD (forced `user_explicit`), `/export` Markdown backup (zero forgotten plaintext), and `/forget/{plan,execute}` + `/tombstones` endpoints.
+  - **Frontend:** `api/forgetMemory.ts` + expanded `api/consolidation.ts`, `MemoryDreamingPanel.tsx`, `MemoryEntitiesSection.tsx`, `MemoryPeopleList.tsx`, `ForgetMemoryModal.tsx` wired into `AgentMemoryPanel.tsx` (`🌙 做夢` tab).
+  - **Verified:** `ruff check` (0), `pytest` (106 passed), `tsc --noEmit` (0), `pnpm build` (0), `main.py` 67L, `tools.py` 174L, all source files `<= 300L`.
 
 ## Key Decisions & Reminders
 

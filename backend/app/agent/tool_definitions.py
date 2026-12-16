@@ -6,6 +6,10 @@ from app.agent.diary_tools import (
     SEARCH_DIARY_SCHEMA,
     WRITE_DIARY_SCHEMA,
 )
+from app.agent.forget_tools import (
+    EXECUTE_FORGET_PLAN_SCHEMA,
+    PLAN_FORGET_MEMORY_SCHEMA,
+)
 from app.agent.habit_tools import (
     CREATE_HABIT_SCHEMA,
     LIST_HABITS_SCHEMA,
@@ -152,4 +156,6 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     WRITE_DIARY_SCHEMA,
     SEARCH_DIARY_SCHEMA,
     ACKNOWLEDGE_NOTIFICATION_SCHEMA,
+    PLAN_FORGET_MEMORY_SCHEMA,
+    EXECUTE_FORGET_PLAN_SCHEMA,
 ]

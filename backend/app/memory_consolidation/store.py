@@ -5,6 +5,7 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.tombstones import is_blocked_by_tombstones
 from app.memory_consolidation.overview import (
     get_memory_overview,
     load_consolidation_config,
@@ -48,6 +49,9 @@ async def apply_inferred_facts(
         except (TypeError, ValueError):
             confidence = 0.75
         evidence = str(item.get("evidence_quote") or "").strip()[:240] or None
+
+        if await is_blocked_by_tombstones(db, [category, fact_key, fact_value, evidence or ""]):
+            continue
 
         existing = await (
             await db.execute(
@@ -107,6 +111,9 @@ async def apply_inferred_people(
         summary = str(item.get("summary") or "").strip()[:300]
         notes = str(item.get("notes") or "").strip()[:500]
 
+        if await is_blocked_by_tombstones(db, [name, *aliases, relationship, summary, notes]):
+            continue
+
         existing = await (
             await db.execute("SELECT id, source FROM people_entities WHERE name = ?", (name,))
         ).fetchone()
@@ -151,6 +158,8 @@ async def apply_inferred_policies(
         policy_key = str(item.get("policy_key") or "").strip()[:80]
         instruction = str(item.get("instruction") or "").strip()[:300]
         if not policy_key or not instruction:
+            continue
+        if await is_blocked_by_tombstones(db, [policy_key, instruction]):
             continue
         category = str(item.get("category") or "style").strip().lower()
         if category not in VALID_POLICY_CATEGORIES:
@@ -226,6 +235,8 @@ async def save_memory_brief(
     """Persist a truncated (<= 600 chars) Layer-3 rolling life brief."""
     cleaned = (brief_md or "").strip()[:600]
     if not cleaned:
+        return False
+    if await is_blocked_by_tombstones(db, [cleaned]):
         return False
     await db.execute(
         """

@@ -9,6 +9,7 @@ import aiosqlite
 from app.agent.persona import get_local_now
 from app.core.database import get_db_connection
 from app.core.events import ConversationTurnCompletedEvent, EventBus, event_bus
+from app.core.locks import CONSOLIDATION_LOCK
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_provider
 from app.memory_consolidation.digest import generate_daily_auto_digest
@@ -37,7 +38,7 @@ from app.memory_consolidation.store import (
 
 logger = logging.getLogger("memory_consolidation.dreamer")
 
-consolidation_lock = asyncio.Lock()
+consolidation_lock = CONSOLIDATION_LOCK
 
 
 def _utc_now(now_utc: datetime | None = None) -> datetime:

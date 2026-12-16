@@ -166,5 +166,8 @@ async def init_db(db_path: Path | None = None) -> None:
         await conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_signals_processed_created ON interaction_signals(processed, created_at)"
         )
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_forget_plans_status_expires ON forget_plans(status, expires_at)"
+        )
 
         await conn.commit()

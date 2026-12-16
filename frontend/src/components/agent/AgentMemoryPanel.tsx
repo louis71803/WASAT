@@ -8,6 +8,7 @@ import {
 } from "@/api/agent";
 import { PersonaEditorModal } from "./PersonaEditorModal";
 import { ProfileFactCard } from "./ProfileFactCard";
+import { MemoryDreamingPanel } from "../memory/MemoryDreamingPanel";
 
 interface Props {
   profileFacts: ProfileFactResponse[];
@@ -20,7 +21,7 @@ export const AgentMemoryPanel: React.FC<Props> = ({
   personas,
   onRefresh,
 }) => {
-  const [sideTab, setSideTab] = useState<"profile" | "search" | "persona">("profile");
+  const [sideTab, setSideTab] = useState<"profile" | "dreaming" | "search" | "persona">("profile");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchHits, setSearchHits] = useState<MemorySearchHit[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -66,6 +67,16 @@ export const AgentMemoryPanel: React.FC<Props> = ({
             L1 畫像
           </button>
           <button
+            onClick={() => setSideTab("dreaming")}
+            className={`flex-1 py-1 rounded-lg transition-all ${
+              sideTab === "dreaming"
+                ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
+                : "text-slate-500"
+            }`}
+          >
+            🌙 做夢
+          </button>
+          <button
             onClick={() => setSideTab("search")}
             className={`flex-1 py-1 rounded-lg transition-all ${
               sideTab === "search"
@@ -106,6 +117,8 @@ export const AgentMemoryPanel: React.FC<Props> = ({
             )}
           </div>
         )}
+
+        {sideTab === "dreaming" && <MemoryDreamingPanel onMemoryChanged={onRefresh} />}
 
         {sideTab === "search" && (
           <div className="space-y-3 flex flex-col h-full text-xs">

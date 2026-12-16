@@ -46,4 +46,28 @@ CREATE TABLE IF NOT EXISTS interaction_signals (
 
 CREATE INDEX IF NOT EXISTS idx_signals_processed_created
 ON interaction_signals(processed, created_at);
+
+CREATE TABLE IF NOT EXISTS forgotten_tombstones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic_hash TEXT NOT NULL UNIQUE,
+    keyword_hashes_json TEXT NOT NULL DEFAULT '[]',
+    scope_summary TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS forget_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plan_token TEXT NOT NULL UNIQUE,
+    topic_hash TEXT NOT NULL,
+    keyword_hashes_json TEXT NOT NULL DEFAULT '[]',
+    target_payload_json TEXT NOT NULL,
+    scope_summary TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    expires_at TEXT NOT NULL,
+    executed_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_forget_plans_status_expires
+ON forget_plans(status, expires_at);
 """
