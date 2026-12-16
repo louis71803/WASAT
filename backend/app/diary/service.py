@@ -33,6 +33,8 @@ def _row_to_response(row: aiosqlite.Row) -> DiaryEntryResponse:
         content=str(d["content"]),
         tags=tags,
         source=str(d.get("source", "manual")),
+        agent_feedback=d.get("agent_feedback"),
+        feedback_updated_at=d.get("feedback_updated_at"),
         created_at=str(d.get("created_at", "")),
         updated_at=str(d.get("updated_at", "")),
     )
@@ -168,6 +170,7 @@ async def update_diary_entry(
 ) -> DiaryEntryResponse | None:
     """Update a diary entry."""
     data = patch.model_dump(exclude_none=True)
+    data.pop("request_feedback", None)
     if "tags" in data:
         data["tags_json"] = json.dumps(data.pop("tags"), ensure_ascii=False)
     if not data:

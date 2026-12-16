@@ -4,6 +4,7 @@ from typing import Annotated
 
 import aiosqlite
 from app.core.database import get_db
+from app.diary.feedback import generate_diary_feedback
 from app.diary.schemas import (
     DiaryEntryCreate,
     DiaryEntryResponse,
@@ -41,8 +42,14 @@ async def post_diary_entry(
     payload: DiaryEntryCreate,
     db: DbConn,
 ) -> DiaryEntryResponse:
-    """Create a new diary entry."""
-    return await create_diary_entry(db, payload)
+    """Create a new diary entry and optionally generate standalone margin feedback."""
+    created = await create_diary_entry(db, payload)
+    if payload.request_feedback and payload.source != "auto_digest":
+        await generate_diary_feedback(db, created.id)
+        refreshed = await get_diary_entry(db, created.id)
+        if refreshed is not None:
+            return refreshed
+    return created
 
 
 @router.get("/summary/{month}", response_model=MonthlyDiarySummary)
@@ -72,11 +79,30 @@ async def patch_diary_entry(
     payload: DiaryEntryUpdate,
     db: DbConn,
 ) -> DiaryEntryResponse:
-    """Update an existing diary entry."""
+    """Update an existing diary entry and optionally refresh standalone margin feedback."""
     updated = await update_diary_entry(db, entry_id, payload)
     if not updated:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Diary entry not found")
+    if payload.request_feedback and updated.source != "auto_digest":
+        await generate_diary_feedback(db, entry_id)
+        refreshed = await get_diary_entry(db, entry_id)
+        if refreshed is not None:
+            return refreshed
     return updated
+
+
+@router.post("/{entry_id}/feedback", response_model=DiaryEntryResponse)
+async def post_diary_feedback(
+    entry_id: int,
+    db: DbConn,
+) -> DiaryEntryResponse:
+    """Generate or refresh standalone in-character margin feedback without altering diary text."""
+    existing = await get_diary_entry(db, entry_id)
+    if not existing:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Diary entry not found")
+    await generate_diary_feedback(db, entry_id)
+    refreshed = await get_diary_entry(db, entry_id)
+    return refreshed or existing
 
 
 @router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)

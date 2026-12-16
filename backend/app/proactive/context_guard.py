@@ -1,0 +1,186 @@
+"""Zero-token Option B + L1-linked desk context guard for proactive reminders."""
+
+import re
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import aiosqlite
+
+from app.agent.persona import get_local_now
+from app.core.config import get_settings
+from app.core.schema_ddl_memory import DEFAULT_DESK_WHITELIST_KEYWORDS
+from app.proactive.schemas import ProactiveRuleResponse
+from app.scheduler.pomodoro import pomodoro_manager
+
+_KEYWORD_SPLIT_RE = re.compile(r"[,，、\n]+")
+
+
+def parse_keywords(raw: str | None) -> list[str]:
+    """Split comma/enumeration/newline-separated keywords into lowercase deduplicated tokens."""
+    if not raw:
+        return []
+    seen: set[str] = set()
+    result: list[str] = []
+    for token in _KEYWORD_SPLIT_RE.split(raw):
+        cleaned = token.strip().lower()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            result.append(cleaned)
+    return result
+
+
+def _is_not_expired(expires_at: str | None, ref_utc: datetime) -> bool:
+    raw = (expires_at or "").strip()
+    if not raw:
+        return True
+    try:
+        dt = datetime.fromisoformat(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt > ref_utc
+    except ValueError:
+        return True
+
+
+def _parse_non_all_day_bounds(
+    start_raw: str | None,
+    end_raw: str | None,
+    local_tz: Any,
+) -> tuple[datetime, datetime] | None:
+    """Parse start/end ISO strings into UTC bounds; return None for all-day or invalid items."""
+    clean_start = (start_raw or "").strip()
+    clean_end = (end_raw or "").strip()
+    if not clean_start or len(clean_start) <= 10:
+        return None
+    try:
+        start_dt = datetime.fromisoformat(clean_start)
+    except ValueError:
+        return None
+    if start_dt.tzinfo is None:
+        start_dt = start_dt.replace(tzinfo=local_tz)
+
+    if not clean_end:
+        end_dt = start_dt + timedelta(minutes=60)
+    else:
+        if len(clean_end) <= 10:
+            return None
+        try:
+            end_dt = datetime.fromisoformat(clean_end)
+        except ValueError:
+            end_dt = start_dt + timedelta(minutes=60)
+        if end_dt.tzinfo is None:
+            end_dt = end_dt.replace(tzinfo=local_tz)
+
+    duration_sec = (end_dt - start_dt).total_seconds()
+    if duration_sec < 0 or duration_sec >= 1430 * 60:
+        return None
+    return start_dt.astimezone(UTC), end_dt.astimezone(UTC)
+
+
+def _matches_any(title_lower: str, keywords: list[str]) -> bool:
+    return any(kw in title_lower for kw in keywords)
+
+
+async def _load_keyword_sets(
+    db: aiosqlite.Connection,
+    ref_utc: datetime,
+) -> tuple[list[str], list[str]]:
+    """Return (desk_whitelist_keywords, away_blacklist_keywords) from app_settings + L1 facts."""
+    row = await (
+        await db.execute(
+            "SELECT value FROM app_settings WHERE key = 'proactive_desk_whitelist_keywords'"
+        )
+    ).fetchone()
+    raw_sys = str(row["value"]) if row is not None else DEFAULT_DESK_WHITELIST_KEYWORDS
+    desk_kw = parse_keywords(raw_sys)
+    away_kw: list[str] = []
+
+    fact_rows = await (
+        await db.execute(
+            """
+            SELECT fact_key, fact_value, expires_at
+            FROM user_profile_facts
+            WHERE status = 'active'
+              AND category = 'proactive'
+              AND fact_key IN ('desk_work_keywords', 'away_schedule_keywords')
+            """
+        )
+    ).fetchall()
+    for f in fact_rows:
+        if not _is_not_expired(dict(f).get("expires_at"), ref_utc):
+            continue
+        fkey = str(f["fact_key"])
+        fval = str(f["fact_value"] or "")
+        if fkey == "desk_work_keywords":
+            for kw in parse_keywords(fval):
+                if kw not in desk_kw:
+                    desk_kw.append(kw)
+        elif fkey == "away_schedule_keywords":
+            for kw in parse_keywords(fval):
+                if kw not in away_kw:
+                    away_kw.append(kw)
+
+    return desk_kw, away_kw
+
+
+async def evaluate_desk_context_guard(
+    db: aiosqlite.Connection,
+    rule: ProactiveRuleResponse,
+    now_utc: datetime | None = None,
+) -> tuple[bool, str | None]:
+    """Return (allowed, skipped_reason) using Pomodoro state, active schedules, and L1 keywords.
+
+    Priority:
+      1. Pomodoro running -> silence ('pomodoro_running')
+      2. Active non-all-day schedule matching L1 away_schedule_keywords -> MUST silence
+      3. Active non-all-day schedule matching L1 desk_work_keywords or system desk whitelist -> allow
+      4. Any other active non-all-day schedule -> silence ('busy_in_schedule: <title>')
+    """
+    if not rule.desk_only:
+        return True, None
+
+    if pomodoro_manager.get_status().status == "running":
+        return False, "pomodoro_running"
+
+    tz_row = await (await db.execute("SELECT value FROM app_settings WHERE key = 'timezone'")).fetchone()
+    tz_name = (str(tz_row["value"]).strip() if tz_row else "") or get_settings().wasat_timezone
+    now_local, _ = get_local_now(tz_name, now_utc=now_utc)
+    ref_utc = now_local.astimezone(UTC)
+
+    desk_kw, away_kw = await _load_keyword_sets(db, ref_utc)
+
+    sched_rows = await (
+        await db.execute(
+            """
+            SELECT title, start_at, end_at
+            FROM schedule_items
+            WHERE kind = 'schedule'
+              AND status != 'cancelled'
+              AND start_at IS NOT NULL
+            """
+        )
+    ).fetchall()
+
+    active_titles: list[str] = []
+    for row in sched_rows:
+        bounds = _parse_non_all_day_bounds(row["start_at"], row["end_at"], now_local.tzinfo)
+        if bounds is None:
+            continue
+        start_utc, end_utc = bounds
+        if start_utc <= ref_utc <= end_utc:
+            active_titles.append(str(row["title"] or "").strip() or "進行中行程")
+
+    if not active_titles:
+        return True, None
+
+    # Priority 1: L1 away_schedule_keywords ALWAYS overrides whitelist
+    for title in active_titles:
+        if away_kw and _matches_any(title.lower(), away_kw):
+            return False, f"busy_in_schedule: {title}"
+
+    # Priority 2 & 3: Allow only if matched by L1 desk_work_keywords or system whitelist
+    for title in active_titles:
+        if not (desk_kw and _matches_any(title.lower(), desk_kw)):
+            return False, f"busy_in_schedule: {title}"
+
+    return True, None

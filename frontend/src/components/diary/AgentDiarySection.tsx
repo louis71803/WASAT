@@ -36,13 +36,20 @@ export const AgentDiarySection: React.FC = () => {
 
   const handleSave = async (payload: DiaryEntryCreate) => {
     if (selectedEntry && !isNew) {
-      await diaryApi.update(selectedEntry.id, payload);
+      const updated = await diaryApi.update(selectedEntry.id, payload);
+      setSelectedEntry(updated);
     } else {
-      const created = await diaryApi.create(payload);
+      const created = await diaryApi.create({ ...payload, source: payload.source ?? "web" });
       setSelectedEntry(created);
       setIsNew(false);
     }
     await loadEntries();
+  };
+
+  const handleRequestFeedback = async (id: number) => {
+    const updated = await diaryApi.requestFeedback(id);
+    setSelectedEntry(updated);
+    setEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
   };
 
   const handleDelete = async (id: number) => {
@@ -78,6 +85,7 @@ export const AgentDiarySection: React.FC = () => {
           isNew={isNew}
           onSave={handleSave}
           onDelete={handleDelete}
+          onRequestFeedback={handleRequestFeedback}
         />
       </div>
     </div>

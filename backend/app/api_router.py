@@ -10,6 +10,7 @@ from app.diary.router import router as diary_router
 from app.finance.router import router as finance_router
 from app.habits.router import router as habits_router
 from app.integrations.google.router import router as google_router
+from app.memory_consolidation.router import router as memory_consolidation_router
 from app.notifications.router import router as notifications_router
 from app.proactive.router import router as proactive_router
 from app.reports.router import router as reports_router
@@ -33,5 +34,6 @@ def register_routers(application: FastAPI) -> None:
         cubic_router,
         agent_router,
         semantic_memory_router,
+        memory_consolidation_router,
     ):
         application.include_router(rtr)

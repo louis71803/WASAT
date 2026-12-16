@@ -8,6 +8,8 @@ export interface DiaryEntryResponse {
   content: string;
   tags: string[];
   source: string;
+  agent_feedback?: string | null;
+  feedback_updated_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -19,6 +21,7 @@ export interface DiaryEntryCreate {
   content: string;
   tags?: string[];
   source?: string;
+  request_feedback?: boolean;
 }
 
 export interface DiaryEntryUpdate {
@@ -27,6 +30,7 @@ export interface DiaryEntryUpdate {
   mood?: string;
   content?: string;
   tags?: string[];
+  request_feedback?: boolean;
 }
 
 export interface MonthlyDiarySummary {
@@ -65,6 +69,11 @@ export const diaryApi = {
   remove: (id: number) =>
     request<void>(`/api/v1/diary/${id}`, {
       method: "DELETE",
+    }),
+
+  requestFeedback: (id: number) =>
+    request<DiaryEntryResponse>(`/api/v1/diary/${id}/feedback`, {
+      method: "POST",
     }),
 
   getMonthlySummary: (month: string) =>

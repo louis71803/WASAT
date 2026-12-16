@@ -86,7 +86,14 @@ export const DiarySidebar: React.FC<Props> = ({
                 }`}
               >
                 <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
-                  <span className="font-mono">{entry.entry_date}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono">{entry.entry_date}</span>
+                    {entry.source === "auto_digest" && (
+                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
+                        ✨ 自動日誌
+                      </span>
+                    )}
+                  </div>
                   <span title={entry.mood}>{moodEmoji}</span>
                 </div>
                 <div className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">

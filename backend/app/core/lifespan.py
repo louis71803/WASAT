@@ -15,6 +15,11 @@ from app.core.database import get_db_connection, init_db
 from app.cubic_gateway.hub import cubic_hub
 from app.integrations.google.scheduler import reload_google_pull_scheduler
 from app.integrations.google.sync_service import bind_google_sync_event_bus
+from app.memory_consolidation.dreamer import bind_consolidation_events
+from app.memory_consolidation.scheduler import (
+    check_and_run_startup_consolidation,
+    register_consolidation_scheduler,
+)
 from app.proactive.scheduler import sync_proactive_jobs
 from app.proactive.service import bind_proactive_event_bus
 from app.reports.scheduler import (
@@ -40,10 +45,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     bind_proactive_event_bus()
     bind_google_sync_event_bus()
     bind_vector_memory_events()
+    bind_consolidation_events()
     discord_bot_manager.bind_event_bus()
     scheduler_engine.start()
     register_monthly_report_scheduler()
+    register_consolidation_scheduler()
     asyncio.create_task(check_and_run_missed_monthly_report())
+    asyncio.create_task(check_and_run_startup_consolidation())
     async with get_db_connection() as db:
         await sync_proactive_jobs(db)
         await reload_google_pull_scheduler(db)

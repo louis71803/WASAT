@@ -7,6 +7,7 @@ export interface ProactiveConfigResponse {
   quiet_start: string;
   quiet_end: string;
   worker_provider_id: number | null;
+  desk_whitelist_keywords: string;
 }
 
 export interface ProactiveConfigUpdate {
@@ -14,6 +15,7 @@ export interface ProactiveConfigUpdate {
   quiet_start?: string;
   quiet_end?: string;
   worker_provider_id?: number | null;
+  desk_whitelist_keywords?: string;
 }
 
 export interface ProactiveRuleResponse {
@@ -28,6 +30,7 @@ export interface ProactiveRuleResponse {
   cron_expr: string | null;
   prompt_hint: string;
   enabled: boolean;
+  desk_only: boolean;
   last_triggered_at: string | null;
   created_at: string;
   updated_at: string;
@@ -44,6 +47,7 @@ export interface ProactiveRuleCreate {
   cron_expr?: string | null;
   prompt_hint?: string;
   enabled?: boolean;
+  desk_only?: boolean;
 }
 
 export interface ProactiveRuleUpdate {
@@ -57,13 +61,16 @@ export interface ProactiveRuleUpdate {
   cron_expr?: string | null;
   prompt_hint?: string;
   enabled?: boolean;
+  desk_only?: boolean;
 }
 
 export interface ProactiveTriggerResponse {
   status: "triggered" | "skipped";
   reason: string;
+  skipped_reason?: string | null;
   rule_id: number;
   rule_name: string;
+  notification_id?: number | null;
   conversation_id: number | null;
   message_id: number | null;
   content: string;

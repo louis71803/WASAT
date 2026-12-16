@@ -168,6 +168,15 @@ class MemoryDeleteRequestedEvent:
     timestamp: int = field(default_factory=_utc_timestamp)
 
 
+@dataclass(frozen=True, slots=True)
+class ConversationTurnCompletedEvent:
+    """Published by agent loop after persisting an assistant turn for fast-path L4 consolidation."""
+
+    conversation_id: int
+    message_id: int
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
 class EventBus:
     """In-process async publish/subscribe event bus."""
 

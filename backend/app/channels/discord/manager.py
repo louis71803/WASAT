@@ -16,6 +16,7 @@ from app.channels.discord.config import (
 )
 from app.channels.discord.message_handler import (
     handle_discord_message,
+    handle_discord_raw_reaction_add,
     split_message_content,
 )
 from app.channels.discord.schemas import DiscordStatusResponse, TestNotifyResponse
@@ -75,6 +76,7 @@ class DiscordBotManager:
         intents.message_content = True
         intents.dm_messages = True
         intents.guild_messages = True
+        intents.reactions = True
 
         client = discord.Client(intents=intents)
         tree = discord.app_commands.CommandTree(client)
@@ -94,6 +96,10 @@ class DiscordBotManager:
         @client.event
         async def on_message(message: Any) -> None:
             await handle_discord_message(client, message)
+
+        @client.event
+        async def on_raw_reaction_add(payload: Any) -> None:
+            await handle_discord_raw_reaction_add(client, payload)
 
         register_slash_commands(tree)
         return client, tree

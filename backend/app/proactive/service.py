@@ -7,14 +7,12 @@ import aiosqlite
 
 from app.agent.persona import get_local_now
 from app.core.config import get_settings
-from app.core.events import (
-    EventBus,
-    ProactiveMessageEvent,
-    event_bus,
-)
+from app.core.events import EventBus, ProactiveMessageEvent, event_bus
+from app.core.schema_ddl_memory import DEFAULT_DESK_WHITELIST_KEYWORDS
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_provider
 from app.notifications.service import create_notification
+from app.proactive.context_guard import evaluate_desk_context_guard
 from app.proactive.prompt_builder import (
     REVIEW_RULE_TYPES,
     assemble_companion_prompt,
@@ -65,6 +63,7 @@ def _row_to_rule(row: aiosqlite.Row) -> ProactiveRuleResponse:
         cron_expr=str(row["cron_expr"]) if row["cron_expr"] else None,
         prompt_hint=str(row["prompt_hint"] or ""),
         enabled=bool(row["enabled"]),
+        desk_only=bool(dict(row).get("desk_only", 0)),
         last_triggered_at=str(row["last_triggered_at"]) if row["last_triggered_at"] else None,
         created_at=str(row["created_at"]),
         updated_at=str(row["updated_at"]),
@@ -78,7 +77,8 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
         SELECT key, value FROM app_settings
         WHERE key IN (
             'proactive_enabled', 'feature_proactive_enabled', 'feature_reviews_enabled',
-            'proactive_quiet_start', 'proactive_quiet_end', 'worker_provider_id'
+            'proactive_quiet_start', 'proactive_quiet_end', 'worker_provider_id',
+            'proactive_desk_whitelist_keywords'
         )
         """
     )
@@ -86,9 +86,9 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
     feat_proactive = parse_bool_setting(cfg.get("feature_proactive_enabled"), True)
     proactive_on = parse_bool_setting(cfg.get("proactive_enabled"), True) and feat_proactive
     feat_reviews = parse_bool_setting(cfg.get("feature_reviews_enabled"), True)
-
     raw_worker = (cfg.get("worker_provider_id") or "").strip()
     worker_id = int(raw_worker) if raw_worker.isdigit() else None
+    desk_wl = cfg.get("proactive_desk_whitelist_keywords", DEFAULT_DESK_WHITELIST_KEYWORDS)
 
     return ProactiveConfigResponse(
         proactive_enabled=proactive_on,
@@ -97,6 +97,7 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
         quiet_start=cfg.get("proactive_quiet_start") or "23:00",
         quiet_end=cfg.get("proactive_quiet_end") or "08:00",
         worker_provider_id=worker_id,
+        desk_whitelist_keywords=desk_wl,
     )
 
 
@@ -117,6 +118,8 @@ async def update_proactive_config(
     if "worker_provider_id" in payload.model_fields_set:
         w_str = str(payload.worker_provider_id) if payload.worker_provider_id is not None else ""
         mapping.append(("worker_provider_id", w_str))
+    if payload.desk_whitelist_keywords is not None:
+        mapping.append(("proactive_desk_whitelist_keywords", payload.desk_whitelist_keywords.strip()))
 
     for k, v in mapping:
         await db.execute(
@@ -156,23 +159,15 @@ async def create_proactive_rule(
     ins = await db.execute(
         """
         INSERT INTO proactive_rules (
-            name, rule_type, trigger_type, interval_minutes,
-            time_of_day, day_of_week, day_of_month, cron_expr,
-            prompt_hint, enabled, created_at, updated_at
+            name, rule_type, trigger_type, interval_minutes, time_of_day, day_of_week,
+            day_of_month, cron_expr, prompt_hint, enabled, desk_only, created_at, updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
         """,
         (
-            payload.name,
-            payload.rule_type,
-            payload.trigger_type,
-            payload.interval_minutes,
-            payload.time_of_day,
-            payload.day_of_week,
-            payload.day_of_month,
-            payload.cron_expr,
-            payload.prompt_hint.strip(),
-            1 if payload.enabled else 0,
+            payload.name, payload.rule_type, payload.trigger_type, payload.interval_minutes,
+            payload.time_of_day, payload.day_of_week, payload.day_of_month, payload.cron_expr,
+            payload.prompt_hint.strip(), 1 if payload.enabled else 0, 1 if payload.desk_only else 0,
         ),
     )
     await db.commit()
@@ -196,6 +191,8 @@ async def update_proactive_rule(
         return existing
     if "enabled" in updates:
         updates["enabled"] = 1 if updates["enabled"] else 0
+    if "desk_only" in updates:
+        updates["desk_only"] = 1 if updates["desk_only"] else 0
     updates["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     set_clause = ", ".join(f"{k} = ?" for k in updates)
     params = [*list(updates.values()), rule_id]
@@ -247,18 +244,23 @@ async def trigger_proactive_rule(
     now_local, resolved_tz = get_local_now(tz_name, now_utc=now_utc)
 
     if not force:
-        if not cfg.proactive_enabled or not cfg.feature_proactive_enabled:
-            return ProactiveTriggerResponse(
-                status="skipped", reason="Proactive companion module is disabled.", rule_id=rule.id, rule_name=rule.name
-            )
-        if rule.rule_type in REVIEW_RULE_TYPES and not cfg.feature_reviews_enabled:
-            return ProactiveTriggerResponse(
-                status="skipped", reason="Scheduled review module is disabled.", rule_id=rule.id, rule_name=rule.name
-            )
-        if is_in_quiet_hours(now_local, cfg.quiet_start, cfg.quiet_end):
-            return ProactiveTriggerResponse(
-                status="skipped", reason=f"Within quiet hours ({cfg.quiet_start}–{cfg.quiet_end}).", rule_id=rule.id, rule_name=rule.name
-            )
+        skip_map = (
+            (not cfg.proactive_enabled or not cfg.feature_proactive_enabled, "Proactive companion module is disabled.", "proactive_disabled"),
+            (rule.rule_type in REVIEW_RULE_TYPES and not cfg.feature_reviews_enabled, "Scheduled review module is disabled.", "reviews_disabled"),
+            (is_in_quiet_hours(now_local, cfg.quiet_start, cfg.quiet_end), f"Within quiet hours ({cfg.quiet_start}–{cfg.quiet_end}).", "quiet_hours"),
+        )
+        for cond, msg, code in skip_map:
+            if cond:
+                return ProactiveTriggerResponse(
+                    status="skipped", reason=msg, skipped_reason=code, rule_id=rule.id, rule_name=rule.name
+                )
+        if rule.desk_only:
+            allowed, guard_reason = await evaluate_desk_context_guard(db, rule, now_utc=now_utc)
+            if not allowed:
+                skip_code = guard_reason or "desk_guard_blocked"
+                return ProactiveTriggerResponse(
+                    status="skipped", reason=skip_code, skipped_reason=skip_code, rule_id=rule.id, rule_name=rule.name
+                )
 
     llm = await get_llm_client_for_provider(db, cfg.worker_provider_id)
     messages = await assemble_companion_prompt(db, rule, now_local, resolved_tz)

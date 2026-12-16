@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
 import type { DiaryEntryResponse, DiaryEntryCreate } from "@/api/diary";
-import { Save, Trash2, Calendar, Smile, Tag, Eye, Edit3 } from "lucide-react";
+import { Save, Trash2, Calendar, Smile, Tag, Eye, Edit3, Sparkles, MessageCircleHeart } from "lucide-react";
 
 interface Props {
   entry: DiaryEntryResponse | null;
   onSave: (payload: DiaryEntryCreate) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
+  onRequestFeedback?: (id: number) => Promise<void>;
   isNew: boolean;
 }
 
@@ -18,13 +19,20 @@ const MOODS = [
   { id: "neutral", label: "日常 😐" },
 ];
 
-export const DiaryWorkspace: React.FC<Props> = ({ entry, onSave, onDelete, isNew }) => {
+export const DiaryWorkspace: React.FC<Props> = ({
+  entry,
+  onSave,
+  onDelete,
+  onRequestFeedback,
+  isNew,
+}) => {
   const [title, setTitle] = useState("");
   const [entryDate, setEntryDate] = useState("");
   const [mood, setMood] = useState("neutral");
   const [content, setContent] = useState("");
   const [tagsInput, setTagsInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const [requestingFeedback, setRequestingFeedback] = useState(false);
   const [preview, setPreview] = useState(false);
 
   useEffect(() => {
@@ -73,6 +81,16 @@ export const DiaryWorkspace: React.FC<Props> = ({ entry, onSave, onDelete, isNew
     }
   };
 
+  const handleAskFeedback = async () => {
+    if (!entry || !onRequestFeedback || requestingFeedback) return;
+    setRequestingFeedback(true);
+    try {
+      await onRequestFeedback(entry.id);
+    } finally {
+      setRequestingFeedback(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-full bg-white dark:bg-slate-900">
       <form onSubmit={handleSave} className="flex flex-col h-full">
@@ -104,6 +122,12 @@ export const DiaryWorkspace: React.FC<Props> = ({ entry, onSave, onDelete, isNew
                 ))}
               </select>
             </div>
+
+            {entry?.source === "auto_digest" && (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
+                ✨ 自動日誌
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -161,7 +185,7 @@ export const DiaryWorkspace: React.FC<Props> = ({ entry, onSave, onDelete, isNew
         </div>
 
         {/* Content / Markdown Preview */}
-        <div className="flex-1 p-4 overflow-y-auto">
+        <div className="flex-1 p-4 overflow-y-auto min-h-[140px]">
           {preview ? (
             <div className="prose dark:prose-invert max-w-none text-xs leading-relaxed whitespace-pre-wrap font-sans text-slate-800 dark:text-slate-200">
               {content || "（無內容）"}
@@ -171,10 +195,47 @@ export const DiaryWorkspace: React.FC<Props> = ({ entry, onSave, onDelete, isNew
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="寫下今天發生的事、想法或心情（支援 Markdown）..."
-              className="w-full h-full resize-none bg-transparent border-none focus:outline-none text-xs leading-relaxed text-slate-800 dark:text-slate-200 placeholder-slate-400"
+              className="w-full h-full min-h-[120px] resize-none bg-transparent border-none focus:outline-none text-xs leading-relaxed text-slate-800 dark:text-slate-200 placeholder-slate-400"
             />
           )}
         </div>
+
+        {/* Standalone Companion Margin Feedback Card (never mixed into diary content) */}
+        {entry && (
+          <div className="mx-4 mb-4 p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/50 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-800 dark:text-amber-300">
+                <MessageCircleHeart className="w-3.5 h-3.5" />
+                <span>💬 夥伴頁邊批註</span>
+                {entry.feedback_updated_at && (
+                  <span className="text-[10px] font-mono font-normal text-amber-600/80 dark:text-amber-400/70">
+                    ({entry.feedback_updated_at.slice(0, 16).replace("T", " ")})
+                  </span>
+                )}
+              </div>
+              {onRequestFeedback && (
+                <button
+                  type="button"
+                  onClick={handleAskFeedback}
+                  disabled={requestingFeedback}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-400/40 text-[11px] font-bold disabled:opacity-50"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>{requestingFeedback ? "夥伴閱讀中..." : "✨ 請夥伴看看"}</span>
+                </button>
+              )}
+            </div>
+            {entry.agent_feedback ? (
+              <p className="text-xs leading-relaxed whitespace-pre-wrap text-slate-700 dark:text-slate-200">
+                {entry.agent_feedback}
+              </p>
+            ) : (
+              <p className="text-[11px] text-amber-700/70 dark:text-amber-300/60">
+                尚無批註。點擊「✨ 請夥伴看看」，讓夥伴在頁邊留下溫暖回應（絕不更動你的日記原文）。
+              </p>
+            )}
+          </div>
+        )}
       </form>
     </div>
   );

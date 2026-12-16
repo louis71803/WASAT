@@ -26,9 +26,14 @@
   - **Frontend:** `api/notifications.ts`, `NotificationDrawer.tsx` + `Navbar.tsx` unread bell badge, `ProactiveToast.tsx` (`✓ 做了`/`✕ 沒做`), `FeatureModulesPanel.tsx` bubble toggle, `AgentPage.tsx` daily thread + `ChatMessageBubble.tsx` stacked bubbles.
   - **Verified:** `ruff check` (0 errors), `pytest` (91 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), `main.py` 67L, all source files <= 300L.
 - [x] **Milestone 13A.1 — Hotfix (`v0.8.1`, BUG-010 & BUG-011)**
-  - **BUG-010:** Added `_normalize_account_name` in `finance/drafts.py` to strip trailing currency suffixes (e.g. `(TWD)`) for `source_name`/`destination_name` and inherit currency cleanly; updated `agent/persona.py` Firefly account injection to `"Name" [currency: CODE]` with pure-name rule; made draft warnings channel-neutral in `agent/tools.py` & `channels/discord/views.py`.
-  - **BUG-011:** Added temporal verification & anti-repetition guardrails to `agent/persona.py` `build_system_prompt`.
-  - **Verified:** `ruff check` (0 errors), `pytest` (96 passed incl. `test_m13a_1_hotfix.py`), `main.py` 67L, all modified/new `.py` <= 300L.
+  - **BUG-010 / BUG-011:** Account currency-suffix normalization in `finance/drafts.py`, `"Name" [currency: CODE]` prompt injection, channel-neutral draft warnings, and temporal/anti-echo guardrails.
+- [x] **Milestone 13B-1 — Option B Context Guard, 5-Layer Memory Schema, Diary Margin Feedback, Discord Reactions & L4 Dreaming**
+  - **Decompression:** Extracted `agent/context_blocks.py` (Firefly, real-time status & read-only Layer 3/4/5 loaders), reducing `agent/persona.py` to `<= 200L` with zero `agent -> memory_consolidation` imports.
+  - **Option B + L1 Guard (`proactive/context_guard.py`):** Zero-token Pomodoro + non-all-day schedule silencing (`desk_only`, `proactive_desk_whitelist_keywords`, L1 `away_schedule_keywords > desk_work_keywords > whitelist`).
+  - **5-Layer Memory & Signals (`core/schema_ddl_memory.py`):** Migrated `user_profile_facts` (provenance/status/expiry) & `diary_entries` (`agent_feedback`), added `memory_briefs`, `people_entities`, `relationship_policies`, `interaction_signals`; wired Discord `on_raw_reaction_add` & `_BOT_MESSAGE_CACHE`.
+  - **Diary Feedback & L4 Dreaming (`diary/feedback.py`, `memory_consolidation/`):** Standalone margin feedback preserving original diary text; silent `auto_digest` daily logs; `asyncio.Lock` + 4h cooldown + fast (`ConversationTurnCompletedEvent`) / slow (`03:30` cron + startup catch-up) consolidation protecting `user_explicit` rows; `/api/v1/memory/consolidation/{status,run,overview}`.
+  - **Frontend:** Desk whitelist & `desk_only` controls (`ProactiveCompanionPanel.tsx`), `✨ 自動日誌` badge + standalone `💬 夥伴頁邊批註` (`DiaryWorkspace.tsx`), and `api/consolidation.ts`.
+  - **Verified:** `ruff check` (0), `pytest` (101 passed), `tsc --noEmit` (0), `pnpm build` (0), `main.py` 67L, `persona.py <= 200L`, all source files `<= 300L`.
 
 ## Key Decisions & Reminders
 

@@ -1,6 +1,11 @@
 """Database schema and migrations DDL for SQLite state core."""
 
-SCHEMA_SQL = """
+from app.core.schema_ddl_memory import (
+    DEFAULT_DESK_WHITELIST_KEYWORDS,
+    MEMORY_SCHEMA_SQL,
+)
+
+_BASE_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
@@ -77,6 +82,12 @@ CREATE TABLE IF NOT EXISTS user_profile_facts (
     fact_value TEXT NOT NULL,
     previous_value TEXT,
     source_message_id INTEGER,
+    fact_type TEXT NOT NULL DEFAULT 'fact',
+    source TEXT NOT NULL DEFAULT 'user_explicit',
+    confidence REAL NOT NULL DEFAULT 1.0,
+    status TEXT NOT NULL DEFAULT 'active',
+    evidence_quote TEXT NULL,
+    expires_at TEXT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(category, fact_key)
 );
@@ -164,6 +175,7 @@ CREATE TABLE IF NOT EXISTS proactive_rules (
     cron_expr TEXT,
     prompt_hint TEXT NOT NULL DEFAULT '',
     enabled INTEGER NOT NULL DEFAULT 0,
+    desk_only INTEGER NOT NULL DEFAULT 0,
     last_triggered_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -191,6 +203,8 @@ CREATE TABLE IF NOT EXISTS diary_entries (
     content TEXT NOT NULL,
     tags_json TEXT NOT NULL DEFAULT '[]',
     source TEXT NOT NULL DEFAULT 'manual',
+    agent_feedback TEXT NULL,
+    feedback_updated_at TEXT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -264,9 +278,16 @@ CREATE INDEX IF NOT EXISTS idx_notifications_status_created
 ON notifications(status, created_at);
 """
 
-DEFAULT_PROACTIVE_RULES: tuple[tuple[str, str, str, int | None, str | None, str | None, int | None, str], ...] = (
-    ("喝水與伸展提醒", "hydration", "interval", 90, None, None, None, "溫馨提醒主人喝杯水、伸展一下。"),
-    ("午後近況與排程關懷", "checkin", "daily", None, "15:00", None, None, "關心下午步調，順帶提醒待辦與習慣。"),
-    ("睡前記帳與習慣回顧", "finance_review", "daily", None, "21:30", None, None, "陪伴主人回顧今日收支與打卡並道晚安。"),
-    ("每週生活與習慣回顧", "weekly_review", "weekly", None, "20:30", "sun", None, "溫和總結本週習慣達成與生活亮點。"),
+SCHEMA_SQL = _BASE_SCHEMA_SQL + "\n" + MEMORY_SCHEMA_SQL
+
+DEFAULT_PROACTIVE_RULES: tuple[
+    tuple[str, str, str, int | None, str | None, str | None, int | None, str, int],
+    ...,
+] = (
+    ("喝水與伸展提醒", "hydration", "interval", 90, None, None, None, "溫馨提醒主人喝杯水、伸展一下。", 1),
+    ("午後近況與排程關懷", "checkin", "daily", None, "15:00", None, None, "關心下午步調，順帶提醒待辦與習慣。", 0),
+    ("睡前記帳與習慣回顧", "finance_review", "daily", None, "21:30", None, None, "陪伴主人回顧今日收支與打卡並道晚安。", 0),
+    ("每週生活與習慣回顧", "weekly_review", "weekly", None, "20:30", "sun", None, "溫和總結本週習慣達成與生活亮點。", 0),
 )
+
+__all__ = ["DEFAULT_DESK_WHITELIST_KEYWORDS", "DEFAULT_PROACTIVE_RULES", "MEMORY_SCHEMA_SQL", "SCHEMA_SQL"]

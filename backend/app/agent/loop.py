@@ -25,7 +25,12 @@ from app.agent.persona import build_system_prompt
 from app.agent.schemas import ChatResponse, ToolExecutionCard
 from app.agent.tools import AGENT_TOOLS_SCHEMA, dispatch_agent_tool
 from app.agent.vector_memory import MIN_MESSAGE_INDEX_LEN
-from app.core.events import MemoryIndexRequestedEvent, UserRepliedEvent, event_bus
+from app.core.events import (
+    ConversationTurnCompletedEvent,
+    MemoryIndexRequestedEvent,
+    UserRepliedEvent,
+    event_bus,
+)
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import create_llm_client
 
@@ -197,13 +202,19 @@ async def stream_agent_chat(
     await db.commit()
     if asst_msg_id and len(final_reply.strip()) >= MIN_MESSAGE_INDEX_LEN:
         await event_bus.publish(
-            MemoryIndexRequestedEvent(
-                source_type="message",
-                source_id=int(asst_msg_id),
-                conversation_id=conv_id,
-            )
+            MemoryIndexRequestedEvent(source_type="message", source_id=int(asst_msg_id), conversation_id=conv_id)
         )
-    yield _sse_event("done", {"conversation_id": conv_id, "steps_used": step, "bubbles": bubbles})
+    if asst_msg_id:
+        await event_bus.publish(ConversationTurnCompletedEvent(conversation_id=conv_id, message_id=int(asst_msg_id)))
+    yield _sse_event(
+        "done",
+        {
+            "conversation_id": conv_id,
+            "message_id": int(asst_msg_id) if asst_msg_id else None,
+            "steps_used": step,
+            "bubbles": bubbles,
+        },
+    )
 
 
 async def run_agent_chat_sync(
@@ -220,6 +231,7 @@ async def run_agent_chat_sync(
     pending_tools: dict[str, ToolExecutionCard] = {}
     drafts: list[dict[str, Any]] = []
     bubbles: list[str] = []
+    assistant_message_id: int | None = None
     steps_used = 1
 
     async for raw_frame in stream_agent_chat(
@@ -253,6 +265,8 @@ async def run_agent_chat_sync(
             drafts.append(payload)
         elif ev_type == "done":
             steps_used = int(payload.get("steps_used", 1))
+            if payload.get("message_id") is not None:
+                assistant_message_id = int(payload["message_id"])
             raw_b = payload.get("bubbles")
             if isinstance(raw_b, list):
                 bubbles = [str(b) for b in raw_b if str(b).strip()]
@@ -264,6 +278,7 @@ async def run_agent_chat_sync(
         conversation_id=conv_id,
         reply=reply_text,
         bubbles=bubbles,
+        assistant_message_id=assistant_message_id,
         steps_used=steps_used,
         tool_cards=tool_cards,
         transaction_drafts=drafts,

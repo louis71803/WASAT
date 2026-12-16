@@ -28,6 +28,7 @@ class ChatResponse(BaseModel):
     conversation_id: int
     reply: str
     bubbles: list[str] = Field(default_factory=list)
+    assistant_message_id: int | None = None
     steps_used: int
     tool_cards: list[ToolExecutionCard] = Field(default_factory=list)
     transaction_drafts: list[dict[str, Any]] = Field(default_factory=list)
@@ -95,7 +96,7 @@ class PersonaUpdateRequest(BaseModel):
 
 
 class ProfileFactResponse(BaseModel):
-    """Single L1 user profile fact with historical value tracking."""
+    """Single L1 user profile fact with historical value and M13B provenance metadata."""
 
     id: int
     category: str
@@ -103,6 +104,12 @@ class ProfileFactResponse(BaseModel):
     fact_value: str
     previous_value: str | None = None
     source_message_id: int | None = None
+    fact_type: str = "fact"
+    source: str = "user_explicit"
+    confidence: float = 1.0
+    status: str = "active"
+    evidence_quote: str | None = None
+    expires_at: str | None = None
     updated_at: str
 
 

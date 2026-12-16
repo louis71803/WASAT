@@ -1,0 +1,137 @@
+"""Read-only overview queries and checkpoint settings for L4 memory consolidation."""
+
+import json
+from typing import Any
+
+import aiosqlite
+
+from app.core.config import get_settings
+from app.memory_consolidation.schemas import (
+    MemoryBriefItem,
+    MemoryOverviewResponse,
+    PersonEntityItem,
+    RelationshipPolicyItem,
+)
+
+
+async def load_consolidation_config(db: aiosqlite.Connection) -> dict[str, Any]:
+    """Read consolidation runtime settings from app_settings with safe defaults."""
+    rows = await (
+        await db.execute(
+            """
+            SELECT key, value FROM app_settings
+            WHERE key IN (
+                'consolidation_enabled', 'consolidation_last_run_at',
+                'consolidation_watermark_msg_id', 'consolidation_cooldown_hours',
+                'consolidation_min_new_messages', 'worker_provider_id', 'timezone'
+            )
+            """
+        )
+    ).fetchall()
+    cfg = {str(r["key"]): str(r["value"]) for r in rows}
+
+    def _as_int(key: str, default: int) -> int:
+        raw = (cfg.get(key) or "").strip()
+        try:
+            return int(raw)
+        except ValueError:
+            return default
+
+    raw_worker = (cfg.get("worker_provider_id") or "").strip()
+    return {
+        "enabled": cfg.get("consolidation_enabled", "true").strip().lower() not in ("0", "false", "no", "off"),
+        "last_run_at": (cfg.get("consolidation_last_run_at") or "").strip() or None,
+        "watermark_message_id": max(0, _as_int("consolidation_watermark_msg_id", 0)),
+        "cooldown_hours": max(0, _as_int("consolidation_cooldown_hours", 4)),
+        "min_new_messages": max(1, _as_int("consolidation_min_new_messages", 15)),
+        "worker_provider_id": int(raw_worker) if raw_worker.isdigit() else None,
+        "timezone": (cfg.get("timezone") or "").strip() or get_settings().wasat_timezone,
+    }
+
+
+async def save_consolidation_checkpoint(
+    db: aiosqlite.Connection,
+    *,
+    watermark_msg_id: int,
+    last_run_at_iso: str,
+) -> None:
+    """Persist watermark message ID and last_run_at timestamp into app_settings."""
+    for key, val in (
+        ("consolidation_watermark_msg_id", str(watermark_msg_id)),
+        ("consolidation_last_run_at", last_run_at_iso),
+    ):
+        await db.execute(
+            """
+            INSERT INTO app_settings (key, value, is_secret, updated_at)
+            VALUES (?, ?, 0, datetime('now'))
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+            """,
+            (key, val),
+        )
+    await db.commit()
+
+
+async def get_memory_overview(db: aiosqlite.Connection) -> MemoryOverviewResponse:
+    """Load latest Layer-3 brief, Layer-4 people, and Layer-5 active policies."""
+    b_row = await (await db.execute("SELECT * FROM memory_briefs ORDER BY id DESC LIMIT 1")).fetchone()
+    latest_brief = (
+        MemoryBriefItem(
+            id=int(b_row["id"]),
+            brief_md=str(b_row["brief_md"]),
+            watermark_message_id=int(b_row["watermark_message_id"]),
+            signals_processed=int(b_row["signals_processed"]),
+            created_at=str(b_row["created_at"]),
+        )
+        if b_row
+        else None
+    )
+
+    p_rows = await (
+        await db.execute("SELECT * FROM people_entities ORDER BY updated_at DESC, id DESC LIMIT 50")
+    ).fetchall()
+    people: list[PersonEntityItem] = []
+    for r in p_rows:
+        try:
+            aliases = json.loads(str(r["aliases_json"] or "[]"))
+            if not isinstance(aliases, list):
+                aliases = []
+        except (json.JSONDecodeError, TypeError):
+            aliases = []
+        people.append(
+            PersonEntityItem(
+                id=int(r["id"]),
+                name=str(r["name"]),
+                aliases=[str(a) for a in aliases],
+                relationship=str(r["relationship"] or ""),
+                summary=str(r["summary"] or ""),
+                notes=str(r["notes"] or ""),
+                source=str(r["source"] or "auto_inferred"),
+                updated_at=str(r["updated_at"]),
+            )
+        )
+
+    pol_rows = await (
+        await db.execute(
+            """
+            SELECT * FROM relationship_policies
+            WHERE active = 1
+            ORDER BY CASE WHEN source = 'user_explicit' THEN 0 ELSE 1 END,
+                     confidence DESC, updated_at DESC
+            LIMIT 20
+            """
+        )
+    ).fetchall()
+    policies = [
+        RelationshipPolicyItem(
+            id=int(r["id"]),
+            policy_key=str(r["policy_key"]),
+            category=str(r["category"] or "style"),
+            instruction=str(r["instruction"]),
+            source=str(r["source"] or "auto_inferred"),
+            confidence=float(r["confidence"]) if r["confidence"] is not None else 0.7,
+            active=bool(r["active"]),
+            updated_at=str(r["updated_at"]),
+        )
+        for r in pol_rows
+    ]
+    return MemoryOverviewResponse(latest_brief=latest_brief, people=people, policies=policies)

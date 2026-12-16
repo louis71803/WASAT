@@ -1,5 +1,6 @@
-"""L1 user profile facts (action-verified, history-preserving) and FTS5/LIKE memory search."""
+"""L1 user profile facts (action-verified, history-preserving, status/expiry aware) and memory search."""
 
+from datetime import UTC, datetime
 from typing import Protocol
 
 import aiosqlite
@@ -19,11 +20,44 @@ class VectorRetriever(Protocol):
         ...
 
 
+def _is_not_expired(expires_at: str | None, now_utc: datetime) -> bool:
+    """Return True when expires_at is empty or still in the future."""
+    raw = (expires_at or "").strip()
+    if not raw:
+        return True
+    try:
+        dt = datetime.fromisoformat(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt > now_utc
+    except ValueError:
+        return True
+
+
+def _row_to_fact(row: aiosqlite.Row) -> ProfileFactResponse:
+    d = dict(row)
+    return ProfileFactResponse(
+        id=int(d["id"]),
+        category=str(d["category"]),
+        fact_key=str(d["fact_key"]),
+        fact_value=str(d["fact_value"]),
+        previous_value=d.get("previous_value"),
+        source_message_id=d.get("source_message_id"),
+        fact_type=str(d.get("fact_type") or "fact"),
+        source=str(d.get("source") or "user_explicit"),
+        confidence=float(d["confidence"]) if d.get("confidence") is not None else 1.0,
+        status=str(d.get("status") or "active"),
+        evidence_quote=d.get("evidence_quote"),
+        expires_at=d.get("expires_at"),
+        updated_at=str(d["updated_at"]),
+    )
+
+
 async def upsert_profile_fact(
     db: aiosqlite.Connection,
     payload: ProfileFactUpsertRequest,
 ) -> ProfileFactResponse:
-    """Insert or update an L1 user profile fact while preserving previous_value history."""
+    """Insert or update an explicit L1 user profile fact (forced user_explicit, confidence=1.0)."""
     category = payload.category.strip() or "preference"
     fact_key = payload.fact_key.strip()
     fact_value = payload.fact_value.strip()
@@ -40,7 +74,9 @@ async def upsert_profile_fact(
         await db.execute(
             """
             UPDATE user_profile_facts
-            SET fact_value = ?, previous_value = ?, source_message_id = ?, updated_at = datetime('now')
+            SET fact_value = ?, previous_value = ?, source_message_id = ?,
+                source = 'user_explicit', confidence = 1.0, status = 'active',
+                updated_at = datetime('now')
             WHERE id = ?
             """,
             (fact_value, prev_val, payload.source_message_id, existing["id"]),
@@ -50,9 +86,10 @@ async def upsert_profile_fact(
         ins_cursor = await db.execute(
             """
             INSERT INTO user_profile_facts (
-                category, fact_key, fact_value, previous_value, source_message_id, updated_at
+                category, fact_key, fact_value, previous_value, source_message_id,
+                fact_type, source, confidence, status, updated_at
             )
-            VALUES (?, ?, ?, NULL, ?, datetime('now'))
+            VALUES (?, ?, ?, NULL, ?, 'fact', 'user_explicit', 1.0, 'active', datetime('now'))
             """,
             (category, fact_key, fact_value, payload.source_message_id),
         )
@@ -62,16 +99,27 @@ async def upsert_profile_fact(
     row_cursor = await db.execute("SELECT * FROM user_profile_facts WHERE id = ?", (fact_id,))
     row = await row_cursor.fetchone()
     assert row is not None
-    return ProfileFactResponse(**dict(row))
+    return _row_to_fact(row)
 
 
-async def list_profile_facts(db: aiosqlite.Connection) -> list[ProfileFactResponse]:
-    """Return all L1 user profile facts ordered by category and key."""
+async def list_profile_facts(
+    db: aiosqlite.Connection,
+    *,
+    now_utc: datetime | None = None,
+) -> list[ProfileFactResponse]:
+    """Return active, non-expired L1 user profile facts ordered by category and key."""
+    ref_now = now_utc or datetime.now(UTC)
+    if ref_now.tzinfo is None:
+        ref_now = ref_now.replace(tzinfo=UTC)
     cursor = await db.execute(
-        "SELECT * FROM user_profile_facts ORDER BY category ASC, fact_key ASC"
+        """
+        SELECT * FROM user_profile_facts
+        WHERE status = 'active'
+        ORDER BY category ASC, fact_key ASC
+        """
     )
     rows = await cursor.fetchall()
-    return [ProfileFactResponse(**dict(r)) for r in rows]
+    return [_row_to_fact(r) for r in rows if _is_not_expired(dict(r).get("expires_at"), ref_now)]
 
 
 async def update_profile_fact(
@@ -80,7 +128,7 @@ async def update_profile_fact(
     fact_value: str,
     category: str | None = None,
 ) -> ProfileFactResponse | None:
-    """Update an existing L1 profile fact value, recording previous_value."""
+    """Update an existing L1 profile fact manually (forced user_explicit, confidence=1.0)."""
     cursor = await db.execute(
         "SELECT id, category, fact_key, fact_value, previous_value, source_message_id FROM user_profile_facts WHERE id = ?",
         (fact_id,),
@@ -97,7 +145,9 @@ async def update_profile_fact(
     await db.execute(
         """
         UPDATE user_profile_facts
-        SET fact_value = ?, previous_value = ?, category = ?, updated_at = datetime('now')
+        SET fact_value = ?, previous_value = ?, category = ?,
+            source = 'user_explicit', confidence = 1.0, status = 'active',
+            updated_at = datetime('now')
         WHERE id = ?
         """,
         (clean_val, prev_val, new_cat, fact_id),
@@ -106,7 +156,7 @@ async def update_profile_fact(
 
     cur = await db.execute("SELECT * FROM user_profile_facts WHERE id = ?", (fact_id,))
     row = await cur.fetchone()
-    return ProfileFactResponse(**dict(row)) if row else None
+    return _row_to_fact(row) if row else None
 
 
 async def delete_profile_fact(db: aiosqlite.Connection, fact_id: int) -> bool:
@@ -124,7 +174,7 @@ async def delete_profile_fact_by_key(db: aiosqlite.Connection, fact_key: str) ->
 
 
 async def format_l1_profile_markdown(db: aiosqlite.Connection) -> str:
-    """Format L1 user profile facts as a compact pointer block for System Prompt."""
+    """Format active, non-expired L1 user profile facts as a compact pointer block."""
     facts = await list_profile_facts(db)
     if not facts:
         return ""

@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.schema_ddl_memory import DEFAULT_DESK_WHITELIST_KEYWORDS
+
 RuleType = Literal[
     "hydration",
     "stretch",
@@ -30,6 +32,7 @@ class ProactiveConfigResponse(BaseModel):
     quiet_start: str = "23:00"
     quiet_end: str = "08:00"
     worker_provider_id: int | None = None
+    desk_whitelist_keywords: str = DEFAULT_DESK_WHITELIST_KEYWORDS
 
 
 class ProactiveConfigUpdate(BaseModel):
@@ -39,6 +42,7 @@ class ProactiveConfigUpdate(BaseModel):
     quiet_start: str | None = None
     quiet_end: str | None = None
     worker_provider_id: int | None = None
+    desk_whitelist_keywords: str | None = Field(default=None, max_length=1000)
 
     @field_validator("quiet_start", "quiet_end")
     @classmethod
@@ -64,6 +68,7 @@ class ProactiveRuleCreate(BaseModel):
     cron_expr: str | None = Field(default=None, max_length=100)
     prompt_hint: str = Field(default="", max_length=600)
     enabled: bool = False
+    desk_only: bool = False
 
     @field_validator("name")
     @classmethod
@@ -97,6 +102,7 @@ class ProactiveRuleUpdate(BaseModel):
     cron_expr: str | None = Field(default=None, max_length=100)
     prompt_hint: str | None = Field(default=None, max_length=600)
     enabled: bool | None = None
+    desk_only: bool | None = None
 
     @field_validator("time_of_day")
     @classmethod
@@ -123,6 +129,7 @@ class ProactiveRuleResponse(BaseModel):
     cron_expr: str | None = None
     prompt_hint: str
     enabled: bool
+    desk_only: bool = False
     last_triggered_at: str | None = None
     created_at: str
     updated_at: str
@@ -133,6 +140,7 @@ class ProactiveTriggerResponse(BaseModel):
 
     status: Literal["triggered", "skipped"]
     reason: str = ""
+    skipped_reason: str | None = None
     rule_id: int
     rule_name: str
     notification_id: int | None = None

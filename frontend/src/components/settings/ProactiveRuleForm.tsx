@@ -34,6 +34,7 @@ export const ProactiveRuleForm: React.FC<Props> = ({ onCreate }) => {
   const [dayOfWeek, setDayOfWeek] = useState("sun");
   const [dayOfMonth, setDayOfMonth] = useState(1);
   const [promptHint, setPromptHint] = useState("");
+  const [deskOnly, setDeskOnly] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -51,9 +52,11 @@ export const ProactiveRuleForm: React.FC<Props> = ({ onCreate }) => {
         day_of_month: triggerType === "monthly" ? dayOfMonth : null,
         prompt_hint: promptHint.trim(),
         enabled: true,
+        desk_only: deskOnly,
       });
       setName("");
       setPromptHint("");
+      setDeskOnly(false);
     } finally {
       setSubmitting(false);
     }
@@ -75,7 +78,11 @@ export const ProactiveRuleForm: React.FC<Props> = ({ onCreate }) => {
         />
         <select
           value={ruleType}
-          onChange={(e) => setRuleType(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setRuleType(next);
+            setDeskOnly(next === "hydration");
+          }}
           className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
         >
           {Object.entries(RULE_TYPE_LABELS).map(([k, label]) => (
@@ -153,6 +160,15 @@ export const ProactiveRuleForm: React.FC<Props> = ({ onCreate }) => {
           onChange={(e) => setPromptHint(e.target.value)}
           className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
         />
+        <label className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={deskOnly}
+            onChange={(e) => setDeskOnly(e.target.checked)}
+            className="w-3.5 h-3.5 rounded text-indigo-600"
+          />
+          <span>🖥️ 僅桌前空檔提醒</span>
+        </label>
         <button
           type="submit"
           disabled={submitting}

@@ -20,6 +20,7 @@ export const ProactiveCompanionPanel: React.FC = () => {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [triggeringId, setTriggeringId] = useState<number | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [deskKeywords, setDeskKeywords] = useState("");
 
   const loadAll = useCallback(async () => {
     const [cfg, rList, pList] = await Promise.all([
@@ -27,7 +28,10 @@ export const ProactiveCompanionPanel: React.FC = () => {
       proactiveApi.listRules().catch(() => []),
       settingsApi.listProviders().catch(() => []),
     ]);
-    if (cfg) setConfig(cfg);
+    if (cfg) {
+      setConfig(cfg);
+      setDeskKeywords(cfg.desk_whitelist_keywords ?? "");
+    }
     setRules(rList);
     setProviders(pList);
   }, []);
@@ -40,15 +44,22 @@ export const ProactiveCompanionPanel: React.FC = () => {
     quiet_start?: string;
     quiet_end?: string;
     worker_provider_id?: number | null;
+    desk_whitelist_keywords?: string;
   }) => {
     const updated = await proactiveApi.updateConfig(patch);
     setConfig(updated);
+    setDeskKeywords(updated.desk_whitelist_keywords ?? "");
     setStatusMsg("主動陪伴設定已更新");
     setTimeout(() => setStatusMsg(null), 2500);
   };
 
   const handleToggleRule = async (rule: ProactiveRuleResponse) => {
     await proactiveApi.updateRule(rule.id, { enabled: !rule.enabled });
+    await loadAll();
+  };
+
+  const handleToggleDeskOnly = async (rule: ProactiveRuleResponse) => {
+    await proactiveApi.updateRule(rule.id, { desk_only: !rule.desk_only });
     await loadAll();
   };
 
@@ -160,6 +171,29 @@ export const ProactiveCompanionPanel: React.FC = () => {
               ))}
             </select>
           </div>
+
+          <div className="md:col-span-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold">🖥️ 桌前行程白名單關鍵字:</span>
+              <input
+                type="text"
+                value={deskKeywords}
+                onChange={(e) => setDeskKeywords(e.target.value)}
+                placeholder="寫程式,讀書,辦公,自習,coding,study,work,focus"
+                className="flex-1 min-w-[220px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+              />
+              <button
+                type="button"
+                onClick={() => handleSaveConfig({ desk_whitelist_keywords: deskKeywords })}
+                className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold"
+              >
+                儲存
+              </button>
+            </div>
+            <p className="text-[10px] text-slate-500">
+              勾選「僅桌前空檔提醒」的規則在進行中行程命中白名單時仍會提醒，其餘外出／會議行程自動靜默；亦可直接跟夥伴說記進 L1 規則（例：「行程寫圖書館我也算在電腦前」或「行程寫羽球不要提醒喝水」）。
+            </p>
+          </div>
         </div>
       )}
 
@@ -182,6 +216,15 @@ export const ProactiveCompanionPanel: React.FC = () => {
                 <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
                   {r.prompt_hint || "依目前生活上下文自然問候"}
                 </p>
+                <label className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(r.desk_only)}
+                    onChange={() => handleToggleDeskOnly(r)}
+                    className="w-3.5 h-3.5 rounded text-indigo-600 cursor-pointer"
+                  />
+                  <span>🖥️ 僅桌前空檔提醒（忙碌行程／番茄鐘中自動靜默）</span>
+                </label>
               </div>
               <input
                 type="checkbox"

@@ -16,7 +16,8 @@ class DiaryEntryBase(BaseModel):
 class DiaryEntryCreate(DiaryEntryBase):
     """Payload to create a new diary entry."""
 
-    source: str = Field(default="manual", description="'manual' or 'agent'")
+    source: str = Field(default="manual", description="'web', 'manual', 'agent', or 'auto_digest'")
+    request_feedback: bool = Field(default=False, description="Generate standalone margin feedback after saving")
 
 
 class DiaryEntryUpdate(BaseModel):
@@ -27,6 +28,7 @@ class DiaryEntryUpdate(BaseModel):
     mood: str | None = None
     content: str | None = None
     tags: list[str] | None = None
+    request_feedback: bool = False
 
 
 class DiaryEntryResponse(DiaryEntryBase):
@@ -34,6 +36,8 @@ class DiaryEntryResponse(DiaryEntryBase):
 
     id: int
     source: str
+    agent_feedback: str | None = None
+    feedback_updated_at: str | None = None
     created_at: str
     updated_at: str
 
