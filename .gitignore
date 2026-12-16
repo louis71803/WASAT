@@ -48,10 +48,10 @@ frontend/.vite/
 *.local
 .eslintcache
 
-# --- OpenClaw Personal Session Files ---
-USER.md
-DREAMS.md
-memory/
+# --- OpenClaw Personal Session Files (Root-only, never ignore src/components/memory/) ---
+/USER.md
+/DREAMS.md
+/memory/
 
 # --- OS & Editors ---
 .DS_Store
