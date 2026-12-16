@@ -6,6 +6,7 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.bubbles import restore_bubble_separators_for_history
 from app.agent.persona import get_local_now
 from app.core.config import get_settings
 
@@ -93,12 +94,12 @@ async def load_history_messages(
         created_at = row_dict.get("created_at")
 
         if role == "assistant" and tc_json:
-            prefixed = _prepend_local_timestamp(content, created_at, tz_name)
+            cleaned_asst = restore_bubble_separators_for_history(content)
             try:
                 tc_payload = json.loads(tc_json)
-                raw_history.append({"role": "assistant", "content": prefixed, "tool_calls": tc_payload})
+                raw_history.append({"role": "assistant", "content": cleaned_asst, "tool_calls": tc_payload})
             except (json.JSONDecodeError, TypeError):
-                raw_history.append({"role": "assistant", "content": prefixed})
+                raw_history.append({"role": "assistant", "content": cleaned_asst})
         elif role == "tool":
             tool_call_id, tool_name = "call_fallback", "tool"
             if tc_json:
@@ -115,10 +116,15 @@ async def load_history_messages(
                 "name": tool_name,
                 "content": content,
             })
-        elif role in ("user", "assistant"):
+        elif role == "user":
             raw_history.append({
-                "role": role,
+                "role": "user",
                 "content": _prepend_local_timestamp(content, created_at, tz_name),
+            })
+        elif role == "assistant":
+            raw_history.append({
+                "role": "assistant",
+                "content": restore_bubble_separators_for_history(content),
             })
 
     # Guard: Prune any orphan 'tool' messages at the start of sliding window

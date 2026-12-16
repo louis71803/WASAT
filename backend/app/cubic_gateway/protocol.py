@@ -147,6 +147,7 @@ class PomodoroPayload(BaseModel):
 class AgentNotifyPayload(BaseModel):
     """Payload for AGENT_NOTIFY state (ttl_sec = 15)."""
 
+    notification_id: int | None = None
     level: str = "reminder"
     title: str = Field(..., max_length=16)
     message: str = Field(..., max_length=60)
@@ -159,8 +160,10 @@ class AgentNotifyPayload(BaseModel):
         message: str,
         level: str = "reminder",
         avatar_mood: str = "happy",
+        notification_id: int | None = None,
     ) -> "AgentNotifyPayload":
         return cls(
+            notification_id=notification_id,
             level=level,
             title=truncate_unicode(title, 16),
             message=truncate_unicode(message, 60),

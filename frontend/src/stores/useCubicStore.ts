@@ -14,6 +14,7 @@ interface CubicStore {
   ttlSec: number;
   remainingTtl: number;
   connected: boolean;
+  unreadCount: number;
   lastNotifyAt: number;
   dismissedNotifyTimestamp: number;
   idlePayload: IdlePayload;
@@ -23,6 +24,7 @@ interface CubicStore {
 
   setUpdate: (update: ServerStateUpdate) => void;
   setConnected: (connected: boolean) => void;
+  setUnreadCount: (count: number) => void;
   tickTtl: () => void;
   dismissNotify: (timestamp?: number) => void;
   sendKey: (key: "LEFT" | "RIGHT" | "UP" | "DOWN" | "HOME", action?: "SHORT" | "LONG") => void;
@@ -80,6 +82,7 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
   ttlSec: 0,
   remainingTtl: 0,
   connected: false,
+  unreadCount: 0,
   lastNotifyAt: 0,
   dismissedNotifyTimestamp: getInitialDismissedTs(),
   idlePayload: defaultIdle,
@@ -88,6 +91,11 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
   notifyPayload: defaultNotify,
 
   setConnected: (connected) => set({ connected }),
+  setUnreadCount: (count) =>
+    set((prev) => ({
+      unreadCount: Math.max(0, count),
+      idlePayload: { ...prev.idlePayload, unread_count: Math.max(0, count) },
+    })),
 
   dismissNotify: (timestamp) => {
     const ts = timestamp ?? Date.now();
@@ -112,14 +120,22 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
       };
 
       if (s === "IDLE") {
-        next.idlePayload = { ...prev.idlePayload, ...(p as unknown as IdlePayload) };
+        const mergedIdle = { ...prev.idlePayload, ...(p as unknown as IdlePayload) };
+        next.idlePayload = mergedIdle;
+        if (typeof mergedIdle.unread_count === "number") {
+          next.unreadCount = Math.max(0, mergedIdle.unread_count);
+        }
       } else if (s === "FINANCE_POPUP") {
         next.financePayload = { ...prev.financePayload, ...(p as unknown as FinancePopupPayload) };
       } else if (s === "POMODORO") {
         next.pomodoroPayload = { ...prev.pomodoroPayload, ...(p as unknown as PomodoroPayload) };
       } else if (s === "AGENT_NOTIFY") {
-        next.notifyPayload = { ...prev.notifyPayload, ...(p as unknown as AgentNotifyPayload) };
-        next.lastNotifyAt = (update.timestamp ? update.timestamp * 1000 : Date.now());
+        const mergedNotify = { ...prev.notifyPayload, ...(p as unknown as AgentNotifyPayload) };
+        next.notifyPayload = mergedNotify;
+        next.lastNotifyAt = update.timestamp ? update.timestamp * 1000 : Date.now();
+        if (mergedNotify.notification_id) {
+          next.unreadCount = prev.unreadCount + 1;
+        }
       }
 
       return next;

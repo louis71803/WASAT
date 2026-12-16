@@ -135,6 +135,7 @@ class ProactiveTriggerResponse(BaseModel):
     reason: str = ""
     rule_id: int
     rule_name: str
+    notification_id: int | None = None
     conversation_id: int | None = None
     message_id: int | None = None
     content: str = ""

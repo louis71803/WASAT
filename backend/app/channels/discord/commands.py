@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 import aiosqlite
 
+from app.agent.daily_rotation import rotate_daily_conversation
 from app.channels.discord.config import get_discord_runtime_config, is_user_allowed
 from app.channels.discord.views import (
     build_help_embed,
@@ -150,19 +151,12 @@ async def execute_pomo_command(
 
 
 async def execute_new_conversation_command(db: aiosqlite.Connection) -> str:
-    """Archive active Discord conversations and start a clean Discord thread while keeping L1 memory."""
-    await db.execute(
-        "UPDATE conversations SET is_archived = 1, updated_at = datetime('now') WHERE channel = 'discord' AND is_archived = 0"
+    """Archive active main/discord conversations and open a shared daily main thread preserving L1."""
+    rotated = await rotate_daily_conversation(db)
+    return (
+        f"✨ 已封存舊對話並開啟全新 Web/Discord 共享主對話（`#{rotated.id}` · {rotated.title}），"
+        "L1 長期用戶畫像記憶已 100% 保留！"
     )
-    ins = await db.execute(
-        """
-        INSERT INTO conversations (title, channel, is_archived, created_at, updated_at)
-        VALUES ('Discord 新對話', 'discord', 0, datetime('now'), datetime('now'))
-        """
-    )
-    await db.commit()
-    new_id = ins.lastrowid or 1
-    return f"✨ 已封存舊對話並開啟全新 Discord 對話串（`#{new_id}`），L1 長期用戶畫像記憶已 100% 保留！"
 
 
 def register_slash_commands(tree: Any) -> None:

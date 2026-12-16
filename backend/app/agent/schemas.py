@@ -10,7 +10,7 @@ class ChatRequest(BaseModel):
 
     message: str = Field(..., min_length=1, max_length=4000)
     conversation_id: int | None = None
-    channel: Literal["web", "discord", "cubic"] = "web"
+    channel: Literal["main", "web", "discord", "cubic"] = "web"
     stream: bool = True
 
 
@@ -27,6 +27,7 @@ class ChatResponse(BaseModel):
 
     conversation_id: int
     reply: str
+    bubbles: list[str] = Field(default_factory=list)
     steps_used: int
     tool_cards: list[ToolExecutionCard] = Field(default_factory=list)
     transaction_drafts: list[dict[str, Any]] = Field(default_factory=list)

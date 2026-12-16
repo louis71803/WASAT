@@ -1,9 +1,11 @@
 """Scheduler CRUD business logic (timeline aggregation delegated to timeline.py)."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiosqlite
 
+from app.core.config import get_settings
 from app.core.events import ScheduleChangedEvent, ScheduleDeletedEvent, event_bus
 from app.scheduler.schemas import (
     ScheduleItemCreate,
@@ -174,7 +176,92 @@ async def delete_schedule_item(
     return False
 
 
+_FALLBACK_OFFSETS = {
+    "Asia/Taipei": 8,
+    "Asia/Tokyo": 9,
+    "UTC": 0,
+    "Europe/London": 0,
+    "Europe/Dublin": 0,
+    "Europe/Berlin": 1,
+    "America/New_York": -5,
+}
+
+
+def _resolve_tz(tz_name: str) -> ZoneInfo | timezone:
+    clean = (tz_name or "Asia/Taipei").strip() or "Asia/Taipei"
+    try:
+        return ZoneInfo(clean)
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        return timezone(timedelta(hours=_FALLBACK_OFFSETS.get(clean, 8)))
+
+
+def _is_schedule_ended(
+    start_at: str | None,
+    end_at: str | None,
+    remind_at: str | None,
+    now_utc: datetime,
+    local_tz: ZoneInfo | timezone,
+) -> bool:
+    """Return True if a schedule's effective end timestamp is strictly earlier than now."""
+    ref = (end_at or start_at or remind_at or "").strip()
+    if not ref:
+        return False
+    today_local_str = now_utc.astimezone(local_tz).date().isoformat()
+    if len(ref) == 10 and ref[4:5] == "-" and ref[7:8] == "-":
+        # Exclusive end_at date (e.g. Google all-day end_date) or inclusive start_at date
+        if end_at and len(end_at.strip()) == 10:
+            return end_at.strip() <= today_local_str
+        return ref < today_local_str
+    try:
+        parsed = datetime.fromisoformat(ref.replace("Z", "+00:00").replace(" ", "T"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=local_tz)
+        return parsed.astimezone(UTC) < now_utc
+    except ValueError:
+        return False
+
+
+async def cleanup_past_pending_schedules(
+    db: aiosqlite.Connection,
+    now_utc: datetime | None = None,
+) -> int:
+    """Idempotently mark ended historical kind='schedule' pending items as done (no sync events)."""
+    cur_now = now_utc or datetime.now(UTC)
+    if cur_now.tzinfo is None:
+        cur_now = cur_now.replace(tzinfo=UTC)
+
+    tz_cur = await db.execute("SELECT value FROM app_settings WHERE key = 'timezone'")
+    tz_row = await tz_cur.fetchone()
+    tz_name = str(tz_row["value"]).strip() if tz_row and tz_row["value"] else get_settings().wasat_timezone
+    local_tz = _resolve_tz(tz_name)
+
+    cur = await db.execute(
+        """
+        SELECT id, start_at, end_at, remind_at
+        FROM schedule_items
+        WHERE kind = 'schedule' AND status = 'pending'
+        """
+    )
+    rows = await cur.fetchall()
+    expired_ids = [
+        int(r["id"])
+        for r in rows
+        if _is_schedule_ended(r["start_at"], r["end_at"], r["remind_at"], cur_now, local_tz)
+    ]
+    if not expired_ids:
+        return 0
+
+    placeholders = ", ".join("?" for _ in expired_ids)
+    await db.execute(
+        f"UPDATE schedule_items SET status = 'done' WHERE id IN ({placeholders})",
+        expired_ids,
+    )
+    await db.commit()
+    return len(expired_ids)
+
+
 __all__ = [
+    "cleanup_past_pending_schedules",
     "create_schedule_item",
     "delete_schedule_item",
     "get_schedule_item",

@@ -173,6 +173,7 @@ class CubicStateMachine:
         level: str = "reminder",
         avatar_mood: str = "happy",
         ttl_sec: int = 15,
+        notification_id: int | None = None,
     ) -> ServerStateUpdate:
         """Switch to AGENT_NOTIFY popup state."""
         notify = AgentNotifyPayload.create(
@@ -180,6 +181,7 @@ class CubicStateMachine:
             message=message,
             level=level,
             avatar_mood=avatar_mood,
+            notification_id=notification_id,
         )
         self.last_notify_payload = notify.model_dump()
         self.unread_count += 1

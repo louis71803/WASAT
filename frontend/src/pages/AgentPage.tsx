@@ -46,12 +46,16 @@ export const AgentPage: React.FC = () => {
 
   const loadConversations = useCallback(
     async (includeArch = showArchived) => {
-      const list = await agentApi.getConversations(includeArch).catch(() => []);
+      const [list, daily] = await Promise.all([
+        agentApi.getConversations(includeArch).catch(() => []),
+        !initializedRef.current ? agentApi.getDailyConversation().catch(() => null) : Promise.resolve(null),
+      ]);
       setConversations(list);
       if (!initializedRef.current) {
         initializedRef.current = true;
-        const latestWeb = list.find((c) => c.channel === "web" && !c.is_archived);
-        if (latestWeb) setActiveConvId(latestWeb.id);
+        if (daily) {
+          setActiveConvId(daily.id);
+        }
       }
     },
     [showArchived]
@@ -135,14 +139,17 @@ export const AgentPage: React.FC = () => {
     setLiveTools([]);
     setIsStreaming(true);
 
+    let resolvedConvId = activeConvId;
+
     agentApi.streamChat(
       {
         message: userText,
         conversation_id: activeConvId ?? undefined,
-        channel: "web",
+        channel: "main",
       },
       {
         onMeta: (data) => {
+          resolvedConvId = data.conversation_id;
           if (!activeConvId) {
             setActiveConvId(data.conversation_id);
             loadConversations();
@@ -159,16 +166,18 @@ export const AgentPage: React.FC = () => {
             prev.map((t) => (t.tool_name === res.tool_name ? { ...t, result: res.result } : t))
           );
         },
-        onDraft: () => loadDraftsAndOptions(),
-        onDone: async () => {
+        onDraft: () => loadDraftsAndOptions(resolvedConvId),
+        onDone: async (doneData) => {
           setOptimisticUserMsg(null);
           setStreamingDelta("");
           setIsStreaming(false);
-          if (activeConvId) {
-            const detail = await agentApi.getConversationDetail(activeConvId);
+          const targetId = doneData.conversation_id || resolvedConvId;
+          if (targetId) {
+            setActiveConvId(targetId);
+            const detail = await agentApi.getConversationDetail(targetId);
             setActiveConv(detail);
           }
-          loadDraftsAndOptions();
+          loadDraftsAndOptions(targetId);
           loadConversations();
           loadSideData();
         },
@@ -198,14 +207,22 @@ export const AgentPage: React.FC = () => {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         showDiaryTab={featureDiaryEnabled}
-        onNewChat={() => {
+        onNewChat={async () => {
           initializedRef.current = true;
-          setActiveConvId(null);
-          setActiveConv(null);
+          const rotated = await agentApi.rotateDailyConversation().catch(() => null);
           setPendingDrafts([]);
           setLiveTools([]);
           setOptimisticUserMsg(null);
           setActiveTab("chat");
+          if (rotated) {
+            setActiveConvId(rotated.id);
+            const detail = await agentApi.getConversationDetail(rotated.id).catch(() => null);
+            setActiveConv(detail);
+          } else {
+            setActiveConvId(null);
+            setActiveConv(null);
+          }
+          await loadConversations();
         }}
         onSelectConv={(id) => {
           setActiveConvId(id);

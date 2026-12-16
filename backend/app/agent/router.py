@@ -12,6 +12,10 @@ from app.agent.conversations import (
     list_conversations,
     update_conversation,
 )
+from app.agent.daily_rotation import (
+    get_active_daily_conversation,
+    rotate_daily_conversation,
+)
 from app.agent.loop import (
     run_agent_chat_sync,
     stream_agent_chat,
@@ -80,6 +84,18 @@ async def read_conversations(
 ) -> list[ConversationSummary]:
     """List conversation threads (excludes archived by default)."""
     return await list_conversations(db, include_archived=include_archived)
+
+
+@router.get("/conversations/daily", response_model=ConversationSummary | None)
+async def read_daily_conversation(db: DbConn) -> ConversationSummary | None:
+    """Return today's active shared Web/Discord main conversation (or null if none yet)."""
+    return await get_active_daily_conversation(db, create_if_missing=False)
+
+
+@router.post("/conversations/daily/rotate", response_model=ConversationSummary)
+async def rotate_daily_conversation_endpoint(db: DbConn) -> ConversationSummary:
+    """Archive active main/discord conversations and open a fresh shared daily thread."""
+    return await rotate_daily_conversation(db)
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetailResponse)

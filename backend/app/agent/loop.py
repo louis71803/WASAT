@@ -1,4 +1,4 @@
-"""Controlled Agent conversation loop (max_steps=6) with SSE streaming and HITL draft cards."""
+"""Controlled Agent conversation loop (max_steps=6) with SSE streaming, bubbles, and HITL drafts."""
 
 import json
 from collections.abc import AsyncIterator
@@ -6,7 +6,12 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.bubbles import split_into_bubbles, strip_echoed_timestamps
 from app.agent.conversations import get_conversation_detail, list_conversations
+from app.agent.daily_rotation import (
+    build_previous_day_context_block,
+    get_active_daily_conversation,
+)
 from app.agent.history import (
     HISTORY_MESSAGE_WINDOW,
     ensure_conversation,
@@ -36,6 +41,27 @@ def _sse_event(event_type: str, data: dict[str, Any]) -> str:
     return f"event: {event_type}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
+async def _is_bubble_split_enabled(db: aiosqlite.Connection) -> bool:
+    cur = await db.execute("SELECT value FROM app_settings WHERE key = 'chat_bubble_split_enabled'")
+    row = await cur.fetchone()
+    if not row:
+        return True
+    return str(row["value"]).strip().lower() not in ("0", "false", "no", "off")
+
+
+async def _resolve_conversation_id(
+    db: aiosqlite.Connection,
+    conversation_id: int | None,
+    user_message: str,
+    channel: str,
+) -> int:
+    if conversation_id is None and channel == "main":
+        daily = await get_active_daily_conversation(db, create_if_missing=True)
+        assert daily is not None
+        return daily.id
+    return await ensure_conversation(db, conversation_id, user_message, channel)
+
+
 async def stream_agent_chat(
     db: aiosqlite.Connection,
     user_message: str,
@@ -44,15 +70,21 @@ async def stream_agent_chat(
     max_steps: int = MAX_AGENT_STEPS,
 ) -> AsyncIterator[str]:
     """Run the Agent loop up to max_steps=6 and yield SSE frames for text, tools, and HITL drafts."""
-    conv_id = await ensure_conversation(db, conversation_id, user_message, channel)
+    conv_id = await _resolve_conversation_id(db, conversation_id, user_message, channel)
     yield _sse_event("meta", {"conversation_id": conv_id})
 
     # Notify EventBus that user replied, immediately clearing transient notifications on terminals
     await event_bus.publish(UserRepliedEvent(channel=channel, conversation_id=conv_id))
 
-    msg_cnt_cur = await db.execute("SELECT COUNT(*) AS cnt FROM messages")
-    msg_cnt_row = await msg_cnt_cur.fetchone()
+    msg_cnt_row = await (await db.execute("SELECT COUNT(*) AS cnt FROM messages")).fetchone()
     is_first_chat = bool(msg_cnt_row and int(msg_cnt_row["cnt"]) == 0)
+    conv_cnt_row = await (
+        await db.execute(
+            "SELECT COUNT(*) AS cnt FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')",
+            (conv_id,),
+        )
+    ).fetchone()
+    current_conv_msg_count = int(conv_cnt_row["cnt"]) if conv_cnt_row else 0
 
     # 1. Load latest history window and recent IDs before persisting current user message
     recent_id_rows = await (
@@ -65,11 +97,13 @@ async def stream_agent_chat(
 
     l1_block = await format_l1_profile_markdown(db)
     recalled_block = await build_auto_recall_block(db, user_message, conv_id, recent_message_ids)
+    prev_ctx_block = await build_previous_day_context_block(db, conv_id, current_conv_msg_count)
     sys_prompt = await build_system_prompt(
         db,
         l1_profile_block=l1_block,
         is_first_conversation=is_first_chat,
         recalled_memory_block=recalled_block,
+        previous_context_block=prev_ctx_block,
     )
 
     history = await load_history_messages(db, conv_id, limit=HISTORY_MESSAGE_WINDOW)
@@ -83,11 +117,7 @@ async def stream_agent_chat(
     await db.commit()
     if user_msg_id and len(user_message.strip()) >= MIN_MESSAGE_INDEX_LEN:
         await event_bus.publish(
-            MemoryIndexRequestedEvent(
-                source_type="message",
-                source_id=int(user_msg_id),
-                conversation_id=conv_id,
-            )
+            MemoryIndexRequestedEvent(source_type="message", source_id=int(user_msg_id), conversation_id=conv_id)
         )
 
     # 3. Assemble messages for LLM: exactly 1 copy of current user_message at the end
@@ -112,30 +142,18 @@ async def stream_agent_chat(
             break
 
         if not resp.tool_calls:
-            final_reply = resp.content.strip()
+            final_reply = strip_echoed_timestamps(resp.content.strip())
             if final_reply:
                 yield _sse_event("text_delta", {"delta": final_reply})
             break
 
         assistant_tc_payload = [
-            {
-                "id": tc.id,
-                "type": "function",
-                "function": {"name": tc.name, "arguments": tc.arguments_json},
-            }
+            {"id": tc.id, "type": "function", "function": {"name": tc.name, "arguments": tc.arguments_json}}
             for tc in resp.tool_calls
         ]
-        messages.append(
-            {
-                "role": "assistant",
-                "content": resp.content or "",
-                "tool_calls": assistant_tc_payload,
-            }
-        )
-        # Persist assistant tool-call turn into SQLite
-        await persist_tool_call_message(
-            db, conv_id, resp.content or "", assistant_tc_payload
-        )
+        cleaned_mid = strip_echoed_timestamps(resp.content or "")
+        messages.append({"role": "assistant", "content": cleaned_mid, "tool_calls": assistant_tc_payload})
+        await persist_tool_call_message(db, conv_id, cleaned_mid, assistant_tc_payload)
 
         for tc in resp.tool_calls:
             try:
@@ -143,39 +161,29 @@ async def stream_agent_chat(
             except json.JSONDecodeError:
                 parsed_args = {}
 
-            yield _sse_event(
-                "tool_call",
-                {"id": tc.id, "tool_name": tc.name, "arguments": parsed_args},
-            )
+            yield _sse_event("tool_call", {"id": tc.id, "tool_name": tc.name, "arguments": parsed_args})
             outcome = await dispatch_agent_tool(
-                db,
-                tool_name=tc.name,
-                args=parsed_args,
-                conversation_id=conv_id,
+                db, tool_name=tc.name, args=parsed_args, conversation_id=conv_id, channel=channel
             )
-            yield _sse_event(
-                "tool_result",
-                {"id": tc.id, "tool_name": tc.name, "result": outcome.data},
-            )
+            yield _sse_event("tool_result", {"id": tc.id, "tool_name": tc.name, "result": outcome.data})
             if outcome.draft_card is not None:
                 yield _sse_event("transaction_draft", outcome.draft_card)
 
-            # Persist tool execution turn into SQLite
-            await persist_tool_result_message(
-                db, conv_id, tc.id, tc.name, outcome.data
-            )
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": tc.id,
-                    "name": tc.name,
-                    "content": json.dumps(outcome.data, ensure_ascii=False),
-                }
-            )
+            await persist_tool_result_message(db, conv_id, tc.id, tc.name, outcome.data)
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tc.id,
+                "name": tc.name,
+                "content": json.dumps(outcome.data, ensure_ascii=False),
+            })
     else:
         if not final_reply:
             final_reply = "已達單輪工具呼叫步數上限（max_steps=6），請確認目前結果或繼續指示。"
             yield _sse_event("text_delta", {"delta": final_reply})
+
+    final_reply = strip_echoed_timestamps(final_reply)
+    bubble_enabled = await _is_bubble_split_enabled(db)
+    bubbles = split_into_bubbles(final_reply, enabled=bubble_enabled)
 
     asst_ins = await db.execute(
         "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'assistant', ?)",
@@ -195,7 +203,7 @@ async def stream_agent_chat(
                 conversation_id=conv_id,
             )
         )
-    yield _sse_event("done", {"conversation_id": conv_id, "steps_used": step})
+    yield _sse_event("done", {"conversation_id": conv_id, "steps_used": step, "bubbles": bubbles})
 
 
 async def run_agent_chat_sync(
@@ -211,6 +219,7 @@ async def run_agent_chat_sync(
     tool_cards: list[ToolExecutionCard] = []
     pending_tools: dict[str, ToolExecutionCard] = {}
     drafts: list[dict[str, Any]] = []
+    bubbles: list[str] = []
     steps_used = 1
 
     async for raw_frame in stream_agent_chat(
@@ -244,10 +253,17 @@ async def run_agent_chat_sync(
             drafts.append(payload)
         elif ev_type == "done":
             steps_used = int(payload.get("steps_used", 1))
+            raw_b = payload.get("bubbles")
+            if isinstance(raw_b, list):
+                bubbles = [str(b) for b in raw_b if str(b).strip()]
 
+    reply_text = "".join(reply_parts)
+    if not bubbles and reply_text:
+        bubbles = [reply_text]
     return ChatResponse(
         conversation_id=conv_id,
-        reply="".join(reply_parts),
+        reply=reply_text,
+        bubbles=bubbles,
         steps_used=steps_used,
         tool_cards=tool_cards,
         transaction_drafts=drafts,

@@ -108,15 +108,22 @@ async def test_reminder_personification_chat_persistence_and_no_duplicate_cubic(
         ev = proactive_events[0]
         assert ev.rule_id == 0
         assert ev.rule_name == "讀《說理》"
+        assert ev.notification_id is not None
+        assert ev.conversation_id is None
         assert "《說理》" in ev.content
 
-        msg_cur = await db.execute(
-            "SELECT role, content FROM messages WHERE id = ?", (ev.message_id,)
+        notif_cur = await db.execute(
+            "SELECT source_type, title, message, status FROM notifications WHERE id = ?",
+            (ev.notification_id,),
         )
-        msg_row = await msg_cur.fetchone()
-        assert msg_row is not None
-        assert msg_row["role"] == "assistant"
-        assert "番茄鐘" in str(msg_row["content"])
+        notif_row = await notif_cur.fetchone()
+        assert notif_row is not None
+        assert notif_row["source_type"] == "reminder"
+        assert notif_row["status"] == "pending"
+        assert "番茄鐘" in str(notif_row["message"])
+
+        msg_cnt_cur = await db.execute("SELECT COUNT(*) AS cnt FROM messages")
+        assert int((await msg_cnt_cur.fetchone())["cnt"]) == 0
 
         # 2. Test LLM offline fallback -> still delivers friendly reminder without dropping
         set_llm_client_override(MockReminderLLM(should_fail=True))
@@ -132,6 +139,7 @@ async def test_reminder_personification_chat_persistence_and_no_duplicate_cubic(
         fired2 = await check_and_fire_reminders(db)
         assert fired2 == [11]
         assert len(proactive_events) == 2
+        assert proactive_events[1].notification_id is not None
         assert "吃維他命" in proactive_events[1].content
         assert "飯後一顆" in proactive_events[1].content
 

@@ -31,6 +31,7 @@ class AppSettingsResponse(BaseModel):
     feature_proactive_enabled: bool = Field(default=True, description="Enable proactive companion engine")
     feature_reviews_enabled: bool = Field(default=True, description="Enable daily/weekly/monthly reviews")
     feature_diary_enabled: bool = Field(default=True, description="Enable diary and journal notes module")
+    chat_bubble_split_enabled: bool = Field(default=True, description="Enable natural multi-bubble chat replies")
 
 
 class AppSettingsUpdate(BaseModel):
@@ -50,6 +51,7 @@ class AppSettingsUpdate(BaseModel):
     feature_proactive_enabled: bool | None = None
     feature_reviews_enabled: bool | None = None
     feature_diary_enabled: bool | None = None
+    chat_bubble_split_enabled: bool | None = None
 
 
 class LLMInlineProbeRequest(BaseModel):

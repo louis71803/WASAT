@@ -13,6 +13,7 @@ from app.agent.schemas import (
 from app.core.config import get_settings
 from app.finance.client import FireflyUnavailableError
 from app.finance.service import get_finance_options
+from app.notifications.service import list_recent_pending_notifications
 from app.scheduler.pomodoro import pomodoro_manager
 
 DEFAULT_PERSONA_NAME = "W.A.S.A.T. Default Butler"
@@ -118,45 +119,7 @@ async def ensure_default_persona(db: aiosqlite.Connection) -> None:
     await db.commit()
 
 
-async def list_personas(db: aiosqlite.Connection) -> list[PersonaResponse]:
-    """Return all personas ordered by id."""
-    await ensure_default_persona(db)
-    cursor = await db.execute("SELECT * FROM personas ORDER BY id ASC")
-    rows = await cursor.fetchall()
-    return [
-        PersonaResponse(
-            id=r["id"],
-            name=r["name"],
-            content_md=r["content_md"],
-            is_active=bool(r["is_active"]),
-            updated_at=r["updated_at"],
-        )
-        for r in rows
-    ]
-
-
-async def create_persona(
-    db: aiosqlite.Connection,
-    payload: PersonaCreateRequest,
-) -> PersonaResponse:
-    """Create a custom persona and optionally activate it."""
-    await ensure_default_persona(db)
-    clean_name = payload.name.strip()
-    if payload.is_active:
-        await db.execute("UPDATE personas SET is_active = 0")
-
-    ins = await db.execute(
-        """
-        INSERT INTO personas (name, content_md, is_active, updated_at)
-        VALUES (?, ?, ?, datetime('now'))
-        """,
-        (clean_name, payload.content_md, 1 if payload.is_active else 0),
-    )
-    await db.commit()
-    new_id = ins.lastrowid or 1
-    cur = await db.execute("SELECT * FROM personas WHERE id = ?", (new_id,))
-    row = await cur.fetchone()
-    assert row is not None
+def _row_to_persona(row: aiosqlite.Row) -> PersonaResponse:
     return PersonaResponse(
         id=row["id"],
         name=row["name"],
@@ -166,6 +129,28 @@ async def create_persona(
     )
 
 
+async def list_personas(db: aiosqlite.Connection) -> list[PersonaResponse]:
+    """Return all personas ordered by id."""
+    await ensure_default_persona(db)
+    cursor = await db.execute("SELECT * FROM personas ORDER BY id ASC")
+    return [_row_to_persona(r) for r in await cursor.fetchall()]
+
+
+async def create_persona(db: aiosqlite.Connection, payload: PersonaCreateRequest) -> PersonaResponse:
+    """Create a custom persona and optionally activate it."""
+    await ensure_default_persona(db)
+    if payload.is_active:
+        await db.execute("UPDATE personas SET is_active = 0")
+    ins = await db.execute(
+        "INSERT INTO personas (name, content_md, is_active, updated_at) VALUES (?, ?, ?, datetime('now'))",
+        (payload.name.strip(), payload.content_md, 1 if payload.is_active else 0),
+    )
+    await db.commit()
+    row = await (await db.execute("SELECT * FROM personas WHERE id = ?", (ins.lastrowid or 1,))).fetchone()
+    assert row is not None
+    return _row_to_persona(row)
+
+
 async def update_persona(
     db: aiosqlite.Connection,
     persona_id: int,
@@ -173,62 +158,36 @@ async def update_persona(
 ) -> PersonaResponse | None:
     """Update a persona and optionally set it as the single active persona."""
     await ensure_default_persona(db)
-    cursor = await db.execute("SELECT * FROM personas WHERE id = ?", (persona_id,))
-    existing = await cursor.fetchone()
+    existing = await (await db.execute("SELECT * FROM personas WHERE id = ?", (persona_id,))).fetchone()
     if not existing:
         return None
-
     new_name = payload.name.strip() if payload.name is not None else existing["name"]
     new_md = payload.content_md if payload.content_md is not None else existing["content_md"]
     new_active = int(payload.is_active) if payload.is_active is not None else existing["is_active"]
-
     if payload.is_active is True:
         await db.execute("UPDATE personas SET is_active = 0")
-
     await db.execute(
-        """
-        UPDATE personas
-        SET name = ?, content_md = ?, is_active = ?, updated_at = datetime('now')
-        WHERE id = ?
-        """,
+        "UPDATE personas SET name = ?, content_md = ?, is_active = ?, updated_at = datetime('now') WHERE id = ?",
         (new_name, new_md, new_active, persona_id),
     )
     await db.commit()
-
-    cursor = await db.execute("SELECT * FROM personas WHERE id = ?", (persona_id,))
-    updated = await cursor.fetchone()
-    if not updated:
-        return None
-    return PersonaResponse(
-        id=updated["id"],
-        name=updated["name"],
-        content_md=updated["content_md"],
-        is_active=bool(updated["is_active"]),
-        updated_at=updated["updated_at"],
-    )
+    updated = await (await db.execute("SELECT * FROM personas WHERE id = ?", (persona_id,))).fetchone()
+    return _row_to_persona(updated) if updated else None
 
 
 async def delete_persona(db: aiosqlite.Connection, persona_id: int) -> bool:
     """Delete a persona; raises ValueError if attempting to delete the last remaining persona."""
     await ensure_default_persona(db)
-    cnt_cur = await db.execute("SELECT COUNT(*) AS cnt FROM personas")
-    cnt_row = await cnt_cur.fetchone()
+    cnt_row = await (await db.execute("SELECT COUNT(*) AS cnt FROM personas")).fetchone()
     total = int(cnt_row["cnt"]) if cnt_row else 0
-
-    cur = await db.execute("SELECT id, is_active FROM personas WHERE id = ?", (persona_id,))
-    target = await cur.fetchone()
+    target = await (await db.execute("SELECT id, is_active FROM personas WHERE id = ?", (persona_id,))).fetchone()
     if not target:
         return False
-
     if total <= 1:
         raise ValueError("Cannot delete the last remaining persona.")
-
-    was_active = bool(target["is_active"])
     await db.execute("DELETE FROM personas WHERE id = ?", (persona_id,))
-
-    if was_active:
-        next_cur = await db.execute("SELECT id FROM personas ORDER BY id ASC LIMIT 1")
-        next_row = await next_cur.fetchone()
+    if bool(target["is_active"]):
+        next_row = await (await db.execute("SELECT id FROM personas ORDER BY id ASC LIMIT 1")).fetchone()
         if next_row:
             await db.execute(
                 "UPDATE personas SET is_active = 1, updated_at = datetime('now') WHERE id = ?",
@@ -244,21 +203,31 @@ async def build_system_prompt(
     now_utc: datetime | None = None,
     is_first_conversation: bool = False,
     recalled_memory_block: str = "",
+    previous_context_block: str = "",
 ) -> str:
-    """Assemble full System Prompt with persona, timezone, Firefly options, L1, and optional L2 recall."""
+    """Assemble full System Prompt with persona, timezone, Firefly, L1/L2, continuity, and live status."""
     await ensure_default_persona(db)
     cursor = await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")
     persona_row = await cursor.fetchone()
     raw_md = str(persona_row["content_md"]) if persona_row else DEFAULT_PERSONA_MD
 
     cfg_cursor = await db.execute(
-        "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name', 'timezone')"
+        """
+        SELECT key, value FROM app_settings
+        WHERE key IN ('user_name', 'bot_name', 'timezone', 'chat_bubble_split_enabled')
+        """
     )
     cfg = {r["key"]: str(r["value"]) for r in await cfg_cursor.fetchall()}
 
     user_name = cfg.get("user_name") or "Master"
     bot_name = cfg.get("bot_name") or "W.A.S.A.T."
     tz_name = cfg.get("timezone") or get_settings().wasat_timezone
+    bubble_split_on = cfg.get("chat_bubble_split_enabled", "true").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+        "off",
+    )
 
     rendered = raw_md.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
     temporal_section = format_temporal_context(tz_name, now_utc=now_utc)
@@ -269,11 +238,21 @@ async def build_system_prompt(
         rendered.strip(),
         f"## Temporal & Timezone Context\n{temporal_section}",
     ]
+    if bubble_split_on:
+        sections.append(
+            "## Conversational Pacing (Multi-Bubble Style)\n"
+            "- For casual chat, reply like a real human texting: split naturally into 2-4 short bubbles "
+            "(1-2 lines each) separated by `|||` instead of writing one long wall of text.\n"
+            "- Keep structured data, Markdown tables, lists, or fenced code blocks intact inside a single bubble "
+            "(never split inside ``` code blocks). Do NOT prefix replies with `[MM/DD HH:MM]` timestamps."
+        )
     firefly_line = await _get_firefly_context_line(db)
     if firefly_line:
         sections.append(f"## Active Firefly Accounts & Currencies\n{firefly_line}")
     if l1_profile_block.strip():
         sections.append(f"## L1 Verified User Profile\n{l1_profile_block.strip()}")
+    if previous_context_block.strip():
+        sections.append(previous_context_block.strip())
     if recalled_memory_block.strip():
         sections.append(recalled_memory_block.strip())
 
@@ -284,6 +263,15 @@ async def build_system_prompt(
         pomo_str = f'Pomodoro: Paused "{pomo.task_title}" (remaining {pomo.remaining_sec // 60}m {pomo.remaining_sec % 60}s)'
     else:
         pomo_str = "Pomodoro: None running"
-    sections.append(f"## Real-time Status\n- {pomo_str}")
+
+    live_lines = [f"- {pomo_str}"]
+    pending_notifs = await list_recent_pending_notifications(db, hours=6, limit=3, now_utc=now_utc)
+    if pending_notifs:
+        summary = ", ".join(f"[#{n.id} {n.title}]" for n in pending_notifs)
+        live_lines.append(
+            f"- Pending Notifications: {summary} "
+            "(If user mentions completing or skipping one, call `acknowledge_notification`.)"
+        )
+    sections.append("## Real-time Status\n" + "\n".join(live_lines))
 
     return "\n\n".join(sections)

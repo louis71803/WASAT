@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Blocks, Flame, Sparkles, CalendarCheck, BookHeart } from "lucide-react";
+import { Blocks, Flame, Sparkles, CalendarCheck, BookHeart, MessagesSquare } from "lucide-react";
 import { settingsApi } from "@/api/settings";
 import { useAppStore } from "@/stores/useAppStore";
 
@@ -13,6 +13,7 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
     featureProactiveEnabled,
     featureReviewsEnabled,
     featureDiaryEnabled,
+    chatBubbleSplitEnabled,
     syncFeatureToggles,
   } = useAppStore();
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -22,7 +23,8 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
       | "feature_habits_enabled"
       | "feature_proactive_enabled"
       | "feature_reviews_enabled"
-      | "feature_diary_enabled",
+      | "feature_diary_enabled"
+      | "chat_bubble_split_enabled",
     nextVal: boolean
   ) => {
     setBusyKey(key);
@@ -125,6 +127,26 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
             在 Agent 頁面左側開啟「日記」分頁，支援 Markdown 編輯、搜尋與月度心情回顧。
+          </p>
+        </div>
+
+        {/* Multi-Bubble Chat Toggle */}
+        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col justify-between gap-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold">
+              <MessagesSquare className="w-4 h-4 text-indigo-500 shrink-0" />
+              <span>對話分段氣泡模式</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={chatBubbleSplitEnabled}
+              disabled={busyKey === "chat_bubble_split_enabled"}
+              onChange={(e) => handleToggle("chat_bubble_split_enabled", e.target.checked)}
+              className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+            />
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            讓助理以真人簡訊節奏將日常對話分成多顆短氣泡發送（表格與程式碼塊維持完整不切散）。
           </p>
         </div>
       </div>

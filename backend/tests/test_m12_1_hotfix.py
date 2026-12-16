@@ -171,7 +171,8 @@ async def test_bug008_history_local_timestamp_prefix_without_mutating_db(isolate
         msgs = await load_history_messages(db, conv_id)
         assert len(msgs) == 2
         assert msgs[0]["content"] == "[12/13 23:45] 啟動番茄鐘"
-        assert msgs[1]["content"] == "[12/13 23:45] 好的已啟動"
+        # M13A: assistant messages MUST NOT receive [MM/DD HH:MM] prefix to prevent timestamp echoing
+        assert msgs[1]["content"] == "好的已啟動"
 
         # Verify SQLite raw content remains untouched
         raw_cur = await db.execute(

@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { LayoutDashboard, MessageSquareText, CalendarRange, Flame, Settings, Sun, Moon } from "lucide-react";
+import { LayoutDashboard, MessageSquareText, CalendarRange, Flame, Settings, Sun, Moon, Bell } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
 import { settingsApi, type HealthResponse } from "@/api/settings";
+import { notificationsApi } from "@/api/notifications";
+import { NotificationDrawer } from "@/components/layout/NotificationDrawer";
 
 export type NavTab = "dashboard" | "agent" | "timeline" | "habits" | "settings";
 
@@ -13,8 +15,9 @@ interface Props {
 
 export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
   const { darkMode, toggleDarkMode, featureHabitsEnabled, setAppEnv } = useAppStore();
-  const { connected } = useCubicStore();
+  const { connected, unreadCount, setUnreadCount } = useCubicStore();
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     settingsApi
@@ -24,7 +27,11 @@ export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
         setAppEnv(res.env);
       })
       .catch(() => null);
-  }, [activeTab, setAppEnv]);
+    notificationsApi
+      .list("pending", 1)
+      .then((res) => setUnreadCount(res.pending_count))
+      .catch(() => null);
+  }, [activeTab, setAppEnv, setUnreadCount]);
 
   const isProd = health?.env === "production";
   const envBadgeLabel = health
@@ -93,8 +100,23 @@ export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
           })}
         </nav>
 
-        {/* Right Controls: Terminal Ping & Dark Mode */}
-        <div className="flex items-center gap-3">
+        {/* Right Controls: Notification Center, Terminal Ping & Dark Mode */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            title="開啟獨立通知中心"
+            className="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition-colors"
+          >
+            <Bell className="w-4 h-4 text-indigo-500" />
+            <span className="hidden lg:inline">通知</span>
+            {unreadCount > 0 && (
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center leading-none">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </button>
+
           <div
             title={connected ? "Cubic WebSocket 連線正常" : "Cubic WebSocket 連線中斷"}
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
@@ -118,6 +140,7 @@ export const Navbar: React.FC<Props> = ({ activeTab, onTabChange }) => {
           </button>
         </div>
       </div>
+      <NotificationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </header>
   );
 };

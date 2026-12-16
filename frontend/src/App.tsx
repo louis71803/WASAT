@@ -65,10 +65,7 @@ export function App() {
         {activeTab === "habits" && featureHabitsEnabled && <HabitsPage />}
         {activeTab === "settings" && <SettingsPage />}
       </main>
-      <ProactiveToast
-        activeTab={activeTab}
-        onNavigateToAgent={() => setActiveTab("agent")}
-      />
+      <ProactiveToast />
     </div>
   );
 }

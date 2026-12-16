@@ -126,14 +126,25 @@ class HabitLoggedEvent:
 
 @dataclass(frozen=True, slots=True)
 class ProactiveMessageEvent:
-    """Published by proactive companion engine when a persona message is generated."""
+    """Published by proactive/reminder/report engines when a notification is pushed."""
 
     rule_id: int
     rule_name: str
-    conversation_id: int
-    message_id: int
-    content: str
+    conversation_id: int | None = None
+    message_id: int | None = None
+    content: str = ""
     avatar_mood: str = "happy"
+    notification_id: int | None = None
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
+class NotificationAckedEvent:
+    """Published when a notification is marked done or dismissed from any channel."""
+
+    notification_id: int
+    status: str
+    channel: str
     timestamp: int = field(default_factory=_utc_timestamp)
 
 

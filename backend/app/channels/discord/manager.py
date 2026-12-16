@@ -1,4 +1,4 @@
-"""Async Discord Bot lifecycle manager (FastAPI Event Loop, allowlist guard, EventBus proactive push)."""
+"""Async Discord Bot lifecycle manager (FastAPI Event Loop, Slash Commands, EventBus proactive push)."""
 
 import asyncio
 import importlib
@@ -8,69 +8,28 @@ from typing import Any
 
 import aiosqlite
 
-from app.agent.loop import run_agent_chat_sync
 from app.channels.discord.commands import register_slash_commands
 from app.channels.discord.config import (
     get_discord_runtime_config,
     get_masked_discord_config,
-    is_user_allowed,
     parse_allowed_user_ids,
 )
+from app.channels.discord.message_handler import (
+    handle_discord_message,
+    split_message_content,
+)
 from app.channels.discord.schemas import DiscordStatusResponse, TestNotifyResponse
-from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
 from app.core.database import get_db_connection
-from app.core.events import ProactiveMessageEvent, UserRepliedEvent, event_bus
+from app.core.events import ProactiveMessageEvent, event_bus
 
 logger = logging.getLogger("channels.discord")
+
+__all__ = ["DiscordBotManager", "discord_bot_manager", "is_discord_installed", "split_message_content"]
 
 
 def is_discord_installed() -> bool:
     """Check if discord.py is installed in the current environment without importing it."""
     return importlib.util.find_spec("discord") is not None
-
-
-def split_message_content(text: str, limit: int = 1950) -> list[str]:
-    """Split long agent replies into chunks <= 2000 chars to satisfy Discord message length limits."""
-    cleaned = text.strip()
-    if not cleaned:
-        return ["（無回覆內容）"]
-    if len(cleaned) <= limit:
-        return [cleaned]
-    chunks: list[str] = []
-    lines = cleaned.split("\n")
-    cur = ""
-    for ln in lines:
-        candidate = f"{cur}\n{ln}" if cur else ln
-        if len(candidate) <= limit:
-            cur = candidate
-        else:
-            if cur:
-                chunks.append(cur)
-            while len(ln) > limit:
-                chunks.append(ln[:limit])
-                ln = ln[limit:]
-            cur = ln
-    if cur:
-        chunks.append(cur)
-    return chunks
-
-
-async def _resolve_discord_conversation(db: aiosqlite.Connection) -> int:
-    """Find the active unarchived Discord conversation thread, or create one."""
-    cur = await db.execute(
-        "SELECT id FROM conversations WHERE channel = 'discord' AND is_archived = 0 ORDER BY updated_at DESC, id DESC LIMIT 1"
-    )
-    row = await cur.fetchone()
-    if row:
-        return int(row["id"])
-    ins = await db.execute(
-        """
-        INSERT INTO conversations (title, channel, is_archived, created_at, updated_at)
-        VALUES ('Discord 對話', 'discord', 0, datetime('now'), datetime('now'))
-        """
-    )
-    await db.commit()
-    return ins.lastrowid or 1
 
 
 class DiscordBotManager:
@@ -134,49 +93,7 @@ class DiscordBotManager:
 
         @client.event
         async def on_message(message: Any) -> None:
-            if not client.user or message.author.id == client.user.id:
-                return
-
-            async with get_db_connection() as db:
-                cfg = await get_discord_runtime_config(db)
-            if not is_user_allowed(message.author.id, cfg.allowed_user_id):
-                return
-
-            is_dm = getattr(message.channel, "type", None) and str(message.channel.type) == "private"
-            is_designated = cfg.chat_channel_id and str(message.channel.id) == cfg.chat_channel_id
-            is_mentioned = client.user in message.mentions
-
-            if not (is_dm or is_designated or is_mentioned):
-                return
-
-            clean_text = message.content.replace(f"<@{client.user.id}>", "").strip()
-            if not clean_text:
-                return
-
-            async with message.channel.typing(), get_db_connection() as db:
-                conv_id = await _resolve_discord_conversation(db)
-                # Notify EventBus that user replied, immediately clearing transient notifications on terminals
-                await event_bus.publish(UserRepliedEvent(channel="discord", conversation_id=conv_id))
-                chat_resp = await run_agent_chat_sync(
-                    db,
-                    user_message=clean_text,
-                    conversation_id=conv_id,
-                    channel="discord",
-                )
-
-            chunks = split_message_content(chat_resp.reply)
-            for idx, chunk in enumerate(chunks):
-                is_last = idx == len(chunks) - 1
-                if is_last and chat_resp.transaction_drafts:
-                    for d_idx, draft in enumerate(chat_resp.transaction_drafts):
-                        embed = build_draft_embed(draft)
-                        view = create_draft_confirm_view(draft)
-                        if d_idx == 0:
-                            await message.reply(chunk, embed=embed, view=view, mention_author=False)
-                        else:
-                            await message.channel.send(embed=embed, view=view)
-                else:
-                    await message.reply(chunk, mention_author=False)
+            await handle_discord_message(client, message)
 
         register_slash_commands(tree)
         return client, tree
@@ -186,7 +103,6 @@ class DiscordBotManager:
         if not is_discord_installed():
             self._last_error = "discord.py is not installed in the environment."
             return
-
         cfg = await get_discord_runtime_config(db)
         if not cfg.enabled:
             return
@@ -198,7 +114,6 @@ class DiscordBotManager:
         self._last_error = None
         self._client, self._tree = self._build_client()
         self.bind_event_bus()
-
         discord = importlib.import_module("discord")
 
         async def _runner() -> None:
@@ -208,7 +123,7 @@ class DiscordBotManager:
                 self._last_error = f"Discord 登入失敗（Token 無效）：{exc}"
                 logger.error("%s", self._last_error)
             except discord.PrivilegedIntentsRequired as exc:
-                self._last_error = f"缺少 Message Content Intent 權限（請至 Discord Developer Portal 開啟）：{exc}"
+                self._last_error = f"缺少 Message Content Intent 權限：{exc}"
                 logger.error("%s", self._last_error)
             except asyncio.CancelledError:
                 pass
@@ -228,7 +143,6 @@ class DiscordBotManager:
                 logger.warning("Error closing Discord client: %s", exc)
             self._client = None
             self._tree = None
-
         if self._task and not self._task.done():
             self._task.cancel()
             if asyncio.iscoroutine(self._task) or isinstance(self._task, asyncio.Future):
@@ -246,14 +160,14 @@ class DiscordBotManager:
             await self.start(db)
 
     async def send_notification(self, text: str, db: aiosqlite.Connection) -> tuple[bool, str]:
-        """Send a proactive or test message to notify_channel_id or first allowlisted user via DM."""
+        """Send a proactive or test message to #notify or first allowlisted user via DM."""
         if not self.is_running or not self._client:
             return False, "Discord Bot 尚未啟動或尚未連線。"
 
         cfg = await get_discord_runtime_config(db)
         target_channel = None
-
         discord = importlib.import_module("discord")
+
         if cfg.notify_channel_id and cfg.notify_channel_id.isdigit():
             target_channel = self._client.get_channel(int(cfg.notify_channel_id))
             if not target_channel:
@@ -280,7 +194,7 @@ class DiscordBotManager:
         return True, str(getattr(target_channel, "name", getattr(target_channel, "id", "DM")))
 
     async def on_proactive_message(self, event: ProactiveMessageEvent) -> None:
-        """EventBus callback: push persona proactive companion greetings to Discord."""
+        """EventBus callback: push concise pure-reminder alerts to #notify."""
         if not self.is_running:
             return
         async with get_db_connection() as db:
@@ -289,11 +203,7 @@ class DiscordBotManager:
     async def send_test_notification(self, db: aiosqlite.Connection) -> TestNotifyResponse:
         """Send a test notification from the Settings panel."""
         ok, target = await self.send_notification("🔔 **W.A.S.A.T. Discord Bot 測試推播**：您的隨身通道連線已正常運作！", db)
-        return TestNotifyResponse(
-            ok=ok,
-            message="測試推播已發送成功！" if ok else target,
-            target=target if ok else "",
-        )
+        return TestNotifyResponse(ok=ok, message="測試推播已發送成功！" if ok else target, target=target if ok else "")
 
 
 discord_bot_manager = DiscordBotManager()

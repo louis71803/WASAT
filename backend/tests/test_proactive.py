@@ -163,11 +163,12 @@ async def test_proactive_trigger_context_quiet_skip_and_toggle_skip(isolated_tes
         assert skip_review is not None
         assert skip_review.status == "skipped"
 
-        # 3. Trigger rule #2 during daytime -> generates persona message with context & writes DB
+        # 3. Trigger rule #2 during daytime -> generates persona notification with context & writes notifications table (not messages)
         ok_res = await trigger_proactive_rule(db, 2, force=False, now_utc=day_utc)
         assert ok_res is not None
         assert ok_res.status == "triggered"
-        assert ok_res.conversation_id is not None
+        assert ok_res.notification_id is not None
+        assert ok_res.conversation_id is None
         assert "喝水" in ok_res.content
 
         # Verify context injected into LLM prompt
@@ -175,15 +176,19 @@ async def test_proactive_trigger_context_quiet_skip_and_toggle_skip(isolated_tes
         assert "喝水(0/8杯" in user_ctx
         assert "整理週報" in user_ctx
 
-        # Verify assistant message stored in conversation
-        msg_cur = await db.execute(
-            "SELECT role, content FROM messages WHERE id = ?",
-            (ok_res.message_id,),
+        # Verify standalone notification stored in notifications table without polluting messages
+        notif_cur = await db.execute(
+            "SELECT source_type, title, message, status FROM notifications WHERE id = ?",
+            (ok_res.notification_id,),
         )
-        msg_row = await msg_cur.fetchone()
-        assert msg_row is not None
-        assert msg_row["role"] == "assistant"
-        assert msg_row["content"] == ok_res.content
+        notif_row = await notif_cur.fetchone()
+        assert notif_row is not None
+        assert notif_row["source_type"] == "proactive"
+        assert notif_row["status"] == "pending"
+        assert notif_row["message"] == ok_res.content
+
+        msg_cnt_cur = await db.execute("SELECT COUNT(*) AS cnt FROM messages")
+        assert int((await msg_cnt_cur.fetchone())["cnt"]) == 0
 
 
 def test_proactive_event_triggers_cubic_and_persona_crud(isolated_test_env: Path) -> None:

@@ -14,6 +14,7 @@ from app.core.events import (
 )
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_provider
+from app.notifications.service import create_notification
 from app.proactive.prompt_builder import (
     REVIEW_RULE_TYPES,
     assemble_companion_prompt,
@@ -210,34 +211,23 @@ async def delete_proactive_rule(db: aiosqlite.Connection, rule_id: int) -> bool:
     return cur.rowcount > 0
 
 
-async def _record_proactive_message(
+async def _record_proactive_notification(
     db: aiosqlite.Connection,
     rule: ProactiveRuleResponse,
     content: str,
     now_local: datetime,
-) -> tuple[int, int]:
-    conv_cur = await db.execute(
-        "SELECT id FROM conversations WHERE channel = 'web' AND is_archived = 0 ORDER BY updated_at DESC, id DESC LIMIT 1"
+    now_utc: datetime | None = None,
+) -> int:
+    """Persist standalone notification and update rule last_triggered_at without polluting chats."""
+    notif = await create_notification(
+        db, "proactive", rule.name, content, source_id=rule.id, avatar_mood="happy", ttl_hours=6, now_utc=now_utc
     )
-    conv_row = await conv_cur.fetchone()
-    if conv_row:
-        conv_id = int(conv_row["id"])
-    else:
-        ins = await db.execute(
-            "INSERT INTO conversations (title, channel, is_archived, created_at, updated_at) VALUES ('日常陪伴對話', 'web', 0, datetime('now'), datetime('now'))"
-        )
-        conv_id = ins.lastrowid or 1
-
-    ins_msg = await db.execute(
-        "INSERT INTO messages (conversation_id, role, content, created_at) VALUES (?, 'assistant', ?, datetime('now'))",
-        (conv_id, content),
+    await db.execute(
+        "UPDATE proactive_rules SET last_triggered_at = ?, updated_at = datetime('now') WHERE id = ?",
+        (now_local.isoformat(timespec="seconds"), rule.id),
     )
-    msg_id = ins_msg.lastrowid or 1
-    now_iso = now_local.isoformat(timespec="seconds")
-    await db.execute("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?", (conv_id,))
-    await db.execute("UPDATE proactive_rules SET last_triggered_at = ?, updated_at = datetime('now') WHERE id = ?", (now_iso, rule.id))
     await db.commit()
-    return conv_id, msg_id
+    return notif.id
 
 
 async def trigger_proactive_rule(
@@ -251,10 +241,8 @@ async def trigger_proactive_rule(
     rule = await get_proactive_rule(db, rule_id)
     if not rule:
         return None
-
     cfg = await get_proactive_config(db)
-    tz_cur = await db.execute("SELECT value FROM app_settings WHERE key = 'timezone'")
-    tz_row = await tz_cur.fetchone()
+    tz_row = await (await db.execute("SELECT value FROM app_settings WHERE key = 'timezone'")).fetchone()
     tz_name = (str(tz_row["value"]).strip() if tz_row else "") or get_settings().wasat_timezone
     now_local, resolved_tz = get_local_now(tz_name, now_utc=now_utc)
 
@@ -280,14 +268,14 @@ async def trigger_proactive_rule(
     except LLMConfigurationError:
         content = f"✨ {rule.name}：{rule.prompt_hint or '今天過得好嗎？記得休息一下喔！'}"
 
-    conv_id, msg_id = await _record_proactive_message(db, rule, content, now_local)
+    notif_id = await _record_proactive_notification(db, rule, content, now_local, now_utc=now_utc)
     await event_bus.publish(
         ProactiveMessageEvent(
-            rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id, message_id=msg_id, content=content, avatar_mood="happy"
+            rule_id=rule.id, rule_name=rule.name, notification_id=notif_id, content=content, avatar_mood="happy"
         )
     )
     return ProactiveTriggerResponse(
-        status="triggered", rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id, message_id=msg_id, content=content
+        status="triggered", rule_id=rule.id, rule_name=rule.name, notification_id=notif_id, content=content
     )
 
 

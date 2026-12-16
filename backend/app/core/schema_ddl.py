@@ -245,6 +245,23 @@ ON memory_embeddings(model_name, dimensions);
 
 CREATE INDEX IF NOT EXISTS idx_mem_emb_conv
 ON memory_embeddings(conversation_id);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_type TEXT NOT NULL,
+    source_id INTEGER NULL,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    avatar_mood TEXT NOT NULL DEFAULT 'happy',
+    status TEXT NOT NULL DEFAULT 'pending',
+    ack_channel TEXT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NULL,
+    responded_at TEXT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_status_created
+ON notifications(status, created_at);
 """
 
 DEFAULT_PROACTIVE_RULES: tuple[tuple[str, str, str, int | None, str | None, str | None, int | None, str], ...] = (

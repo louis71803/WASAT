@@ -185,14 +185,17 @@ def test_event_bus_triggers_cubic_broadcast(isolated_test_env: Path) -> None:
 
 
 def test_cubic_idle_context_refresh_loads_next_schedule(isolated_test_env: Path) -> None:
-    """Verify hello handshake refreshes IDLE next_event from pending SQLite schedule_items."""
+    """Verify hello handshake refreshes IDLE next_event from upcoming pending SQLite schedule_items."""
+    from datetime import UTC, datetime, timedelta
+
+    future_start = (datetime.now(UTC) + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
     with TestClient(app) as client:
         client.post(
             "/api/v1/scheduler/items",
             json={
                 "kind": "schedule",
-                "title": "21:00 記帳回顧",
-                "start_at": "2026-12-11T21:00:00",
+                "title": "記帳回顧",
+                "start_at": future_start,
                 "status": "pending",
             },
         )

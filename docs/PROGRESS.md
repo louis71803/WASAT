@@ -9,23 +9,22 @@
 
 ## Phase 2A — Companion Channels, Proactive Companion, Habits & Sync
 
-- [x] **Milestone 7 — GitHub-Style Habit Tracker & Heatmap (`habits/`)**
-  - `habits` & `habit_logs` tables, IANA timezone check-ins, Streak & 365-day SVG heatmap, `HabitLoggedEvent`, Agent habit tools, `HabitsPage.tsx`.
-- [x] **Milestone 8.1 — Firefly Categories/Tags, Cash Destination & L1 Hygiene (`finance/`, `agent/`)**
-  - `list_categories`/`list_tags`; `tags_json` in drafts; withdrawal Cash account default; L1 inline edit/delete.
-- [x] **Milestone 9 & 9.1 — Discord Bot & Channel Enhancements (`channels/discord/`, `habits/`, `finance/`)**
-  - Multi-draft collecting per turn; `conversation_id` isolation; asset account currency inheritance; habit `end_date`; `/help` slash command.
-- [x] **Milestone 10 & 10.1 — Reminder Personification & Google Calendar/Tasks Push (`proactive/`, `integrations/google/`)**
-  - Reminder personification via Worker LLM; Google OAuth 2.0; Calendar v3 & Tasks v1 one-way push.
-- [x] **Milestone 11A & 11.1 — Agent Sync, Weekly Habits, Diary Module, Monthly Reports & Sliding Window Fix**
-  - `synced_providers`; weekly ISO habits; `diary/` module; `reports/` monthly letter; dynamic sliding window `DESC LIMIT 40`.
-- [x] **Milestone 12 & 12.1 — Loop Splitting, Schedule Tools, Google Two-Way Sync & Hotfix BUG-006 ~ BUG-009 (`v0.6.1`)**
-  - Split `history.py`/`timeline.py`/`pull_helpers.py`; `UserRepliedEvent` toast clear; `schedule_tools.py` CRUD; Google incremental pull with anti-loop; UTC wall-clock Pomodoro; LLM `[MM/DD HH:MM]` history timestamps; `substr` date query & zeroed todo/all-day duration.
-- [x] **Milestone 11B — Optional Semantic Vector Memory (L2 Hybrid Search & Auto-Recall Top-3)**
-  - **Core & Client:** Enabled `sqlite-vec>=0.1.6` in `requirements-optional.txt`; added `memory_embeddings` table + indexes and `MemoryIndexRequestedEvent` / `MemoryDeleteRequestedEvent`; added pure `httpx` `llm/embedding_client.py` (`embed_texts`, `pack_vector`/`unpack_vector`, `cosine_similarity`, local keyless support).
-  - **Dual-Engine & Hybrid RRF:** Added `agent/{semantic_schemas,semantic_config,vector_index,vector_memory,hybrid_search,semantic_router}.py`; dual-mode (`provider` / `custom`) with strict Fernet key mask protection; `sqlite-vec` C extension detection with `python-cosine` fallback; non-blocking isolated-connection EventBus indexing (`diary/` decoupled via EventBus); RRF ($k=60$) hybrid search across chats & diaries; toggleable Top-K auto-recall excluding recent 40 messages.
-  - **Frontend:** Added `api/semanticMemory.ts`, `SemanticMemoryPanel.tsx` (+ `SemanticMemoryConfigFields.tsx`, `SemanticMemoryActionsBar.tsx`) in `SettingsPage.tsx`, and source/match/similarity badges in `AgentMemoryPanel.tsx`.
-  - **Verified:** `ruff check` (0 errors), `pytest` (85 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), `main.py` 67L, all source files <= 300L.
+- [x] **Milestones 7 – 10.1 — Habits, Proactive Companion, Discord Bot & Google Push**
+  - `habits/` heatmap & `end_date`; Firefly categories/tags & L1 inline edit/delete; `channels/discord/` 6 slash commands & multi-draft isolation; reminder personification; Google OAuth 2.0 & Calendar/Tasks push.
+- [x] **Milestones 11A – 12.1 — Weekly Habits, Diary, Monthly Reports, Google Two-Way Sync & Hotfixes (`v0.6.1`)**
+  - Weekly ISO habits; `diary/` FTS5; `reports/` monthly letter; sliding window `DESC LIMIT 40`; `schedule_tools.py` CRUD; Google incremental pull w/ anti-loop; UTC wall-clock Pomodoro; `substr` date query & zeroed todo/all-day duration.
+- [x] **Milestone 11B — Optional Semantic Vector Memory (`v0.7.0`)**
+  - `memory_embeddings` table; pure `httpx` `embedding_client.py` (dual-mode `provider`/`custom`); `sqlite-vec` + `python-cosine` fallback; EventBus background indexing; RRF ($k=60$) hybrid search & toggleable Top-K auto-recall.
+
+## Phase 2.5 — Companion Experience & Channel Decoupling
+
+- [x] **Milestone 13A — Standalone Notification Center, Discord `#notify`/`#chat` Split, Multi-Bubbles & Shared Daily Thread**
+  - **Decompression & Bug Fixes:** Split `channels/discord/message_handler.py` (`manager.py` <= 210L); fixed `[MM/DD HH:MM]` timestamp echo (`history.py` prefixes `user` only + `bubbles.py` defensive strip); fixed HoloCubic `IDLE` stale `next_event` via `cubic_gateway/idle_context.py` & startup `cleanup_past_pending_schedules`.
+  - **Notifications (`notifications/`):** Standalone `notifications` table, lazy `expired` settlement, `done`/`dismissed` ack emitting `NotificationAckedEvent`, 30-day fulfillment stats, and `acknowledge_notification` Agent tool; decoupled `proactive/` & `reports/` from `messages`.
+  - **Discord & Multi-Bubbles:** Strict `#notify` silence, draft confirm cards routed to `#notify` (with inline fallback); `chat_bubble_split_enabled` + `agent/bubbles.py` (`|||` code-fence safe) with Discord `typing()` pacing and Web stacked bubbles.
+  - **Shared Daily Main Thread (`agent/daily_rotation.py`):** 04:00 logical day + 2h idle protection, startup/lazy archiving, Web/Discord unified `channel="main"` (`/conversations/daily`, `/rotate`, `/new`), and 48h archived previous-day continuity (`< 6` msgs).
+  - **Frontend:** `api/notifications.ts`, `NotificationDrawer.tsx` + `Navbar.tsx` unread bell badge, `ProactiveToast.tsx` (`✓ 做了`/`✕ 沒做`), `FeatureModulesPanel.tsx` bubble toggle, `AgentPage.tsx` daily thread + `ChatMessageBubble.tsx` stacked bubbles.
+  - **Verified:** `ruff check` (0 errors), `pytest` (91 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), `main.py` 67L, all source files <= 300L.
 
 ## Key Decisions & Reminders
 

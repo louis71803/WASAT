@@ -11,6 +11,7 @@ from app.agent.habit_tools import (
     LIST_HABITS_SCHEMA,
     LOG_HABIT_SCHEMA,
 )
+from app.agent.notification_tools import ACKNOWLEDGE_NOTIFICATION_SCHEMA
 from app.agent.profile_tools import (
     DELETE_USER_PREFERENCE_SCHEMA,
     SAVE_USER_PREFERENCE_SCHEMA,
@@ -150,4 +151,5 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     LOG_HABIT_SCHEMA,
     WRITE_DIARY_SCHEMA,
     SEARCH_DIARY_SCHEMA,
+    ACKNOWLEDGE_NOTIFICATION_SCHEMA,
 ]

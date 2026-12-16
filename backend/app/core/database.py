@@ -121,5 +121,9 @@ async def init_db(db_path: Path | None = None) -> None:
         await conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_mem_emb_conv ON memory_embeddings(conversation_id)"
         )
+        # M13A: Ensure index on notifications(status, created_at)
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_notifications_status_created ON notifications(status, created_at)"
+        )
 
         await conn.commit()

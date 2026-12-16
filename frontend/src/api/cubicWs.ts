@@ -39,6 +39,7 @@ export interface PomodoroPayload {
 }
 
 export interface AgentNotifyPayload {
+  notification_id?: number | null;
   level: string;
   title: string;
   message: string;

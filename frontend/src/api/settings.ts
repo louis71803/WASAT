@@ -15,6 +15,7 @@ export interface AppSettingsResponse {
   feature_proactive_enabled: boolean;
   feature_reviews_enabled: boolean;
   feature_diary_enabled?: boolean;
+  chat_bubble_split_enabled?: boolean;
 }
 
 export interface AppSettingsUpdate {
@@ -32,6 +33,7 @@ export interface AppSettingsUpdate {
   feature_proactive_enabled?: boolean;
   feature_reviews_enabled?: boolean;
   feature_diary_enabled?: boolean;
+  chat_bubble_split_enabled?: boolean;
 }
 
 export interface LLMInlineProbeRequest {

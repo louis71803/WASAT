@@ -42,6 +42,7 @@ class RuntimeSettings:
     feature_proactive_enabled: bool = True
     feature_reviews_enabled: bool = True
     feature_diary_enabled: bool = True
+    chat_bubble_split_enabled: bool = True
 
 
 def _parse_bool(raw: str, default: bool = True) -> bool:
@@ -91,6 +92,7 @@ async def get_runtime_settings(db: aiosqlite.Connection) -> RuntimeSettings:
         feature_proactive_enabled=_parse_bool(_resolve_value("feature_proactive_enabled", db_map, "true")),
         feature_reviews_enabled=_parse_bool(_resolve_value("feature_reviews_enabled", db_map, "true")),
         feature_diary_enabled=_parse_bool(_resolve_value("feature_diary_enabled", db_map, "true")),
+        chat_bubble_split_enabled=_parse_bool(_resolve_value("chat_bubble_split_enabled", db_map, "true")),
     )
 
 
@@ -113,6 +115,7 @@ async def get_masked_settings(db: aiosqlite.Connection) -> AppSettingsResponse:
         feature_proactive_enabled=rt.feature_proactive_enabled,
         feature_reviews_enabled=rt.feature_reviews_enabled,
         feature_diary_enabled=rt.feature_diary_enabled,
+        chat_bubble_split_enabled=rt.chat_bubble_split_enabled,
     )
 
 

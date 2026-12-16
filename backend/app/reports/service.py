@@ -9,6 +9,7 @@ from app.agent.persona import ensure_default_persona
 from app.core.events import ProactiveMessageEvent, event_bus
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import create_llm_client
+from app.notifications.service import create_notification
 from app.reports.aggregator import aggregate_monthly_metrics
 from app.reports.schemas import (
     MonthlyReportListItem,
@@ -152,11 +153,21 @@ async def generate_monthly_report(
             f"• 專注時間：{metrics.focus_stats.total_minutes} 分鐘\n"
             "詳細收支、亮點與助理總結信已更新至系統！"
         )
+        notif = await create_notification(
+            db,
+            source_type="monthly_report",
+            source_id=rep_id,
+            title=f"{month_str} 月度生活報表",
+            message=short_summary,
+            avatar_mood="happy",
+            ttl_hours=24,
+        )
         await event_bus.publish(
             ProactiveMessageEvent(
                 rule_id=0,
-                rule_name="monthly_report",
-                conversation_id=0,
+                rule_name=f"{month_str} 月度生活報表",
+                notification_id=notif.id,
+                conversation_id=None,
                 message_id=rep_id,
                 content=short_summary,
                 avatar_mood="happy",

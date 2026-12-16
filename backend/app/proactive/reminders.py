@@ -16,6 +16,7 @@ from app.core.events import (
 )
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_provider
+from app.notifications.service import create_notification
 from app.proactive.prompt_builder import assemble_reminder_prompt
 from app.proactive.schemas import ProactiveConfigResponse
 
@@ -35,11 +36,11 @@ async def handle_reminder_triggered(
     event: ReminderTriggeredEvent,
     cfg: ProactiveConfigResponse,
     db: aiosqlite.Connection | None = None,
-) -> tuple[int, int, str]:
-    """Personify user-scheduled reminders via Worker LLM, write to latest chat, and push ProactiveMessageEvent."""
+) -> tuple[int, str]:
+    """Personify due reminders via Worker LLM, save to standalone notifications, and emit event."""
     desc = (event.description or event.message or "").strip()
 
-    async def _process(conn: aiosqlite.Connection) -> tuple[int, int, str]:
+    async def _process(conn: aiosqlite.Connection) -> tuple[int, str]:
         tz_cur = await conn.execute("SELECT value FROM app_settings WHERE key = 'timezone'")
         tz_row = await tz_cur.fetchone()
         tz_name = (str(tz_row["value"]).strip() if tz_row else "") or get_settings().wasat_timezone
@@ -66,48 +67,39 @@ async def handle_reminder_triggered(
         if not content:
             content = fallback_reminder_text(event.title, desc)
 
-        conv_cur = await conn.execute(
-            "SELECT id FROM conversations WHERE is_archived = 0 ORDER BY updated_at DESC, id DESC LIMIT 1"
+        notif = await create_notification(
+            conn,
+            source_type="reminder",
+            source_id=event.item_id,
+            title=event.title,
+            message=content,
+            avatar_mood="happy",
+            ttl_hours=6,
         )
-        conv_row = await conv_cur.fetchone()
-        if conv_row:
-            conv_id = int(conv_row["id"])
-        else:
-            ins = await conn.execute(
-                "INSERT INTO conversations (title, channel, is_archived, created_at, updated_at) VALUES ('日常陪伴對話', 'web', 0, datetime('now'), datetime('now'))"
-            )
-            conv_id = ins.lastrowid or 1
-
-        ins_msg = await conn.execute(
-            "INSERT INTO messages (conversation_id, role, content, created_at) VALUES (?, 'assistant', ?, datetime('now'))",
-            (conv_id, content),
-        )
-        msg_id = ins_msg.lastrowid or 1
-        await conn.execute("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?", (conv_id,))
-        await conn.commit()
-        return conv_id, msg_id, content
+        return notif.id, content
 
     if db is not None:
-        conv_id, msg_id, content = await _process(db)
+        notif_id, content = await _process(db)
     else:
         try:
             async with get_db_connection() as conn:
-                conv_id, msg_id, content = await _process(conn)
+                notif_id, content = await _process(conn)
         except (sqlite3.Error, OSError) as exc:
             logger.error("Failed persisting reminder %s: %s", event.item_id, exc)
-            return 0, 0, ""
+            return 0, ""
 
     await event_bus.publish(
         ProactiveMessageEvent(
             rule_id=0,
             rule_name=event.title,
-            conversation_id=conv_id,
-            message_id=msg_id,
+            notification_id=notif_id,
+            conversation_id=None,
+            message_id=None,
             content=content,
             avatar_mood="happy",
         )
     )
-    return conv_id, msg_id, content
+    return notif_id, content
 
 
 def bind_reminder_event_bus(bus: EventBus | None = None) -> None:

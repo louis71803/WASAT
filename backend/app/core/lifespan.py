@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.agent.daily_rotation import archive_stale_daily_conversations
 from app.agent.persona import ensure_default_persona
 from app.agent.vector_memory import bind_vector_memory_events
 from app.channels.discord.config import get_discord_runtime_config
@@ -21,16 +22,19 @@ from app.reports.scheduler import (
     register_monthly_report_scheduler,
 )
 from app.scheduler.engine import scheduler_engine
+from app.scheduler.service import cleanup_past_pending_schedules
 from app.settings.providers import ensure_default_provider
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Initialize SQLite WAL DB, defaults, Cubic EventBus + IDLE sync, and APScheduler."""
+    """Initialize SQLite WAL DB, defaults, startup cleanups, EventBus, and schedulers."""
     await init_db()
     async with get_db_connection() as db:
         await ensure_default_persona(db)
         await ensure_default_provider(db)
+        await cleanup_past_pending_schedules(db)
+        await archive_stale_daily_conversations(db)
     cubic_hub.bind_event_bus()
     cubic_hub.start_idle_sync()
     bind_proactive_event_bus()

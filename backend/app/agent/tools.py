@@ -12,6 +12,7 @@ from app.agent.habit_tools import (
     execute_log_habit,
 )
 from app.agent.memory import search_conversation_memory
+from app.agent.notification_tools import execute_acknowledge_notification
 from app.agent.profile_tools import delete_user_preference, save_user_preference
 from app.agent.schedule_tools import (
     execute_complete_schedule,
@@ -53,6 +54,7 @@ async def dispatch_agent_tool(
     tool_name: str,
     args: dict[str, Any],
     conversation_id: int | None = None,
+    channel: str = "web",
 ) -> StepOutcome:
     """Execute a registered Agent tool and return a structured StepOutcome."""
     try:
@@ -275,6 +277,18 @@ async def dispatch_agent_tool(
                 db,
                 query=str(args.get("query", "")),
                 limit=int(args.get("limit", 5) or 5),
+            )
+            return StepOutcome(data=res)
+
+        if tool_name == "acknowledge_notification":
+            raw_nid = args.get("notification_id")
+            nid = int(raw_nid) if raw_nid is not None else None
+            res = await execute_acknowledge_notification(
+                db,
+                status=str(args.get("status", "done")),
+                notification_id=nid,
+                keyword=args.get("keyword"),
+                channel="discord" if channel == "discord" else "web",
             )
             return StepOutcome(data=res)
 

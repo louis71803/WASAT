@@ -10,6 +10,7 @@ export interface ToolExecutionCard {
 export interface ChatResponse {
   conversation_id: number;
   reply: string;
+  bubbles?: string[];
   steps_used: number;
   tool_cards: ToolExecutionCard[];
   transaction_drafts: TransactionDraftResponse[];
@@ -77,10 +78,18 @@ export interface SseEventMap {
   tool_call?: { id: string; tool_name: string; arguments: Record<string, unknown> };
   tool_result?: { id: string; tool_name: string; result: unknown };
   transaction_draft?: TransactionDraftResponse;
-  done?: { conversation_id: number; steps_used: number };
+  done?: { conversation_id: number; steps_used: number; bubbles?: string[] };
 }
 
 export const agentApi = {
+  getDailyConversation: () =>
+    request<ConversationSummary | null>("/api/v1/agent/conversations/daily"),
+
+  rotateDailyConversation: () =>
+    request<ConversationSummary>("/api/v1/agent/conversations/daily/rotate", {
+      method: "POST",
+    }),
+
   getConversations: (includeArchived = false) =>
     request<ConversationSummary[]>(
       `/api/v1/agent/conversations?include_archived=${includeArchived}`
@@ -151,7 +160,7 @@ export const agentApi = {
       onToolCall?: (data: { id: string; tool_name: string; arguments: Record<string, unknown> }) => void;
       onToolResult?: (data: { id: string; tool_name: string; result: unknown }) => void;
       onDraft?: (draft: TransactionDraftResponse) => void;
-      onDone?: (data: { conversation_id: number; steps_used: number }) => void;
+      onDone?: (data: { conversation_id: number; steps_used: number; bubbles?: string[] }) => void;
       onError?: (err: Error) => void;
     }
   ): Promise<void> => {
