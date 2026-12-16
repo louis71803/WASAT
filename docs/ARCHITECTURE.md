@@ -1,8 +1,8 @@
 # W.A.S.A.T. 系統架構設計書（Architecture Specification）
 
 > **專案名稱**：W.A.S.A.T. — Workflow, Accounting, Schedule & Ambient Terminal  
-> **版本**：v2.5（真正完整無刪減整併版：完整保留 v2.1–v2.4 全部 Phase 1 / Phase 2A 規格、資料表欄位、REST 查詢參數、`/ws/cubic` 硬上限與前後端完整目錄樹，並完整納入 M11B 落地狀態與 Phase 2.5 Milestone 13A 契約）  
-> **基準文件**：`docs/PROJECT_BLUEPRINT.md` (v1.3)、`docs/REFERENCE_AUDIT.md`、`docs/PHASE2A_ROADMAP.md`  
+> **版本**：v2.6（真正完整無刪減整併版：完整保留 v2.1–v2.5 全部 Phase 1 / Phase 2A / M13A 規格、資料表欄位、REST 查詢參數、`/ws/cubic` 硬上限與前後端完整目錄樹，並完整納入 `v0.8.0` / `v0.8.1` 落地狀態與 Phase 2.5 Milestone 13B-1 / 13B-2 契約）  
+> **基準文件**：`docs/PROJECT_BLUEPRINT.md` (v1.3)、`docs/REFERENCE_AUDIT.md`、`docs/PHASE2A_ROADMAP.md`、`docs/M13B_PLAN.md`  
 > **適用對象**：開發者、開源貢獻者，以及協作 AI（OpenClaw / Antigravity）
 
 ---
@@ -15,7 +15,7 @@ W.A.S.A.T. 採用 **「模組化單體後端（Modular Monolith）＋ 內部事�
 
 ```text
 [Web Dashboard / Notification Center]  [(P2A/2.5) Discord Bot]    [(P2A) Google Cal/Tasks]   [(P2B) HoloCubic HW]
-       | HTTP REST / SSE / WS          | #chat (Bubbles) / #notify   ^  v HTTPS REST (OAuth)     | LAN WebSocket
+       | HTTP REST / SSE / WS          | #chat / #notify / React     ^  v HTTPS REST (OAuth)     | LAN WebSocket
 =======v===============================v=============================|==|========================v=============
                           FastAPI Application (backend/app)
   +---------------------------------------------------------------------------------------------------+
@@ -28,8 +28,8 @@ W.A.S.A.T. 採用 **「模組化單體後端（Modular Monolith）＋ 內部事�
      | - Loop & Tool |----->| - APScheduler   |      | - Firefly Adapter |---> Firefly III
      | - Bubbles     |----->| - Pomodoro Tick |      | - Draft & Confirm |     (REST API)
      | - Daily Main  |      | - Timeline CRUD |      +---------+---------+
-     | - L1 + Hybrid |----->| diary/ habits/  |                |
-     |   FTS5/Vector |----->| notifications/  |                |
+     | - 5-Layer Mem |----->| diary/ habits/  |                |
+     |   + Hybrid L2 |----->| notifications/  |                |
      +-------+-------+      +--------+--------+                |
              |                       |  ^ (Pull w/ emit=False) |
              v                       |  |                      |
@@ -44,8 +44,9 @@ W.A.S.A.T. 採用 **「模組化單體後端（Modular Monolith）＋ 內部事�
                             +--------------+ +-------------+ +---------------------+
                             | cubic_gateway| | proactive/  | | integrations/google |
                             | - 4-State Hub| | reports/    | | - Push (EventBus)   |
-                            | - Ack -> IDLE| | discord/    | | - Pull (APScheduler)|
-                            |              | | vector_mem  | +---------------------+
+                            | - Ack -> IDLE| | memory_     | | - Pull (APScheduler)|
+                            |              | | consolid.   | +---------------------+
+                            |              | | discord/    |
                             +--------------+ +-------------+
 ```
 
@@ -54,24 +55,28 @@ W.A.S.A.T. 採用 **「模組化單體後端（Modular Monolith）＋ 內部事�
 | 模組 | 允許依賴的內部模組 | 嚴格禁止依賴 |
 | :--- | :--- | :--- |
 | `core/` | 無（最底層基礎設施） | 禁止 import 任何業務模組 |
-| `llm/` | `core/`（含 `embedding_client.py` 呼叫 OpenAI 相容 `/embeddings`） | `agent/`, `finance/`, `scheduler/`, `cubic_gateway/`, `habits/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/` |
-| `notifications/` (P2.5) | `core/`（可向 `EventBus` 發佈 `NotificationAckedEvent`） | `agent/`, `llm/`, `finance/`, `scheduler/`, `cubic_gateway/`, `habits/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/` |
-| `finance/` | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/`, `scheduler/`, `habits/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/` |
-| `scheduler/` | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/` |
-| `habits/` (P2A) | `core/`（可向 `EventBus` 發佈事件） | `agent/`, `cubic_gateway/`, `llm/`, `finance/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/` |
-| `diary/` (P2A) | `core/`（新增/更新/刪除日記時向 `EventBus` 發佈 `MemoryIndexRequestedEvent` / `MemoryDeleteRequestedEvent`，絕不直接 import `agent/` 或 `llm/`） | `agent/`, `cubic_gateway/`, `llm/`, `finance/`, `scheduler/`, `habits/`, `proactive/`, `channels/`, `integrations/`, `reports/`, `notifications/` |
-| `agent/` | `core/`（發佈 `UserRepliedEvent` 與訂閱 `MemoryIndexRequestedEvent`/`MemoryDeleteRequestedEvent`）, `llm/`, `finance/`（透過 Tool）, `scheduler/`（透過 Tool）, `habits/`（透過 Tool）, `diary/`（透過 Tool）, `notifications/`（透過工具與唯讀待處理通知摘要） | `cubic_gateway/`, `channels/`, `integrations/`, `reports/`（通知與外部同步一律透過 `EventBus` 發佈） |
-| `proactive/` (P2A) | `core/`（訂閱 `ReminderTriggeredEvent`）, `llm/`, `agent/`（讀取人設與畫像）, `notifications/`（寫入獨立通知表，不污染對話串）, `scheduler/`, `habits/`（讀取今日未完成習慣）, `finance/`（唯讀）, `diary/`（選配唯讀） | `cubic_gateway/`, `channels/`, `integrations/`, `reports/`（一律透過 `EventBus` 推播） |
-| `reports/` (P2A) | `core/`（發佈 `ProactiveMessageEvent`）, `llm/`, `agent/`（讀取人設與畫像）, `notifications/`, `finance/`（唯讀）, `scheduler/`（唯讀）, `habits/`（唯讀）, `diary/`（選配唯讀） | `cubic_gateway/`, `channels/`, `integrations/` |
-| `cubic_gateway/` | `core/`（訂閱 `EventBus`，含 `UserRepliedEvent` 與 `NotificationAckedEvent` 自動歸位 `IDLE`） | `agent/`, `llm/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/` |
-| `integrations/` (P2A) | `core/`（訂閱 `EventBus`）, `scheduler/`（拉取寫入時傳 `emit_event=False` 防迴圈）, `habits/`（唯讀帶截止日習慣） | `agent/`, `llm/`, `cubic_gateway/`, `channels/`, `proactive/`, `diary/`, `reports/`, `notifications/` |
-| `channels/` (P2A) | `core/`（訂閱 `EventBus`、發佈 `UserRepliedEvent`）, `agent/`, `scheduler/`, `finance/`, `habits/`, `notifications/` | `cubic_gateway/`, `proactive/`, `integrations/`, `reports/` |
+| `llm/` | `core/`（含 `embedding_client.py` 呼叫 OpenAI 相容 `/embeddings`） | `agent/`, `finance/`, `scheduler/`, `cubic_gateway/`, `habits/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/`, `memory_consolidation/` |
+| `notifications/` (P2.5) | `core/`（可向 `EventBus` 發佈 `NotificationAckedEvent`） | `agent/`, `llm/`, `finance/`, `scheduler/`, `cubic_gateway/`, `habits/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `memory_consolidation/` |
+| `finance/` | `core/`（可向 `EventBus` 發佈 `TransactionRecordedEvent`） | `agent/`, `cubic_gateway/`, `scheduler/`, `habits/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/`, `memory_consolidation/` |
+| `scheduler/` | `core/`（可向 `EventBus` 發佈排程與番茄鐘事件） | `agent/`, `cubic_gateway/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/`, `memory_consolidation/` |
+| `habits/` (P2A) | `core/`（可向 `EventBus` 發佈習慣事件） | `agent/`, `cubic_gateway/`, `llm/`, `finance/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/`, `memory_consolidation/` |
+| `diary/` (P2A) | `core/`（新增/更新/刪除日記時向 `EventBus` 發佈 `MemoryIndexRequestedEvent` / `MemoryDeleteRequestedEvent`）、`llm/`（`feedback.py` 呼叫 Worker 生成獨立頁邊批註，絕不 import `agent/`） | `agent/`, `cubic_gateway/`, `finance/`, `scheduler/`, `habits/`, `proactive/`, `channels/`, `integrations/`, `reports/`, `notifications/`, `memory_consolidation/` |
+| `agent/` | `core/`（發佈 `UserRepliedEvent` 與訂閱向量索引事件）、`llm/`、`finance/`（透過 Tool）、`scheduler/`（透過 Tool）、`habits/`（透過 Tool）、`diary/`（透過 Tool）、`notifications/`（透過工具與唯讀待處理通知摘要） | `cubic_gateway/`, `channels/`, `integrations/`, `reports/`, `memory_consolidation/`（通知與外部同步一律透過 `EventBus` 發佈） |
+| `proactive/` (P2A) | `core/`（訂閱 `ReminderTriggeredEvent`）、`llm/`、`agent/`（讀取人設、畫像與 L1 靜默規則）、`notifications/`（寫入獨立通知表，不污染對話串）、`scheduler/`（含進行中行程與番茄鐘守衛）、`habits/`（讀取今日未完成習慣）、`finance/`（唯讀）、`diary/`（選配唯讀） | `cubic_gateway/`, `channels/`, `integrations/`, `reports/`, `memory_consolidation/`（一律透過 `EventBus` 推播） |
+| `reports/` (P2A) | `core/`（發佈 `ProactiveMessageEvent`）、`llm/`、`agent/`（讀取人設與畫像）、`notifications/`、`finance/`（唯讀）、`scheduler/`（唯讀）、`habits/`（唯讀）、`diary/`（選配唯讀） | `cubic_gateway/`, `channels/`, `integrations/`, `memory_consolidation/` |
+| `memory_consolidation/` (P2.5 — M13B) | `core/`（發佈向量索引/刪除事件）、`llm/`（背景 Worker）、`agent/`（唯讀人設/畫像/對話與寫入 L1 候選）、`diary/`、`notifications/`、`scheduler/`、`habits/`、`finance/`（唯讀） | `cubic_gateway/`, `channels/`, `integrations/`, `proactive/`, `reports/` |
+| `cubic_gateway/` | `core/`（訂閱 `EventBus`，含 `UserRepliedEvent` 與 `NotificationAckedEvent` 自動歸位 `IDLE`） | `agent/`, `llm/`, `proactive/`, `channels/`, `integrations/`, `diary/`, `reports/`, `notifications/`, `memory_consolidation/` |
+| `integrations/` (P2A) | `core/`（訂閱 `EventBus`）、`scheduler/`（拉取寫入時傳 `emit_event=False` 防迴圈）、`habits/`（唯讀帶截止日習慣） | `agent/`, `llm/`, `cubic_gateway/`, `channels/`, `proactive/`, `diary/`, `reports/`, `notifications/`, `memory_consolidation/` |
+| `channels/` (P2A) | `core/`（訂閱 `EventBus`、發佈 `UserRepliedEvent`）、`agent/`、`scheduler/`、`finance/`、`habits/`、`notifications/`（Discord Reaction 透過獨立 SQLite 短連線寫入 `interaction_signals`，不依賴 `memory_consolidation/`） | `cubic_gateway/`, `proactive/`, `integrations/`, `reports/`, `memory_consolidation/` |
 
 > **設計核心**：
 > 1. **通知與對話完全解耦（M13A）**：日常主動陪伴、排程到點提醒與月報摘要統一寫入獨立模組 **`notifications/`**（`notifications` 資料表），不再塞入 Web 對話串污染歷史會話；Web 端由獨立通知中心與浮動 Toast 直接提供 `[✓ 做了]` / `[✕ 沒做]` 確認。
 > 2. **Discord `#notify` 與 `#chat` 職責分離（M13A）**：`#notify` 專職純通知推送與記帳確認卡片（禁止於 `#notify` 觸發 Agent 聊天回話）；`#chat` 專職自然對話（分段氣泡輸出＋自然提及完成時自動核銷對應通知）。
 > 3. **Web & Discord 每日共享主對話（M13A）**：Web 與 Discord 預設共用同一串 `channel="main"` 今日主對話；於 Docker 啟動與跨當地 04:00 換日線（且靜置 $\ge 2$ 小時）自動封存昨日對話，並在新串初期自動帶入昨日前情提要，確保畫面清爽又不斷片。
 > 4. **零同步迴圈與非阻塞向量索引**：`agent/` 操作排程／習慣一律經由 `service.py` 發佈事件；`integrations/google/pull_service.py` 拉取寫入一律帶 `emit_event=False`；`diary/` 與 `agent/` 寫入向量索引皆透過 `EventBus` 以獨立短連線背景完成。
+> 5. **情境靜默守衛零 Token 原則（M13B-1）**：`proactive/context_guard.py` 在呼叫 Worker LLM 之前，直接查 SQLite 進行中行程、番茄鐘狀態、`app_settings` 桌前白名單關鍵字，以及 L1 `user_profile_facts` 的 `category='proactive'` 規則（`desk_work_keywords` / `away_schedule_keywords`）做確定性裁決。
+> 6. **使用者明示壓倒一切（`user_explicit > auto_inferred`）**：任何背景 L4 做夢萃取絕不可覆寫使用者親手建立或明確指定的 `user_profile_facts`、`people_entities` 與 `relationship_policies`。
+> 7. **安全遺忘兩階段鐵律（M13B-2）**：遺忘計畫須先唯讀盤點並取得使用者明確確認；執行時必先鎖定 `consolidation_lock`、僅依 ID 清理、寫入不可逆雜湊墓碑並驗證檢索已刷新。
 
 ---
 
@@ -91,10 +96,10 @@ backend/
     ├── main.py                 # 極簡 FastAPI 進入點（< 80 行紅線）
     ├── api_router.py           # 集中掛載所有模組 Routers
     ├── core/
-    │   ├── lifespan.py         # FastAPI Lifespan 啟停管理（DB / 過去行程整理 / 跨日舊對話啟動封存 / Scheduler / Proactive / MonthlyReport / CubicHub / Discord / GoogleSync / VectorMemory）
+    │   ├── lifespan.py         # FastAPI Lifespan 啟停管理（DB / 過去行程整理 / 跨日舊對話封存 / Scheduler / Proactive / MonthlyReport / MemoryConsolidation / CubicHub / Discord / GoogleSync / VectorMemory）
     │   ├── config.py           # Pydantic BaseSettings（讀取 .env，全面使用 pathlib.Path）
     │   ├── database.py         # SQLite 連線管理、WAL 模式與平滑遷移
-    │   ├── schema_ddl.py       # 集中資料表與 FTS5 DDL 定義（含 notifications、memory_embeddings）
+    │   ├── schema_ddl.py       # 集中資料表與 FTS5 DDL 定義（含 notifications、memory_embeddings 與 M13B 五層記憶表）
     │   ├── security.py         # Fernet 對稱加密（資料庫內敏感 API Key / Bot Token / OAuth Token / Embedding Key 加解密與遮罩）
     │   ├── events.py           # 輕量級 Async EventBus（含 UserRepliedEvent、NotificationAckedEvent、MemoryIndexRequestedEvent、MemoryDeleteRequestedEvent）
     │   └── schemas.py          # 共用分頁、錯誤回應模型
@@ -112,7 +117,7 @@ backend/
     ├── finance/
     │   ├── client.py           # Firefly III REST API v1 非同步封裝（分頁分類/標籤查詢、轉帳、刪除、Cash Account 預設與 422/503 分流）
     │   ├── schemas.py          # 交易、草稿確認（含 tags 與 validation_warnings）、帳戶幣別選項與分類摘要模型
-    │   ├── drafts.py           # 兩階段記帳草稿 CRUD（含 conversation_id 隔離與帳戶原生幣別自動繼承）、白名單校驗與取消
+    │   ├── drafts.py           # 兩階段記帳草稿 CRUD（含 conversation_id 隔離、帳戶原生幣別繼承與 M13A.1 帳戶幣別後綴正規化）、白名單校驗與取消
     │   ├── transactions.py     # 近期交易查詢（30 天上限、過濾初始餘額）與一鍵刪除錯帳服務
     │   ├── service.py          # 記帳寫入（支出/收入/轉帳）、依幣別統計聚合、發佈事件
     │   └── router.py           # /api/v1/finance/*
@@ -130,31 +135,41 @@ backend/
     │   ├── service.py          # 習慣 CRUD（統一發佈 HabitChangedEvent / HabitDeletedEvent）、依時區打卡/撤銷
     │   ├── heatmap.py          # 365 天 0..4 五階強度熱力圖聚合
     │   └── router.py           # /api/v1/habits/*
-    ├── diary/                  # (Phase 2A) 輕量個人日記與 FTS5 檢索
-    │   ├── schemas.py          # 日記建立/更新/列表/搜尋模型（含 mood 列舉與 tags）
+    ├── diary/                  # (Phase 2A / M13B-1 升級) 輕量個人日記、FTS5 檢索、自動每日草稿與獨立頁邊批註
+    │   ├── schemas.py          # 日記建立/更新/列表/搜尋模型（含 mood 列舉、tags 與 agent_feedback）
     │   ├── service.py          # 日記 CRUD（發佈 MemoryIndexRequestedEvent / MemoryDeleteRequestedEvent）、FTS5/LIKE 檢索與心情統計
-    │   └── router.py           # /api/v1/diary/*
+    │   ├── feedback.py         # (M13B-1 新增) 獨立頁邊批註生成（呼叫 Worker LLM，絕不改寫使用者原文）
+    │   └── router.py           # /api/v1/diary/*（含 POST /diary/{id}/feedback）
     ├── reports/                # (Phase 2A) 月度自動總結報表引擎
     │   ├── schemas.py          # 月報結構化指標（多幣別隔離財務、時間線/番茄鐘、每日/週習慣、日記心情）與報表回應模型
     │   ├── aggregator.py       # 跨模組唯讀資料聚合
     │   ├── service.py          # 呼叫背景 Worker LLM 套用人設生成月度總結、持久化至 monthly_reports 與寫入 notifications 推播
     │   ├── scheduler.py        # 每月 1 號 09:00（使用者時區）排程 ＋ Docker 晚開啟動補跑檢查（冪等防重複）
     │   └── router.py           # /api/v1/reports/*
-    ├── proactive/              # (Phase 2A / M13A 調整) 主動提醒與到點提醒（寫入 notifications 並發佈事件，不再塞入對話串）
-    │   ├── schemas.py          # 陪伴規則（支援 interval/daily/weekly/monthly/cron）、免打擾與 Worker 設定模型
+    ├── proactive/              # (Phase 2A / M13A / M13B-1 升級) 主動提醒、到點提醒與情境靜默守衛
+    │   ├── schemas.py          # 陪伴規則（支援 interval/daily/weekly/monthly/cron、desk_only）、免打擾、桌前白名單與 Worker 設定模型
     │   ├── prompt_builder.py   # 生活上下文組裝器
+    │   ├── context_guard.py    # (M13B-1 新增) 選項 B 桌前行程白名單 ＋ L1 規則聯動 ＋ 番茄鐘靜默守衛
     │   ├── reminders.py        # 訂閱 ReminderTriggeredEvent 轉人設提醒寫入 notifications 並發佈 ProactiveMessageEvent
-    │   ├── service.py          # 規則 CRUD、跨午夜免打擾、Worker LLM 生成寫入 notifications 並發佈 ProactiveMessageEvent
+    │   ├── service.py          # 規則 CRUD、跨午夜免打擾、情境守衛檢查、Worker LLM 生成寫入 notifications 並發佈 ProactiveMessageEvent
     │   ├── scheduler.py        # 將啟用中的 proactive_rules 同步註冊至 APScheduler
     │   └── router.py           # /api/v1/proactive/*
-    ├── channels/               # (Phase 2A / M13A 拆分與分流) 外部隨身通訊通道
+    ├── memory_consolidation/   # (Phase 2.5 — M13B-1/2 新增) L4 夜間做夢覆盤與兩階段安全遺忘引擎
+    │   ├── schemas.py          # 整理狀態、簡報、人物、策略與（M13B-2）遺忘計畫模型
+    │   ├── signals.py          # interaction_signals 寫入與批次讀取輔助
+    │   ├── digest.py           # 每日自動日誌（auto_digest）彙整生成
+    │   ├── dreamer.py          # L4 做夢核心：asyncio.Lock、4h 冷卻、快慢雙通道、事實/人物/簡報/相處策略更新
+    │   ├── scheduler.py        # 每日當地 03:30 排程 ＋ Docker 啟動補跑檢查
+    │   ├── forget_service.py   # (M13B-2 預留) 兩階段安全遺忘管線與不可逆墓碑寫入
+    │   └── router.py           # /api/v1/memory/consolidation/*
+    ├── channels/               # (Phase 2A / M13A / M13B-1) 外部隨身通訊通道
     │   └── discord/
     │       ├── schemas.py      # Discord 設定、執行狀態與測試推播 Pydantic 模型
     │       ├── config.py       # 讀寫加密 Bot Token、Allowlist User ID、推播/對話頻道與啟用開關
     │       ├── views.py        # Embed 建構器與 HITL 互動按鈕（警告前置鎖定），延遲匯入 discord
     │       ├── commands.py     # 6 顆零 Token Slash Commands (/help, /summary, /habit, /today, /pomo, /new) 與白名單守衛
-    │       ├── message_handler.py # (M13A 拆出) 共用每日主對話、#notify 靜默過濾、#chat 分段氣泡發送、記帳草稿卡導流至 #notify
-    │       ├── manager.py      # 非同步 Bot 生命週期管理器（已減壓遠低於 300 行）與 EventBus 訂閱推播至 #notify
+    │       ├── message_handler.py # (M13A 拆出) 共用每日主對話、#notify 靜默過濾、#chat 分段氣泡發送、記帳草稿卡導流至 #notify、氣泡訊息映射快取
+    │       ├── manager.py      # 非同步 Bot 生命週期管理器、EventBus 訂閱推播至 #notify 與 on_raw_reaction_add 寫入 interaction_signals (M13B-1)
     │       └── router.py       # /api/v1/channels/discord/*
     ├── integrations/           # (Phase 2A) Google Calendar & Tasks 雙向同步整合層（純 httpx 非同步）
     │   └── google/
@@ -172,19 +187,19 @@ backend/
     │       └── router.py       # /api/v1/integrations/google/*（OAuth Callback 採 302 Redirect 回前端，零 HTML）
     ├── agent/
     │   ├── loop.py             # 受控對話迴圈（可選自動語意召回注入、昨日前情提要注入、單輪多草稿、分段氣泡切分與防時間戳回音剝離）
-    │   ├── daily_rotation.py   # (M13A 新增) Web/Discord 每日共享主對話（channel="main"）、啟動/04:00 惰性封存輪替與昨日前情提要擷取
-    │   ├── bubbles.py          # (M13A 新增) 分段氣泡安全切分器（保護程式碼塊/表格）與防時間戳回音正則剝離
+    │   ├── daily_rotation.py   # (M13A) Web/Discord 每日共享主對話（channel="main"）、啟動/04:00 惰性封存輪替與昨日前情提要擷取
+    │   ├── bubbles.py          # (M13A) 分段氣泡安全切分器（保護程式碼塊/表格）與防時間戳回音正則剝離
     │   ├── history.py          # 滑動視窗載入（僅為 user 訊息加當地 [MM/DD HH:MM] 前綴防模仿回音、將 ||| 轉換行、孤兒 tool 修剪）
     │   ├── conversations.py    # 歷史會話封存/隱藏、改名與刪除（100% 保護 L1 記憶並同步清理對應向量索引）
     │   ├── tool_definitions.py # 工具 Schema 定義（含 acknowledge_notification、排程全控、日記、週習慣、L1 刪除）
     │   ├── tools.py            # 工具執行派發註冊表
-    │   ├── notification_tools.py # (M13A 新增) acknowledge_notification 工具（於 #chat 自然提及已完成時核銷待處理通知）
+    │   ├── notification_tools.py # (M13A) acknowledge_notification 工具（於 #chat 自然提及已完成時核銷待處理通知）
     │   ├── schedule_tools.py   # list_schedules、update_schedule、complete_schedule、delete_schedule、get_pomodoro_status
     │   ├── profile_tools.py    # L1 長期用戶偏好寫入（save_user_preference）與精準刪除（delete_user_preference）
     │   ├── habit_tools.py      # list_habits、create_habit（含 frequency_type, target_per_week, end_date）與 log_habit
     │   ├── diary_tools.py      # write_diary 與 search_diary 工具實作（依 feature_diary_enabled 生效）
-    │   ├── persona.py          # Markdown 人設 CRUD、分段氣泡語氣規則、即時番茄鐘與待處理通知摘要注入
-    │   ├── memory.py           # L1 用戶畫像 CRUD（含 PATCH/DELETE）+ 統一搜尋入口（呼叫 hybrid_search）
+    │   ├── persona.py          # (M13B-1 升級) Markdown 人設 CRUD、分段氣泡語氣規則、即時番茄鐘與待處理通知摘要注入，並精簡注入 memory_brief、relationship_policies 與 people_entities 摘要
+    │   ├── memory.py           # L1 用戶畫像 CRUD（含 PATCH/DELETE、僅載入 status='active'）+ 統一搜尋入口（呼叫 hybrid_search）
     │   ├── semantic_config.py  # (M11B) 語意記憶設定讀寫、遮罩防覆寫與引擎狀態偵測（sqlite-vec vs python-cosine）
     │   ├── vector_memory.py    # (M11B) 雙引擎向量索引、EventBus 非阻塞背景寫入/清理、批次補建/重建索引
     │   ├── hybrid_search.py    # (M11B) FTS5/LIKE ＋ 向量餘弦 RRF 混合召回、以及可開關之自動語意召回 Top-3 格式化
@@ -194,6 +209,7 @@ backend/
     ├── cubic_gateway/
     │   ├── protocol.py         # WebSocket 封包 Pydantic 模型（AGENT_NOTIFY 補選填 notification_id，Unicode 截斷）
     │   ├── state_machine.py    # 四態切換引擎（IDLE / FINANCE_POPUP / POMODORO / AGENT_NOTIFY）
+    │   ├── idle_context.py     # (M13A) IDLE 未來未結束行程與待處理通知數查詢輔助
     │   ├── hub.py              # 多連線 WS Manager + 背景週期性 IDLE 時鐘刷新 + 瞬態 TTL 自動歸位 + Ack/Reply 自動清除
     │   └── router.py           # /ws/cubic 與 /api/v1/cubic/*
     └── settings/
@@ -230,7 +246,7 @@ class LLMClient(Protocol):
 - **本機端點免金鑰放行**：當 `base_url` 指向 `localhost`、`127.0.0.1`、`::1` 或 `host.docker.internal` 時，若 `api_key` 為空，後端自動填入佔位字串（如 `"local-no-key"`），**嚴禁誤報 `API key is not configured`**（對話與 Embedding 端點皆適用）。
 - **表單即時探測（Inline Probe）**：`POST /api/v1/settings/test-llm`、`POST /api/v1/settings/providers/fetch-models` 與 `POST /api/v1/agent/memory/semantic/test` 皆接受請求 body 直接傳入當下表單值（傳入遮罩值或省略才回退讀取 SQLite）。
 - **命名供應商與模型探測**：支援命名多供應商切換、`GET {base_url}/models` 探測與 LiteLLM `config.yaml` 安全匯入。
-- **選配背景 Worker 路由**：`llm/factory.py` 提供 `get_llm_client_for_provider(provider_id: int | None)`；當 `proactive`（定時陪伴、到點提醒人設化）或 `reports`（月度總結敘事生成）執行背景任務時，優先使用 `app_settings["worker_provider_id"]` 指定之輕量／本機供應商（未設定或已刪除則平滑回退主供應商）。
+- **選配背景 Worker 路由**：`llm/factory.py` 提供 `get_llm_client_for_provider(provider_id: int | None)`；當 `proactive`（定時陪伴、到點提醒人設化）、`reports`（月度總結敘事生成）、`diary/feedback`（日記頁邊批註）與 **`memory_consolidation`（L4 做夢覆盤）** 執行背景任務時，一律優先使用 `app_settings["worker_provider_id"]` 指定之輕量／本機供應商（如 `wasat-fast`，未設定或已刪除則平滑回退主供應商）。
 - **選配 Embedding 客戶端（M11B，`llm/embedding_client.py`）**：
   - 純用既有 `httpx.AsyncClient` 呼叫標準 OpenAI 相容端點 `POST {base_url}/embeddings`，**零本地 PyTorch 依賴**。
   - 支援雙模式來源：① **共用既有命名供應商（`source_mode = "provider"`）**，從 `llm_providers` 讀取既有 `base_url` 與解密 `api_key` 搭配所選模型；② **獨立自訂外部服務（`source_mode = "custom"`）**，讀取獨立的 `embedding_custom_base_url`、`embedding_custom_api_key`（Fernet 加密、遮罩防覆寫、本機免 Key）與 `embedding_model`。
@@ -245,18 +261,20 @@ class LLMClient(Protocol):
   - `DELETE /api/v1/transactions/{id}`、`GET /api/v1/budgets`、`/api/v1/available-budgets`
 - **多幣別防呆統計、帳戶原生幣別繼承與兩階段確認（HITL）**：
   - 嚴禁跨幣別混加（含月度報表 `reports/aggregator.py` 一樣嚴格依幣別分組）。
-  - Agent 呼叫 `propose_transaction` 未指定幣別時，後端自動繼承所選資產帳戶之 `currency_code`；支援單輪多筆草稿與 `conversation_id` 隔離。
-  - 上游 Firefly `422` 與 `503` 明確分流；Firefly 離線時絕不阻斷主服務或月報生成。
+  - Agent 呼叫 `propose_transaction` 未指定幣別時，後端自動繼承所選資產帳戶之 `currency_code`；若小模型連同選項上的幣別後綴一併傳入（如 `"Cash wallet (TWD)"`），`finance/drafts.py` 自動正規化剝除後綴並比對帳戶名稱（M13A.1 `BUG-010` 修復）。
+  - 支援單輪多筆草稿與 `conversation_id` 隔離；上游 Firefly `422` 與 `503` 明確分流；Firefly 離線時絕不阻斷主服務或月報生成。
 
-### 2.4 Agent 短期記憶滑動視窗、每日共享主對話、分段氣泡與 L1/L2 記憶管理
+### 2.4 Agent 短期記憶滑動視窗、每日共享主對話、分段氣泡與五層記憶管理
 
-- **短期記憶防回音鐵律（M11.1 / M13A 修正）**：`agent/history.py` 以 `ORDER BY id DESC LIMIT 40` 取得最新訊息反轉正序並修剪孤兒 `tool`；**僅對 `role == "user"` 訊息加上當地 `[MM/DD HH:MM]` 前綴**（禁止加在 `assistant` 訊息上，徹底根治模型模仿輸出 `[MM/DD HH:MM]` 的回音 Bug），且於輸出端再執行一次防禦性正則剝離。歷史中的 `|||` 分隔符在回填給 LLM 時轉為換行。
-- **Web & Discord 每日共享主對話與跨日無縫延續（M13A 新增）**：
+- **短期記憶防回音鐵律（M11.1 / M13A / M13A.1 修正）**：`agent/history.py` 以 `ORDER BY id DESC LIMIT 40` 取得最新訊息反轉正序並修剪孤兒 `tool`；**僅對 `role == "user"` 訊息加上當地 `[MM/DD HH:MM]` 前綴**（禁止加在 `assistant` 訊息上），且於輸出端再執行一次防禦性正則剝離（`strip_echoed_timestamps`）。歷史中的 `|||` 分隔符在回填給 LLM 時轉為換行。
+- **Web & Discord 每日共享主對話與跨日無縫延續（M13A）**：
   - 採**當地時區 04:00 換日線**定義「邏輯日」（`logical_date = (local_dt - 4h).date()`），並附 **2 小時靜置保護**（避免熬夜聊到 04:05 被腰斬）。
   - **雙觸發自動封存**：① Docker / 後端啟動時（`lifespan.py`）自動將屬於「前一個邏輯日且距最後發言 $\ge 2$ 小時」的未封存主對話標記 `is_archived = 1`（不預建空串）；② 收到新訊息時（`daily_rotation.py`）惰性檢查是否跨日封存並建立今日共享主串（`channel = "main"`，標題 `YYYY-MM-DD 對話`）。
   - **昨日脈絡延續**：當今日新主對話累積訊息數 $< 6$ 筆時，自動從近 48 小時內最近一筆已封存主對話擷取最後最多 6 則非 tool 對話（附當地時間戳、限總長 $\le 900$ 字）作為唯讀 `## Previous Day Context` 注入 System Prompt，零額外摘要費用且隔天醒來無縫接軌。
-- **活人分段氣泡（M13A 新增）**：由 `app_settings["chat_bubble_split_enabled"]`（預設 `"true"`）控制。開啟時 System Prompt 引導 Agent 在日常聊天使用 `|||` 分成 2–4 則自然短氣泡（結構化表格、報表或程式碼塊維持單一氣泡不拆碎）；資料庫仍以**單一 `messages` 紀錄**保存（不消耗 40 筆滑動記憶視窗），回傳時附上 `bubbles: list[str]` 供 Discord 逐則模擬打字發送、Web 端堆疊渲染。
-- **L1 畫像 ＋ L2 語意混合檢索（M11B）**：提供 `save_user_preference` 與 `delete_user_preference` 工具，及前端「L1 畫像」面板行內編輯與刪除；支援 FTS5 + 向量 RRF（$k = 60$）混合召回與可開關自動語意召回 Top-3。
+- **活人分段氣泡（M13A）**：由 `app_settings["chat_bubble_split_enabled"]`（預設 `"true"`）控制。開啟時 System Prompt 引導 Agent 在日常聊天使用 `|||` 分成 2–4 則自然短氣泡（結構化表格、報表或程式碼塊維持單一氣泡不拆碎）；資料庫仍以**單一 `messages` 紀錄**保存（不消耗 40 筆滑動記憶視窗），回傳時附上 `bubbles: list[str]` 供 Discord 逐則模擬打字發送、Web 端堆疊渲染。
+- **五層記憶動態注入 ＋ L2 語意混合檢索（M11B + M13B-1）**：
+  - 提供 `save_user_preference` 與 `delete_user_preference` 工具，及前端「L1 畫像」面板行內編輯與刪除；支援 FTS5 + 向量 RRF（$k = 60$）混合召回與可開關自動語意召回 Top-3。
+  - System Prompt 精簡注入五層記憶結構：① 活躍 L1 `user_profile_facts`（僅載入 `status='active'`）；② 最新 `memory_brief`（近 14 天生活脈絡簡報，$\le 600$ 字）；③ 活躍 `relationship_policies`（「該怎麼對待你」最多 8 條原則）；④ 近期相關 `people_entities`（精簡人物關係摘要，上限 10 筆）。
 
 ---
 
@@ -267,29 +285,35 @@ class LLMClient(Protocol):
 - `PRAGMA foreign_keys=ON;`
 - `PRAGMA busy_timeout=5000;`
 
-### 3.1 核心資料表（Phase 1 + Phase 2A + M13A）
+### 3.1 核心資料表（Phase 1 + Phase 2A + M13A + M13B-1）
 
 | 資料表 | 用途 | 關鍵欄位 |
 | :--- | :--- | :--- |
-| `app_settings` | 系統與全域設定（含功能模組開關：`feature_habits_enabled`、`feature_proactive_enabled`、`feature_reviews_enabled`、`feature_diary_enabled`；主動陪伴與 Worker 設定；Discord 設定；Google OAuth 與雙向同步設定；M11B 語意記憶設定：`semantic_memory_enabled`、`semantic_auto_recall_enabled`、`semantic_auto_recall_top_k`、`semantic_auto_recall_min_score`、`embedding_source_mode`、`embedding_provider_id`、`embedding_model`、`embedding_custom_base_url`、`embedding_custom_api_key`（加密）、`semantic_last_indexed_at`、`semantic_last_error`；以及 **M13A `chat_bubble_split_enabled`（預設 `"true"`）**） | `key` (PK), `value` (TEXT), `is_secret` (BOOL, 加密存放), `updated_at` |
+| `app_settings` | 系統與全域設定（含功能模組開關：`feature_habits_enabled`、`feature_proactive_enabled`、`feature_reviews_enabled`、`feature_diary_enabled`；主動陪伴與 Worker 設定、**`proactive_desk_whitelist_keywords`**；Discord 設定；Google OAuth 與雙向同步設定；M11B 語意記憶設定：`semantic_memory_enabled`、`semantic_auto_recall_enabled`、`semantic_auto_recall_top_k`、`semantic_auto_recall_min_score`、`embedding_source_mode`、`embedding_provider_id`、`embedding_model`、`embedding_custom_base_url`、`embedding_custom_api_key`（加密）、`semantic_last_indexed_at`、`semantic_last_error`；M13A `chat_bubble_split_enabled`；以及 **M13B-1 `consolidation_enabled`、`consolidation_last_run_at`、`consolidation_watermark_msg_id`、`consolidation_cooldown_hours`、`consolidation_min_new_messages`**） | `key` (PK), `value` (TEXT), `is_secret` (BOOL, 加密存放), `updated_at` |
 | `llm_providers` | 命名 LLM 供應商設定檔 | `id` (PK), `name` (UNIQUE), `provider_mode`, `base_url`, `api_key_encrypted`, `default_model`, `cached_models_json`, `is_active`, `created_at`, `updated_at` |
 | `personas` | 人設 Markdown（支援完整 CRUD） | `id` (PK), `name`, `content_md`, `is_active`, `updated_at` |
 | `conversations` | 對話執行緒（M13A 起 `channel="main"` 代表 Web/Discord 共享之每日主對話；保留 `web`/`discord`/`cubic` 舊資料相容） | `id` (PK), `title`, `channel` (`main`/`web`/`discord`/`cubic`), `is_archived` (INT DEFAULT 0), `created_at`, `updated_at` |
 | `messages` | 對話訊息與工具紀錄（每輪回覆維持 1 筆，不受分段氣泡膨脹影響） | `id` (PK), `conversation_id` (FK), `role`, `content`, `tool_calls_json`, `created_at` |
 | `messages_fts` | **FTS5 全文檢索虛擬表** | 以 Trigger 與 `messages.content` 同步（`trigram` tokenizer；1–2 字 CJK 自動降級 `LIKE`） |
-| `user_profile_facts` | 長期用戶畫像（帶變更歷史，支援行內編輯與刪除） | `id` (PK), `category`, `fact_key`, `fact_value`, `previous_value`, `source_message_id` (NULLABLE), `updated_at` |
+| `user_profile_facts` | **第 1 層記憶：核心事實、偏好、承諾與界限（M13B-1 擴充）** | 既有 `id` (PK), `category`, `fact_key`, `fact_value`, `previous_value`, `source_message_id` (NULLABLE), `updated_at` ＋ **新增 `fact_type` (`fact`\|`preference`\|`commitment`\|`boundary`, DEFAULT `'fact'`)、`source` (`user_explicit`\|`auto_inferred`, DEFAULT `'user_explicit'`)、`confidence` (REAL DEFAULT 1.0)、`status` (`active`\|`superseded`\|`expired`, DEFAULT `'active'`)、`evidence_quote` (TEXT NULL)、`expires_at` (TEXT NULL)** |
+| `diary_entries` | **第 2 層記憶：每日筆記、自動日誌與獨立頁邊批註（M13B-1 擴充）** | `id` (PK), `entry_date`, `title`, `mood`, `content`, `tags_json`, `source` (`web`\|`discord`\|`agent`\|`auto_digest`), `created_at`, `updated_at` ＋ **新增 `agent_feedback` (TEXT NULL)、`feedback_updated_at` (TEXT NULL)** |
+| `diary_fts` | 日記 FTS5 全文檢索虛擬表 | 以 Trigger 與 `diary_entries(title, content)` 同步（1–2 字 CJK 自動降級 `LIKE`） |
+| `memory_briefs` | **第 3 層記憶：近期處境與生活脈絡簡報（M13B-1 新增）** | `id` (PK), `brief_md` (TEXT), `watermark_message_id` (INT), `signals_processed` (INT DEFAULT 0), `created_at` (TEXT) |
+| `people_entities` | **第 4 層記憶：人物與關係檔案（M13B-1 新增）** | `id` (PK), `name` (TEXT UNIQUE), `aliases_json` (TEXT DEFAULT `'[]'`), `relationship` (TEXT DEFAULT `''`), `summary` (TEXT DEFAULT `''`), `notes` (TEXT DEFAULT `''`), `source` (`user_explicit`\|`auto_inferred`, DEFAULT `'auto_inferred'`), `updated_at` (TEXT) |
+| `relationship_policies` | **第 5 層記憶：做夢產物「該怎麼對待你」相處策略（M13B-1 新增）** | `id` (PK), `policy_key` (TEXT UNIQUE), `category` (`banter`\|`warmth`\|`style`\|`boundary`), `instruction` (TEXT), `source` (`user_explicit`\|`auto_inferred`, DEFAULT `'auto_inferred'`), `confidence` (REAL DEFAULT 0.7), `active` (INT DEFAULT 1), `updated_at` (TEXT) |
+| `interaction_signals` | **隱式反饋與交互元資料（M13B-1 新增）** | `id` (PK), `signal_type` (`discord_reaction`\|`reply_latency`\|`notification_ack`), `message_id` (INT NULL), `discord_message_id` (TEXT NULL), `signal_value` (TEXT), `context_snippet` (TEXT DEFAULT `''`), `processed` (INT DEFAULT 0), `created_at` (TEXT) + `idx_signals_processed_created(processed, created_at)` |
 | `schedule_items` | 排程、待辦、提醒與時間線事件（與 Google Calendar & Tasks 雙向同步） | `id` (PK), `kind` (`schedule`/`todo`/`reminder`), `title`, `description`, `category`, `start_at`, `end_at`, `status` (`pending`/`done`/`cancelled`), `remind_at`, `max_delay_hours`, `notified_at`, `created_at` |
 | `pomodoro_sessions` | 番茄鐘紀錄（同步寫入時間線） | `id` (PK), `task_title`, `duration_sec`, `elapsed_sec`, `status`, `started_at`, `ended_at` |
 | `transaction_drafts` | 記帳待確認草稿（HITL，Web 與 Discord 共用） | `id` (PK), `conversation_id` (NULLABLE), `title`, `amount`, `currency`, `tx_type`, `source_name`, `destination_name`, `category`, `tags_json`, `tx_date`, `status`, `firefly_tx_id`, `created_at`, `updated_at` |
 | `habits` | 習慣追蹤定義（支援每日與每週彈性目標及截止日） | `id` (PK), `name` (UNIQUE), `icon`, `color`, `unit`, `target_per_day` (INT DEFAULT 1), `frequency_type` (`daily`\|`weekly`, DEFAULT `'daily'`), `target_per_week` (INT NULL), `end_date` (`YYYY-MM-DD` NULL), `archived` (INT DEFAULT 0), `created_at` |
 | `habit_logs` | 每日習慣打卡紀錄 | `id` (PK), `habit_id` (FK → `habits.id` ON DELETE CASCADE), `log_date` (`YYYY-MM-DD`, 當地時區), `count`, `note`, `created_at` |
-| `proactive_rules` | 人設主動陪伴與定期回顧規則 | `id` (PK), `name`, `rule_type`, `trigger_type`, `interval_minutes`, `time_of_day`, `day_of_week`, `day_of_month`, `cron_expr`, `prompt_hint`, `enabled`, `last_triggered_at`, `created_at`, `updated_at` |
+| `proactive_rules` | 人設主動陪伴與定期回顧規則（**M13B-1 擴充**） | `id` (PK), `name`, `rule_type`, `trigger_type`, `interval_minutes`, `time_of_day`, `day_of_week`, `day_of_month`, `cron_expr`, `prompt_hint`, `enabled`, `last_triggered_at`, `created_at`, `updated_at` ＋ **新增 `desk_only` (INTEGER NOT NULL DEFAULT 0)**（`hydration` 預設為 `1`） |
 | `external_sync_links` | 外部日曆與任務雙向映射表 | `id` (PK), `entity_type` (`schedule_item`/`habit`), `local_item_id`, `provider` (`google_calendar`/`google_tasks`), `external_id`, `external_etag`, `last_synced_at`, `UNIQUE(entity_type, local_item_id, provider)` + `idx_ext_sync_provider_ext_id` |
-| `diary_entries` | 可選輕量日記表 | `id` (PK), `entry_date`, `title`, `mood`, `content`, `tags_json`, `source`, `created_at`, `updated_at` |
-| `diary_fts` | 日記 FTS5 全文檢索虛擬表 | 以 Trigger 與 `diary_entries(title, content)` 同步（1–2 字 CJK 自動降級 `LIKE`） |
 | `monthly_reports` | 月度自動總結報表快照 | `id` (PK), `report_month` (`YYYY-MM`, UNIQUE), `metrics_json`, `summary_md`, `generated_at`, `pushed_at` |
 | `memory_embeddings` | **L2 語意向量記憶表（M11B，支援任意維度與雙引擎檢索）** | `id` (PK), `source_type` (`message`\|`diary`), `source_id` (INT), `conversation_id` (INT NULL), `content_preview` (TEXT), `model_name` (TEXT), `dimensions` (INT), `embedding_blob` (BLOB, packed float32), `created_at` (TEXT), `UNIQUE(source_type, source_id)` + `idx_mem_emb_model_dim(model_name, dimensions)` + `idx_mem_emb_conv(conversation_id)` |
-| `notifications` | **獨立通知中心與履約統計表（M13A 新增）** | `id` (PK), `source_type` (`proactive`\|`reminder`\|`monthly_report`\|`system`), `source_id` (INT NULL), `title` (TEXT), `message` (TEXT), `avatar_mood` (TEXT DEFAULT `'happy'`), `status` (`pending`\|`done`\|`dismissed`\|`expired`, DEFAULT `'pending'`), `ack_channel` (TEXT NULL: `web`\|`discord`\|`cubic`\|`system`), `created_at` (TEXT), `expires_at` (TEXT NULL), `responded_at` (TEXT NULL) + `idx_notifications_status_created(status, created_at)` |
+| `notifications` | **獨立通知中心與履約統計表（M13A）** | `id` (PK), `source_type` (`proactive`\|`reminder`\|`monthly_report`\|`system`), `source_id` (INT NULL), `title` (TEXT), `message` (TEXT), `avatar_mood` (TEXT DEFAULT `'happy'`), `status` (`pending`\|`done`\|`dismissed`\|`expired`, DEFAULT `'pending'`), `ack_channel` (TEXT NULL: `web`\|`discord`\|`cubic`\|`system`), `created_at` (TEXT), `expires_at` (TEXT NULL), `responded_at` (TEXT NULL) + `idx_notifications_status_created(status, created_at)` |
+
+> **M13B-2 預留表**：`forgotten_tombstones`（不可逆雜湊防寫回墓碑）、`forget_plans`（兩階段唯讀盤點計畫暫存）。
 
 ---
 
@@ -304,14 +328,15 @@ class LLMClient(Protocol):
 | **LLM Providers** | `GET/POST /settings/providers` · `PUT/DELETE /settings/providers/{id}` · `POST /settings/providers/{id}/activate`<br>`POST /settings/providers/fetch-models` · `POST /settings/providers/import-litellm-yaml` | 命名供應商 CRUD、切換啟用、`/v1/models` 探測與 LiteLLM YAML 安全匯入 |
 | **Notifications (M13A)** | `GET /notifications?status=all\|pending\|done\|dismissed\|expired&limit=30`<br>`POST /notifications/{id}/ack`<br>`GET /notifications/stats?days=30` | 查詢獨立通知清單與未處理數、單筆標記 `done`（做了）或 `dismissed`（沒做）並同步清除 Cubic/Toast、以及 30 天通知履約率統計 |
 | **Finance** | `GET /finance/options` · `GET /finance/summary?range=today\|month&currency=`<br>`POST /finance/transactions` · `GET /finance/transactions/recent?limit=10` · `DELETE /finance/transactions/{tx_id}` | 帳戶/幣別/分類/標籤選項、依幣別摘要、手動記帳、近期交易查詢與一鍵刪帳 |
-| **Finance Drafts** | `GET /finance/drafts?status=pending&conversation_id=` · `POST /finance/drafts`<br>`POST /finance/drafts/{id}/confirm` · `POST /finance/drafts/{id}/cancel` | 指定會話待確認草稿、建立草稿（含幣別繼承與 `tags`）、確認覆寫寫入 Firefly 或取消 |
-| **Agent** | `POST /agent/chat`（回應附 `bubbles: list[str]`）<br>`GET /agent/conversations/daily` · `POST /agent/conversations/daily/rotate`（M13A 每日共享主對話查詢與手動輪替）<br>`GET /agent/conversations?include_archived=false` · `GET/PATCH/DELETE /agent/conversations/{id}`<br>`GET/POST /agent/personas` · `PUT/DELETE /agent/personas/{id}`<br>`GET /agent/memory/profile` · `PATCH/DELETE /agent/memory/profile/{id}`<br>`GET /agent/memory/search?q=&limit=10` | SSE 對話串流（分段氣泡、單輪多草稿、滑動視窗、可選自動語意召回、昨日前情提要）、每日共享主會話輪替、人設 CRUD、L1 畫像管理與 Hybrid（FTS5 + 語意向量）混合檢索 |
+| **Finance Drafts** | `GET /finance/drafts?status=pending&conversation_id=` · `POST /finance/drafts`<br>`POST /finance/drafts/{id}/confirm` · `POST /finance/drafts/{id}/cancel` | 指定會話待確認草稿、建立草稿（含幣別繼承、帳戶幣別後綴正規化與 `tags`）、確認覆寫寫入 Firefly 或取消 |
+| **Agent** | `POST /agent/chat`（回應附 `bubbles: list[str]`）<br>`GET /agent/conversations/daily` · `POST /agent/conversations/daily/rotate`（M13A 每日共享主對話查詢與手動輪替）<br>`GET /agent/conversations?include_archived=false` · `GET/PATCH/DELETE /agent/conversations/{id}`<br>`GET/POST /agent/personas` · `PUT/DELETE /agent/personas/{id}`<br>`GET /agent/memory/profile` · `PATCH/DELETE /agent/memory/profile/{id}`<br>`GET /agent/memory/search?q=&limit=10` | SSE 對話串流（分段氣泡、單輪多草稿、滑動視窗、可選自動語意召回、昨日前情提要、五層記憶注入）、每日共享主會話輪替、人設 CRUD、L1 畫像管理與 Hybrid（FTS5 + 語意向量）混合檢索 |
 | **Semantic Memory (M11B)** | `GET /agent/memory/semantic/status` · `PUT /agent/memory/semantic/config`<br>`POST /agent/memory/semantic/test`<br>`POST /agent/memory/semantic/reindex`<br>`DELETE /agent/memory/semantic/index` | 查詢語意記憶狀態與引擎（`sqlite-vec` / `python-cosine`）、更新設定（遮罩保護）、表單即時探測 Embedding 維度、一鍵補建/重建索引與清空索引 |
+| **Memory Consolidation (M13B-1 新增)** | `GET /memory/consolidation/status`<br>`POST /memory/consolidation/run`（支援 `force=true`）<br>`GET /memory/consolidation/overview`（回傳最新 `brief`、`people` 與 `policies`） | 查詢上次 L4 做夢整理時間、待處理訊息／Reaction 訊號數、一鍵立即整理記憶與檢視做夢產物 |
 | **Scheduler** | `GET/POST/PATCH/DELETE /scheduler/items`<br>`GET /timeline?view=day\|week\|month&date=YYYY-MM-DD`<br>`POST /scheduler/pomodoro/start\|pause\|resume\|stop` · `GET /scheduler/pomodoro/current` | 排程/待辦/提醒 CRUD（附 `synced_providers`，支援 `emit_event`）、時間線聚合與 UTC 牆鐘番茄鐘控制 |
 | **Habits** | `GET/POST /habits` · `PATCH/DELETE /habits/{id}`<br>`POST /habits/{id}/log` · `DELETE /habits/logs/{log_id}` · `GET /habits/heatmap?days=365&habit_id=` | 每日與每週彈性習慣 CRUD、打卡/撤銷、Streak 與 365 天熱力圖 |
-| **Diary** | `GET /diary?month=YYYY-MM&q=&mood=` · `POST /diary` · `GET/PATCH/DELETE /diary/{id}` | 日記月份列表、關鍵字/心情篩選與完整 CRUD（自動觸發背景語意索引） |
+| **Diary (M11A / M13B-1 升級)** | `GET /diary?month=YYYY-MM&q=&mood=` · `POST /diary` · `GET/PATCH/DELETE /diary/{id}`<br>**`POST /diary/{id}/feedback`** | 日記月份列表、關鍵字/心情篩選、完整 CRUD（自動觸發背景語意索引），以及針對手寫／編輯日記生成或刷新獨立人設頁邊批註（不改動原文） |
 | **Reports** | `GET /reports/monthly` · `GET /reports/monthly/{month}` · `POST /reports/monthly/{month}/generate` | 歷史月報清單、查詢指定月份報表與即時重算 |
-| **Proactive** | `GET/PUT /proactive/config` · `GET/POST /proactive/rules` · `PATCH/DELETE /proactive/rules/{id}` · `POST /proactive/rules/{id}/trigger` | 主動陪伴全域設定、日/週/月陪伴與回顧規則 CRUD 與試跑端點 |
+| **Proactive (M8 / M13B-1 升級)** | `GET/PUT /proactive/config`（含 `desk_whitelist_keywords`）<br>`GET/POST /proactive/rules` · `PATCH/DELETE /proactive/rules/{id}`（含 `desk_only`）· `POST /proactive/rules/{id}/trigger` | 主動陪伴全域設定、情境靜默設定、日/週/月陪伴與回顧規則 CRUD 與試跑端點（靜默時回傳具體 `skipped_reason`） |
 | **Discord** | `GET /channels/discord/status` · `PUT /channels/discord/config`<br>`POST /channels/discord/start` · `POST /channels/discord/stop` · `POST /channels/discord/test-notify` | Discord Bot 執行狀態、加密設定、免重啟即時開關與測試推播 |
 | **Google Sync** | `GET /integrations/google/status` · `PUT /integrations/google/config`<br>`GET /integrations/google/auth-url?redirect_uri=` · `GET /integrations/google/callback`<br>`POST /integrations/google/disconnect`<br>`POST /integrations/google/sync-now?direction=both\|push\|pull` | Google OAuth 2.0 授權、雙向同步設定與手動即時推送／拉取／雙向同步 |
 | **Cubic** | `GET /cubic/status` / `POST /cubic/simulate` | 查看已連線終端（虛擬/實體）並支援手動觸發測試畫面 |
@@ -460,13 +485,14 @@ frontend/src/
 │   ├── client.ts                   # 統一 fetch / 錯誤攔截 / BaseURL 封裝
 │   ├── finance.ts                  # 記帳、帳戶/幣別/分類/標籤選項、近期交易刪除與會話隔離草稿 API
 │   ├── agent.ts                    # 對話 SSE 串流、每日共享主對話輪替、會話管理、人設 CRUD、L1 記憶與 Hybrid 檢索 API
-│   ├── notifications.ts            # (M13A 新增) /api/v1/notifications/* 通知清單、核銷與履約統計 API
+│   ├── notifications.ts            # (M13A) /api/v1/notifications/* 通知清單、核銷與履約統計 API
+│   ├── consolidation.ts            # (M13B-1 新增) /api/v1/memory/consolidation/* 做夢狀態、觸發與產物總覽 API
 │   ├── semanticMemory.ts           # (M11B) 語意記憶狀態、設定、測試維度、補建/重建與清空索引 API
 │   ├── scheduler.ts                # 排程、時間線（含 synced_providers 與 is_all_day）與番茄鐘 API
 │   ├── habits.ts                   # 習慣 CRUD（含每日/每週目標與 end_date）、打卡與熱力圖 API
-│   ├── diary.ts                    # 日記清單、篩選與 CRUD API
+│   ├── diary.ts                    # (M13B-1 升級) 日記清單、篩選、CRUD 與 requestDiaryFeedback(id) 頁邊批註 API
 │   ├── reports.ts                  # 月度報表查詢與即時產生 API
-│   ├── proactive.ts                # 主動陪伴設定、規則 CRUD 與立即試跑 API
+│   ├── proactive.ts                # (M13B-1 升級) 主動陪伴設定（含 desk_whitelist_keywords）、規則 CRUD（含 desk_only）與立即試跑 API
 │   ├── discord.ts                  # Discord Bot 狀態、設定、即時啟停與測試推播 API
 │   ├── google.ts                   # Google OAuth 授權、雙向開關、拉取間隔與立即雙向同步 API
 │   ├── settings.ts                 # 全域設定、功能模組開關、命名 LLM 供應商 API
@@ -475,14 +501,14 @@ frontend/src/
 │   ├── useCubicStore.ts            # 虛擬終端即時狀態、全域連線狀態、TTL 倒數與 dismissedNotifyTimestamp 去重
 │   └── useAppStore.ts              # 系統設定狀態、主題、appEnv (DEV/PROD) 與功能模組開關狀態
 ├── components/
-│   ├── layout/                     # Navbar (含 🔔 通知中心紅點), NotificationDrawer (M13A 新增), StatusBadges, ProactiveToast (「✓ 做了 / ✕ 沒做」核銷鈕)
+│   ├── layout/                     # Navbar (含 🔔 通知中心紅點), NotificationDrawer (M13A), StatusBadges, ProactiveToast (「✓ 做了 / ✕ 沒做」核銷鈕)
 │   ├── finance/                    # QuickExpenseForm, TagSelector, CategoryDonutCard, RecentTransactionsCard
 │   ├── agent/                      # AgentChatArea, AgentDiarySection, ChatMessageBubble (支援 ||| 分段氣泡堆疊渲染), ConversationSidebar, AgentChatInput, DraftConfirmCard, AgentMemoryPanel, ProfileFactCard, PersonaEditorModal
-│   ├── diary/                      # DiarySidebar, DiaryWorkspace
+│   ├── diary/                      # DiarySidebar, DiaryWorkspace (M13B-1 升級：顯示「自動日誌」徽章與獨立「💬 夥伴批註反饋」框及「✨ 請夥伴看看」鈕)
 │   ├── timeline/                   # TimelineCharts, TimelineTodoList (過濾 todo/reminder + Google 同步徽章)
 │   ├── reports/                    # MonthlyReportView, ReportMetricsCards
 │   ├── habits/                     # HabitHeatmap, HabitCard, HabitFormModal
-│   ├── settings/                   # DismissibleNoticeBanner, LlmProviderPanel, SemanticMemoryPanel (M11B), FeatureModulesPanel (含對話分段氣泡開關), ProactiveCompanionPanel, DiscordChannelPanel, GoogleSyncPanel + GoogleSyncConfigFields + GoogleSyncActions, CubicSimulatorCard
+│   ├── settings/                   # DismissibleNoticeBanner, LlmProviderPanel, SemanticMemoryPanel (M11B), FeatureModulesPanel (含對話分段氣泡開關), ProactiveCompanionPanel (M13B-1 升級：單條「僅桌前空檔提醒」與桌前白名單關鍵字), DiscordChannelPanel, GoogleSyncPanel + GoogleSyncConfigFields + GoogleSyncActions, CubicSimulatorCard
 │   └── virtual-cubic/              # 68×46mm (aspect-[68/46]) 虛擬 HoloCubic 模擬器
 │       ├── VirtualCubicFrame.tsx   # 外框 + 5 顆模擬實體鍵 (L/R/U/D/HOME)
 │       ├── IdleView.tsx            # 待機時鐘（含本地即時同步）與下一行程
@@ -496,6 +522,8 @@ frontend/src/
     ├── HabitsPage.tsx              # 每日與每週彈性習慣分組統計、打卡卡片與 52 週 GitHub 熱力圖
     └── SettingsPage.tsx            # 功能模組開關、LLM 供應商、語意向量記憶、主動陪伴、Discord Bot、Google 雙向同步、Firefly 與終端測試
 ```
+
+*(註：完整的「記憶與做夢中心」視覺化面板、人物/策略編輯與安全遺忘介面排於緊接的 **M13B-2**，避免單輪範圍膨脹。)*
 
 ### 5.2 多語系（i18n）輕量策略（防 Token 浪費原則）
 
@@ -512,7 +540,7 @@ frontend/src/
    - 僅啟動隔離的 `wasat-firefly-dev`（對映本機 Port **`18080`**）與獨立資料庫 `wasat-firefly-dev-db`（Volume: `wasat_dev_firefly_db`）。
    - **完全不碰宿主機原本運行的 `firefly-iii` 容器與資料卷**。
    - 後端直接於 Conda 環境啟動熱重載：`conda activate wasat` → `uvicorn app.main:app --app-dir backend --reload --port 8000`；前端使用 `pnpm dev`。
-2. **`infra/docker-compose.yml`（正式自用與開源發佈，v0.7.0+）**：
+2. **`infra/docker-compose.yml`（正式自用與開源發佈，v0.8.1+）**：
    - **輕重分離（方案 A）**：核心 `requirements.txt` 維持輕量開箱即用（含 `discord.py`、`httpx`、以及內建純 Python 餘弦向量檢索備援）；進階選配（`litellm`、`sqlite-vec>=0.1.6`）隔離於 `requirements-optional.txt` 並由 `INSTALL_OPTIONAL: ${INSTALL_OPTIONAL:-false}` 控制（預設維持輕量；需要時於 `.env` 設 `INSTALL_OPTIONAL=true` 後重建即可）。
    - 預設啟動 `wasat-backend`（僅對容器內網 `expose: ["8000"]`，不佔用宿主機 Port `8000`；掛載 `../data:/app/data` 與 `../.env:/app/.env:ro`）與 `wasat-frontend`（Port `3000` / Nginx 反向代理 `/api` 與 `/ws` 至後端）。
    - 透過 `extra_hosts: ["host.docker.internal:host-gateway"]` 確保容器內的後端可直接連線至宿主機既有的 Firefly III、本機 Ollama 或 LiteLLM Proxy。
@@ -525,9 +553,9 @@ frontend/src/
 
 ---
 
-## 7. Phase 2A / 2.5 擴充契約（M7–M11B 已完成；v2.5 詳定 M13A）
+## 7. Phase 2A / 2.5 擴充契約（M7–M13A.1 已完成；v2.6 詳定 M13B-1 與 M13B-2）
 
-### 7.1 Milestone 7–11B（已完成）
+### 7.1 Milestone 7–13A.1（已完成，`v0.8.1`）
 - **M7**：習慣追蹤熱力圖（`habits/`、`HabitsPage`）。
 - **M8 / 8.1**：人設主動陪伴引擎（`proactive/`）、功能開關、人設 CRUD、Markdown 聊天室、Firefly 標籤與 L1 畫像編輯刪除。
 - **M9 / 9.1**：Discord Bot 通道（6 顆零 Token 指令含 `/help`、單輪多筆草稿與隔離、幣別繼承、習慣 `end_date` 與 `create_habit`）。
@@ -535,41 +563,38 @@ frontend/src/
 - **M11A / M11.1**：Agent 自動觸發 Google 推送、可隱藏教學提示、週目標習慣（ISO 週連勝）、可選輕量日記、月度自動總結報表（1 號 09:00 ＋ 晚開補跑）、短期記憶 `DESC->reversed` 滑動視窗修復。
 - **M12 / M12.1 (`v0.6.1`)**：`loop.py` 拆出 `history.py` 與工具持久化、跨通道回覆消音、Agent 排程全控工具、Google 雙向增量同步與防迴圈、單日查詢與假 1439 分鐘修復、UTC 牆鐘番茄鐘、歷史當地時間戳前綴、待辦清單過濾與過去日曆自動完成。
 - **M11B (`v0.7.0`)**：選配語意向量記憶（雙模式 OpenAI 相容 Embedding、雙引擎 `sqlite-vec`/Python 餘弦、Hybrid RRF、可開關自動語意召回 Top-3）。
+- **M13A (`v0.8.0`)**：獨立通知中心與履約統計、Discord `#notify`/`#chat` 分流與記帳卡搬家、活人分段氣泡、Web/Discord 共享每日主對話（開機＋04:00 換日自動封存與昨日前情延續）、時間戳回音與 HoloCubic 過期行程修復。
+- **M13A.1 (`v0.8.1` 熱修)**：修復 `BUG-010`（帳戶 `(TWD)` 後綴自動正規化）與 `BUG-011`（核對當前時間與防複讀）。
 
-### 7.2 Phase 2.5 — Milestone 13A：通道解耦、獨立通知中心、活人氣泡、每日共享主對話與核心修復（本次執行）
+### 7.2 Milestone 13B-1 — 情境靜默守衛 ＋ 五層記憶底座 ＋ 自動日誌批註 ＋ Discord Reaction ＋ L4 做夢核心（本次執行）
 
-#### A. 修復兩項實測殘留 Bug
-1. **根治 `[MM/DD HH:MM]` 時間戳回音**：`agent/history.py` 僅於送入 LLM 的 `role == "user"` 訊息前加上當地 `[MM/DD HH:MM]` 時間戳（不加在 `assistant` 訊息上）；`agent/bubbles.py` 對模型輸出再套用防禦性正則剝離，確保回覆開頭絕不出現時間戳雜訊。
-2. **根治 HoloCubic `IDLE` 顯示過期舊行程（如「天文社星趴」）與過期紅點**：
-   - `cubic_gateway/hub.py` 撈取 `next_event` 時嚴格過濾已過去的行程（只取尚未結束之未來 `schedule`/`reminder`）；`unread_count` 改查 `notifications` 表中 `status = 'pending'` 筆數。
-   - 系統啟動遷移時（冪等一次），將早於當前 UTC 時間且仍為 `pending` 的歷史 `kind = 'schedule'` 項目自動修正為 `done`（不發送外部同步事件）。
+1. **選項 B ＋ L1 規則聯動之桌前提醒靜默守衛（`backend/app/proactive/context_guard.py`）**：
+   - `proactive_rules.desk_only`（預設 `hydration` 為 `1`，其餘 `0`）。
+   - 觸發 `desk_only == 1` 規則前執行零 Token 守衛：
+     1. 番茄鐘進行中 → 靜默略過（`skipped: pomodoro_running`）。
+     2. 查詢進行中之非全天 `kind='schedule'` 行程（`start_at <= now <= end_at`，缺 `end_at` 視為 `+60 分鐘`）：
+        - 合併規則來源：`app_settings["proactive_desk_whitelist_keywords"]`（預設 `"寫程式,讀書,辦公,自習,coding,study,work,focus"`）＋ L1 `user_profile_facts` 中 `status='active'` 且 `category='proactive'` 的 `desk_work_keywords` 與 `away_schedule_keywords`（以逗號／頓號／換行切分）。
+        - 判定優先序：**命中 `away_schedule_keywords`（L1 明確外出關鍵字）→ 必靜默** ＞ **命中 `desk_work_keywords` 或系統桌前白名單 → 放行提醒** ＞ **其餘進行中行程 → 靜默略過**（`skipped: busy_in_schedule`）。
+   - Agent 透過 `save_user_preference` 支援自然語言調整 L1 規則（例如「行程寫『圖書館』我也算在電腦前」「行程寫『羽球』不要提醒喝水」）。
 
-#### B. 獨立通知中心與履約統計（`backend/app/notifications/`）
-1. **通知與聊天徹底分離**：主動陪伴規則（`proactive/service.py`）、排程到點提醒（`proactive/reminders.py`）與月報推播（`reports/service.py`）改為寫入 `notifications` 表並發佈帶 `notification_id` 的 `ProactiveMessageEvent`，**不再自動塞入 Web 對話串**。
-2. **履約狀態機（`pending` → `done` | `dismissed` | `expired`）**：
-   - Web Toast 與右上角「🔔 通知中心」提供 **`✓ 做了`（`done`）** 與 **`✕ 沒做`（`dismissed`）** 一鍵核銷，核銷後發佈 `NotificationAckedEvent` 同步清除 Cubic / Toast 紅點。
-   - Discord 端於 `#chat` 自然提到「剛喝完水了／做完伸展了」時，Agent 透過 `acknowledge_notification` 工具將對應待處理通知標為 `done`（`ack_channel="discord"`）。
-   - 超過 `expires_at`（預設 6 小時）仍未回應之 `pending` 通知，自動結算為 `expired`（視同未做），供 SQLite `GET /api/v1/notifications/stats` 統計履約率並留給 M13B 做夢系統分析。
+2. **日記雙軌共筆（靜默自動草稿 ＋ 原文保護頁邊批註）**：
+   - L4 做夢時自動為昨日尚未有日誌的日期彙整對話、花費、習慣、完成行程與通知履約率，**靜默**寫入 `diary_entries(source='auto_digest')`（不推送吵雜通知）。
+   - 使用者親手寫日記、編輯日記或點擊「✨ 請夥伴看看」時，由 `diary/feedback.py` 呼叫 Worker LLM 生成獨立批註寫入 `agent_feedback` 欄位，**絕不修改使用者原文**。
 
-#### C. Discord `#notify` 與 `#chat` 嚴格職責分流
-1. **拆分減壓 `channels/discord/manager.py`（原 299 行）**：拆出 `message_handler.py` 處理收訊路由、分段氣泡發送與記帳卡片導流，確保兩檔皆遠低於 300 行。
-2. **`#notify` 純通知化**：當設定了獨立 `discord_notify_channel_id`（且與 `chat_channel_id` 不同），**完全忽略該頻道的任何使用者輸入或回覆**，絕不觸發 Agent 對話；主動提醒推播至 `#notify` 採精簡純提醒呈現（例如 `✨ 喝水與伸展提醒` ＋ 簡短人設語句）。
-3. **記帳確認卡片搬至 `#notify`**：在 `#chat` 對話觸發 `propose_transaction` 產生記帳草稿時，若已設定獨立 `discord_notify_channel_id`，將 `DraftConfirmView`（含確認/取消按鈕）改發送至 `#notify`；`#chat` 只呈現 Agent 自然的文字反應（未設獨立 `#notify` 時平滑回退至原頻道／DM）。
+3. **Discord Emoji Reaction 隱式反饋收集**：
+   - `channels/discord/message_handler.py` 記錄 Bot 發出氣泡之 `discord_message_id -> (local_message_id, snippet)` 輕量快取（上限 500 筆）。
+   - `channels/discord/manager.py` 監聽 `on_raw_reaction_add`（僅記錄白名單用戶對 Bot 訊息按下的 Emoji），以獨立短連線寫入 `interaction_signals(signal_type='discord_reaction')`。
 
-#### D. 活人分段氣泡（Bubble Splitter）
-1. 新增 `app_settings["chat_bubble_split_enabled"]`（預設 `"true"`）與 `backend/app/agent/bubbles.py`。
-2. 啟用時引導 Agent 以 `|||` 將自然聊天切為 2–4 句短氣泡（程式碼塊與 Markdown 表格保持完整不切碎）；DB 仍存單筆 `messages` 不吃光 40 筆滑動記憶視窗。
-3. Discord `#chat` 依序加上輕量 `typing()` 停頓逐氣泡發送；Web 端 `ChatMessageBubble.tsx` 以多顆堆疊氣泡流暢渲染。
+4. **L4 夜間「做夢／覆盤」自動壓縮管線（`backend/app/memory_consolidation/`）**：
+   - 單進程 `asyncio.Lock` ＋ 4 小時冷卻鎖（手動 `force=True` 可強制執行）。
+   - 雙通道觸發：快通道（距 `watermark_msg_id` 新增 $\ge 15$ 則使用者訊息且過冷卻期，背景非阻塞執行）＋ 慢通道（每日當地 `03:30` APScheduler ＋ Docker 啟動補跑）。
+   - 產出 4 步：自動日誌草稿 → 事實與人物抽取（嚴守 `user_explicit` 不可被覆寫，自動標記 `superseded`）→ 滾動更新 `memory_briefs`（$\le 600$ 字）→ 結合 `interaction_signals`（Reactions）與 7 天通知履約率微調 `relationship_policies`（上限 8 條，禁情緒煽動）。
+   - `agent/persona.py` 自動精簡注入最新 `memory_brief`、活躍 `relationship_policies` 與精簡 `people_entities`。
 
-#### E. Web & Discord 共享每日主對話、開機／換日自動封存與昨日前情延續（`backend/app/agent/daily_rotation.py`）
-1. **合流單一主串（做法 B）**：Web 與 Discord 預設共用同一筆未封存的 `channel="main"` 今日主對話（標題如 `2026-12-16 對話`）；白天在 Discord 聊的內容，回家打開 Web `AgentPage` 直接接續，雙方按「`+ 開啟新對話`」或 `/new` 皆呼叫統一輪替，封存舊串並同步開啟新共享主串。
-2. **雙觸發自動封存（相容關機與停 Docker）**：
-   - 以使用者當地時區 **04:00 換日線**計算邏輯日，並加上 **2 小時靜置保護**（避免熬夜連聊跨過 04:00 被腰斬）。
-   - **觸發 1 — 系統啟動檢查（`core/lifespan.py`）**：每次重新開機或啟動 Docker 時，自動將屬於前一個邏輯日且距最後更新 $\ge 2$ 小時的未封存主對話（含歷史未封存 `main`/`discord`）標記為 `is_archived = 1` 隱藏至已封存，不預建空會話。
-   - **觸發 2 — 發訊惰性輪替**：新訊息進來時若發現既有主串已跨邏輯日且靜置 $\ge 2$ 小時，立即封存舊串並建立今日新主串。
-3. **跨日不斷片（昨日脈絡延續）**：當今日新主對話目前訊息數 $< 6$ 筆時，後端自動從近 48 小時內最近一筆已封存主對話擷取最後最多 6 則非 tool 對話（附當地 `[MM/DD HH:MM]`，限總長 $\le 900$ 字）注入唯讀 `## Previous Day Context` 區塊，零額外摘要費用即可自然接續昨晚話題。
+### 7.3 Milestone 13B-2 — 兩階段安全遺忘管線 ＋ 前端記憶與做夢中心（緊接執行）
+- 新增 `forgotten_tombstones`（不可逆雜湊防寫回墓碑）與 `forget_plans`，實作嚴格兩階段遺忘工具（`plan_forget_memory` 唯讀盤點列舉範圍與清不掉之處 → 明確確認後才執行 `execute_forget_plan` 停做夢鎖、按 ID 刪除、寫墓碑、驗證 FTS5/向量索引清空）。
+- 前端新增「記憶與做夢中心」面板：檢視與管理近況簡報、人物檔案、相處策略條目、待處理訊息／Reaction 數、一鍵「🌙 立即整理記憶」與匯出 Markdown 記憶備份。
 
-### 7.3 後續 Phase 2.5 與收尾排程（M13B / M13C / M14）
-- **M13B（靈魂五層記憶、自動日誌與頁邊批註、L4 做夢覆盤、安全遺忘管線、Discord Reaction 隱式反饋）**
-- **M13C（Stretchly 節奏微休息引擎 ＋ HoloCubic 陪做互動狀態）**
-- **M14（前端 `react-i18next` 多語系語料提取）**
+### 7.4 後續排程（M13C / M14）
+- **M13C（保留延後）**：Stretchly 節奏微休息引擎 ＋ 本機在席感知 ＋ HoloCubic `BREAK_COMPANION`。
+- **M14（壓軸收尾）**：前端 `react-i18next` 多語系語料提取。

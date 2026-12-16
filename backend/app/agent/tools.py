@@ -95,7 +95,7 @@ async def dispatch_agent_tool(
             if not draft.is_valid:
                 instruction = (
                     "草稿已建立但含有白名單校驗警告（帳戶、幣別或分類不存在），"
-                    "請直接點出警告項目並請使用者在互動卡片下拉選單修正後再確認。"
+                    "請直接點出警告項目，並請使用者在網頁確認卡調整或直接回覆正確帳戶／幣別重新生成草稿。"
                 )
             return StepOutcome(
                 data={"status": "draft_created", "instruction": instruction, "draft": card},

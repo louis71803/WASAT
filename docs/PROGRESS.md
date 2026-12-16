@@ -25,6 +25,10 @@
   - **Shared Daily Main Thread (`agent/daily_rotation.py`):** 04:00 logical day + 2h idle protection, startup/lazy archiving, Web/Discord unified `channel="main"` (`/conversations/daily`, `/rotate`, `/new`), and 48h archived previous-day continuity (`< 6` msgs).
   - **Frontend:** `api/notifications.ts`, `NotificationDrawer.tsx` + `Navbar.tsx` unread bell badge, `ProactiveToast.tsx` (`✓ 做了`/`✕ 沒做`), `FeatureModulesPanel.tsx` bubble toggle, `AgentPage.tsx` daily thread + `ChatMessageBubble.tsx` stacked bubbles.
   - **Verified:** `ruff check` (0 errors), `pytest` (91 passed), `tsc --noEmit` (0 errors), `pnpm build` (0 errors), `main.py` 67L, all source files <= 300L.
+- [x] **Milestone 13A.1 — Hotfix (`v0.8.1`, BUG-010 & BUG-011)**
+  - **BUG-010:** Added `_normalize_account_name` in `finance/drafts.py` to strip trailing currency suffixes (e.g. `(TWD)`) for `source_name`/`destination_name` and inherit currency cleanly; updated `agent/persona.py` Firefly account injection to `"Name" [currency: CODE]` with pure-name rule; made draft warnings channel-neutral in `agent/tools.py` & `channels/discord/views.py`.
+  - **BUG-011:** Added temporal verification & anti-repetition guardrails to `agent/persona.py` `build_system_prompt`.
+  - **Verified:** `ruff check` (0 errors), `pytest` (96 passed incl. `test_m13a_1_hotfix.py`), `main.py` 67L, all modified/new `.py` <= 300L.
 
 ## Key Decisions & Reminders
 

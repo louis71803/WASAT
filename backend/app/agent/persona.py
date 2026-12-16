@@ -89,9 +89,12 @@ async def _get_firefly_context_line(db: aiosqlite.Connection) -> str:
     if not opts.accounts and not opts.currencies:
         return ""
     lines: list[str] = []
-    acc_str = ", ".join(f"{a.name} ({a.currency_code})" for a in opts.accounts) or "None"
+    acc_str = ", ".join(f'"{a.name}" [currency: {a.currency_code}]' for a in opts.accounts) or "None"
     cur_str = ", ".join(c.code for c in opts.currencies) or opts.default_currency
     lines.append(f"- Asset Accounts: {acc_str}")
+    lines.append(
+        "- Account Name Rule: 呼叫 `propose_transaction` 時，`source_name` / `destination_name` 只填引號內的純帳戶名稱（例如 `Cash wallet`），不要附加 `[currency: ...]` 或 `(TWD)` 等幣別括號。"
+    )
     lines.append(f"- Enabled Currencies: {cur_str}")
     if opts.categories:
         lines.append(f"- Available Categories: {', '.join(opts.categories)}")
@@ -233,6 +236,11 @@ async def build_system_prompt(
     temporal_section = format_temporal_context(tz_name, now_utc=now_utc)
     if is_first_conversation:
         temporal_section += "\n- First Conversation: true (Remind once about Persona Editor)"
+    temporal_section += (
+        "\n- 時間核對鐵律：主動提及任何行程或提醒前，必須先核對上述「目前當地時間（Current User Local Time）」；"
+        "凡已超過該行程時間或未出現在最新查詢結果中的項目，嚴禁再當作尚未發生的未來行程提醒使用者。"
+        "\n- 防複讀鐵律：每輪回覆只針對當下語境自然回應，不要機械式重複前幾輪說過的結尾台詞或舊提醒。"
+    )
 
     sections = [
         rendered.strip(),

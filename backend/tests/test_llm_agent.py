@@ -345,7 +345,7 @@ def test_agent_save_user_preference_and_system_prompt_firefly_context() -> None:
 
         # Verify System Prompt sent to LLM included the live Firefly accounts snapshot
         sys_msg = pref_llm.calls[0][0]["content"]
-        assert "現金皮夾 (TWD)" in sys_msg
+        assert '"現金皮夾" [currency: TWD]' in sys_msg
         assert "match the user's input language" in sys_msg.lower()
 
         # Verify L1 profile fact persisted

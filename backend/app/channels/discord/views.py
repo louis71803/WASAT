@@ -64,7 +64,7 @@ def build_draft_embed(draft: dict[str, Any]) -> Any:
     if warnings and status == "pending":
         warn_text = "\n".join(f"• {w}" for w in warnings)
         embed.add_field(
-            name="⚠️ 校驗警告（「確認入帳」已鎖定，請回覆文字指定正確帳戶或幣別）",
+            name="⚠️ 校驗警告（「確認入帳」已鎖定，請在網頁確認卡調整或直接回覆正確帳戶／幣別）",
             value=warn_text[:1024],
             inline=False,
         )
@@ -197,7 +197,7 @@ async def handle_draft_button_action(
         if action == "confirm":
             if current.validation_warnings or not current.is_valid:
                 await interaction.response.send_message(
-                    "⚠️ 此草稿含有帳戶或幣別校驗警告，無法直接入帳。請直接回覆文字告知正確帳戶或幣別。",
+                    "⚠️ 此草稿含有帳戶或幣別校驗警告，無法直接入帳。請在網頁確認卡調整或直接回覆正確帳戶／幣別重新生成草稿。",
                     ephemeral=True,
                 )
                 return
