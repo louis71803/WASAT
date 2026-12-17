@@ -1,4 +1,9 @@
-export type CubicState = "IDLE" | "FINANCE_POPUP" | "POMODORO" | "AGENT_NOTIFY";
+export type CubicState =
+  | "IDLE"
+  | "FINANCE_POPUP"
+  | "POMODORO"
+  | "AGENT_NOTIFY"
+  | "BREAK_COMPANION";
 
 export interface IdlePayload {
   time_str: string;
@@ -46,11 +51,25 @@ export interface AgentNotifyPayload {
   avatar_mood: string;
 }
 
+export interface BreakCompanionPayload {
+  break_id: string;
+  notification_id?: number | null;
+  break_type: "micro" | "long";
+  title: string;
+  suggestion: string;
+  duration_sec: number;
+  remaining_sec: number;
+  progress_pct: number;
+  avatar_action: "drink_water" | "look_far" | "stretch" | "breathe";
+  can_snooze: boolean;
+}
+
 export type CubicPayload =
   | IdlePayload
   | FinancePopupPayload
   | PomodoroPayload
-  | AgentNotifyPayload;
+  | AgentNotifyPayload
+  | BreakCompanionPayload;
 
 export interface ServerStateUpdate {
   type: "state_update";

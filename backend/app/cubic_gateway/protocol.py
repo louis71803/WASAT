@@ -171,11 +171,56 @@ class AgentNotifyPayload(BaseModel):
         )
 
 
+class BreakCompanionPayload(BaseModel):
+    """Payload for BREAK_COMPANION state (ttl_sec = 0; updated during countdown)."""
+
+    break_id: str = "brk-preview"
+    notification_id: int | None = None
+    break_type: Literal["micro", "long"] = "micro"
+    title: str = Field(default="20-20-20 護眼", max_length=16)
+    suggestion: str = Field(default="眺望遠方 6 公尺外並喝一口溫水", max_length=48)
+    duration_sec: int = 20
+    remaining_sec: int = 20
+    progress_pct: int = Field(default=0, ge=0, le=100)
+    avatar_action: Literal["drink_water", "look_far", "stretch", "breathe"] = "drink_water"
+    can_snooze: bool = True
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        break_id: str,
+        title: str,
+        suggestion: str,
+        duration_sec: int,
+        remaining_sec: int,
+        progress_pct: int,
+        break_type: str = "micro",
+        avatar_action: str = "drink_water",
+        notification_id: int | None = None,
+        can_snooze: bool = True,
+    ) -> "BreakCompanionPayload":
+        btype: Literal["micro", "long"] = "long" if break_type == "long" else "micro"
+        action = avatar_action if avatar_action in ("drink_water", "look_far", "stretch", "breathe") else "drink_water"
+        return cls(
+            break_id=break_id,
+            notification_id=notification_id,
+            break_type=btype,
+            title=truncate_unicode(title, 16),
+            suggestion=truncate_unicode(suggestion, 48),
+            duration_sec=max(1, duration_sec),
+            remaining_sec=max(0, remaining_sec),
+            progress_pct=max(0, min(100, progress_pct)),
+            avatar_action=action,  # type: ignore[arg-type]
+            can_snooze=can_snooze,
+        )
+
+
 class ServerStateUpdate(BaseModel):
     """Unified broadcast wrapper (Server -> Client)."""
 
     type: Literal["state_update"] = "state_update"
-    state: Literal["IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY"]
+    state: Literal["IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY", "BREAK_COMPANION"]
     ttl_sec: int = 0
     timestamp: int = Field(default_factory=lambda: int(datetime.now(UTC).timestamp()))
     payload: dict[str, Any]

@@ -7,6 +7,7 @@ import {
   type FinancePopupPayload,
   type PomodoroPayload,
   type AgentNotifyPayload,
+  type BreakCompanionPayload,
 } from "../api/cubicWs";
 
 interface CubicStore {
@@ -21,6 +22,7 @@ interface CubicStore {
   financePayload: FinancePopupPayload;
   pomodoroPayload: PomodoroPayload;
   notifyPayload: AgentNotifyPayload;
+  breakPayload: BreakCompanionPayload;
 
   setUpdate: (update: ServerStateUpdate) => void;
   setConnected: (connected: boolean) => void;
@@ -66,6 +68,19 @@ const defaultNotify: AgentNotifyPayload = {
   avatar_mood: "happy",
 };
 
+const defaultBreak: BreakCompanionPayload = {
+  break_id: "brk-default",
+  notification_id: null,
+  break_type: "micro",
+  title: "20-20-20 護眼",
+  suggestion: "眺望遠方 6 公尺外並喝一口溫水。",
+  duration_sec: 20,
+  remaining_sec: 20,
+  progress_pct: 0,
+  avatar_action: "drink_water",
+  can_snooze: true,
+};
+
 const NOTIFY_DISMISSED_KEY = "wasat_dismissed_notify_ts";
 
 const getInitialDismissedTs = (): number => {
@@ -89,6 +104,7 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
   financePayload: defaultFinance,
   pomodoroPayload: defaultPomodoro,
   notifyPayload: defaultNotify,
+  breakPayload: defaultBreak,
 
   setConnected: (connected) => set({ connected }),
   setUnreadCount: (count) =>
@@ -136,6 +152,8 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
         if (mergedNotify.notification_id) {
           next.unreadCount = prev.unreadCount + 1;
         }
+      } else if (s === "BREAK_COMPANION") {
+        next.breakPayload = { ...prev.breakPayload, ...(p as unknown as BreakCompanionPayload) };
       }
 
       return next;
@@ -146,7 +164,7 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
     const { remainingTtl, state, lastNotifyAt, dismissNotify } = get();
     if (remainingTtl > 0) {
       const nextTtl = remainingTtl - 1;
-      if (nextTtl === 0 && state !== "IDLE" && state !== "POMODORO") {
+      if (nextTtl === 0 && state !== "IDLE" && state !== "POMODORO" && state !== "BREAK_COMPANION") {
         if (state === "AGENT_NOTIFY") {
           dismissNotify(lastNotifyAt || Date.now());
         }

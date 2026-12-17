@@ -5,16 +5,22 @@ interface DismissibleNoticeBannerProps {
   storageKey: string;
   title?: string;
   description: string;
+  reopenLabel?: string;
+  dismissLabel?: string;
   icon?: React.ReactNode;
   bannerClassName?: string;
+  children?: React.ReactNode;
 }
 
 export const DismissibleNoticeBanner: React.FC<DismissibleNoticeBannerProps> = ({
   storageKey,
   title,
   description,
+  reopenLabel = "📖 設定指引",
+  dismissLabel = "我已完成設定（隱藏提示）",
   icon,
   bannerClassName,
+  children,
 }) => {
   const [dismissed, setDismissed] = useState<boolean>(() => {
     try {
@@ -45,7 +51,7 @@ export const DismissibleNoticeBanner: React.FC<DismissibleNoticeBannerProps> = (
           className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition"
         >
           <BookOpen className="w-3.5 h-3.5" />
-          <span>📖 設定指引</span>
+          <span>{reopenLabel}</span>
         </button>
       </div>
     );
@@ -60,9 +66,10 @@ export const DismissibleNoticeBanner: React.FC<DismissibleNoticeBannerProps> = (
     >
       <div className="flex items-start gap-2.5 leading-relaxed">
         {icon || <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />}
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           {title && <p className="font-extrabold">{title}</p>}
           <p className="text-[11px] opacity-90">{description}</p>
+          {children}
         </div>
       </div>
       <div className="shrink-0 self-end sm:self-start pt-0.5">
@@ -73,7 +80,7 @@ export const DismissibleNoticeBanner: React.FC<DismissibleNoticeBannerProps> = (
             onChange={(e) => setDismissed(e.target.checked)}
             className="w-3.5 h-3.5 rounded text-indigo-600 cursor-pointer"
           />
-          <span>我已完成設定（隱藏提示）</span>
+          <span>{dismissLabel}</span>
         </label>
       </div>
     </div>

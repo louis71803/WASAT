@@ -107,8 +107,17 @@ async def test_m13a_timestamp_echo_fix_and_history_restore(isolated_test_env: Pa
         assert history[0]["content"] == "[12/16 10:42] 早安"
         assert history[1]["role"] == "assistant"
         assert "[12/16" not in history[1]["content"]
-        assert "|||" not in history[1]["content"]
-        assert history[1]["content"] == "早安呀！\n今天想先忙什麼？"
+        # M13C (BUG-013): latest 3 assistant turns preserve ||| when bubble split is enabled
+        assert history[1]["content"] == "早安呀！|||今天想先忙什麼？"
+
+        # When bubble split is disabled, ||| is restored to newlines
+        await db.execute(
+            "INSERT OR REPLACE INTO app_settings (key, value, is_secret) VALUES ('chat_bubble_split_enabled', 'false', 0)"
+        )
+        await db.commit()
+        history_off = await load_history_messages(db, conv_id)
+        assert "|||" not in history_off[1]["content"]
+        assert history_off[1]["content"] == "早安呀！\n今天想先忙什麼？"
 
 
 def test_m13a_bubble_splitter_code_block_protection_and_caps() -> None:

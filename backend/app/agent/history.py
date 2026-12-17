@@ -12,6 +12,19 @@ from app.core.config import get_settings
 
 HISTORY_MESSAGE_WINDOW = 40
 MAX_TOOL_RESULT_PERSIST_LENGTH = 2500
+KEEP_BUBBLE_FORMAT_RECENT_ASSISTANT = 3
+
+
+async def _is_bubble_split_enabled(db: aiosqlite.Connection) -> bool:
+    """Return True if chat_bubble_split_enabled is on (default True)."""
+    try:
+        cur = await db.execute("SELECT value FROM app_settings WHERE key = 'chat_bubble_split_enabled'")
+        row = await cur.fetchone()
+        if row is not None:
+            return str(row["value"]).strip().lower() not in ("0", "false", "no", "off")
+    except aiosqlite.Error:
+        pass
+    return True
 
 
 async def _resolve_user_timezone(db: aiosqlite.Connection) -> str:
@@ -85,9 +98,19 @@ async def load_history_messages(
         return []
 
     tz_name = await _resolve_user_timezone(db)
+    bubble_split_on = await _is_bubble_split_enabled(db)
+    chronological = [dict(r) for r in reversed(rows)]
+    preserve_bubble_indices: set[int] = set()
+    if bubble_split_on:
+        asst_indices = [
+            idx
+            for idx, item in enumerate(chronological)
+            if str(item["role"]) == "assistant" and not item["tool_calls_json"]
+        ]
+        preserve_bubble_indices = set(asst_indices[-KEEP_BUBBLE_FORMAT_RECENT_ASSISTANT:])
+
     raw_history: list[dict[str, Any]] = []
-    for r in reversed(rows):
-        row_dict = dict(r)
+    for idx, row_dict in enumerate(chronological):
         role = str(row_dict["role"])
         content = str(row_dict["content"] or "")
         tc_json = row_dict["tool_calls_json"]
@@ -122,9 +145,12 @@ async def load_history_messages(
                 "content": _prepend_local_timestamp(content, created_at, tz_name),
             })
         elif role == "assistant":
+            asst_content = (
+                content if idx in preserve_bubble_indices else restore_bubble_separators_for_history(content)
+            )
             raw_history.append({
                 "role": "assistant",
-                "content": restore_bubble_separators_for_history(content),
+                "content": asst_content,
             })
 
     # Guard: Prune any orphan 'tool' messages at the start of sliding window

@@ -14,7 +14,7 @@ router = APIRouter(tags=["cubic"])
 class CubicStatusResponse(BaseModel):
     """Response model for GET /api/v1/cubic/status."""
 
-    current_state: Literal["IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY"]
+    current_state: Literal["IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY", "BREAK_COMPANION"]
     connected_count: int
     terminals: list[dict[str, Any]]
     last_snapshot: ServerStateUpdate
@@ -23,7 +23,7 @@ class CubicStatusResponse(BaseModel):
 class CubicSimulateRequest(BaseModel):
     """Payload for POST /api/v1/cubic/simulate to manually test states on terminals."""
 
-    state: Literal["IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY"] = "IDLE"
+    state: Literal["IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY", "BREAK_COMPANION"] = "IDLE"
     title: str = Field(default="測試標題", description="Title for finance/pomodoro/notify")
     message: str = Field(default="這是一則來自控制台的終端測試訊息。", description="Notify message")
     amount: float = Field(default=280.0, description="Simulated transaction amount")
@@ -75,6 +75,16 @@ async def simulate_cubic_state(req: CubicSimulateRequest) -> ServerStateUpdate:
             level="reminder",
             avatar_mood="happy",
             ttl_sec=req.ttl_sec or 15,
+        )
+    elif req.state == "BREAK_COMPANION":
+        update = sm.to_break_companion(
+            break_id="brk-sim",
+            title=req.title,
+            suggestion=req.message,
+            duration_sec=20,
+            remaining_sec=16,
+            progress_pct=20,
+            avatar_action="drink_water",
         )
     else:
         update = sm.to_idle()

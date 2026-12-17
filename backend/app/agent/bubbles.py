@@ -5,6 +5,8 @@ import re
 # Matches one or more leading [MM/DD HH:MM] timestamps echoed by LLMs
 _LEADING_TS_RE = re.compile(r"^(?:\s*\[\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2}\]\s*)+")
 _BUBBLE_SEP = "|||"
+_STRUCTURAL_LINE_RE = re.compile(r"^\s*(?:[-*•]\s+|\d+[.)]\s+|\|)")
+_HEADING_LINE_RE = re.compile(r"^\s*#{1,6}\s+")
 
 
 def strip_echoed_timestamps(text: str) -> str:
@@ -54,6 +56,65 @@ def split_preserving_code_blocks(text: str) -> list[str]:
     return parts
 
 
+def _is_structural_block(block: str) -> bool:
+    """Return True if block contains fenced code or Markdown list/table lines."""
+    if "```" in block:
+        return True
+    lines = [ln for ln in block.splitlines() if ln.strip()]
+    return bool(lines and (_STRUCTURAL_LINE_RE.match(lines[0]) or _STRUCTURAL_LINE_RE.match(lines[-1])))
+
+
+def _is_lead_in_block(block: str) -> bool:
+    """Return True if block is a heading or ends with a colon introducing the next structural block."""
+    stripped = block.strip()
+    if not stripped:
+        return False
+    lines = [ln for ln in stripped.splitlines() if ln.strip()]
+    if not lines:
+        return False
+    if _HEADING_LINE_RE.match(lines[0]):
+        return True
+    return lines[-1].rstrip().endswith((":", "："))
+
+
+def _split_blank_line_paragraphs(text: str) -> list[str]:
+    """Split text on blank lines outside fenced code blocks, preserving structural blocks."""
+    raw_blocks: list[str] = []
+    cur_lines: list[str] = []
+    in_fence = False
+
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            cur_lines.append(line)
+            continue
+        if not in_fence and not line.strip():
+            if cur_lines:
+                raw_blocks.append("\n".join(cur_lines).strip())
+                cur_lines = []
+            continue
+        cur_lines.append(line)
+
+    if cur_lines:
+        raw_blocks.append("\n".join(cur_lines).strip())
+
+    blocks = [b for b in raw_blocks if b]
+    if len(blocks) <= 1:
+        return blocks
+
+    merged: list[str] = []
+    for block in blocks:
+        if not merged:
+            merged.append(block)
+            continue
+        prev = merged[-1]
+        if _is_structural_block(block) and (_is_structural_block(prev) or _is_lead_in_block(prev)):
+            merged[-1] = f"{prev}\n\n{block}"
+        else:
+            merged.append(block)
+    return merged
+
+
 def split_into_bubbles(
     text: str,
     *,
@@ -71,6 +132,11 @@ def split_into_bubbles(
 
     if not enabled:
         return ["\n\n".join(raw_parts)]
+
+    if len(raw_parts) == 1 and "\n\n" in cleaned.replace("\r\n", "\n"):
+        fallback_parts = _split_blank_line_paragraphs(cleaned)
+        if len(fallback_parts) > 1:
+            raw_parts = fallback_parts
 
     cap = max(1, max_bubbles)
     if len(raw_parts) <= cap:

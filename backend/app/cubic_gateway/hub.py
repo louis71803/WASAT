@@ -9,6 +9,10 @@ from fastapi import WebSocket
 
 from app.core.events import (
     AgentNotificationEvent,
+    BreakActionRequestedEvent,
+    BreakEndedEvent,
+    BreakTriggeredEvent,
+    BreakUpdatedEvent,
     EventBus,
     HabitLoggedEvent,
     NotificationAckedEvent,
@@ -39,6 +43,7 @@ class CubicHub:
 
     def __init__(self) -> None:
         self.state_machine = CubicStateMachine()
+        self._bus: EventBus = event_bus
         self._clients: dict[WebSocket, ConnectedTerminal] = {}
         self._subscribed = False
         self._idle_sync_task: asyncio.Task[None] | None = None
@@ -148,7 +153,20 @@ class CubicHub:
         elif msg_type == "key_event":
             key = str(data.get("key", "HOME")).upper()
             action = str(data.get("action", "SHORT")).upper()
-            await self.broadcast(self.state_machine.handle_key(key=key, action=action))
+            await self.handle_key_event(key=key, action=action)
+
+    async def handle_key_event(self, key: str, action: str = "SHORT") -> None:
+        """Handle terminal key presses, routing BREAK_COMPANION keys via EventBus."""
+        if self.state_machine.current_state == "BREAK_COMPANION" and action == "SHORT":
+            key_to_action = {"HOME": "done", "RIGHT": "snooze", "LEFT": "skip"}
+            mapped = key_to_action.get(key)
+            if mapped:
+                brk_id = str(self.state_machine.last_break_payload.get("break_id", "")) or None
+                await self._bus.publish(
+                    BreakActionRequestedEvent(action=mapped, channel="cubic", break_id=brk_id)
+                )
+                return
+        await self.broadcast(self.state_machine.handle_key(key=key, action=action))
 
     # --- EventBus Handlers (Zero imports from business modules) ---
 
@@ -206,6 +224,12 @@ class CubicHub:
         await self.broadcast(update)
 
     async def _on_proactive_message(self, event: ProactiveMessageEvent) -> None:
+        if (
+            self.state_machine.current_state == "BREAK_COMPANION"
+            and event.rule_id == 0
+            and event.notification_id == self.state_machine.last_break_payload.get("notification_id")
+        ):
+            return
         await self.refresh_idle_context()
         update = self.state_machine.to_agent_notify(
             title=event.rule_name,
@@ -218,8 +242,45 @@ class CubicHub:
         self._transient_expires_at = datetime.now(UTC).timestamp() + 15
         await self.broadcast(update)
 
+    async def _on_break_triggered(self, event: BreakTriggeredEvent) -> None:
+        self._transient_expires_at = None
+        update = self.state_machine.to_break_companion(
+            break_id=event.break_id,
+            notification_id=event.notification_id,
+            break_type=event.break_type,
+            title=event.title,
+            suggestion=event.suggestion,
+            duration_sec=event.duration_sec,
+            remaining_sec=event.duration_sec,
+            progress_pct=0,
+            avatar_action=event.avatar_action,
+        )
+        await self.broadcast(update)
+
+    async def _on_break_updated(self, event: BreakUpdatedEvent) -> None:
+        self._transient_expires_at = None
+        update = self.state_machine.to_break_companion(
+            break_id=event.break_id,
+            notification_id=event.notification_id,
+            break_type=event.break_type,
+            title=event.title,
+            suggestion=event.suggestion,
+            duration_sec=event.duration_sec,
+            remaining_sec=event.remaining_sec,
+            progress_pct=event.progress_pct,
+            avatar_action=event.avatar_action,
+        )
+        await self.broadcast(update)
+
+    async def _on_break_ended(self, _event: BreakEndedEvent) -> None:
+        self._transient_expires_at = None
+        await self.refresh_idle_context()
+        if self.state_machine.current_state == "BREAK_COMPANION":
+            await self.broadcast(self.state_machine.to_idle())
+
     def bind_event_bus(self, bus: EventBus | None = None) -> None:
         target_bus = bus or event_bus
+        self._bus = target_bus
         target_bus.subscribe(UserRepliedEvent, self._on_user_replied)
         target_bus.subscribe(NotificationAckedEvent, self._on_notification_acked)
         target_bus.subscribe(TransactionRecordedEvent, self._on_transaction_recorded)
@@ -227,6 +288,9 @@ class CubicHub:
         target_bus.subscribe(AgentNotificationEvent, self._on_agent_notification)
         target_bus.subscribe(HabitLoggedEvent, self._on_habit_logged)
         target_bus.subscribe(ProactiveMessageEvent, self._on_proactive_message)
+        target_bus.subscribe(BreakTriggeredEvent, self._on_break_triggered)
+        target_bus.subscribe(BreakUpdatedEvent, self._on_break_updated)
+        target_bus.subscribe(BreakEndedEvent, self._on_break_ended)
         self._subscribed = True
 
 

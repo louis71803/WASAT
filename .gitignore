@@ -10,6 +10,10 @@ _references/
 mykey.py
 
 # --- Local Runtime Data & SQLite ---
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
 data/*.db
 data/*.db-wal
 data/*.db-shm

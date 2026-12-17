@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Bell, Check, X, RefreshCw, Sparkles, Clock } from "lucide-react";
 import {
   notificationsApi,
@@ -16,6 +17,7 @@ const SOURCE_LABELS: Record<string, string> = {
   proactive: "陪伴提醒",
   reminder: "排程到點",
   monthly_report: "月度報表",
+  break: "微休息提醒",
   system: "系統通知",
 };
 
@@ -71,6 +73,15 @@ export const NotificationDrawer: React.FC<Props> = ({ open, onClose }) => {
     }
   }, [open, loadData, lastNotifyAt]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   const handleAck = async (id: number, status: "done" | "dismissed") => {
     setBusyId(id);
     try {
@@ -85,12 +96,14 @@ export const NotificationDrawer: React.FC<Props> = ({ open, onClose }) => {
 
   const ratePct = stats ? Math.round(stats.completion_rate * 100) : 0;
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end" onClick={onClose}>
-      <div className="fixed inset-0 bg-slate-950/30 backdrop-blur-[1px]" />
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex justify-end"
+      onClick={onClose}
+    >
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 w-full max-w-md h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col"
+        className="relative z-10 bg-white dark:bg-slate-900 shadow-2xl h-full w-full max-w-md border-l border-slate-200 dark:border-slate-800 flex flex-col"
       >
         {/* Header */}
         <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -236,6 +249,7 @@ export const NotificationDrawer: React.FC<Props> = ({ open, onClose }) => {
           )}
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body
   );
 };

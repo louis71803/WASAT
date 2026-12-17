@@ -1,4 +1,4 @@
-"""Four-state machine for Cubic terminals (IDLE, FINANCE_POPUP, POMODORO, AGENT_NOTIFY)."""
+"""Five-state machine for Cubic terminals (IDLE, FINANCE_POPUP, POMODORO, AGENT_NOTIFY, BREAK_COMPANION)."""
 
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Literal
@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.cubic_gateway.protocol import (
     AgentNotifyPayload,
+    BreakCompanionPayload,
     FinancePopupPayload,
     IdlePayload,
     LastTransactionItem,
@@ -14,7 +15,7 @@ from app.cubic_gateway.protocol import (
     TopCategoryItem,
 )
 
-CubicState = Literal["IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY"]
+CubicState = Literal["IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY", "BREAK_COMPANION"]
 STATE_ROTATION: tuple[CubicState, ...] = ("IDLE", "FINANCE_POPUP", "POMODORO", "AGENT_NOTIFY")
 
 FALLBACK_OFFSETS = {
@@ -66,6 +67,14 @@ class CubicStateMachine:
             message="終端連線正常，隨時待命。",
             level="info",
             avatar_mood="happy",
+        ).model_dump()
+        self.last_break_payload: dict[str, Any] = BreakCompanionPayload.create(
+            break_id="brk-init",
+            title="20-20-20 護眼",
+            suggestion="眺望遠方 6 公尺外並喝一口溫水。",
+            duration_sec=20,
+            remaining_sec=20,
+            progress_pct=0,
         ).model_dump()
 
     def build_idle_payload(self) -> dict[str, Any]:
@@ -193,6 +202,38 @@ class CubicStateMachine:
             payload=self.last_notify_payload,
         )
 
+    def to_break_companion(
+        self,
+        *,
+        break_id: str,
+        title: str,
+        suggestion: str,
+        duration_sec: int,
+        remaining_sec: int,
+        progress_pct: int,
+        break_type: str = "micro",
+        avatar_action: str = "drink_water",
+        notification_id: int | None = None,
+        can_snooze: bool = True,
+    ) -> ServerStateUpdate:
+        """Switch to BREAK_COMPANION countdown screen with strict Unicode caps."""
+        brk = BreakCompanionPayload.create(
+            break_id=break_id,
+            title=title,
+            suggestion=suggestion,
+            duration_sec=duration_sec,
+            remaining_sec=remaining_sec,
+            progress_pct=progress_pct,
+            break_type=break_type,
+            avatar_action=avatar_action,
+            notification_id=notification_id,
+            can_snooze=can_snooze,
+        )
+        self.last_break_payload = brk.model_dump()
+        self.current_state = "BREAK_COMPANION"
+        self.current_ttl_sec = 0
+        return ServerStateUpdate(state="BREAK_COMPANION", ttl_sec=0, payload=self.last_break_payload)
+
     def get_current_snapshot(self) -> ServerStateUpdate:
         """Return the active state_update frame for newly connected terminals."""
         if self.current_state == "FINANCE_POPUP":
@@ -201,6 +242,8 @@ class CubicStateMachine:
             payload = self.last_pomodoro_payload
         elif self.current_state == "AGENT_NOTIFY":
             payload = self.last_notify_payload
+        elif self.current_state == "BREAK_COMPANION":
+            payload = self.last_break_payload
         else:
             payload = self.build_idle_payload()
         return ServerStateUpdate(
@@ -220,7 +263,7 @@ class CubicStateMachine:
             return self.to_idle()
 
         if key in ("LEFT", "RIGHT") and action in ("SHORT", "LONG"):
-            idx = STATE_ROTATION.index(self.current_state)
+            idx = STATE_ROTATION.index(self.current_state) if self.current_state in STATE_ROTATION else 0
             step = -1 if key == "LEFT" else 1
             next_state = STATE_ROTATION[(idx + step) % len(STATE_ROTATION)]
             self.current_state = next_state

@@ -4,6 +4,7 @@ import { IdleView } from "./IdleView";
 import { FinancePopupView } from "./FinancePopupView";
 import { PomodoroView } from "./PomodoroView";
 import { AgentNotifyView } from "./AgentNotifyView";
+import { BreakCompanionView } from "./BreakCompanionView";
 import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Circle } from "lucide-react";
 
 export const VirtualCubicFrame: React.FC = () => {
@@ -15,6 +16,7 @@ export const VirtualCubicFrame: React.FC = () => {
     financePayload,
     pomodoroPayload,
     notifyPayload,
+    breakPayload,
     sendKey,
   } = useCubicStore();
 
@@ -26,6 +28,8 @@ export const VirtualCubicFrame: React.FC = () => {
         return <PomodoroView payload={pomodoroPayload} />;
       case "AGENT_NOTIFY":
         return <AgentNotifyView payload={notifyPayload} />;
+      case "BREAK_COMPANION":
+        return <BreakCompanionView payload={breakPayload} />;
       case "IDLE":
       default:
         return <IdleView payload={idlePayload} />;

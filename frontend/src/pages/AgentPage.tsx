@@ -63,9 +63,16 @@ export const AgentPage: React.FC = () => {
 
   const loadDraftsAndOptions = useCallback(
     async (convId = activeConvId) => {
+      const optsPromise = financeApi.getOptions().catch(() => null);
+      if (convId === null) {
+        setPendingDrafts([]);
+        const opts = await optsPromise;
+        if (opts) setFinanceOpts(opts);
+        return;
+      }
       const [drafts, opts] = await Promise.all([
         financeApi.listDrafts("pending", convId).catch(() => []),
-        financeApi.getOptions().catch(() => null),
+        optsPromise,
       ]);
       setPendingDrafts(drafts);
       if (opts) setFinanceOpts(opts);

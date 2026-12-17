@@ -177,6 +177,55 @@ class ConversationTurnCompletedEvent:
     timestamp: int = field(default_factory=_utc_timestamp)
 
 
+@dataclass(frozen=True, slots=True)
+class BreakTriggeredEvent:
+    """Published by presence engine when a micro or long wellness break begins."""
+
+    break_id: str
+    notification_id: int | None
+    break_type: str
+    title: str
+    suggestion: str
+    duration_sec: int
+    avatar_action: str = "drink_water"
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
+class BreakUpdatedEvent:
+    """Published every second while a break countdown is active."""
+
+    break_id: str
+    notification_id: int | None
+    break_type: str
+    title: str
+    suggestion: str
+    duration_sec: int
+    remaining_sec: int
+    progress_pct: int
+    avatar_action: str = "drink_water"
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
+class BreakEndedEvent:
+    """Published when an active break finishes, is marked done, snoozed, or skipped."""
+
+    break_id: str
+    outcome: str
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
+@dataclass(frozen=True, slots=True)
+class BreakActionRequestedEvent:
+    """Published by terminal gateways (e.g., HoloCubic keys) to act on the active break."""
+
+    action: str
+    channel: str = "cubic"
+    break_id: str | None = None
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
 class EventBus:
     """In-process async publish/subscribe event bus."""
 

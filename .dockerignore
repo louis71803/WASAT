@@ -5,12 +5,24 @@
 __pycache__/
 *.pyc
 
-# Data and environment
+# Secrets, data, and SQLite runtime files
 data/
 *.db
 *.db-shm
 *.db-wal
+*.sqlite*
 .env
+.env.local
+**/.env
+**/.env.local
+*.key
+*.pem
+mykey.py
+
+# Root-only personal OpenClaw session files (never ignore src/components/memory/)
+/USER.md
+/DREAMS.md
+/memory/
 
 # Frontend artifacts
 frontend/node_modules/

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-NotificationSourceType = Literal["proactive", "reminder", "monthly_report", "system"]
+NotificationSourceType = Literal["proactive", "reminder", "monthly_report", "break", "system"]
 NotificationStatus = Literal["pending", "done", "dismissed", "expired"]
 NotificationAckChannel = Literal["web", "discord", "cubic", "system"]
 

@@ -20,6 +20,7 @@ from app.memory_consolidation.scheduler import (
     check_and_run_startup_consolidation,
     register_consolidation_scheduler,
 )
+from app.presence.engine import presence_engine
 from app.proactive.scheduler import sync_proactive_jobs
 from app.proactive.service import bind_proactive_event_bus
 from app.reports.scheduler import (
@@ -46,6 +47,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     bind_google_sync_event_bus()
     bind_vector_memory_events()
     bind_consolidation_events()
+    presence_engine.bind_event_bus()
+    presence_engine.start()
     discord_bot_manager.bind_event_bus()
     scheduler_engine.start()
     register_monthly_report_scheduler()
@@ -62,5 +65,6 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         await discord_bot_manager.stop()
+        presence_engine.stop()
         cubic_hub.stop_idle_sync()
         scheduler_engine.stop()

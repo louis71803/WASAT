@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Navbar, type NavTab } from "./components/layout/Navbar";
 import { ProactiveToast } from "./components/layout/ProactiveToast";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -7,6 +7,7 @@ import { TimelinePage } from "./pages/TimelinePage";
 import { HabitsPage } from "./pages/HabitsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { cubicWsClient } from "./api/cubicWs";
+import { presenceApi } from "./api/presence";
 import { settingsApi } from "./api/settings";
 import { useCubicStore } from "./stores/useCubicStore";
 import { useAppStore } from "./stores/useAppStore";
@@ -21,6 +22,7 @@ export function App() {
   });
   const { setUpdate, setConnected, tickTtl } = useCubicStore();
   const { featureHabitsEnabled, setAppEnv, syncFeatureToggles } = useAppStore();
+  const lastActivityRef = useRef<number>(Date.now());
 
   useEffect(() => {
     settingsApi
@@ -54,6 +56,42 @@ export function App() {
       cubicWsClient.disconnect();
     };
   }, [setUpdate, setConnected, tickTtl]);
+
+  useEffect(() => {
+    const touch = () => {
+      lastActivityRef.current = Date.now();
+    };
+    window.addEventListener("mousemove", touch, { passive: true });
+    window.addEventListener("keydown", touch, { passive: true });
+    window.addEventListener("click", touch, { passive: true });
+
+    const pingBrowserPresence = async () => {
+      try {
+        const status = await presenceApi.getStatus();
+        if (!status.config.break_engine_enabled) return;
+        const idleSec = Math.max(0, Math.floor((Date.now() - lastActivityRef.current) / 1000));
+        await presenceApi.sendHeartbeat({
+          device_id: "web-browser",
+          os_type: "browser",
+          idle_sec: idleSec,
+          is_fullscreen: Boolean(document.fullscreenElement),
+          source: "browser",
+        });
+      } catch {
+        // ignore transient network failure
+      }
+    };
+
+    const hbTimer = window.setInterval(() => {
+      void pingBrowserPresence();
+    }, 30000);
+    return () => {
+      clearInterval(hbTimer);
+      window.removeEventListener("mousemove", touch);
+      window.removeEventListener("keydown", touch);
+      window.removeEventListener("click", touch);
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">

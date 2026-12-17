@@ -40,6 +40,11 @@
   - **CRUD & Export (`memory_consolidation/`):** Added `/people` & `/policies` CRUD (forced `user_explicit`), `/export` Markdown backup (zero forgotten plaintext), and `/forget/{plan,execute}` + `/tombstones` endpoints.
   - **Frontend:** `api/forgetMemory.ts` + expanded `api/consolidation.ts`, `MemoryDreamingPanel.tsx`, `MemoryEntitiesSection.tsx`, `MemoryPeopleList.tsx`, `ForgetMemoryModal.tsx` wired into `AgentMemoryPanel.tsx` (`🌙 做夢` tab).
   - **Verified:** `ruff check` (0), `pytest` (106 passed), `tsc --noEmit` (0), `pnpm build` (0), `main.py` 67L, `tools.py` 174L, all source files `<= 300L`.
+- [x] **Milestone 13C — UX Fixes (`BUG-012`–`015`), Host Presence Agent, 20-20-20 Break Engine & HoloCubic `BREAK_COMPANION` (`v0.9.5`)**
+  - **UX Fixes:** `BUG-012` (`AgentPage` null-conv clear, `draft_helpers.py` archived/>24h filter & auto-cancel superseded); `BUG-013` (`bubbles.py` fence/list/table-safe `\n\n` fallback, `history.py` keeps `|||` on last 3 assistant turns); `BUG-014` (`NotificationDrawer` portal + Esc); `BUG-015` (`MemoryEditModal` portal textarea).
+  - **Presence & 20-20-20 Engine:** Zero-dep `tools/presence_agent.py` (Win32 Tier-1 + macOS/Linux best-effort); `backend/app/presence/` (`config`, `ideas`, `away_guard`, `break_ops`, `engine`, `router`) w/ in-memory heartbeats, idle reset, health-first pause switches & `/api/v1/presence/*`.
+  - **HoloCubic 5th State & UI:** `BREAK_COMPANION` in `cubic_gateway/` (`HOME`/`RIGHT`/`LEFT` → `done`/`snooze`/`skip` via EventBus) + `BreakCompanionView.tsx`; `BreakPresencePanel.tsx` (dismissible privacy banner + preview triggers) + `App.tsx` browser fallback heartbeat; `.gitignore`/`.dockerignore` secret/source guard tests.
+  - **Verified:** `ruff check` (0), `pytest` (113 passed), `tsc --noEmit` (0), Vite build (0), `main.py` 67L, `drafts.py` 212L, all `presence/` `<= 240L`, all source files `<= 300L`.
 
 ## Key Decisions & Reminders
 

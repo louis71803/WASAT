@@ -5,6 +5,7 @@ import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
 import { SemanticMemoryPanel } from "@/components/settings/SemanticMemoryPanel";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
 import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
+import { BreakPresencePanel } from "@/components/settings/BreakPresencePanel";
 import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
 import { GoogleSyncPanel } from "@/components/settings/GoogleSyncPanel";
 import { useAppStore } from "@/stores/useAppStore";
@@ -117,6 +118,7 @@ export const SettingsPage: React.FC = () => {
       {/* Feature Modules & Named LLM Providers */}
       <FeatureModulesPanel onUpdated={loadSettings} />
       <ProactiveCompanionPanel />
+      <BreakPresencePanel />
       <DiscordChannelPanel />
       <GoogleSyncPanel />
       <LlmProviderPanel onActiveChanged={loadSettings} />

@@ -1,14 +1,20 @@
 """HITL two-phase transaction draft service with Firefly whitelist validation."""
 
 import json
-import re
 from datetime import date
 
 import aiosqlite
 
 from app.finance.client import FireflyUnavailableError
+from app.finance.draft_helpers import (
+    cancel_superseded_pending_drafts,
+    is_draft_expired,
+    normalize_account_name,
+    resolve_draft_currency,
+    row_to_draft,
+    validate_draft_with_options,
+)
 from app.finance.schemas import (
-    AssetAccountOption,
     FinanceOptionsResponse,
     TransactionCreateRequest,
     TransactionDraftConfirmRequest,
@@ -21,32 +27,10 @@ from app.finance.service import (
     record_transaction,
 )
 
-_CURRENCY_SUFFIX_RE = re.compile(r"\s*[\(（]([A-Za-z]{3})[\)）]\s*$")
-
-
-def _normalize_account_name(
-    raw_name: str,
-    accounts: list[AssetAccountOption],
-) -> tuple[str, str | None]:
-    """Match account name against Firefly assets, stripping trailing currency suffixes like ' (TWD)'."""
-    cleaned = raw_name.strip()
-    if not cleaned or not accounts:
-        return cleaned, None
-    for acc in accounts:
-        if acc.name == cleaned:
-            return acc.name, acc.currency_code.upper() or None
-    lowered = cleaned.lower()
-    for acc in accounts:
-        if acc.name.strip().lower() == lowered:
-            return acc.name, acc.currency_code.upper() or None
-    match = _CURRENCY_SUFFIX_RE.search(cleaned)
-    if match:
-        stripped = cleaned[: match.start()].strip().lower()
-        suffix_curr = match.group(1).upper()
-        for acc in accounts:
-            if acc.name.strip().lower() == stripped:
-                return acc.name, acc.currency_code.upper() or suffix_curr
-    return cleaned, None
+# Compatibility aliases for existing tests/callers
+_normalize_account_name = normalize_account_name
+_resolve_draft_currency = resolve_draft_currency
+_row_to_draft = row_to_draft
 
 
 async def _load_finance_options_safe(db: aiosqlite.Connection) -> FinanceOptionsResponse | None:
@@ -59,100 +43,39 @@ async def _load_finance_options_safe(db: aiosqlite.Connection) -> FinanceOptions
 async def _validate_against_firefly(
     db: aiosqlite.Connection,
     draft: TransactionDraftResponse,
+    opts: FinanceOptionsResponse | None = None,
 ) -> TransactionDraftResponse:
     """Validate draft source/destination accounts and currency against live Firefly options."""
     if draft.status != "pending":
         return draft
-    opts = await _load_finance_options_safe(db)
-    if opts is None:
-        return draft
-
-    warnings: list[str] = []
-    valid_accounts = {a.name for a in opts.accounts}
-    valid_currencies = {c.code.upper() for c in opts.currencies}
-    valid_categories = set(opts.categories)
-    valid_tags = set(opts.tags)
-
-    norm_source, src_curr = _normalize_account_name(draft.source_name, opts.accounts)
-    norm_dest, dest_curr = _normalize_account_name(draft.destination_name, opts.accounts)
-    inferred_curr = dest_curr if draft.tx_type == "deposit" and dest_curr else src_curr
-    norm_currency = draft.currency.strip().upper() or (inferred_curr or "")
-
-    adjusted_category = draft.category
-    if valid_categories and draft.category and draft.category not in valid_categories:
-        warnings.append(f"分類 '{draft.category}' 不存在於 Firefly，已重設為未分類。")
-        adjusted_category = ""
-
-    filtered_tags = [t for t in draft.tags if not valid_tags or t in valid_tags]
-    if len(filtered_tags) != len(draft.tags):
-        unknown_tags = [t for t in draft.tags if valid_tags and t not in valid_tags]
-        warnings.append(f"標籤 {unknown_tags} 不存在於 Firefly，已略過。")
-
-    if valid_currencies and norm_currency not in valid_currencies:
-        warnings.append(
-            f"幣別 '{norm_currency}' 未在 Firefly 啟用（可用: {', '.join(sorted(valid_currencies))}）。"
-        )
-
-    if valid_accounts and norm_source not in valid_accounts and draft.tx_type != "deposit":
-        avail = ", ".join(a.name for a in opts.accounts)
-        warnings.append(f"扣款帳戶 '{norm_source}' 不存在於 Firefly（可用: {avail}）。")
-
-    if draft.tx_type == "transfer":
-        if valid_accounts and norm_dest not in valid_accounts:
-            warnings.append(f"轉入資產帳戶 '{norm_dest}' 不存在於 Firefly。")
-        if norm_source == norm_dest:
-            warnings.append("轉出帳戶與轉入帳戶不可相同。")
-
-    return draft.model_copy(
-        update={
-            "source_name": norm_source,
-            "destination_name": norm_dest,
-            "currency": norm_currency,
-            "category": adjusted_category,
-            "tags": filtered_tags,
-            "is_valid": len(warnings) == 0,
-            "validation_warnings": warnings,
-        }
-    )
-
-
-def _resolve_draft_currency(
-    opts: FinanceOptionsResponse | None,
-    requested_currency: str | None,
-    matched_currency: str | None,
-    default_currency: str,
-) -> str:
-    """Resolve draft currency: inherit asset account currency when empty or unenabled default."""
-    cleaned = (requested_currency or "").strip().upper()
-    if opts is None:
-        return cleaned or default_currency
-    valid_currencies = {c.code.upper() for c in opts.currencies}
-    should_inherit = not cleaned or (
-        cleaned == default_currency.upper()
-        and bool(valid_currencies)
-        and cleaned not in valid_currencies
-    )
-    if should_inherit and matched_currency:
-        return matched_currency.upper()
-    return cleaned or default_currency
+    resolved_opts = opts if opts is not None else await _load_finance_options_safe(db)
+    return validate_draft_with_options(draft, resolved_opts)
 
 
 async def create_transaction_draft(
     db: aiosqlite.Connection,
     payload: TransactionDraftCreateRequest | TransactionCreateRequest,
 ) -> TransactionDraftResponse:
-    """Create a pending transaction draft in SQLite with abs(amount) tolerance and validation."""
+    """Create a pending draft in SQLite, cancelling duplicate or invalid prior drafts in same thread."""
     _, default_currency = await _build_firefly_client(db)
     tx_date = payload.date or date.today().isoformat()
     opts = await _load_finance_options_safe(db)
     accounts = opts.accounts if opts else []
-    norm_source, src_curr = _normalize_account_name(payload.source_name, accounts)
-    norm_dest, dest_curr = _normalize_account_name(payload.destination_name, accounts)
+    norm_source, src_curr = normalize_account_name(payload.source_name, accounts)
+    norm_dest, dest_curr = normalize_account_name(payload.destination_name, accounts)
     matched_curr = dest_curr if payload.tx_type == "deposit" and dest_curr else src_curr
-    currency = _resolve_draft_currency(opts, payload.currency, matched_curr, default_currency)
+    currency = resolve_draft_currency(opts, payload.currency, matched_curr, default_currency)
     safe_amount = abs(float(payload.amount))
     tags_list = getattr(payload, "tags", []) or []
     tags_json = json.dumps(tags_list, ensure_ascii=False)
+
+    await cancel_superseded_pending_drafts(
+        db,
+        conversation_id=payload.conversation_id,
+        title=payload.title,
+        amount=safe_amount,
+        opts=opts,
+    )
 
     cursor = await db.execute(
         """
@@ -182,22 +105,12 @@ async def create_transaction_draft(
     return draft
 
 
-def _row_to_draft(row: aiosqlite.Row) -> TransactionDraftResponse:
-    d = dict(row)
-    raw_tags = d.pop("tags_json", "[]")
-    try:
-        d["tags"] = json.loads(raw_tags) if raw_tags else []
-    except (json.JSONDecodeError, TypeError, ValueError):
-        d["tags"] = []
-    return TransactionDraftResponse(**d)
-
-
 async def get_transaction_draft(db: aiosqlite.Connection, draft_id: int) -> TransactionDraftResponse | None:
     """Fetch a single transaction draft by ID and attach whitelist validation state."""
     row = await (await db.execute("SELECT * FROM transaction_drafts WHERE id = ?", (draft_id,))).fetchone()
     if not row:
         return None
-    return await _validate_against_firefly(db, _row_to_draft(row))
+    return await _validate_against_firefly(db, row_to_draft(row))
 
 
 async def list_transaction_drafts(
@@ -205,20 +118,32 @@ async def list_transaction_drafts(
     status_filter: str | None = "pending",
     conversation_id: int | None = None,
 ) -> list[TransactionDraftResponse]:
-    """List transaction drafts filtered by status and optional conversation_id."""
-    query = "SELECT * FROM transaction_drafts WHERE 1=1"
+    """List drafts by status/conversation; pending queries skip archived threads and >24h stale drafts."""
+    query = """
+        SELECT td.*
+        FROM transaction_drafts td
+        LEFT JOIN conversations c ON td.conversation_id = c.id
+        WHERE 1=1
+    """
     params: list[object] = []
     if status_filter:
-        query += " AND status = ?"
+        query += " AND td.status = ?"
         params.append(status_filter)
+    if status_filter == "pending":
+        query += " AND (td.conversation_id IS NULL OR c.is_archived IS NULL OR c.is_archived = 0)"
     if conversation_id is not None:
-        query += " AND conversation_id = ?"
+        query += " AND td.conversation_id = ?"
         params.append(conversation_id)
-    query += " ORDER BY id DESC"
+    query += " ORDER BY td.id DESC"
     cursor = await db.execute(query, params)
     rows = await cursor.fetchall()
-    drafts = [_row_to_draft(r) for r in rows]
-    return [await _validate_against_firefly(db, d) for d in drafts]
+    drafts = [row_to_draft(r) for r in rows]
+    if status_filter == "pending":
+        drafts = [d for d in drafts if not is_draft_expired(d.created_at)]
+    if not drafts:
+        return []
+    opts = await _load_finance_options_safe(db)
+    return [validate_draft_with_options(d, opts) for d in drafts]
 
 
 async def confirm_transaction_draft(
