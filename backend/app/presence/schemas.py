@@ -77,6 +77,7 @@ class PresenceStatusResponse(BaseModel):
 
     presence_state: PresenceState
     source: PresenceSource | None = None
+    host_connected: bool = False
     device_id: str | None = None
     os_type: str | None = None
     idle_sec: int = 0

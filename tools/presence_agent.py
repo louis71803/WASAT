@@ -1,11 +1,8 @@
 """Zero-dependency host presence heartbeat agent for W.A.S.A.T.
 
-Privacy guarantee (NOT a keylogger):
-- Reads ONLY OS idle seconds since last keyboard/mouse input (`idle_sec`)
-  and whether a fullscreen app/game/presentation is active (`is_fullscreen`).
-- NEVER reads keystrokes, mouse coordinates, window titles, or screenshots.
-- Uses strictly Python 3.11+ standard library so Windows users can run it
-  directly with `python tools/presence_agent.py` or `pythonw tools/presence_agent.py`.
+Privacy guarantee (NOT a keylogger): reads ONLY OS idle seconds (`idle_sec`)
+and whether a fullscreen app/game/presentation is active (`is_fullscreen`).
+Pure Python 3.11+ stdlib: run with `python tools/presence_agent.py` or `pythonw`.
 """
 
 from __future__ import annotations
@@ -26,6 +23,18 @@ from typing import Protocol
 
 _MACOS_HID_IDLE_RE = re.compile(r'"HIDIdleTime"\s*=\s*(\d+)')
 _QUNS_FULLSCREEN_STATES = frozenset({2, 3, 4})  # QUNS_BUSY, D3D_FULL_SCREEN, PRESENTATION_MODE
+_MAX_IDLE_SEC = 86400
+DEFAULT_BASE_URL = "http://127.0.0.1:3000"
+
+
+def _log(msg: str) -> None:
+    """Safely print diagnostic output when stdout is attached (safe under pythonw.exe)."""
+    if sys.stdout is None:
+        return
+    try:
+        print(msg, flush=True)
+    except OSError:
+        pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,23 +47,23 @@ class PresenceSample:
 
 
 class PresenceProvider(Protocol):
-    """Cross-platform host idle & fullscreen provider interface."""
-
     def sample(self) -> PresenceSample: ...
 
 
+def compute_win32_idle_sec(now_tick32: int, last_input_tick32: int) -> int:
+    """Compute unsigned 32-bit tick delta in seconds (handles 49.7-day wrap-around)."""
+    return max(0, ((int(now_tick32) - int(last_input_tick32)) & 0xFFFFFFFF) // 1000)
+
+
 def parse_macos_ioreg_idle(stdout: str) -> int | None:
-    """Parse HIDIdleTime (nanoseconds) from `ioreg -c IOHIDSystem` output into whole seconds."""
-    if not stdout:
-        return None
-    match = _MACOS_HID_IDLE_RE.search(stdout)
+    """Parse HIDIdleTime (nanoseconds) from `ioreg -c IOHIDSystem` into whole seconds."""
+    match = _MACOS_HID_IDLE_RE.search(stdout) if stdout else None
     if not match:
         return None
     try:
-        nanos = int(match.group(1))
+        return max(0, int(match.group(1)) // 1_000_000_000)
     except ValueError:
         return None
-    return max(0, nanos // 1_000_000_000)
 
 
 def parse_xprintidle_output(stdout: str) -> int | None:
@@ -62,26 +71,20 @@ def parse_xprintidle_output(stdout: str) -> int | None:
     cleaned = (stdout or "").strip()
     if not cleaned:
         return None
-    first_token = cleaned.splitlines()[0].strip()
     try:
-        millis = int(first_token)
+        return max(0, int(cleaned.splitlines()[0].strip()) // 1000)
     except ValueError:
         return None
-    return max(0, millis // 1000)
 
 
 def build_heartbeat_payload(
-    *,
-    device_id: str,
-    os_type: str,
-    idle_sec: int,
-    is_fullscreen: bool,
+    *, device_id: str, os_type: str, idle_sec: int, is_fullscreen: bool
 ) -> dict[str, object]:
-    """Assemble POST /api/v1/presence/heartbeat JSON body."""
+    """Assemble POST /api/v1/presence/heartbeat JSON matching PresenceHeartbeatRequest."""
     return {
-        "device_id": device_id.strip() or "unknown-host",
-        "os_type": os_type.strip().lower() or "unknown",
-        "idle_sec": max(0, int(idle_sec)),
+        "device_id": (device_id.strip() or "unknown-host")[:120],
+        "os_type": (os_type.strip().lower() or "unknown")[:40],
+        "idle_sec": min(_MAX_IDLE_SEC, max(0, int(idle_sec))),
         "is_fullscreen": bool(is_fullscreen),
         "source": "host_agent",
     }
@@ -95,35 +98,43 @@ class WindowsPresenceProvider:
     """Tier-1 Windows provider using Win32 GetLastInputInfo & SHQueryUserNotificationState."""
 
     def _read_idle_sec(self) -> int:
-        user32 = getattr(ctypes, "windll", None)
-        if user32 is None:
+        windll = getattr(ctypes, "windll", None)
+        if windll is None:
             return 0
-        info = _WinLastInputInfo()
-        info.cbSize = ctypes.sizeof(_WinLastInputInfo)
-        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+        try:
+            info = _WinLastInputInfo()
+            info.cbSize = ctypes.sizeof(_WinLastInputInfo)
+            if not windll.user32.GetLastInputInfo(ctypes.byref(info)):
+                return 0
+            get_tick64 = getattr(windll.kernel32, "GetTickCount64", None)
+            if get_tick64 is not None:
+                get_tick64.restype = ctypes.c_uint64
+                now_tick32 = int(get_tick64()) & 0xFFFFFFFF
+            else:
+                get_tick32 = windll.kernel32.GetTickCount
+                get_tick32.restype = ctypes.c_uint32
+                now_tick32 = int(get_tick32()) & 0xFFFFFFFF
+            return compute_win32_idle_sec(now_tick32, int(info.dwTime))
+        except (AttributeError, OSError, ctypes.ArgumentError, TypeError, ValueError) as exc:
+            _log(f"[WARN] Win32 GetLastInputInfo failed: {exc}")
             return 0
-        get_tick64 = getattr(ctypes.windll.kernel32, "GetTickCount64", None)
-        if get_tick64 is not None:
-            get_tick64.restype = ctypes.c_ulonglong
-            now_tick_32 = int(get_tick64()) & 0xFFFFFFFF
-        else:
-            now_tick_32 = int(ctypes.windll.kernel32.GetTickCount()) & 0xFFFFFFFF
-        elapsed_ms = (now_tick_32 - int(info.dwTime)) & 0xFFFFFFFF
-        return max(0, elapsed_ms // 1000)
 
     def _read_is_fullscreen(self) -> bool:
         try:
+            windll = getattr(ctypes, "windll", None)
+            if windll is None:
+                return False
+            query_fn = windll.shell32.SHQueryUserNotificationState
+            query_fn.argtypes = [ctypes.POINTER(ctypes.c_int)]
+            query_fn.restype = ctypes.c_long
             state = ctypes.c_int(0)
-            hr = ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
-            return hr == 0 and int(state.value) in _QUNS_FULLSCREEN_STATES
-        except (AttributeError, OSError):
+            return int(query_fn(ctypes.byref(state))) == 0 and int(state.value) in _QUNS_FULLSCREEN_STATES
+        except (AttributeError, OSError, ctypes.ArgumentError, TypeError, ValueError):
             return False
 
     def sample(self) -> PresenceSample:
         return PresenceSample(
-            idle_sec=self._read_idle_sec(),
-            is_fullscreen=self._read_is_fullscreen(),
-            os_type="windows",
+            idle_sec=self._read_idle_sec(), is_fullscreen=self._read_is_fullscreen(), os_type="windows"
         )
 
 
@@ -134,11 +145,7 @@ class MacOSPresenceProvider:
         idle_sec = 0
         try:
             proc = subprocess.run(
-                ["ioreg", "-c", "IOHIDSystem"],
-                capture_output=True,
-                text=True,
-                timeout=3,
-                check=False,
+                ["ioreg", "-c", "IOHIDSystem"], capture_output=True, text=True, timeout=3, check=False
             )
             parsed = parse_macos_ioreg_idle(proc.stdout)
             if parsed is not None:
@@ -150,37 +157,24 @@ class MacOSPresenceProvider:
 
 class _XScreenSaverInfo(ctypes.Structure):
     _fields_ = [
-        ("window", ctypes.c_ulong),
-        ("state", ctypes.c_int),
-        ("kind", ctypes.c_int),
-        ("til_or_since", ctypes.c_ulong),
-        ("idle", ctypes.c_ulong),
-        ("event_mask", ctypes.c_ulong),
+        ("window", ctypes.c_ulong), ("state", ctypes.c_int), ("kind", ctypes.c_int),
+        ("til_or_since", ctypes.c_ulong), ("idle", ctypes.c_ulong), ("event_mask", ctypes.c_ulong),
     ]
 
 
 class LinuxPresenceProvider:
-    """Best-effort Linux X11 provider trying `xprintidle`, then `libXss.so.1`, else graceful fallback."""
+    """Best-effort Linux X11 provider trying `xprintidle`, then `libXss.so.1`, else fallback."""
 
     def _try_xprintidle(self) -> int | None:
         try:
-            proc = subprocess.run(
-                ["xprintidle"],
-                capture_output=True,
-                text=True,
-                timeout=2,
-                check=False,
-            )
-            if proc.returncode == 0:
-                return parse_xprintidle_output(proc.stdout)
+            proc = subprocess.run(["xprintidle"], capture_output=True, text=True, timeout=2, check=False)
+            return parse_xprintidle_output(proc.stdout) if proc.returncode == 0 else None
         except (OSError, subprocess.SubprocessError):
-            pass
-        return None
+            return None
 
     def _try_libxss(self) -> int | None:
         try:
-            xlib = ctypes.CDLL("libX11.so.6")
-            xss = ctypes.CDLL("libXss.so.1")
+            xlib, xss = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXss.so.1")
             xlib.XOpenDisplay.restype = ctypes.c_void_p
             display = xlib.XOpenDisplay(None)
             if not display:
@@ -232,26 +226,38 @@ def select_provider(system_name: str | None = None) -> PresenceProvider:
 
 
 def send_heartbeat(base_url: str, payload: dict[str, object], timeout_sec: float = 5.0) -> bool:
-    """POST heartbeat JSON to W.A.S.A.T. backend; return True on 2xx, False on transient error."""
+    """POST heartbeat JSON to W.A.S.A.T. backend; return True on 2xx, False on error."""
     endpoint = base_url.rstrip("/") + "/api/v1/presence/heartbeat"
-    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         endpoint,
-        data=body,
+        data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", "Accept": "application/json"},
         method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-            return 200 <= int(getattr(resp, "status", 200)) < 300
-    except (urllib.error.URLError, OSError, TimeoutError):
+            status = int(getattr(resp, "status", 200))
+            if 200 <= status < 300:
+                return True
+            _log(f"[ERR] Unexpected HTTP {status} -> {endpoint}")
+            return False
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", errors="replace").strip()[:200]
+        except OSError:
+            pass
+        _log(f"[ERR] Heartbeat HTTP {exc.code} -> {endpoint}{f': {detail}' if detail else ''}")
+        return False
+    except (urllib.error.URLError, OSError, TimeoutError) as exc:
+        _log(f"[ERR] Heartbeat connection error -> {endpoint}: {exc}")
         return False
 
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for continuous or single-shot host presence reporting."""
     parser = argparse.ArgumentParser(description="W.A.S.A.T. zero-dependency host presence agent")
-    parser.add_argument("--url", default="http://localhost:3000", help="W.A.S.A.T. base URL")
+    parser.add_argument("--url", default=DEFAULT_BASE_URL, help="W.A.S.A.T. base URL")
     parser.add_argument("--interval", type=int, default=15, help="Heartbeat interval in seconds")
     parser.add_argument("--device-id", default=socket.gethostname(), help="Device identifier")
     parser.add_argument("--once", action="store_true", help="Send a single heartbeat and exit")
@@ -259,7 +265,11 @@ def main(argv: list[str] | None = None) -> int:
 
     provider = select_provider()
     interval = max(5, int(args.interval))
+    endpoint = args.url.rstrip("/") + "/api/v1/presence/heartbeat"
+    mode = "once" if args.once else f"loop({interval}s)"
+    _log(f"[W.A.S.A.T. Presence] target={endpoint} provider={type(provider).__name__} mode={mode}")
 
+    connected = False
     while True:
         sample = provider.sample()
         payload = build_heartbeat_payload(
@@ -269,6 +279,14 @@ def main(argv: list[str] | None = None) -> int:
             is_fullscreen=sample.is_fullscreen,
         )
         ok = send_heartbeat(args.url, payload)
+        if ok and (not connected or args.once):
+            _log(
+                f"[OK] Heartbeat accepted -> {endpoint} "
+                f"(os={sample.os_type}, idle_sec={payload['idle_sec']}, is_fullscreen={sample.is_fullscreen})"
+            )
+            connected = True
+        elif not ok:
+            connected = False
         if args.once:
             return 0 if ok else 1
         try:

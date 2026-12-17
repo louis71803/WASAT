@@ -45,6 +45,10 @@
   - **Presence & 20-20-20 Engine:** Zero-dep `tools/presence_agent.py` (Win32 Tier-1 + macOS/Linux best-effort); `backend/app/presence/` (`config`, `ideas`, `away_guard`, `break_ops`, `engine`, `router`) w/ in-memory heartbeats, idle reset, health-first pause switches & `/api/v1/presence/*`.
   - **HoloCubic 5th State & UI:** `BREAK_COMPANION` in `cubic_gateway/` (`HOME`/`RIGHT`/`LEFT` → `done`/`snooze`/`skip` via EventBus) + `BreakCompanionView.tsx`; `BreakPresencePanel.tsx` (dismissible privacy banner + preview triggers) + `App.tsx` browser fallback heartbeat; `.gitignore`/`.dockerignore` secret/source guard tests.
   - **Verified:** `ruff check` (0), `pytest` (113 passed), `tsc --noEmit` (0), Vite build (0), `main.py` 67L, `drafts.py` 212L, all `presence/` `<= 240L`, all source files `<= 300L`.
+- [x] **Milestone 13C.1 — Hotfix (`v0.9.6`, BUG-016 & BUG-017)**
+  - **BUG-017:** Independent `_host_heartbeat`/`_browser_heartbeat` slots (strict 60s host priority + `host_connected` + `apply_config()`); Win32 unsigned 32-bit `compute_win32_idle_sec()`, `http://127.0.0.1:3000` default, `pythonw`-safe `_log()` & HTTP/connection diagnostics.
+  - **BUG-016:** Real-time wall-clock delta in `engine.get_status()`; 5s visibility-gated polling + 1s smooth ticker in `BreakPresencePanel.tsx` (never overwrites form draft).
+  - **Verified:** `ruff check` (0), `pytest` (116 passed), `tsc --noEmit` (0), Vite build (0), `main.py` 67L, all source files `<= 300L`.
 
 ## Key Decisions & Reminders
 

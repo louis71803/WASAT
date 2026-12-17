@@ -39,6 +39,7 @@ export interface ActiveBreakResponse {
 export interface PresenceStatusResponse {
   presence_state: PresenceState;
   source: PresenceSource | null;
+  host_connected: boolean;
   device_id: string | null;
   os_type: string | null;
   idle_sec: number;

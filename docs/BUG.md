@@ -1,29 +1,26 @@
 # W.A.S.A.T. Bug & UX Issue Tracker (`BUG.md`)
 
-> **最後更新**：2026-12-17（`Milestone 13C` / `v0.9.5` 完成，`BUG-012` ～ `BUG-015` 全數結案）  
-> **目前待修目標階段**：無（已清空）
+> **最後更新**：2026-12-17（結案 `BUG-016` 與 `BUG-017` — Milestone 13C.1 `v0.9.6` 熱修完成）  
+> **目前待修清單**：無（全數已結案）
 
 ---
 
 ## 一、待修清單
 
-> 目前無待修項目 ✨
+| ID | 優先級 | 修復難度 | 問題摘要 | 影響模組 | 狀態 |
+| :--- | :---: | :---: | :--- | :--- | :---: |
+| *（目前無未結案項目）* | — | — | — | — | — |
 
 ---
 
 ## 二、歷史已修復封存（已結案）
 
-| ID | 問題摘要 | 狀態 |
-| :--- | :--- | :---: |
-| **BUG-001 ~ 005** | Port 8000 串線、會話封存刪除、30 天視窗、人設 Modal、輸入換行 | `[x] Resolved (v0.1.1)` |
-| **BUG-006** | 查詢單日日曆漏掉多筆行程／任務 | `[x] Resolved (v0.6.1)` |
-| **BUG-007** | 全天任務在時間軸誤算為 `00:00 · 1439 分鐘` | `[x] Resolved (v0.6.1)` |
-| **BUG-008** | 番茄鐘漂移與對話缺乏時間感 | `[x] Resolved (v0.6.1)` |
-| **BUG-009** | 過去 Google 日曆行程混入待辦清單 | `[x] Resolved (v0.6.1)` |
-| **M13A 順修** | `[MM/DD HH:MM]` 時間戳回音 & HoloCubic 待機 `NEXT` 卡在過期「天文社星趴」 | `[x] Resolved (M13A)` |
-| **BUG-010** | Agent 記帳帳戶名稱誤帶 `(TWD)` 幣別後綴導致白名單報錯與鎖卡（`finance/drafts.py` 自動剝離正規化、`persona.py` 帳戶分隔格式、`tools.py`/`views.py` 通道中性提示） | `[x] Resolved (v0.8.1)` |
-| **BUG-011** | 21:07 仍反覆提醒已過期「晚上 19:00 打羽球」（M13A 已修時間戳主因，v0.8.1 於 `persona.py` 補齊時間核對鐵律與防複讀鐵律） | `[x] Resolved (v0.8.1)` |
-| **BUG-012** | 空白新對話撈出跨會話殭屍草稿與重複疊卡（`AgentPage.tsx` `activeConvId === null` 直接清空；`finance/drafts.py`＋`draft_helpers.py` 過濾封存會話／逾 24h 草稿並於同會話重開時自動取消舊重複或無效草稿） | `[x] Resolved (v0.9.5)` |
-| **BUG-013** | 多輪對話後分段氣泡退化為單則長文（`agent/bubbles.py` 新增程式碼塊／清單／表格安全之 `\n\n` 段落備援切分；`agent/history.py` 對近 3 則 `assistant` 保留 `|||` 格式防上下文模仿退化） | `[x] Resolved (v0.9.5)` |
-| **BUG-014** | 前端「通知中心」抽屜受 Navbar `backdrop-blur` 層疊上下文影響透明破版與剪裁錯位（`NotificationDrawer.tsx` 改採 `createPortal(..., document.body)` 頂層渲染與 `Esc` 關閉） | `[x] Resolved (v0.9.5)` |
-| **BUG-015** | 右側窄欄編輯相處策略／人物／L1 畫像僅有單行輸入框不易編輯（新增 `MemoryEditModal.tsx` `createPortal` 多行彈窗並套用至 `MemoryEntitiesSection`、`MemoryPeopleList` 與 `ProfileFactCard`） | `[x] Resolved (v0.9.5)` |
+| ID | 問題摘要 | 影響模組 | 狀態 |
+| :--- | :--- | :--- | :---: |
+| **BUG-001 ~ 005** | Port 8000 串線、會話封存刪除、30 天視窗、人設 Modal、輸入換行 | Core / Agent / Frontend | `[x] Resolved (v0.1.1)` |
+| **BUG-006 ~ 009** | 單日日曆漏查、1439 分鐘假全天、番茄鐘漂移與時間感、過去日曆混入待辦 | Scheduler / Timeline | `[x] Resolved (v0.6.1)` |
+| **M13A 順修** | `[MM/DD HH:MM]` 時間戳回音 & HoloCubic 待機 `NEXT` 卡在過期「天文社星趴」 | Agent / Cubic Gateway | `[x] Resolved (v0.8.0)` |
+| **BUG-010 ~ 011** | 記帳帳戶 `(TWD)` 後綴正規化 & 核對當前時間與防複讀 | Finance / Agent | `[x] Resolved (v0.8.1)` |
+| **BUG-012 ~ 015** | 空白新對話殭屍草稿、氣泡分段退化、通知中心 Portal 破版、記憶彈出編輯視窗 | Finance / Agent / Frontend | `[x] Resolved (v0.9.5)` |
+| **BUG-016** | 設定頁「在席偵測與 20-20-20 微休息」連續久坐時間與休息倒數未自動更新（後端 `get_status()` 牆鐘即時差值 ＋ 前端 5 秒可見分頁輪詢與 1 秒本地平滑遞增） | `frontend/src/components/settings/BreakPresencePanel.tsx`、`backend/app/presence/engine.py` | `[x] Resolved (v0.9.6)` |
+| **BUG-017** | Windows 本機 `tools/presence_agent.py` 監聽不到／卡在瀏覽器備援（後端雙軌獨立心跳槽 `_host_heartbeat`/`_browser_heartbeat` 60 秒內嚴格優先宿主機 ＋ `host_connected` ＋ `apply_config()`；代理端 32-bit 無號 `LASTINPUTINFO.dwTime` 計算、預設 `http://127.0.0.1:3000`、`pythonw` 安全 `_log()` 與清楚診斷日誌） | `tools/presence_agent.py`、`backend/app/presence/{engine,router,schemas,break_ops}.py` | `[x] Resolved (v0.9.6)` |

@@ -38,7 +38,9 @@ async def get_presence_status(db: DbDep) -> PresenceStatusResponse:
 @router.put("/config", response_model=BreakConfig)
 async def put_presence_config(patch: BreakConfigUpdate, db: DbDep) -> BreakConfig:
     """Update persisted 20-20-20 wellness break and presence settings."""
-    return await update_break_config(db, patch)
+    updated = await update_break_config(db, patch)
+    presence_engine.apply_config(updated)
+    return updated
 
 
 @router.post("/break/action")

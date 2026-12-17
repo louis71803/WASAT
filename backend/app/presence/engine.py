@@ -25,6 +25,7 @@ from app.presence.config import get_break_config
 from app.presence.schemas import (
     ActiveBreakResponse,
     BreakAction,
+    BreakConfig,
     BreakType,
     PresenceHeartbeatRequest,
     PresenceStatusResponse,
@@ -45,8 +46,8 @@ class PresenceBreakEngine:
 
     def reset_runtime(self) -> None:
         """Reset volatile in-memory tracking state."""
-        self._host_hb: HeartbeatSample | None = None
-        self._browser_hb: HeartbeatSample | None = None
+        self._host_heartbeat: HeartbeatSample | None = None
+        self._browser_heartbeat: HeartbeatSample | None = None
         self._last_tick_at: datetime | None = None
         self._away_since: datetime | None = None
         self._snooze_until: datetime | None = None
@@ -56,26 +57,44 @@ class PresenceBreakEngine:
         self._idea_cursor: int = 0
 
     def record_heartbeat(self, req: PresenceHeartbeatRequest, now_utc: datetime | None = None) -> None:
-        """Record a presence heartbeat purely in memory (zero SQLite writes)."""
+        """Record a presence heartbeat into independent host/browser slots (zero SQLite writes)."""
+        now = utc_now(now_utc)
         sample = HeartbeatSample(
             device_id=req.device_id.strip() or "unknown",
             os_type=req.os_type.strip().lower() or "unknown",
             idle_sec=max(0, int(req.idle_sec)),
             is_fullscreen=bool(req.is_fullscreen),
             source=req.source,
-            received_at=utc_now(now_utc),
+            received_at=now,
         )
         if req.source == "host_agent":
-            self._host_hb = sample
+            self._host_heartbeat = sample
         else:
-            self._browser_hb = sample
+            self._browser_heartbeat = sample
+        if self._last_tick_at is None:
+            self._last_tick_at = now
+
+    @staticmethod
+    def _is_fresh(sample: HeartbeatSample | None, now: datetime) -> bool:
+        return sample is not None and (now - sample.received_at).total_seconds() <= HEARTBEAT_TTL_SEC
 
     def _effective_sample(self, now: datetime) -> HeartbeatSample | None:
-        if self._host_hb and (now - self._host_hb.received_at).total_seconds() <= HEARTBEAT_TTL_SEC:
-            return self._host_hb
-        if self._browser_hb and (now - self._browser_hb.received_at).total_seconds() <= HEARTBEAT_TTL_SEC:
-            return self._browser_hb
+        """Strictly prioritize fresh host_agent heartbeats over browser fallback."""
+        if self._is_fresh(self._host_heartbeat, now):
+            return self._host_heartbeat
+        if self._is_fresh(self._browser_heartbeat, now):
+            return self._browser_heartbeat
         return None
+
+    def apply_config(self, cfg: BreakConfig, now_utc: datetime | None = None) -> None:
+        """Immediately synchronize in-memory engine state after PUT /presence/config."""
+        now = utc_now(now_utc)
+        self.paused_reason = None
+        if not cfg.break_engine_enabled:
+            self._snooze_until = None
+            self._last_tick_at = None
+        elif self._last_tick_at is None:
+            self._last_tick_at = now
 
     def _reset_timers(self, *, reset_long: bool = True, reset_continuous: bool = True) -> None:
         self.since_last_micro_sec = 0.0
@@ -85,16 +104,29 @@ class PresenceBreakEngine:
             self.continuous_active_sec = 0.0
 
     async def get_status(self, db: aiosqlite.Connection, now_utc: datetime | None = None) -> PresenceStatusResponse:
-        """Build current presence & wellness break countdown status."""
+        """Build current presence & wellness break countdown status with real-time wall-clock delta."""
         now = utc_now(now_utc)
         cfg = await get_break_config(db)
+        sample = self._effective_sample(now)
+        host_connected = self._is_fresh(self._host_heartbeat, now)
+        pending_dt = 0.0
+        if (
+            cfg.break_engine_enabled
+            and self.active_break is None
+            and self.paused_reason is None
+            and sample is not None
+            and sample.idle_sec < cfg.break_idle_pause_sec
+            and self._last_tick_at is not None
+        ):
+            pending_dt = max(0.0, (now - self._last_tick_at).total_seconds())
         return build_status_response(
             cfg=cfg,
-            sample=self._effective_sample(now),
+            sample=sample,
+            host_connected=host_connected,
             active_break=self.active_break,
-            continuous_active_sec=self.continuous_active_sec,
-            since_last_micro_sec=self.since_last_micro_sec,
-            since_last_long_sec=self.since_last_long_sec,
+            continuous_active_sec=self.continuous_active_sec + pending_dt,
+            since_last_micro_sec=self.since_last_micro_sec + pending_dt,
+            since_last_long_sec=self.since_last_long_sec + pending_dt,
             snooze_until=self._snooze_until,
             paused_reason=self.paused_reason,
             now=now,
@@ -158,6 +190,7 @@ class PresenceBreakEngine:
         sample = self._effective_sample(now)
         if not cfg.break_engine_enabled:
             self.paused_reason = None
+            self._last_tick_at = None
             return
         if sample is None:
             self.paused_reason = None

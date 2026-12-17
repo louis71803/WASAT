@@ -202,6 +202,7 @@ def build_status_response(
     *,
     cfg: BreakConfig,
     sample: HeartbeatSample | None,
+    host_connected: bool = False,
     active_break: ActiveBreak | None,
     continuous_active_sec: float,
     since_last_micro_sec: float,
@@ -225,6 +226,7 @@ def build_status_response(
     return PresenceStatusResponse(
         presence_state=pstate,
         source=sample.source if sample else None,
+        host_connected=host_connected,
         device_id=sample.device_id if sample else None,
         os_type=sample.os_type if sample else None,
         idle_sec=sample.idle_sec if sample else 0,

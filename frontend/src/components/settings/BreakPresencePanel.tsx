@@ -49,6 +49,7 @@ function presenceBadge(status: PresenceStatusResponse | null): { text: string; c
 export const BreakPresencePanel: React.FC = () => {
   const [status, setStatus] = useState<PresenceStatusResponse | null>(null);
   const [draft, setDraft] = useState<BreakConfig | null>(null);
+  const [tickOffsetSec, setTickOffsetSec] = useState(0);
   const [saving, setSaving] = useState(false);
   const [triggering, setTriggering] = useState<"micro" | "long" | null>(null);
   const [notice, setNotice] = useState<{ text: string; isErr: boolean } | null>(null);
@@ -57,6 +58,7 @@ export const BreakPresencePanel: React.FC = () => {
     try {
       const res = await presenceApi.getStatus();
       setStatus(res);
+      setTickOffsetSec(0);
       if (syncForm) setDraft(res.config);
     } catch {
       // ignore transient error
@@ -65,11 +67,29 @@ export const BreakPresencePanel: React.FC = () => {
 
   useEffect(() => {
     void loadStatus(true);
-    const timer = window.setInterval(() => {
-      void loadStatus(false);
-    }, 10000);
-    return () => clearInterval(timer);
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadStatus(false);
+      }
+    }, 5000);
+    return () => clearInterval(pollTimer);
   }, [loadStatus]);
+
+  const canSmoothTick = Boolean(
+    status &&
+      status.presence_state === "active" &&
+      status.config.break_engine_enabled &&
+      !status.paused_reason &&
+      !status.active_break
+  );
+
+  useEffect(() => {
+    if (!canSmoothTick) return;
+    const secTimer = window.setInterval(() => {
+      setTickOffsetSec((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(secTimer);
+  }, [canSmoothTick]);
 
   const handleSave = async () => {
     if (!draft) return;
@@ -113,6 +133,12 @@ export const BreakPresencePanel: React.FC = () => {
   if (!draft) return null;
 
   const badge = presenceBadge(status);
+  const liveOffset = canSmoothTick ? tickOffsetSec : 0;
+  const liveContinuousSec = status ? status.continuous_active_sec + liveOffset : null;
+  const liveNextMicroSec =
+    status?.next_micro_in_sec != null ? Math.max(0, status.next_micro_in_sec - liveOffset) : null;
+  const liveNextLongSec =
+    status?.next_long_in_sec != null ? Math.max(0, status.next_long_in_sec - liveOffset) : null;
 
   return (
     <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
@@ -146,14 +172,14 @@ export const BreakPresencePanel: React.FC = () => {
           <div>
             <div className="text-[10px] text-slate-500">連續久坐時間</div>
             <div className="font-mono font-bold text-slate-800 dark:text-slate-100">
-              {fmtDuration(status?.continuous_active_sec)}
+              {fmtDuration(liveContinuousSec)}
             </div>
           </div>
         </div>
         <div className="text-xs">
           <div className="text-[10px] text-slate-500">距下次 20-20-20 護眼 / 長休息</div>
           <div className="font-mono font-bold text-slate-800 dark:text-slate-100">
-            {fmtDuration(status?.next_micro_in_sec)} / {fmtDuration(status?.next_long_in_sec)}
+            {fmtDuration(liveNextMicroSec)} / {fmtDuration(liveNextLongSec)}
           </div>
         </div>
         <div className="flex flex-col gap-1.5 justify-center">
@@ -182,7 +208,7 @@ export const BreakPresencePanel: React.FC = () => {
       <DismissibleNoticeBanner
         storageKey="wasat_presence_privacy_notice"
         title="隱私邊界透明聲明與本機腳本啟動指引"
-        description="本機腳本 tools/presence_agent.py 僅使用 Python 標準庫讀取作業系統「距上次滑鼠／鍵盤輸入秒數」與「是否全螢幕」，絕不側錄按鍵文字、滑鼠座標、視窗標題或螢幕畫面，且所有心跳僅送往本機 Docker (http://localhost:3000)。Windows 已實機支援，macOS / Linux 為社群 Best-effort 支援。"
+        description="本機腳本 tools/presence_agent.py 僅使用 Python 標準庫讀取作業系統「距上次滑鼠／鍵盤輸入秒數」與「是否全螢幕」，絕不側錄按鍵文字、滑鼠座標、視窗標題或螢幕畫面，且所有心跳僅送往本機 Docker (http://127.0.0.1:3000)。Windows 已實機支援，macOS / Linux 為社群 Best-effort 支援。"
         reopenLabel="📖 隱私與啟動指引"
         dismissLabel="我已了解隱私範圍與設定方式（隱藏提示）"
         icon={<ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-teal-600 dark:text-teal-400" />}

@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
+from typing import Self
 
 import aiosqlite
 import pytest
@@ -374,3 +375,132 @@ def test_module_dependency_matrix_for_presence_and_cubic() -> None:
 
     assert not any(imp.startswith("app.presence") for imp in cubic_imports)
     assert not any(imp.startswith(("app.agent", "app.cubic_gateway", "app.llm", "app.proactive")) for imp in presence_imports)
+
+
+@pytest.mark.asyncio
+async def test_bug017_dual_slot_host_priority_and_fallback(tmp_path: Path) -> None:
+    """BUG-017: browser heartbeats never overwrite fresh host_agent; fallback occurs only after 60s."""
+    db = await _make_memory_db(tmp_path)
+    try:
+        engine = PresenceBreakEngine()
+        await update_break_config(db, BreakConfigUpdate(break_engine_enabled=True, presence_host_enabled=False))
+
+        t0 = datetime(2026, 12, 17, 11, 0, 0, tzinfo=UTC)
+        hb_host = PresenceHeartbeatRequest(
+            device_id="win-pc", os_type="windows", idle_sec=3, is_fullscreen=False, source="host_agent"
+        )
+        hb_browser = PresenceHeartbeatRequest(
+            device_id="web-browser", os_type="browser", idle_sec=0, is_fullscreen=False, source="browser"
+        )
+
+        # Even before presence_host_enabled=True is toggled, host heartbeat is tracked & surfaced
+        engine.record_heartbeat(hb_host, now_utc=t0)
+        engine.record_heartbeat(hb_browser, now_utc=t0 + timedelta(seconds=10))
+        engine.record_heartbeat(hb_browser, now_utc=t0 + timedelta(seconds=40))
+
+        st_45 = await engine.get_status(db, now_utc=t0 + timedelta(seconds=45))
+        assert st_45.source == "host_agent"
+        assert st_45.host_connected is True
+        assert st_45.os_type == "windows"
+        assert st_45.device_id == "win-pc"
+
+        # Enable host toggle via config -> apply_config refreshes without losing host slot
+        cfg_on = await update_break_config(db, BreakConfigUpdate(presence_host_enabled=True))
+        engine.apply_config(cfg_on, now_utc=t0 + timedelta(seconds=46))
+        st_50 = await engine.get_status(db, now_utc=t0 + timedelta(seconds=50))
+        assert st_50.source == "host_agent"
+        assert st_50.host_connected is True
+
+        # After > 60s without host_agent heartbeat, smoothly fall back to fresh browser heartbeat
+        engine.record_heartbeat(hb_browser, now_utc=t0 + timedelta(seconds=62))
+        st_65 = await engine.get_status(db, now_utc=t0 + timedelta(seconds=65))
+        assert st_65.source == "browser"
+        assert st_65.host_connected is False
+        assert st_65.os_type == "browser"
+    finally:
+        await db.close()
+
+
+def test_bug017_win32_tick_wraparound_send_heartbeat_and_pythonw(monkeypatch: pytest.MonkeyPatch) -> None:
+    """BUG-017: verify 32-bit unsigned wrap-around math, send_heartbeat bool results, and pythonw stdout=None."""
+    import io
+    import urllib.error
+    import urllib.request
+
+    mod = _load_presence_agent_module()
+
+    # 32-bit unsigned wrap-around: (0x00001200 - 0xFFFFFF00) & 0xFFFFFFFF = 0x1300 = 4864ms -> 4s
+    assert mod.compute_win32_idle_sec(0x00001200, 0xFFFFFF00) == 4
+    assert mod.compute_win32_idle_sec(15500, 10000) == 5
+    assert mod.DEFAULT_BASE_URL == "http://127.0.0.1:3000"
+
+    # Clamp oversized idle_sec so backend Pydantic (le=86400) never returns HTTP 422
+    clamped = mod.build_heartbeat_payload(device_id="pc", os_type="windows", idle_sec=999999, is_fullscreen=False)
+    assert clamped["idle_sec"] == 86400
+
+    # Safe logging when running under pythonw.exe (sys.stdout is None)
+    monkeypatch.setattr(mod.sys, "stdout", None)
+    mod._log("[OK] should not raise under pythonw")
+
+    class _FakeResp:
+        def __init__(self, status: int) -> None:
+            self.status = status
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    payload = mod.build_heartbeat_payload(device_id="pc", os_type="windows", idle_sec=2, is_fullscreen=False)
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=5.0: _FakeResp(200))
+    assert mod.send_heartbeat("http://127.0.0.1:3000", payload) is True
+
+    def _raise_http_422(req: object, timeout: float = 5.0) -> object:
+        raise urllib.error.HTTPError(
+            "http://127.0.0.1:3000/api/v1/presence/heartbeat", 422, "Unprocessable", {}, io.BytesIO(b"bad payload")
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _raise_http_422)
+    assert mod.send_heartbeat("http://127.0.0.1:3000", payload) is False
+
+    def _raise_conn_refused(req: object, timeout: float = 5.0) -> object:
+        raise urllib.error.URLError("Connection refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _raise_conn_refused)
+    assert mod.send_heartbeat("http://127.0.0.1:3000", payload) is False
+
+
+@pytest.mark.asyncio
+async def test_bug016_get_status_advances_wall_clock_between_ticks(tmp_path: Path) -> None:
+    """BUG-016: get_status() returns real-time elapsed active seconds and decremented countdowns."""
+    db = await _make_memory_db(tmp_path)
+    try:
+        engine = PresenceBreakEngine()
+        await update_break_config(db, BreakConfigUpdate(break_engine_enabled=True, presence_host_enabled=True))
+
+        t0 = datetime(2026, 12, 17, 12, 0, 0, tzinfo=UTC)
+        hb = PresenceHeartbeatRequest(device_id="pc", os_type="windows", idle_sec=1, is_fullscreen=False)
+        engine.record_heartbeat(hb, now_utc=t0)
+        await engine.tick(db, now_utc=t0)
+
+        st0 = await engine.get_status(db, now_utc=t0)
+        assert st0.continuous_active_sec == 0
+        assert st0.next_micro_in_sec == 1200
+        assert st0.next_long_in_sec == 3600
+
+        # 17 seconds later (no tick yet): get_status() must reflect live wall-clock progress
+        st1 = await engine.get_status(db, now_utc=t0 + timedelta(seconds=17))
+        assert st1.continuous_active_sec == 17
+        assert st1.next_micro_in_sec == 1183
+        assert st1.next_long_in_sec == 3583
+
+        # Disabling break engine clears countdowns cleanly via apply_config
+        cfg_off = await update_break_config(db, BreakConfigUpdate(break_engine_enabled=False))
+        engine.apply_config(cfg_off, now_utc=t0 + timedelta(seconds=20))
+        st_off = await engine.get_status(db, now_utc=t0 + timedelta(seconds=25))
+        assert st_off.next_micro_in_sec is None
+        assert st_off.next_long_in_sec is None
+    finally:
+        await db.close()
