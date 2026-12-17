@@ -1,0 +1,90 @@
+[English](../en/discord-setup.md) | [繁體中文](../zh-TW/discord-setup.md) · [← 返回首頁](../../../README.zh-TW.md)
+
+# Discord Bot 整合指南
+
+將 W.A.S.A.T. 接入私人 Discord 伺服器，隨時透過手機與生活夥伴聊天、以按鈕完成 HITL 兩階段確認記帳、用 Emoji Reaction 給予隱式記憶反饋，並執行 6 顆零 Token 快捷斜線指令。
+
+> **Docker 開箱即用：** 輕量 `discord.py` 已內建於預設 Docker 映像檔中，隨時可直接於網頁 **設定（Settings）** 填入憑證並即時啟停 Bot，無需重新建置容器。
+
+---
+
+## 1. 在 Discord Developer Portal 建立應用程式與 Bot
+
+1. 前往 [Discord Developer Portal](https://discord.com/developers/applications) 並點擊 **New Application**。
+2. 命名您的應用程式（例如 `WASAT Companion`），並切換至左側 **Bot** 分頁。
+3. 點擊 **Reset Token**（或 **Add Bot**），複製產生的 **Bot Token**（`<your-bot-token>`）並妥善保管。
+4. **安全與權限檢查清單（必做）：**
+   - **務必關閉 `Public Bot`**：避免其他人將您的私人助理邀請至外部伺服器。
+   - 向下捲動至 **Privileged Gateway Intents**，**務必開啟 `Message Content Intent`**。
+
+> ⚠️ **關鍵權限提醒：** 若未開啟 **`Message Content Intent`**，Bot 雖然能顯示上線，但**無法讀取頻道與私訊中的文字內容**。
+
+<!-- Screenshot: ![Discord 開啟 Message Content Intent 與關閉 Public Bot](../images/discord-intents.png) -->
+
+---
+
+## 2. 邀請 Bot 加入私人伺服器
+
+1. 建立一個僅供自己使用的私人 Discord 伺服器（建議建立 `#chat` 與 `#notify` 兩個文字頻道）。
+2. 在 Developer Portal 打開 **OAuth2 → URL Generator**：
+   - **Scopes：** 勾選 `bot` 與 `applications.commands`。
+   - **Bot Permissions：** 勾選 `View Channels`、`Send Messages`、`Embed Links`、`Read Message History` 與 `Add Reactions`。
+3. 複製產生的邀請連結，於瀏覽器開啟並將 Bot 加入您的私人伺服器。
+
+---
+
+## 3. 取得必填安全白名單（Allowed User ID）與頻道 ID
+
+W.A.S.A.T. 強制執行**使用者白名單守衛**——所有對話、斜線指令與互動確認按鈕皆會比對發送者是否位於 `Allowed User ID` 內。
+
+1. 打開 Discord **使用者設定 → 進階（Advanced）**，開啟 **開發者模式（Developer Mode）**。
+2. 對自己的頭像／名稱點右鍵 → **複製使用者 ID（Copy User ID）** → 取得 `<your-discord-user-id>`。
+3. 對 `#notify` 頻道點右鍵 → **複製頻道 ID** → 取得 `<your-notify-channel-id>`。
+4. 對 `#chat` 頻道點右鍵 → **複製頻道 ID** → 取得 `<your-chat-channel-id>`。
+
+---
+
+## 4. 在 W.A.S.A.T. 設定頁完成綁定
+
+前往 W.A.S.A.T. → **設定（Settings）→ Discord Bot 隨身通訊通道**：
+
+1. 貼上 **Discord Bot Token**（後端以 Fernet 加密存放於 SQLite；日後更新其他欄位時留空即保留原 Token）。
+2. 填入 **Allowed User ID**（必填安全白名單，授權多組帳號時以逗號分隔）。
+3. 填入 **Notify Channel ID**（選填；若留空則預設以私訊 DM 推播給白名單第一位使用者）。
+4. 填入 **Chat Channel ID**（選填；若留空則僅於私訊 DM 或頻道內 `@Bot` 時觸發對話）。
+5. 點擊 **儲存並套用**，勾選 **啟用 Discord Bot**，再按 **發送測試推播** 確認通知正常送達。
+
+<!-- Screenshot: ![W.A.S.A.T. Discord 隨身通訊通道設定畫面](../images/discord-settings.png) -->
+
+---
+
+## 5. `#chat` 與 `#notify` 頻道分流與共享每日主對話
+
+W.A.S.A.T. 刻意將「系統推播／確認卡」與「日常聊天」分流，確保版面清爽不互相干擾：
+
+- **`#notify`（純提醒與記帳確認卡專用）：**
+  - 接收排程到點提醒、主動關懷推播、月度總結摘要，以及 HITL 兩階段確認記帳卡片（含 **確認入帳 / 取消** 互動按鈕）。
+  - **嚴格靜默原則：** Bot 在 `#notify` 頻道**絕不監聽或回覆一般聊天訊息**，保持通知紀錄乾淨俐落。
+- **`#chat`（免 `@Bot` 專屬活人對話頻道）：**
+  - 直接打字即可自然對話，不需每次 `@提及` Bot。
+  - **分段活人氣泡：** 回覆會自然切分為 2–4 則短氣泡並搭配真實 `輸入中...` 節奏送出（程式碼區塊、清單與表格皆受安全保護不切碎）。
+  - **Emoji Reaction 隱式反饋：** 對 Bot 的訊息點擊表情符號反應時，系統會記錄輕量互動訊號（`interaction_signals`），供夜間 L4 做夢覆盤參考與微調互動方式。
+  - **自然語句自動核銷通知：** 在 `#chat` 自然提到剛完成某項提醒（例如「剛喝完水了」），Agent 可自動將待處理通知標記為已完成。
+- **Web / Discord 共享每日主對話：**
+  - 網頁聊天室與 Discord 預設共用同一串每日主對話（`channel="main"`）。
+  - 系統以**當地時間 04:00 邏輯換日線**（附 2 小時靜置保護避免熬夜聊到一半斷串）自動封存前一日對話，並在新的一天初期自動帶入昨日前情提要，畫面清爽又不斷片。
+
+---
+
+## 6. 零 Token 斜線指令一覽（全部 6 顆內建指令）
+
+以下 6 顆 Slash Commands 直接呼叫後端服務，**完全不消耗任何 LLM Token**，且皆受白名單保護：
+
+| 指令 | 參數 | 功能說明 |
+| :--- | :--- | :--- |
+| `/help` | *(無)* | 查看所有斜線指令與自然語言對話範例教學。 |
+| `/summary` | `range`（`today` \| `month`）、`currency`（選填） | 查看今日或本月 Firefly III 收支摘要與前 4 大支出分類。 |
+| `/habit` | `habit_name`（選填）、`count`（預設 `1`） | 列出今日與本週習慣進度，或模糊比對習慣名稱立即打卡。 |
+| `/today` | *(無)* | 以單一卡片檢視今日行程、待辦事項與尚未打卡的習慣。 |
+| `/pomo` | `action`（`start` \| `pause` \| `resume` \| `stop` \| `status`）、`task`、`minutes` | 控制番茄鐘專注計時並即時透過 EventBus 同步至 HoloCubic 終端。 |
+| `/new` | *(無)* | 封存目前共享對話並開啟全新 Web / Discord 主對話串（100% 保留 L1 長期畫像記憶）。 |

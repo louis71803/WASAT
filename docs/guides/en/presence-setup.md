@@ -1,0 +1,107 @@
+[English](../en/presence-setup.md) | [繁體中文](../zh-TW/presence-setup.md) · [← Back to README](../../../README.md)
+
+# Host Presence Agent & 20-20-20 Micro-Break Guide
+
+W.A.S.A.T. includes an optional, zero-dependency host presence agent (`tools/presence_agent.py`) paired with an evidence-based **20-20-20 eye-care & hourly stretch wellness engine** inspired by [Stretchly](https://github.com/hovancik/stretchly). When a break triggers, your Virtual HoloCubic (and future physical hardware) switches into the **`BREAK_COMPANION`** countdown view.
+
+---
+
+## 1. Transparent Privacy Statement (NOT a Keylogger)
+
+`tools/presence_agent.py` is written in **100% Python 3.11+ standard library** (under 300 lines, easy to audit directly in `tools/presence_agent.py`) with strict privacy boundaries:
+
+- **What it reads:** ONLY two OS-level values:
+  1. `idle_sec` — whole seconds elapsed since the last keyboard or mouse activity.
+  2. `is_fullscreen` — boolean indicating whether a fullscreen application, game, or presentation is active.
+- **What it NEVER reads:** Zero keystrokes, zero mouse coordinates, zero window titles, zero process lists, and zero screenshots.
+- **Where data goes:** Sent exclusively via local HTTP POST to your own machine (`http://localhost:3000/api/v1/presence/heartbeat` by default, or `127.0.0.1`). Heartbeats live strictly **in memory** inside `PresenceTracker` and are never written to SQLite every 15 seconds.
+
+---
+
+## 2. Enable in W.A.S.A.T. Settings
+
+1. Open W.A.S.A.T. → **Settings → Presence & 20-20-20 Wellness Break Engine**.
+2. Check **Enable Micro-Break & Sedentary Wellness Engine**.
+3. Check **Enable Host Presence Detection** (if you plan to run `tools/presence_agent.py`).
+4. Click **Save Settings**. You can also click **Preview Micro-Break** or **Preview Long Break** anytime to test the `BREAK_COMPANION` display immediately.
+
+<!-- Screenshot: ![W.A.S.A.T. Presence and 20-20-20 Break Panel](../images/presence-settings.png) -->
+
+---
+
+## 3. Running `tools/presence_agent.py` by Platform
+
+### CLI Arguments
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--url` | `http://localhost:3000` | Base URL of your local W.A.S.A.T. instance (use `http://localhost:8000` when running local dev backend directly). |
+| `--interval` | `15` | Heartbeat interval in seconds (minimum `5`). |
+| `--device-id` | Local hostname | Friendly device identifier shown in presence status. |
+| `--once` | `false` | Send a single heartbeat and exit (`0` on success, `1` on connection error). |
+
+### Windows (Tier-1 Tested Support)
+
+Uses native Win32 `user32.GetLastInputInfo()` and `shell32.SHQueryUserNotificationState()` via `ctypes`—no `pip install` required.
+
+1. **One-shot connectivity check** (from the `WASAT` repository root):
+   ```powershell
+   python tools/presence_agent.py --once
+   echo $LASTEXITCODE
+   ```
+   *(Output `0` means the heartbeat reached W.A.S.A.T.; refresh the Settings panel to confirm the green `Host Presence (Windows)` badge.)*
+
+2. **Silent background run (no black console window):**
+   ```powershell
+   pythonw tools/presence_agent.py
+   ```
+   *(For local dev mode without Docker, append `--url http://localhost:8000`.)*
+
+3. **Auto-start on Windows Login (`shell:startup`):**
+   - Press `Win + R`, type `shell:startup`, and press Enter.
+   - Right-click inside the Startup folder → **New → Shortcut**.
+   - Set **Target** to:
+     ```text
+     pythonw.exe "<path-to-WASAT>/tools/presence_agent.py" --url http://localhost:3000
+     ```
+     *(Replace `<path-to-WASAT>` with your actual local clone directory, or point directly to your Python environment's `pythonw.exe`.)*
+   - Name the shortcut `WASAT Presence Agent` and click **Finish**.
+
+### macOS & Linux (Community Best-Effort + Browser Fallback)
+
+- **macOS:** Reads `HIDIdleTime` via `ioreg -c IOHIDSystem` (`is_fullscreen` defaults to `false`). Run `python3 tools/presence_agent.py` (or register as a `launchd` user agent).
+- **Linux (X11):** Tries `xprintidle` first, then `libXss.so.1` via `ctypes` (`is_fullscreen` defaults to `false`). On Wayland or headless setups where neither is available, it degrades gracefully without crashing.
+- **Automatic Browser Fallback:** Even if you never run `tools/presence_agent.py`, keeping the W.A.S.A.T. web tab open automatically sends lightweight `source: "browser"` activity heartbeats so the break engine still works out of the box.
+
+---
+
+## 4. Evidence-Based Break Rhythm & Health-First Pause Switches
+
+| Setting | Default | Behavior |
+| :--- | :--- | :--- |
+| **Micro-Break (20-20-20 Eye Rule)** | Every `20` min for `20` sec | Guided eye relaxation (look 6 m / 20 ft away) & hydration prompts (zero LLM cost). |
+| **Long Break (Hourly Stretch)** | Every `60` min for `5` min (`300` sec) | Stand up, stretch shoulders/neck, and move away from the desk. |
+| **Idle Pause Threshold** | `120` sec (`2` min) | Pauses sedentary accumulation when you step away briefly. |
+| **Idle Reset Threshold** | `300` sec (`5` min) | Resets your continuous active timer to `0` after a real natural break (or `>60s` without heartbeat). |
+| **Snooze Duration** | `5` min | Postpones the current break when you need a few more minutes to wrap up. |
+
+### Health-First Optional Pause Switches
+
+- **Pause during Fullscreen (`break_pause_during_fullscreen`) — Default: `OFF` (`false`)**
+  Health comes first by default, so long gaming or video sessions won't silently skip eye breaks. Enable this switch if you prefer strict Do Not Disturb during fullscreen presentations or movies.
+- **Pause during Pomodoro (`break_pause_during_pomodoro`) — Default: `OFF` (`false`)**
+  Protects eyes and hydration during extended focus cycles. Enable if you want strictly uninterrupted Pomodoro sprints.
+- **Pause during Away Schedules (`break_pause_during_away_schedule`) — Default: `ON` (`true`)**
+  Integrates with your Timeline / Google Calendar schedule guard so outdoor or away events automatically silence desk break prompts.
+
+### HoloCubic / VirtualCubic `BREAK_COMPANION` Controls
+
+When a break starts, the 68×46 mm display transitions to **`BREAK_COMPANION`** with a live progress bar and animated companion cue (`drink_water`, `look_far`, `stretch`, or `breathe`):
+
+- **`HOME` (short press):** Mark break **Done** (`done`) and return to `IDLE`.
+- **`RIGHT` (short press):** **Snooze** for `5` minutes (`snooze`).
+- **`LEFT` (short press):** **Skip** this break (`skip`).
+
+<!-- Screenshot: ![Virtual HoloCubic BREAK_COMPANION View](../images/presence-cubic-break.png) -->
+
+All break completions and skips are recorded in the standalone **Notification Center** (`source_type='break'`) and summarized in your 30-day compliance stats and nightly L4 dreaming reflections.

@@ -1,185 +1,157 @@
+[English](README.md) | [繁體中文](README.zh-TW.md)
+
 # W.A.S.A.T.
 
 **W**orkflow, **A**ccounting, **S**chedule & **A**mbient **T**erminal
 
-An open-source, self-hosted, modular personal life agent platform that unifies double-entry accounting ([Firefly III](https://www.firefly-iii.org/)), timezone-aware scheduling & Pomodoro tracking, long-term memory, and an event-driven ambient desktop display ([HoloCubic](https://clocteck.com/pages/holocubic)) — with a built-in browser simulator so no hardware is required to get started.
+An open-source, self-hosted, modular personal life companion platform unifying zero-intrusion double-entry accounting ([Firefly III](https://github.com/firefly-iii/firefly-iii)), timezone-aware scheduling & habits, a human-like 5-layer memory agent, 20-20-20 sedentary wellness breaks, and an event-driven desktop ambient display — complete with a built-in browser simulator so no physical hardware is required to get started.
 
-> **Project Status:** Phase 1 MVP + Production Docker packaging (`v0.1.0` release ready) is complete. Phase 2A (Integrations & Proactive Agent) is next.
+> **Current Release (`v0.10.0`):** Phase 1 (MVP), Phase 2A (Habits, Proactive Companion, Discord, Google Two-Way Sync, Diary, Monthly Reports & Hybrid Semantic Memory), and Phase 2.5 (Channel Decoupling, 5-Layer Memory & Nightly Dreaming, Two-Stage Safe Forget, Host Presence & 20-20-20 Break Companion) are complete.
 
 ---
 
-## Key Features (Phase 1 MVP)
+## Core Highlights
 
 - **Zero-Intrusion Firefly III Accounting**
-  - Connects to your existing or freshly deployed Firefly III instance via official REST API v1.
-  - **Multi-Currency Isolation:** Tracks spending and budgets strictly per currency (e.g., `TWD`, `EUR`, `USD`) without mixing totals.
-  - **Human-in-the-Loop (HITL) Two-Step Confirmation:** When logging expenses via chat, the AI Agent creates an editable transaction draft card first — you verify or adjust the amount, currency, asset account, and category before anything touches your ledger.
-- **Dual-Track LLM Agent & Local Memory**
-  - **Track A (Default / Beginner-Friendly):** Official OpenAI SDK supporting any OpenAI-compatible endpoint (OpenAI, DeepSeek, Gemini-compatible, Ollama, proxies).
-  - **Track B (Optional / Power Users):** Lazy-loaded `LiteLLM` support for native Claude, multi-provider routing, and fallbacks.
-  - **Structured Local Memory:** Single SQLite database (`WAL` mode) with action-verified user profile facts (with change history) and zero-dependency FTS5 keyword search (plus CJK short-query fallback).
-  - **Customizable Personas:** Markdown-based persona editor with dynamic timezone & current-time injection.
-- **Timezone-Aware Scheduler, Timeline & Pomodoro**
-  - Built on `APScheduler` + SQLite (`WAL`) with `max_delay_hours` stale-reminder protection and full IANA timezone support (e.g., `Asia/Taipei`, `Europe/Dublin`).
-  - Unified Day / Week / Month timeline views with category statistics and integrated Pomodoro focus sessions.
-- **Unified Web Dashboard & Virtual HoloCubic Simulator**
-  - Clean Vite + React + TypeScript + Tailwind SPA (`Dashboard`, `Agent`, `Timeline`, `Settings`).
-  - Built-in **68×46 mm Virtual HoloCubic Simulator** connected over the exact same `/ws/cubic` WebSocket protocol planned for physical hardware, supporting 4 display states (`IDLE`, `FINANCE_POPUP`, `POMODORO`, `AGENT_NOTIFY`) and 5 simulated physical keys.
+  - Strictly isolated multi-currency analytics (`TWD`, `USD`, `EUR`, etc.) with automatic native account currency inheritance and currency-suffix normalization.
+  - **HITL Two-Step Confirmation:** Chatting about expenses, income, or transfers generates editable draft cards (with categories & tags) before touching your ledger, plus one-click delete for erroneous recent entries.
+- **Dual-Track LLM Providers & Optional Semantic Memory**
+  - Manage named LLM profiles across OpenAI-compatible endpoints, local **Ollama**, or **LiteLLM Proxy** (keyless local endpoints supported), plus optional native `litellm` and a lightweight **background Worker model** for reminders, monthly letters, diary notes, and nightly dreaming.
+  - Optional **L2 Hybrid Semantic Memory** combining SQLite FTS5 with OpenAI-compatible `/embeddings` (`sqlite-vec` accelerated or zero-dependency Python cosine fallback) using RRF ranking and toggleable Top-K auto-recall.
+- **Human-Like 5-Layer Memory & Evolution Engine**
+  - **Shared Daily Main Thread:** Web and Discord share one unified daily thread (`04:00` logical rollover + 2-hour idle safeguard + seamless previous-day context continuity), with code-safe multi-bubble pacing.
+  - **Standalone Notification Center & Context Guard:** Decouples proactive check-ins, reminders, and breaks from chat history with 30-day fulfillment stats and zero-token away/desk context silencing.
+  - **Auto Daily Diary, Margin Feedback & Nightly L4 Dreaming:** Generates silent daily digests and standalone persona margin notes without altering user text, learns from Discord Emoji Reactions, and consolidates facts/people/relationship policies overnight.
+  - **Two-Stage Safe Forget:** Read-only scan → explicit user confirmation → locked deletion + irreversible SHA-256 hash tombstones to prevent forgotten memories from ever resurfacing.
+- **Schedule, Pomodoro, Flexible Habits, Monthly Reports & Google Sync**
+  - Cross-timezone APScheduler timeline (`day` / `week` / `month`), UTC wall-clock Pomodoro, daily & ISO weekly habit heatmaps, automated persona-written monthly review reports, and pure-`httpx` **Google Calendar & Tasks** bidirectional incremental sync (`syncToken` / `updatedMin` with anti-loop protection).
+- **Host Presence, 20-20-20 Micro-Breaks & 5-State Virtual HoloCubic**
+  - Zero-dependency host presence script (`tools/presence_agent.py`, privacy-first: idle seconds & fullscreen flag only) with browser fallback and a health-first 20-20-20 eye-care & hourly stretch break engine.
+  - Built-in **68×46 mm Virtual HoloCubic Simulator** sharing 100% of the `/ws/cubic` 5-state protocol (`IDLE`, `FINANCE_POPUP`, `POMODORO`, `AGENT_NOTIFY`, `BREAK_COMPANION`) ready for future physical hardware.
 
 ---
 
 ## Architecture Overview
 
 ```text
-[Unified Web Dashboard + Virtual Cubic]      [(Phase 2A) Discord Bot]      [(Phase 2B) HoloCubic HW]
-                  │ HTTP / SSE / WS                     │ Bot API                     │ LAN WebSocket
-==================▼=====================================▼=============================▼===============
-                           W.A.S.A.T. Core Backend (Python + FastAPI)
-   ┌─────────────────┐   ┌───────────────────┐   ┌─────────────────┐   ┌───────────────────────────┐
-   │  Agent & LLM    │   │ Scheduler/Pomodoro│   │ Finance Adapter │   │ Cubic Gateway (/ws/cubic) │
-   │  (Dual-Track)   │   │ (APScheduler)     │   │ (HITL Drafts)   │   │ (4-State Event Subscriber)│
-   └────────┬────────┘   └─────────┬─────────┘   └────────┬────────┘   └─────────────▲─────────────┘
-            │                      └──────────┬───────────┘                          │
-            ▼                                 ▼                                      │
-     [SQLite WAL + FTS5]              [Async EventBus] ──────────────────────────────┘
-                                              │
-                                              ▼ REST API v1 (PAT)
-                                     [Firefly III Instance]
+[Web SPA / Notif / Virtual Cubic]  [tools/presence_agent.py]  [Discord Bot]  [Google APIs]  [(P2B) HoloCubic]
+        │ REST / SSE / WS              │ Local Heartbeat 15s   │ #chat/#notify   ▲ ▼ REST       │ LAN WS
+========▼==============================▼=======================▼=================│=│============▼============
+                            W.A.S.A.T. Modular Monolith (FastAPI + SQLite WAL)
+   ┌──────────────────┐   ┌────────────────────┐   ┌───────────────────┐   ┌─────────────────────────────┐
+   │  agent/ & llm/   │   │ scheduler/ habits/ │   │     finance/      │   │        presence/            │
+   │  5-Layer Memory  │──►│ diary/ notif/      │   │ Firefly Adapter   │   │ Host Heartbeat + 20-20-20   │
+   │  Safe Forget     │   │ Pomodoro + FTS5    │   │ (REST v1 + HITL)  │   │ Break Engine                │
+   └────────┬─────────┘   └─────────┬──────────┘   └─────────┬─────────┘   └──────────────┬──────────────┘
+            │                       └────────────┬───────────┴────────────────────────────┘
+            ▼                                    ▼
+   [Single SQLite WAL + FTS5]         [core/events.py (Async EventBus)]
+                                        ├──► cubic_gateway/ (5-State /ws/cubic Hub)
+                                        ├──► proactive/ · reports/ · memory_consolidation/ (L4 Dreaming)
+                                        ├──► channels/discord/ (#notify, #chat, 6 Slash Commands, Reactions)
+                                        └──► integrations/google/ (EventBus Push + Incremental Pull)
 ```
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/PROJECT_BLUEPRINT.md`](docs/PROJECT_BLUEPRINT.md) for detailed schemas, module dependency rules, and the `/ws/cubic` JSON protocol.
+For full table schemas, strict module dependency rules, REST contracts, and `/ws/cubic` payload caps, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
-## Quick Start (Production Docker Deployment — v0.1.0)
+## Quick Start
 
-W.A.S.A.T. provides production-ready Docker packaging for frictionless self-hosting without managing separate Conda or Node.js runtime processes.
+### Option 1: Production Docker (Recommended)
 
-### Prerequisites
-
-- **Git**, **Docker**, and **Docker Compose** installed.
-- Clone the repository and copy the environment template to the project root:
-  ```bash
-  git clone https://github.com/louis71803/WASAT.git
-  cd WASAT
-  cp infra/.env.example .env
-  ```
-
-### Option 1: All-in-One Fresh Setup (`--profile with-firefly`)
-
-Recommended for new users who want an instant, fully integrated Firefly III ledger along with W.A.S.A.T.:
-
-1. Configure `.env` to point to the bundled Firefly III container:
-   ```env
-   FIREFLY_BASE_URL=http://firefly-core:8080
-   ```
-2. Start all services (including MariaDB and Firefly III core):
-   ```bash
-   docker compose -f infra/docker-compose.yml --profile with-firefly up -d
-   ```
-3. Access Firefly III at **`http://localhost:8080`**, create an initial account, navigate to **Options → Profile → OAuth**, and generate a Personal Access Token.
-4. Add the token to `.env` (`FIREFLY_API_TOKEN=***— or paste it directly in the W.A.S.A.T. **Settings** page — and restart the backend if edited in `.env`:
-   ```bash
-   docker compose -f infra/docker-compose.yml restart wasat-backend
-   ```
-5. Open **`http://localhost:3000`** in your browser to use W.A.S.A.T.
-
-### Option 2: Connect to Existing Firefly III / Local LLM (Default)
-
-If you already run Firefly III or local LLM instances (Ollama / LiteLLM Proxy) on your host machine:
-
-1. Configure `.env` to point to your host services via Docker's internal host gateway:
-   ```env
-   FIREFLY_BASE_URL=http://host.docker.internal:<YOUR_FIREFLY_PORT>
-   FIREFLY_API_TOKEN=***
-   LLM_BASE_URL=http://host.docker.internal:11434/v1
-   ```
-2. Start the W.A.S.A.T. core stack (does not start a duplicate Firefly container):
-   ```bash
-   docker compose -f infra/docker-compose.yml up -d
-   ```
-3. Open **`http://localhost:3000`** in your browser.
-   - Frontend SPA + Nginx Reverse Proxy: `http://localhost:3000`
-   - FastAPI Backend API: `http://localhost:8000` (docs at `http://localhost:8000/docs`)
-   - Persistent SQLite DB is automatically mounted at `./data/wasat.db`.
-   - **Discord Bot Ready Out-of-the-Box:** Lightweight `discord.py` is bundled in the default image — you can enable and configure your Discord Bot anytime in **Settings** without rebuilding containers.
-   - **Optional Heavy Packages (`litellm` / future `sqlite-vec`):** Set `INSTALL_OPTIONAL=true` in `.env` and rebuild with `docker compose -f infra/docker-compose.yml up -d --build` if you need native in-process LiteLLM SDK support.
-
----
-
-## Development Mode (Local Contributor Setup)
-
-### Prerequisites
-
-- **Conda** (recommended) or Python 3.11+ & Node.js 20+ (`pnpm`)
-- **Docker Desktop** (for running an isolated Firefly III dev sandbox on port `18080`)
-
-### 1. Clone & Set Up Environment
+Requires **Git**, **Docker**, and **Docker Compose**.
 
 ```bash
 git clone https://github.com/louis71803/WASAT.git
 cd WASAT
+cp infra/.env.example .env
+```
 
-# Create and activate the cross-platform Conda environment
+- **Connect to Existing Firefly III / Local LLM (Default):**
+  Set `FIREFLY_BASE_URL=http://host.docker.internal:<your-firefly-port>` (and optional local LLM URL like `http://host.docker.internal:11434/v1`) in `.env`, then run:
+  ```bash
+  docker compose -f infra/docker-compose.yml up -d
+  ```
+- **All-in-One Fresh Stack (Bundled Firefly III + MariaDB):**
+  Set `FIREFLY_BASE_URL=http://firefly-core:8080` in `.env`, then run:
+  ```bash
+  docker compose -f infra/docker-compose.yml --profile with-firefly up -d
+  ```
+- **Optional Heavy Packages (`litellm` / `sqlite-vec`):**
+  The default image stays lightweight (with `discord.py` and pure-Python cosine vector search built in). To include native `litellm` and `sqlite-vec`, set `INSTALL_OPTIONAL=true` in `.env` and run:
+  ```bash
+  docker compose -f infra/docker-compose.yml up -d --build
+  ```
+
+Open **`http://localhost:3000`** in your browser to complete initial configuration in **Settings**. Persistent data is stored in `./data/wasat.db`.
+
+### Option 2: Local Development Mode (Contributors)
+
+Requires **Conda** (or Python 3.11+ & Node.js 20+ / `pnpm`) and **Docker Desktop** for the isolated Firefly III sandbox (`port 18080`, never touches a real ledger).
+
+```bash
+# 1. Create Conda environment & copy env template
 conda env create -f environment.yml
 conda activate wasat
-```
-
-### 2. Configure `.env` & Firefly III Dev Sandbox
-
-```bash
-# Copy environment template to project root
 cp infra/.env.example .env
 
-# Start the isolated development Firefly III sandbox on http://localhost:18080
+# 2. Start isolated Firefly III dev sandbox (http://localhost:18080)
 docker compose -f infra/docker-compose.dev.yml up -d
-```
 
-Open `http://localhost:18080`, create a Personal Access Token (**Options → Profile → OAuth**), and paste it into `.env` as `FIREFLY_API_TOKEN` (along with your LLM API key if using the Agent).
-
-> **Already running Firefly III?** Skip the dev sandbox and set `FIREFLY_BASE_URL` and `FIREFLY_API_TOKEN` in `.env` to point directly to your existing instance.
-
-### 3. Run Backend & Frontend
-
-Open two terminals (both inside the `wasat` Conda environment):
-
-```bash
-# Terminal 1 — FastAPI Backend (http://localhost:8000, API docs at /docs)
+# 3. Terminal 1 — FastAPI backend (http://localhost:8000, docs at /docs)
 uvicorn app.main:app --app-dir backend --reload --port 8000
+
+# 4. Terminal 2 — Vite + React frontend (http://localhost:5173)
+cd frontend && pnpm install && pnpm dev
 ```
 
-```bash
-# Terminal 2 — React Web Dashboard (http://localhost:5173)
-cd frontend
-pnpm install
-pnpm dev
-```
-
-Open **`http://localhost:5173`** in your browser to access the dashboard and Virtual HoloCubic simulator.
-
-### 4. Run Tests & Checks
+Run verification checks (all tests are 100% mocked and offline):
 
 ```bash
-# Backend lint & unit tests (all mocked, never touches real Firefly data)
 ruff check backend
 pytest backend/tests
-
-# Frontend strict type-check & production build
 cd frontend && pnpm exec tsc --noEmit && pnpm build
 ```
 
 ---
 
+## Setup Guides Hub
+
+Detailed integration walkthroughs live in `docs/guides/en/` to keep this README concise:
+
+| Topic | Guide | Summary |
+| :--- | :--- | :--- |
+| **Firefly III** | [Firefly III Setup Guide](docs/guides/en/firefly-setup.md) | Existing instance vs. `--profile with-firefly` vs. port `18080` dev sandbox, PAT creation, multi-currency & HITL safety. |
+| **Discord Bot** | [Discord Bot Setup Guide](docs/guides/en/discord-setup.md) | Developer Portal intents (`Message Content Intent`), allowlist, `#notify`/`#chat` split, reactions & 6 zero-token slash commands. |
+| **Google Sync** | [Google OAuth Setup Guide](docs/guides/en/google-oauth-setup.md) | Calendar & Tasks APIs, 3 Redirect URIs, bidirectional incremental sync (`syncToken`/`updatedMin`), and Production mode (no 7-day expiry). |
+| **Host Presence** | [Host Presence & 20-20-20 Break Guide](docs/guides/en/presence-setup.md) | Privacy guarantee, `tools/presence_agent.py` (Windows Tier-1 + macOS/Linux fallback), 20-20-20 rhythm & `BREAK_COMPANION`. |
+| **Architecture** | [Architecture Specification (`v2.7`)](docs/ARCHITECTURE.md) | Complete module dependency matrix, SQLite schemas, REST APIs, and `/ws/cubic` 5-state contract. |
+
+---
+
 ## Roadmap
 
-- [x] **Phase 1 (MVP):** Modular FastAPI backend, SQLite WAL + FTS5, Firefly III multi-currency & HITL accounting, dual-track LLM Agent, timezone-aware scheduler/Pomodoro, React Dashboard & Virtual Cubic Simulator.
-- [x] **v0.1.0 Packaging:** Production `Dockerfile`s + Nginx + `docker-compose.yml` (`--profile with-firefly`) for one-command self-hosting without manual terminals.
-- [ ] **Phase 2A (Integrations & Intelligence):** Discord Bot channel, optional Google Calendar & Tasks sync, monthly financial/time review reports, optional `sqlite-vec` semantic memory plugin, and `react-i18next` localization.
-- [ ] **Phase 2B (Physical Hardware):** Native HoloCubic Lua + LVGL app (`holocubic/package/`) & one-click LAN deployment over `/api/system/fs/upload`.
-- [ ] **Phase 3 (Ambient Companion):** Push-to-Talk voice input (`i2s` → STT), Pixel Girl sprite packs & `service_ui` overlay bubbles, and ambient audio FFT music visualizer.
+- [x] **Phase 1 MVP (`v0.1.0` – `v0.1.1`):** Modular FastAPI + SQLite WAL/FTS5 core, Firefly III multi-currency & HITL accounting, dual-track LLM Agent, timezone-aware scheduler/Pomodoro, React SPA, 4-state Virtual HoloCubic, and Production Docker Compose.
+- [x] **Phase 2A (`v0.2.0` – `v0.7.0`):** Daily & ISO weekly habit heatmaps, proactive companion, Discord Bot (6 slash commands & HITL buttons), Google Calendar & Tasks bidirectional incremental sync, built-in diary, monthly summary reports, and optional L2 Hybrid semantic vector memory (`sqlite-vec` / Python cosine).
+- [x] **Phase 2.5 (`v0.8.0` – `v0.10.0`):** Standalone Notification Center & compliance stats, Discord `#notify`/`#chat` split, multi-bubble pacing, shared daily main thread, 5-layer memory & nightly L4 dreaming, diary margin feedback, two-stage safe forget & SHA-256 tombstones, zero-dependency host presence agent, 20-20-20 break engine, and 5th HoloCubic state (`BREAK_COMPANION`).
+- [ ] **Next Core Iterations & `v1.0.0`:** Continued core companion refinements (optional decision routing / multimodal receipt parsing) and full frontend multi-language i18n (`react-i18next`).
+- [ ] **Phase 2B (Physical Hardware):** Native HoloCubic Lua + LVGL app (`holocubic/`) sharing `/ws/cubic` and one-click LAN deployment.
+- [ ] **Phase 3 (Voice & Ambient Companion):** Push-to-Talk voice input (`i2s` → STT), pixel companion sprite packs, and ambient desk visuals.
+
+---
+
+## Acknowledgements & Inspirations
+
+W.A.S.A.T. is an independent open-source project built from scratch on FastAPI + single-file SQLite WAL, inspired by and integrating with outstanding community projects:
+
+- **[Firefly III](https://github.com/firefly-iii/firefly-iii)** — Mature open-source double-entry accounting engine integrated strictly without intrusion via its official REST API v1.
+- **[G4W (MoFrom-FG/G4W)](https://github.com/MoFrom-FG/G4W)** — Grateful to the author for inspiring personal life-agent loops, proactive companion reflection, L4 long-term memory consolidation ("dreaming"), and timeline concepts; W.A.S.A.T. re-architected these ideas independently on FastAPI + single SQLite WAL.
+- **[Stretchly](https://github.com/hovancik/stretchly)** — Wonderful open-source break reminder app (BSD-2-Clause) that inspired W.A.S.A.T.'s 20-20-20 eye-care micro-breaks, hourly stretch rhythm, and health-first reminder ergonomics.
+- **[HoloCubic Apps](https://github.com/clocteck/holocubic-apps)** — Reference for 68×46 mm desktop ambient terminal display constraints and the Lua + LVGL ecosystem that shaped our hardware/simulator-shared `/ws/cubic` protocol.
 
 ---
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details. (Firefly III is integrated strictly as an independent external service via its REST API).
+Released under the **MIT License** — see [LICENSE](LICENSE) for details.
