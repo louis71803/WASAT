@@ -334,7 +334,7 @@ async def test_proactive_event_push_and_dynamic_start_stop_lifecycle(isolated_te
         )
     )
     fake_channel.send.assert_awaited_once()
-    assert "記得起來喝杯溫水喔" in fake_channel.send.call_args.args[0]
+    assert fake_channel.send.call_args.args[0] == "✨ **喝水提醒**"
 
     with TestClient(app) as client:
         discord_bot_manager._client = fake_client

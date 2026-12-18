@@ -6,7 +6,7 @@
 
 一套開源、可完全自架、模組化的個人生活 AI 夥伴平台：將零侵入複式記帳（[Firefly III](https://github.com/firefly-iii/firefly-iii)）、跨時區排程與習慣追蹤、具活人感的五層記憶進化引擎、20-20-20 護眼與久坐微休息，以及事件驅動桌面終端整合於一身——並內建網頁虛擬模擬器，**無需實體硬體即可零門檻上手**。
 
-> **目前版本（`v0.10.0`）：** Phase 1（MVP）、Phase 2A（習慣熱力圖、主動陪伴、Discord Bot、Google 雙向同步、日記、月報與 L2 混合語意記憶）及 Phase 2.5（通道解耦、五層記憶與夜間做夢、兩階段安全遺忘、宿主機在席偵測與 20-20-20 微休息陪做）均已完成落地。
+> **目前版本（`v0.10.1`）：** Phase 1（MVP）、Phase 2A（習慣熱力圖、主動陪伴、Discord Bot、Google 雙向同步、日記、月報與 L2 混合語意記憶）及 Phase 2.5（通道解耦、五層記憶與夜間做夢、兩階段安全遺忘、宿主機在席偵測與 20-20-20 微休息陪做）均已完成落地。
 
 ---
 
@@ -134,8 +134,9 @@ cd frontend && pnpm exec tsc --noEmit && pnpm build
 
 - [x] **Phase 1 MVP（`v0.1.0` – `v0.1.1`）：** FastAPI + SQLite WAL/FTS5 核心、Firefly III 多幣別與 HITL 記帳、雙軌 LLM Agent、跨時區排程與番茄鐘、React 控制中心、四態虛擬模擬器與正式 Docker Compose 打包。
 - [x] **Phase 2A（`v0.2.0` – `v0.7.0`）：** 每日與 ISO 每週彈性習慣熱力圖、主動陪伴、Discord Bot（6 顆零 Token 指令與 HITL 按鈕）、Google Calendar & Tasks 雙向增量同步、內建日記、月度自動總結報表，以及選配 L2 混合語意向量記憶（`sqlite-vec` / Python 餘弦）。
-- [x] **Phase 2.5（`v0.8.0` – `v0.10.0`）：** 獨立通知中心與履約統計、Discord `#notify`/`#chat` 分流、活人氣泡、Web/Discord 共享每日主串、五層記憶與夜間 L4 做夢、日記頁邊批註、兩階段安全遺忘與不可逆雜湊墓碑、零依賴宿主機在席代理、20-20-20 微休息引擎，以及 HoloCubic 第五態（`BREAK_COMPANION`）。
-- [ ] **後續核心迭代與 `v1.0.0`：** 更多核心功能演進（選配前置決策路由／多模態發票辨識等）與前端 `react-i18next` 完整多語系（i18n）。
+- [x] **Phase 2.5（`v0.8.0` – `v0.10.1`）：** 獨立通知中心與履約統計、Discord `#notify`/`#chat` 分流、活人氣泡、Web/Discord 共享每日主串、五層記憶與夜間 L4 做夢、日記頁邊批註、兩階段安全遺忘與不可逆雜湊墓碑、零依賴宿主機在席代理（雙槽位防覆寫與即時倒數）、20-20-20 微休息引擎，以及 HoloCubic 第五態（`BREAK_COMPANION`）。
+- [ ] **多模態圖片／PDF 與選配 Decision 閘門：** Web／Discord 上傳圖片與 PDF（發票收據記帳、海報／課表排程、文件問答）以及選配前置決策閘門。
+- [ ] **前端多語系 i18n（`v1.0.0`）：** 待核心介面定型後導入 `react-i18next` 完整多語系切換。
 - [ ] **Phase 2B（實體硬體上線）：** 實體 HoloCubic Lua + LVGL 應用程式（`holocubic/`），共用 `/ws/cubic` 協議並支援區網一鍵部署。
 - [ ] **Phase 3（語音與桌面陪伴）：** Push-to-Talk 語音輸入（`i2s` → STT）、像素桌寵精靈包與環境互動視覺。
 

@@ -115,6 +115,48 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_recent_transactions",
+            "description": "List recently recorded Firefly III transactions (with tx_id, date, title, amount, currency, source_name, category, tags). Call this first to find the exact tx_id when the user wants to inspect or edit a previously recorded transaction.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "description": "Number of recent transactions to fetch (1-50, default 10)",
+                    },
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_transaction",
+            "description": "Directly update an already recorded Firefly III transaction by tx_id (e.g., add/change tags like ['Needs'], update category, title, amount, accounts, date, or notes). Unspecified fields are preserved intact.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "tx_id": {"type": "string", "description": "Firefly III transaction ID from list_recent_transactions"},
+                    "tags": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Complete replacement tag list for the transaction, e.g. ['Needs']",
+                    },
+                    "category": {"type": "string", "description": "Updated category name"},
+                    "title": {"type": "string", "description": "Updated transaction description/title"},
+                    "amount": {"type": "number", "description": "Updated positive amount"},
+                    "source_name": {"type": "string", "description": "Updated source account name"},
+                    "destination_name": {"type": "string", "description": "Updated destination account name"},
+                    "tx_date": {"type": "string", "description": "Updated date YYYY-MM-DD"},
+                    "notes": {"type": "string", "description": "Updated transaction notes"},
+                },
+                "required": ["tx_id"],
+            },
+        },
+    },
     CREATE_SCHEDULE_SCHEMA,
     LIST_SCHEDULES_SCHEMA,
     UPDATE_SCHEDULE_SCHEMA,

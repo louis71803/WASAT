@@ -371,29 +371,32 @@ async def test_m13a_daily_shared_rotation_protection_and_continuity(isolated_tes
         )
         await db.commit()
 
-        # Night-owl chat at 03:50 Asia/Taipei (2026-12-15 19:50 UTC) -> logical day = 2026-12-15
-        night_utc = datetime(2026, 12, 15, 19, 50, tzinfo=UTC)
+        # Night-owl chat at 03:50 Asia/Taipei (yesterday 19:50 UTC) -> always within 48h lookback
+        base_day = datetime.now(UTC).date() - timedelta(days=1)
+        night_utc = datetime(base_day.year, base_day.month, base_day.day, 19, 50, tzinfo=UTC)
         c1 = await get_active_daily_conversation(db, create_if_missing=True, now_utc=night_utc)
-        assert c1 is not None and c1.channel == "main" and c1.title == "2026-12-15 對話"
+        assert c1 is not None and c1.channel == "main" and c1.title == f"{base_day.isoformat()} 對話"
+        t_msg1 = night_utc.strftime("%Y-%m-%d %H:%M:%S")
+        t_msg2 = (night_utc + timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute(
-            "INSERT INTO messages (conversation_id, role, content, created_at) VALUES (?, 'user', '昨晚熬夜修完資料庫了', '2026-12-15 19:50:00')",
-            (c1.id,),
+            "INSERT INTO messages (conversation_id, role, content, created_at) VALUES (?, 'user', '昨晚熬夜修完資料庫了', ?)",
+            (c1.id, t_msg1),
         )
         await db.execute(
-            "INSERT INTO messages (conversation_id, role, content, created_at) VALUES (?, 'assistant', '辛苦了！|||早點睡喔', '2026-12-15 19:51:00')",
-            (c1.id,),
+            "INSERT INTO messages (conversation_id, role, content, created_at) VALUES (?, 'assistant', '辛苦了！|||早點睡喔', ?)",
+            (c1.id, t_msg2),
         )
         await db.commit()
 
         # Case A: 04:10 Asia/Taipei (20 min later) -> crossed 04:00 BUT idle < 2h -> MUST NOT archive!
-        just_after_4am = datetime(2026, 12, 15, 20, 10, tzinfo=UTC)
+        just_after_4am = night_utc + timedelta(minutes=20)
         archived_0 = await archive_stale_daily_conversations(db, now_utc=just_after_4am)
         assert archived_0 == 0
         still_same = await get_active_daily_conversation(db, create_if_missing=False, now_utc=just_after_4am)
         assert still_same is not None and still_same.id == c1.id
 
         # Case B: Morning startup at 08:30 Asia/Taipei (idle >= 2h & crossed 04:00) -> archives c1, no empty thread
-        morning_utc = datetime(2026, 12, 16, 0, 30, tzinfo=UTC)
+        morning_utc = night_utc + timedelta(hours=4, minutes=40)
         archived_1 = await archive_stale_daily_conversations(db, now_utc=morning_utc)
         assert archived_1 == 1
         none_yet = await get_active_daily_conversation(db, create_if_missing=False, now_utc=morning_utc)
@@ -414,17 +417,17 @@ async def test_m13a_daily_shared_rotation_protection_and_continuity(isolated_tes
         assert "昨晚熬夜修完資料庫了" in sys_prompt
 
         # Discord resolves the exact same shared main conversation
-        discord_conv = await get_active_daily_conversation(db, create_if_missing=True, now_utc=morning_utc)
+        discord_conv = await get_active_daily_conversation(db, create_if_missing=True)
         assert discord_conv is not None and discord_conv.id == web_resp.conversation_id
 
         # Once current_msg_count reaches 6, continuity block stops injecting
         empty_block = await build_previous_day_context_block(
-            db, web_resp.conversation_id, current_msg_count=6, now_utc=morning_utc
+            db, web_resp.conversation_id, current_msg_count=6
         )
         assert empty_block == ""
 
         # Case D: Manual rotate archives current main and opens a fresh shared main thread
-        rotated = await rotate_daily_conversation(db, now_utc=morning_utc)
+        rotated = await rotate_daily_conversation(db)
         assert rotated.id != web_resp.conversation_id
         assert rotated.channel == "main"
         old_row = await (

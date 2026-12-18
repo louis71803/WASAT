@@ -14,7 +14,7 @@ W.A.S.A.T. includes an optional, zero-dependency host presence agent (`tools/pre
   1. `idle_sec` — whole seconds elapsed since the last keyboard or mouse activity.
   2. `is_fullscreen` — boolean indicating whether a fullscreen application, game, or presentation is active.
 - **What it NEVER reads:** Zero keystrokes, zero mouse coordinates, zero window titles, zero process lists, and zero screenshots.
-- **Where data goes:** Sent exclusively via local HTTP POST to your own machine (`http://localhost:3000/api/v1/presence/heartbeat` by default, or `127.0.0.1`). Heartbeats live strictly **in memory** inside `PresenceTracker` and are never written to SQLite every 15 seconds.
+- **Where data goes:** Sent exclusively via local HTTP POST to your own machine (`http://127.0.0.1:3000/api/v1/presence/heartbeat` by default, or `localhost`). Heartbeats live strictly **in memory** inside `PresenceTracker` (with separate host & browser slots) and are never written to SQLite every 15 seconds.
 
 ---
 
@@ -35,7 +35,7 @@ W.A.S.A.T. includes an optional, zero-dependency host presence agent (`tools/pre
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `--url` | `http://localhost:3000` | Base URL of your local W.A.S.A.T. instance (use `http://localhost:8000` when running local dev backend directly). |
+| `--url` | `http://127.0.0.1:3000` | Base URL of your local W.A.S.A.T. instance (defaults to IPv4 loopback to avoid Windows `localhost` IPv6 delays; use `http://127.0.0.1:8000` when running local dev backend directly). |
 | `--interval` | `15` | Heartbeat interval in seconds (minimum `5`). |
 | `--device-id` | Local hostname | Friendly device identifier shown in presence status. |
 | `--once` | `false` | Send a single heartbeat and exit (`0` on success, `1` on connection error). |
@@ -49,20 +49,20 @@ Uses native Win32 `user32.GetLastInputInfo()` and `shell32.SHQueryUserNotificati
    python tools/presence_agent.py --once
    echo $LASTEXITCODE
    ```
-   *(Output `0` means the heartbeat reached W.A.S.A.T.; refresh the Settings panel to confirm the green `Host Presence (Windows)` badge.)*
+   *(Prints `[OK] Heartbeat accepted -> ...` and exits `0` on success; refresh the Settings panel to confirm the green `Host Presence (Windows)` badge.)*
 
-2. **Silent background run (no black console window):**
+2. **Silent background run (no black console window, `pythonw`-safe):**
    ```powershell
    pythonw tools/presence_agent.py
    ```
-   *(For local dev mode without Docker, append `--url http://localhost:8000`.)*
+   *(For local dev mode without Docker, append `--url http://127.0.0.1:8000`.)*
 
 3. **Auto-start on Windows Login (`shell:startup`):**
    - Press `Win + R`, type `shell:startup`, and press Enter.
    - Right-click inside the Startup folder → **New → Shortcut**.
    - Set **Target** to:
      ```text
-     pythonw.exe "<path-to-WASAT>/tools/presence_agent.py" --url http://localhost:3000
+     pythonw.exe "<path-to-WASAT>/tools/presence_agent.py" --url http://127.0.0.1:3000
      ```
      *(Replace `<path-to-WASAT>` with your actual local clone directory, or point directly to your Python environment's `pythonw.exe`.)*
    - Name the shortcut `WASAT Presence Agent` and click **Finish**.
@@ -71,7 +71,7 @@ Uses native Win32 `user32.GetLastInputInfo()` and `shell32.SHQueryUserNotificati
 
 - **macOS:** Reads `HIDIdleTime` via `ioreg -c IOHIDSystem` (`is_fullscreen` defaults to `false`). Run `python3 tools/presence_agent.py` (or register as a `launchd` user agent).
 - **Linux (X11):** Tries `xprintidle` first, then `libXss.so.1` via `ctypes` (`is_fullscreen` defaults to `false`). On Wayland or headless setups where neither is available, it degrades gracefully without crashing.
-- **Automatic Browser Fallback:** Even if you never run `tools/presence_agent.py`, keeping the W.A.S.A.T. web tab open automatically sends lightweight `source: "browser"` activity heartbeats so the break engine still works out of the box.
+- **Automatic Browser Fallback (Dual-Slot Priority):** Even if you never run `tools/presence_agent.py`, keeping the W.A.S.A.T. web tab open automatically sends lightweight `source: "browser"` activity heartbeats so the break engine still works out of the box. When the host agent is running, its heartbeat slot holds strict 60-second priority so browser tabs never overwrite accurate OS-level presence.
 
 ---
 

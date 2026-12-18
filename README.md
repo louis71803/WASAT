@@ -6,7 +6,7 @@
 
 An open-source, self-hosted, modular personal life companion platform unifying zero-intrusion double-entry accounting ([Firefly III](https://github.com/firefly-iii/firefly-iii)), timezone-aware scheduling & habits, a human-like 5-layer memory agent, 20-20-20 sedentary wellness breaks, and an event-driven desktop ambient display — complete with a built-in browser simulator so no physical hardware is required to get started.
 
-> **Current Release (`v0.10.0`):** Phase 1 (MVP), Phase 2A (Habits, Proactive Companion, Discord, Google Two-Way Sync, Diary, Monthly Reports & Hybrid Semantic Memory), and Phase 2.5 (Channel Decoupling, 5-Layer Memory & Nightly Dreaming, Two-Stage Safe Forget, Host Presence & 20-20-20 Break Companion) are complete.
+> **Current Release (`v0.10.1`):** Phase 1 (MVP), Phase 2A (Habits, Proactive Companion, Discord, Google Two-Way Sync, Diary, Monthly Reports & Hybrid Semantic Memory), and Phase 2.5 (Channel Decoupling, 5-Layer Memory & Nightly Dreaming, Two-Stage Safe Forget, Host Presence & 20-20-20 Break Companion) are complete.
 
 ---
 
@@ -134,8 +134,9 @@ Detailed integration walkthroughs live in `docs/guides/en/` to keep this README 
 
 - [x] **Phase 1 MVP (`v0.1.0` – `v0.1.1`):** Modular FastAPI + SQLite WAL/FTS5 core, Firefly III multi-currency & HITL accounting, dual-track LLM Agent, timezone-aware scheduler/Pomodoro, React SPA, 4-state Virtual HoloCubic, and Production Docker Compose.
 - [x] **Phase 2A (`v0.2.0` – `v0.7.0`):** Daily & ISO weekly habit heatmaps, proactive companion, Discord Bot (6 slash commands & HITL buttons), Google Calendar & Tasks bidirectional incremental sync, built-in diary, monthly summary reports, and optional L2 Hybrid semantic vector memory (`sqlite-vec` / Python cosine).
-- [x] **Phase 2.5 (`v0.8.0` – `v0.10.0`):** Standalone Notification Center & compliance stats, Discord `#notify`/`#chat` split, multi-bubble pacing, shared daily main thread, 5-layer memory & nightly L4 dreaming, diary margin feedback, two-stage safe forget & SHA-256 tombstones, zero-dependency host presence agent, 20-20-20 break engine, and 5th HoloCubic state (`BREAK_COMPANION`).
-- [ ] **Next Core Iterations & `v1.0.0`:** Continued core companion refinements (optional decision routing / multimodal receipt parsing) and full frontend multi-language i18n (`react-i18next`).
+- [x] **Phase 2.5 (`v0.8.0` – `v0.10.1`):** Standalone Notification Center & compliance stats, Discord `#notify`/`#chat` split, multi-bubble pacing, shared daily main thread, 5-layer memory & nightly L4 dreaming, diary margin feedback, two-stage safe forget & SHA-256 tombstones, zero-dependency host presence agent (dual-slot host/browser priority & live countdown), 20-20-20 break engine, and 5th HoloCubic state (`BREAK_COMPANION`).
+- [ ] **Multimodal & Optional Decision Gate:** Image & PDF ingestion across Web/Discord (receipts/invoices, schedules/posters, document Q&A) and an optional lightweight Decision gate.
+- [ ] **Frontend i18n (`v1.0.0`):** Full multi-language localization (`react-i18next`) once core companion screens stabilize.
 - [ ] **Phase 2B (Physical Hardware):** Native HoloCubic Lua + LVGL app (`holocubic/`) sharing `/ws/cubic` and one-click LAN deployment.
 - [ ] **Phase 3 (Voice & Ambient Companion):** Push-to-Talk voice input (`i2s` → STT), pixel companion sprite packs, and ambient desk visuals.
 

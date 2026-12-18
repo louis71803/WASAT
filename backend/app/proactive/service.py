@@ -5,6 +5,7 @@ from datetime import datetime, time
 
 import aiosqlite
 
+from app.agent.daily_rotation import append_proactive_message_to_daily_conversation
 from app.agent.persona import get_local_now
 from app.core.config import get_settings
 from app.core.events import EventBus, ProactiveMessageEvent, event_bus
@@ -214,17 +215,18 @@ async def _record_proactive_notification(
     content: str,
     now_local: datetime,
     now_utc: datetime | None = None,
-) -> int:
-    """Persist standalone notification and update rule last_triggered_at without polluting chats."""
+) -> tuple[int, int, int]:
+    """Persist standalone notification, append to today's shared main thread, and update rule timestamp."""
     notif = await create_notification(
         db, "proactive", rule.name, content, source_id=rule.id, avatar_mood="happy", ttl_hours=6, now_utc=now_utc
     )
+    conv_id, msg_id = await append_proactive_message_to_daily_conversation(db, content, now_utc=now_utc)
     await db.execute(
         "UPDATE proactive_rules SET last_triggered_at = ?, updated_at = datetime('now') WHERE id = ?",
         (now_local.isoformat(timespec="seconds"), rule.id),
     )
     await db.commit()
-    return notif.id
+    return notif.id, conv_id, msg_id
 
 
 async def trigger_proactive_rule(
@@ -270,14 +272,16 @@ async def trigger_proactive_rule(
     except LLMConfigurationError:
         content = f"✨ {rule.name}：{rule.prompt_hint or '今天過得好嗎？記得休息一下喔！'}"
 
-    notif_id = await _record_proactive_notification(db, rule, content, now_local, now_utc=now_utc)
+    notif_id, conv_id, msg_id = await _record_proactive_notification(db, rule, content, now_local, now_utc=now_utc)
     await event_bus.publish(
         ProactiveMessageEvent(
-            rule_id=rule.id, rule_name=rule.name, notification_id=notif_id, content=content, avatar_mood="happy"
+            rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id,
+            message_id=msg_id, notification_id=notif_id, content=content, avatar_mood="happy",
         )
     )
     return ProactiveTriggerResponse(
-        status="triggered", rule_id=rule.id, rule_name=rule.name, notification_id=notif_id, content=content
+        status="triggered", rule_id=rule.id, rule_name=rule.name,
+        notification_id=notif_id, conversation_id=conv_id, message_id=msg_id, content=content,
     )
 
 

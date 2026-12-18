@@ -244,3 +244,29 @@ async def build_previous_day_context_block(
         used_chars += len(entry) + 1
 
     return "\n".join(lines) if len(lines) > 2 else ""
+
+
+async def append_proactive_message_to_daily_conversation(
+    db: aiosqlite.Connection,
+    content: str,
+    *,
+    now_utc: datetime | None = None,
+) -> tuple[int, int]:
+    """Append a companion/reminder/break assistant message into today's shared channel='main' thread."""
+    cur_now = _ensure_utc(now_utc)
+    daily_conv = await get_active_daily_conversation(db, create_if_missing=True, now_utc=cur_now)
+    assert daily_conv is not None
+    now_db = cur_now.strftime("%Y-%m-%d %H:%M:%S")
+    ins = await db.execute(
+        """
+        INSERT INTO messages (conversation_id, role, content, created_at)
+        VALUES (?, 'assistant', ?, ?)
+        """,
+        (daily_conv.id, content.strip(), now_db),
+    )
+    await db.execute(
+        "UPDATE conversations SET updated_at = ? WHERE id = ?",
+        (now_db, daily_conv.id),
+    )
+    await db.commit()
+    return daily_conv.id, int(ins.lastrowid or 1)

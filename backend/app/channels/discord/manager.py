@@ -19,6 +19,7 @@ from app.channels.discord.message_handler import (
     handle_discord_raw_reaction_add,
     split_message_content,
 )
+from app.channels.discord.notify_dispatch import dispatch_proactive_to_discord
 from app.channels.discord.schemas import DiscordStatusResponse, TestNotifyResponse
 from app.core.database import get_db_connection
 from app.core.events import ProactiveMessageEvent, event_bus
@@ -200,11 +201,11 @@ class DiscordBotManager:
         return True, str(getattr(target_channel, "name", getattr(target_channel, "id", "DM")))
 
     async def on_proactive_message(self, event: ProactiveMessageEvent) -> None:
-        """EventBus callback: push concise pure-reminder alerts to #notify."""
-        if not self.is_running:
+        """EventBus callback: send single-line alert to #notify and persona bubbles to #chat."""
+        if not self.is_running or not self._client:
             return
         async with get_db_connection() as db:
-            await self.send_notification(f"✨ **{event.rule_name}**\n{event.content}", db)
+            await dispatch_proactive_to_discord(self._client, db, event)
 
     async def send_test_notification(self, db: aiosqlite.Connection) -> TestNotifyResponse:
         """Send a test notification from the Settings panel."""

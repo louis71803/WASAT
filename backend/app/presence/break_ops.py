@@ -9,7 +9,6 @@ from app.core.events import (
     BreakEndedEvent,
     BreakTriggeredEvent,
     EventBus,
-    ProactiveMessageEvent,
 )
 from app.notifications.service import acknowledge_notification, create_notification
 from app.presence.ideas import pick_break_idea
@@ -123,16 +122,6 @@ async def start_break_session(
             avatar_action=idea.avatar_action,
         )
     )
-    if cfg.break_notify_discord:
-        await bus.publish(
-            ProactiveMessageEvent(
-                rule_id=0,
-                rule_name=idea.title,
-                content=idea.suggestion,
-                avatar_mood="happy",
-                notification_id=notif.id,
-            )
-        )
     return ab
 
 

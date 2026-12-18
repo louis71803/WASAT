@@ -5,6 +5,7 @@ import logging
 from datetime import UTC, datetime
 
 import aiosqlite
+from app.agent.daily_rotation import append_proactive_message_to_daily_conversation
 from app.agent.persona import ensure_default_persona
 from app.core.events import ProactiveMessageEvent, event_bus
 from app.llm.base import LLMConfigurationError
@@ -162,13 +163,14 @@ async def generate_monthly_report(
             avatar_mood="happy",
             ttl_hours=24,
         )
+        conv_id, msg_id = await append_proactive_message_to_daily_conversation(db, short_summary)
         await event_bus.publish(
             ProactiveMessageEvent(
                 rule_id=0,
                 rule_name=f"{month_str} 月度生活報表",
                 notification_id=notif.id,
-                conversation_id=None,
-                message_id=rep_id,
+                conversation_id=conv_id,
+                message_id=msg_id,
                 content=short_summary,
                 avatar_mood="happy",
             )

@@ -8,7 +8,11 @@ from fastapi.responses import JSONResponse
 
 from app.core.database import get_db
 from app.core.schemas import ErrorResponse
-from app.finance.client import FireflyUnavailableError, FireflyValidationError
+from app.finance.client import (
+    FireflyNotFoundError,
+    FireflyUnavailableError,
+    FireflyValidationError,
+)
 from app.finance.drafts import (
     cancel_transaction_draft,
     confirm_transaction_draft,
@@ -24,6 +28,7 @@ from app.finance.schemas import (
     TransactionDraftCreateRequest,
     TransactionDraftResponse,
     TransactionResponse,
+    TransactionUpdateRequest,
 )
 from app.finance.service import (
     get_finance_options,
@@ -33,6 +38,7 @@ from app.finance.service import (
 from app.finance.transactions import (
     delete_finance_transaction,
     list_recent_transactions,
+    update_recorded_transaction,
 )
 
 router = APIRouter(prefix="/api/v1/finance", tags=["finance"])
@@ -47,6 +53,11 @@ def _error_503(message: str, detail: str) -> JSONResponse:
 def _error_422(message: str, detail: str | None) -> JSONResponse:
     err = ErrorResponse(code="FIREFLY_VALIDATION_ERROR", message=message, detail=detail)
     return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, content=err.model_dump())
+
+
+def _error_404(message: str) -> JSONResponse:
+    err = ErrorResponse(code="FIREFLY_NOT_FOUND", message=message)
+    return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content=err.model_dump())
 
 
 @router.get("/options", response_model=FinanceOptionsResponse, responses={503: {"model": ErrorResponse}})
@@ -104,6 +115,27 @@ async def create_finance_transaction(
         return _error_422(exc.message, exc.detail)
     except FireflyUnavailableError as exc:
         return _error_503("Failed to record transaction because Firefly III is unavailable.", exc.message)
+
+
+@router.patch(
+    "/transactions/{tx_id}",
+    response_model=TransactionResponse,
+    responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+)
+async def patch_finance_transaction(
+    tx_id: str,
+    payload: TransactionUpdateRequest,
+    db: DbConn,
+) -> TransactionResponse | JSONResponse:
+    """Partially update tags, category, title, amount, accounts, date, or notes on a recorded Firefly transaction."""
+    try:
+        return await update_recorded_transaction(db, tx_id, payload)
+    except FireflyNotFoundError as exc:
+        return _error_404(exc.message)
+    except FireflyValidationError as exc:
+        return _error_422(exc.message, exc.detail)
+    except FireflyUnavailableError as exc:
+        return _error_503("Failed to update transaction because Firefly III is unavailable.", exc.message)
 
 
 @router.delete(

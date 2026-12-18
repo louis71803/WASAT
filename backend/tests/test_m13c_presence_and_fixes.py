@@ -237,7 +237,7 @@ async def test_presence_break_engine_lifecycle_guards_and_cubic_keys(
         await update_break_config(db, BreakConfigUpdate(break_engine_enabled=True, presence_host_enabled=True))
 
         # 1. Continuous 20-min presence triggers micro break -> notification + Cubic BREAK_COMPANION
-        t0 = datetime(2026, 12, 17, 10, 0, 0, tzinfo=UTC)
+        t0 = datetime.now(UTC) + timedelta(minutes=10)
         hb_active = PresenceHeartbeatRequest(device_id="pc", os_type="windows", idle_sec=2, is_fullscreen=False)
         engine.record_heartbeat(hb_active, now_utc=t0)
         await engine.tick(db, now_utc=t0)

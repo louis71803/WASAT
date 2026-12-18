@@ -12,16 +12,24 @@ from app.llm.factory import set_llm_client_override
 @pytest.fixture(autouse=True)
 def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     """Redirect SQLite DB and secret key generation to a temporary directory per test."""
-    # Clean up Discord bot manager and Pomodoro manager state between tests
+    # Clean up Discord bot manager, presence engine, and Pomodoro manager state between tests
     from app.channels.discord.manager import discord_bot_manager
+    from app.channels.discord.notify_dispatch import (
+        _BOT_MESSAGE_CACHE,
+        _NOTIFY_MESSAGE_CACHE,
+    )
     from app.integrations.google.oauth import clear_pending_oauth_states
+    from app.presence.engine import presence_engine
     from app.scheduler.pomodoro import pomodoro_manager
     discord_bot_manager._client = None
     discord_bot_manager._tree = None
     discord_bot_manager._task = None
     discord_bot_manager._last_error = None
+    _BOT_MESSAGE_CACHE.clear()
+    _NOTIFY_MESSAGE_CACHE.clear()
     clear_pending_oauth_states()
     pomodoro_manager.reset()
+    presence_engine.reset_runtime()
 
     test_db = tmp_path / "test_wasat.db"
     set_db_path_override(test_db)
@@ -30,8 +38,11 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     try:
         yield test_db
     finally:
+        presence_engine.reset_runtime()
         pomodoro_manager.reset()
         clear_pending_oauth_states()
+        _BOT_MESSAGE_CACHE.clear()
+        _NOTIFY_MESSAGE_CACHE.clear()
         discord_bot_manager._client = None
         discord_bot_manager._tree = None
         discord_bot_manager._task = None

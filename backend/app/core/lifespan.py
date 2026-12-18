@@ -21,6 +21,7 @@ from app.memory_consolidation.scheduler import (
     register_consolidation_scheduler,
 )
 from app.presence.engine import presence_engine
+from app.proactive.break_bridge import bind_break_bridge_event_bus
 from app.proactive.scheduler import sync_proactive_jobs
 from app.proactive.service import bind_proactive_event_bus
 from app.reports.scheduler import (
@@ -44,6 +45,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     cubic_hub.bind_event_bus()
     cubic_hub.start_idle_sync()
     bind_proactive_event_bus()
+    bind_break_bridge_event_bus()
     bind_google_sync_event_bus()
     bind_vector_memory_events()
     bind_consolidation_events()

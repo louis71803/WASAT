@@ -9,6 +9,7 @@ import aiosqlite
 from app.agent.persona import get_local_now
 from app.core.config import get_settings
 from app.core.schema_ddl_memory import DEFAULT_DESK_WHITELIST_KEYWORDS
+from app.presence.engine import presence_engine
 from app.proactive.schemas import ProactiveRuleResponse
 from app.scheduler.pomodoro import pomodoro_manager
 
@@ -123,14 +124,34 @@ async def _load_keyword_sets(
     return desk_kw, away_kw
 
 
+def _parse_bool_flag(raw: str | None) -> bool:
+    return (raw or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+async def _is_presence_guard_active(db: aiosqlite.Connection) -> bool:
+    """Return True when either host presence tracking or the break engine is enabled."""
+    rows = await (
+        await db.execute(
+            """
+            SELECT key, value FROM app_settings
+            WHERE key IN ('presence_host_enabled', 'break_engine_enabled')
+            """
+        )
+    ).fetchall()
+    return any(_parse_bool_flag(str(row["value"])) for row in rows)
+
+
 async def evaluate_desk_context_guard(
     db: aiosqlite.Connection,
     rule: ProactiveRuleResponse,
     now_utc: datetime | None = None,
 ) -> tuple[bool, str | None]:
-    """Return (allowed, skipped_reason) using Pomodoro state, active schedules, and L1 keywords.
+    """Return (allowed, skipped_reason) using host presence, Pomodoro, schedules, and L1 keywords.
 
     Priority:
+      0. If presence_host_enabled or break_engine_enabled is true:
+         - presence_state == 'away' -> silence ('user_away_from_desk')
+         - presence_state == 'idle' -> silence ('user_idle_from_desk')
       1. Pomodoro running -> silence ('pomodoro_running')
       2. Active non-all-day schedule matching L1 away_schedule_keywords -> MUST silence
       3. Active non-all-day schedule matching L1 desk_work_keywords or system desk whitelist -> allow
@@ -138,6 +159,13 @@ async def evaluate_desk_context_guard(
     """
     if not rule.desk_only:
         return True, None
+
+    if await _is_presence_guard_active(db):
+        status = await presence_engine.get_status(db, now_utc=now_utc)
+        if status.presence_state == "away":
+            return False, "user_away_from_desk"
+        if status.presence_state == "idle":
+            return False, "user_idle_from_desk"
 
     if pomodoro_manager.get_status().status == "running":
         return False, "pomodoro_running"

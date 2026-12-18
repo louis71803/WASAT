@@ -9,7 +9,13 @@ from datetime import datetime
 import aiosqlite
 
 from app.core.database import get_db_connection
-from app.core.events import BreakActionRequestedEvent, EventBus, event_bus
+from app.core.events import (
+    BreakActionRequestedEvent,
+    BreakEndedEvent,
+    EventBus,
+    NotificationAckedEvent,
+    event_bus,
+)
 from app.presence.away_guard import evaluate_break_pause_reason
 from app.presence.break_ops import (
     ActiveBreak,
@@ -53,6 +59,7 @@ class PresenceBreakEngine:
         self._snooze_until: datetime | None = None
         self.continuous_active_sec = self.since_last_micro_sec = self.since_last_long_sec = 0.0
         self.active_break: ActiveBreak | None = None
+        self._settling_break_id: str | None = None
         self.paused_reason: str | None = None
         self._idea_cursor: int = 0
 
@@ -179,7 +186,11 @@ class PresenceBreakEngine:
         prev_tick, self._last_tick_at = self._last_tick_at, now
         if self.active_break is not None:
             ab = self.active_break
-            ended = await tick_active_break_session(db, bus=self._bus, ab=ab, now=now)
+            self._settling_break_id = ab.break_id
+            try:
+                ended = await tick_active_break_session(db, bus=self._bus, ab=ab, now=now)
+            finally:
+                self._settling_break_id = None
             if ended:
                 self.active_break = None
                 is_long = ab.break_type == "long"
@@ -237,6 +248,16 @@ class PresenceBreakEngine:
         async with self._db_factory() as db:
             await self.handle_break_action(db, event.action, channel=event.channel)  # type: ignore[arg-type]
 
+    async def _on_notification_acked(self, event: NotificationAckedEvent) -> None:
+        ab = self.active_break
+        if ab is None or ab.notification_id != event.notification_id or ab.break_id == self._settling_break_id:
+            return
+        self.active_break = None
+        is_long = ab.break_type == "long"
+        self._reset_timers(reset_long=is_long, reset_continuous=is_long)
+        outcome = "done" if event.status == "done" else "skipped"
+        await self._bus.publish(BreakEndedEvent(break_id=ab.break_id, outcome=outcome))
+
     def bind_event_bus(
         self,
         bus: EventBus | None = None,
@@ -246,6 +267,7 @@ class PresenceBreakEngine:
         if db_factory is not None:
             self._db_factory = db_factory
         self._bus.subscribe(BreakActionRequestedEvent, self._on_break_action_requested)
+        self._bus.subscribe(NotificationAckedEvent, self._on_notification_acked)
 
     async def _run_loop(self) -> None:
         try:

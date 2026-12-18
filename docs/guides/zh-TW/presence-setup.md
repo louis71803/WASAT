@@ -14,7 +14,7 @@ W.A.S.A.T. 內建零外部依賴的宿主機在席心跳代理（`tools/presence
   1. `idle_sec` — 距離上次滑鼠或鍵盤操作的「閒置整數秒數」。
   2. `is_fullscreen` — 目前是否處於全螢幕應用程式／遊戲／簡報模式（布林值）。
 - **絕不讀取的內容：** 絕不側錄鍵盤按鍵文字、滑鼠座標、視窗標題、執行程式清單或螢幕畫面。
-- **資料流向與儲存：** 僅透過本機 HTTP POST 傳送至您自己的本機端點（預設 `http://localhost:3000/api/v1/presence/heartbeat` 或 `127.0.0.1`），且高頻心跳僅存於後端記憶體 `PresenceTracker`，絕不每 15 秒寫入 SQLite。
+- **資料流向與儲存：** 僅透過本機 HTTP POST 傳送至您自己的本機端點（預設 `http://127.0.0.1:3000/api/v1/presence/heartbeat` 或 `localhost`），且高頻心跳以獨立雙槽位（宿主機／瀏覽器）僅存於後端記憶體 `PresenceTracker`，絕不每 15 秒寫入 SQLite。
 
 ---
 
@@ -35,7 +35,7 @@ W.A.S.A.T. 內建零外部依賴的宿主機在席心跳代理（`tools/presence
 
 | 參數 | 預設值 | 說明 |
 | :--- | :--- | :--- |
-| `--url` | `http://localhost:3000` | 本機 W.A.S.A.T. 服務網址（若為本地開發模式未走 Docker，請改用 `http://localhost:8000`）。 |
+| `--url` | `http://127.0.0.1:3000` | 本機 W.A.S.A.T. 服務網址（預設使用 IPv4 回環位址避免 Windows `localhost` IPv6 延遲；若為本地開發模式未走 Docker，請改用 `http://127.0.0.1:8000`）。 |
 | `--interval` | `15` | 心跳回報間隔秒數（下限 `5` 秒）。 |
 | `--device-id` | 本機主機名稱 | 顯示於在席狀態的裝置識別名稱。 |
 | `--once` | `false` | 單次發送一筆心跳後即退出（成功回傳 `0`，連線失敗回傳 `1`）。 |
@@ -49,20 +49,20 @@ W.A.S.A.T. 內建零外部依賴的宿主機在席心跳代理（`tools/presence
    python tools/presence_agent.py --once
    echo $LASTEXITCODE
    ```
-   *(回傳 `0` 代表心跳已成功送達；刷新設定頁即可看見綠燈 `宿主機精準在席 (Windows)`。)*
+   *(成功時會印出 `[OK] Heartbeat accepted -> ...` 並回傳 `0`；刷新設定頁即可看見綠燈 `宿主機精準在席 (Windows)`。)*
 
-2. **背景靜默常駐（無黑色命令列視窗）：**
+2. **背景靜默常駐（無黑色命令列視窗，支援 `pythonw` 安全無輸出模式）：**
    ```powershell
    pythonw tools/presence_agent.py
    ```
-   *(若直連開發後端，請加上 `--url http://localhost:8000`。)*
+   *(若直連開發後端，請加上 `--url http://127.0.0.1:8000`。)*
 
 3. **開機自動啟動（`shell:startup`）：**
    - 按下 `Win + R`，輸入 `shell:startup` 並按 Enter 開啟啟動資料夾。
    - 在資料夾內按右鍵 → **新增 → 捷徑**。
    - 目標位置（Target）填入：
      ```text
-     pythonw.exe "<path-to-WASAT>/tools/presence_agent.py" --url http://localhost:3000
+     pythonw.exe "<path-to-WASAT>/tools/presence_agent.py" --url http://127.0.0.1:3000
      ```
      *(請將 `<path-to-WASAT>` 替換為您本機實際的 WASAT 目錄路徑，或直接指定 Python 環境中的 `pythonw.exe`。)*
    - 命名為 `WASAT Presence Agent` 並完成建立。
@@ -71,7 +71,7 @@ W.A.S.A.T. 內建零外部依賴的宿主機在席心跳代理（`tools/presence
 
 - **macOS：** 透過 `ioreg -c IOHIDSystem` 解析 `HIDIdleTime`（`is_fullscreen` 預設為 `false`），可執行 `python3 tools/presence_agent.py` 或透過 `launchd` 常駐。
 - **Linux（X11）：** 依序嘗試 `xprintidle` 與 `libXss.so.1`（`is_fullscreen` 預設為 `false`）；於 Wayland 或無桌面環境時自動優雅降級不崩潰。
-- **瀏覽器活動自動降級：** 即使未執行宿主機腳本，只要瀏覽器開著 W.A.S.A.T. 頁面，前端也會自動發送輕量的 `source: "browser"` 活動心跳，讓微休息引擎開箱即可運作。
+- **瀏覽器活動自動降級（雙槽位優先權）：** 即使未執行宿主機腳本，只要瀏覽器開著 W.A.S.A.T. 頁面，前端也會自動發送輕量的 `source: "browser"` 活動心跳，讓微休息引擎開箱即可運作。當宿主機腳本運行中時，後端會給予宿主機槽位嚴格 60 秒優先權，確保網頁分頁絕不會覆蓋精準的作業系統在席狀態。
 
 ---
 

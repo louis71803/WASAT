@@ -72,7 +72,7 @@ class TransactionDraftCreateRequest(TransactionCreateRequest):
 
 
 class TransactionResponse(BaseModel):
-    """Response model after recording a transaction in Firefly III."""
+    """Response model after recording or updating a transaction in Firefly III."""
 
     id: str = Field(..., description="Firefly III transaction ID")
     title: str
@@ -84,6 +84,20 @@ class TransactionResponse(BaseModel):
     source_name: str = "Cash"
     destination_name: str = ""
     tags: list[str] = Field(default_factory=list)
+    notes: str | None = None
+
+
+class TransactionUpdateRequest(BaseModel):
+    """Partial update payload for PATCH /api/v1/finance/transactions/{tx_id}."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    amount: float | None = Field(default=None, gt=0)
+    category: str | None = Field(default=None, max_length=64)
+    tags: list[str] | None = None
+    source_name: str | None = None
+    destination_name: str | None = None
+    tx_date: str | None = None
+    notes: str | None = None
 
 
 class RecentTransactionItem(BaseModel):

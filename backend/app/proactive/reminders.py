@@ -5,6 +5,7 @@ import sqlite3
 
 import aiosqlite
 
+from app.agent.daily_rotation import append_proactive_message_to_daily_conversation
 from app.agent.persona import get_local_now
 from app.core.config import get_settings
 from app.core.database import get_db_connection
@@ -40,7 +41,7 @@ async def handle_reminder_triggered(
     """Personify due reminders via Worker LLM, save to standalone notifications, and emit event."""
     desc = (event.description or event.message or "").strip()
 
-    async def _process(conn: aiosqlite.Connection) -> tuple[int, str]:
+    async def _process(conn: aiosqlite.Connection) -> tuple[int, int, int, str]:
         tz_cur = await conn.execute("SELECT value FROM app_settings WHERE key = 'timezone'")
         tz_row = await tz_cur.fetchone()
         tz_name = (str(tz_row["value"]).strip() if tz_row else "") or get_settings().wasat_timezone
@@ -76,14 +77,15 @@ async def handle_reminder_triggered(
             avatar_mood="happy",
             ttl_hours=6,
         )
-        return notif.id, content
+        conv_id, msg_id = await append_proactive_message_to_daily_conversation(conn, content)
+        return notif.id, conv_id, msg_id, content
 
     if db is not None:
-        notif_id, content = await _process(db)
+        notif_id, conv_id, msg_id, content = await _process(db)
     else:
         try:
             async with get_db_connection() as conn:
-                notif_id, content = await _process(conn)
+                notif_id, conv_id, msg_id, content = await _process(conn)
         except (sqlite3.Error, OSError) as exc:
             logger.error("Failed persisting reminder %s: %s", event.item_id, exc)
             return 0, ""
@@ -93,8 +95,8 @@ async def handle_reminder_triggered(
             rule_id=0,
             rule_name=event.title,
             notification_id=notif_id,
-            conversation_id=None,
-            message_id=None,
+            conversation_id=conv_id,
+            message_id=msg_id,
             content=content,
             avatar_mood="happy",
         )

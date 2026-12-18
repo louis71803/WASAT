@@ -1,5 +1,6 @@
 """Finance HITL tool handlers extracted from agent/tools.py to keep the registry compact."""
 
+import re
 from typing import Any
 
 import aiosqlite
@@ -12,8 +13,15 @@ from app.finance.drafts import (
 from app.finance.schemas import (
     TransactionDraftConfirmRequest,
     TransactionDraftCreateRequest,
+    TransactionUpdateRequest,
 )
 from app.finance.service import get_finance_options, get_finance_summary
+from app.finance.transactions import (
+    list_recent_transactions,
+    update_recorded_transaction,
+)
+
+_TAG_SPLIT_RE = re.compile(r"[,，、\n]+")
 
 
 async def execute_get_finance_options(
@@ -119,3 +127,66 @@ async def execute_query_finance(
     rng = "today" if args.get("range") == "today" else "month"
     summary = await get_finance_summary(db, range_type=rng, currency=args.get("currency"))
     return summary.model_dump(), None, None
+
+
+def _coerce_tags_arg(raw_tags: Any) -> list[str] | None:
+    """Safely convert a list or comma-separated string of tags into list[str]."""
+    if raw_tags is None:
+        return None
+    if isinstance(raw_tags, str):
+        return [t.strip() for t in _TAG_SPLIT_RE.split(raw_tags) if t.strip()]
+    if isinstance(raw_tags, list):
+        return [str(t).strip() for t in raw_tags if str(t).strip()]
+    raise ValueError("tags must be a list of strings or a comma-separated string.")
+
+
+async def execute_list_recent_transactions(
+    db: aiosqlite.Connection,
+    args: dict[str, Any],
+) -> tuple[dict[str, Any], str | None, dict[str, Any] | None]:
+    """List recent recorded Firefly III transactions with tx_id and tags."""
+    raw_limit = args.get("limit", 10)
+    limit = max(1, min(50, int(raw_limit) if raw_limit is not None else 10))
+    items = await list_recent_transactions(db, limit=limit)
+    rows = [
+        {
+            "tx_id": item.id,
+            "date": item.date,
+            "title": item.title,
+            "amount": item.amount,
+            "currency": item.currency,
+            "tx_type": item.tx_type,
+            "source_name": item.source_name,
+            "destination_name": item.destination_name,
+            "category": item.category,
+            "tags": item.tags,
+        }
+        for item in items
+    ]
+    return {"count": len(rows), "transactions": rows}, None, None
+
+
+async def execute_update_transaction(
+    db: aiosqlite.Connection,
+    args: dict[str, Any],
+) -> tuple[dict[str, Any], str | None, dict[str, Any] | None]:
+    """Update tags, category, title, amount, accounts, date, or notes of a recorded Firefly transaction."""
+    tx_id = str(args.get("tx_id") or "").strip()
+    if not tx_id:
+        raise ValueError("tx_id is required to update a recorded transaction.")
+    req = TransactionUpdateRequest(
+        title=args.get("title"),
+        amount=float(args["amount"]) if args.get("amount") is not None else None,
+        category=args.get("category"),
+        tags=_coerce_tags_arg(args.get("tags")),
+        source_name=args.get("source_name"),
+        destination_name=args.get("destination_name"),
+        tx_date=args.get("tx_date") or args.get("date"),
+        notes=args.get("notes"),
+    )
+    updated = await update_recorded_transaction(db, tx_id, req)
+    return (
+        {"status": "updated", "transaction": updated.model_dump()},
+        "Recorded Firefly III transaction updated successfully.",
+        None,
+    )

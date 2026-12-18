@@ -23,6 +23,14 @@ class FireflyValidationError(Exception):
         self.detail = detail
 
 
+class FireflyNotFoundError(Exception):
+    """Raised when a requested Firefly III resource (e.g. transaction ID) returns HTTP 404."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
 class FireflyClient:
     """Zero-intrusion REST API v1 client for Firefly III."""
 
@@ -68,6 +76,9 @@ class FireflyClient:
             raise FireflyUnavailableError(
                 f"Cannot reach Firefly III at {self.base_url}: {exc}"
             ) from exc
+
+        if resp.status_code == 404:
+            raise FireflyNotFoundError(f"Firefly III resource not found on {path}")
 
         if resp.status_code == 422:
             detail_msg = resp.text
@@ -171,6 +182,55 @@ class FireflyClient:
             clean_payload["transactions"] = cleaned_splits
 
         return await self._request("POST", "/api/v1/transactions", json_body=clean_payload)
+
+    async def get_transaction(self, tx_id: str) -> dict[str, Any]:
+        """Call GET /api/v1/transactions/{id} to fetch full transaction group details."""
+        clean_id = str(tx_id).strip()
+        if not clean_id:
+            raise FireflyValidationError("Transaction ID cannot be empty.")
+        return await self._request("GET", f"/api/v1/transactions/{clean_id}")
+
+    async def update_transaction(self, tx_id: str, updates: dict[str, Any]) -> dict[str, Any]:
+        """Fetch existing split via GET, merge non-None updates safely, and PUT /api/v1/transactions/{id}."""
+        clean_id = str(tx_id).strip()
+        existing = await self.get_transaction(clean_id)
+        splits = existing.get("data", {}).get("attributes", {}).get("transactions", [])
+        if not isinstance(splits, list) or not splits:
+            raise FireflyValidationError(f"Transaction {clean_id} has no editable splits.")
+
+        first = splits[0]
+        preserve_keys = (
+            "transaction_journal_id",
+            "type",
+            "date",
+            "amount",
+            "description",
+            "source_name",
+            "destination_name",
+            "category_name",
+            "tags",
+            "currency_code",
+            "notes",
+        )
+        merged: dict[str, Any] = {k: first[k] for k in preserve_keys if k in first and first[k] is not None}
+        for key, val in updates.items():
+            if val is not None:
+                merged[key] = val
+
+        tx_type = str(merged.get("type", "withdrawal")).lower()
+        dest = str(merged.get("destination_name") or "").strip()
+        src = str(merged.get("source_name") or "").strip()
+        if tx_type == "withdrawal" and (not dest or dest.lower() in ("cash account", "(cash account)")):
+            merged.pop("destination_name", None)
+        if tx_type == "deposit" and (not src or src.lower() in ("cash account", "(cash account)")):
+            merged.pop("source_name", None)
+
+        payload = {
+            "apply_rules": False,
+            "fire_webhooks": True,
+            "transactions": [merged],
+        }
+        return await self._request("PUT", f"/api/v1/transactions/{clean_id}", json_body=payload)
 
     async def delete_transaction(self, tx_id: str) -> None:
         """Call DELETE /api/v1/transactions/{id} to remove a mistaken transaction."""

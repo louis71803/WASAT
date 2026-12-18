@@ -1,9 +1,7 @@
 """Discord incoming message handler: #notify silence, shared daily thread, bubbles, and draft routing."""
 
 import asyncio
-import importlib
 import logging
-from collections import OrderedDict
 from datetime import UTC, datetime
 from typing import Any
 
@@ -16,60 +14,35 @@ from app.channels.discord.config import (
     get_discord_runtime_config,
     is_user_allowed,
 )
+from app.channels.discord.notify_dispatch import (
+    _BOT_MESSAGE_CACHE,
+    _NOTIFY_MESSAGE_CACHE,
+    classify_reaction_ack_status,
+    lookup_bot_message,
+    lookup_notify_message,
+    record_bot_message,
+    record_notify_message,
+    resolve_discord_channel,
+    split_message_content,
+)
 from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
 from app.core.database import get_db_connection
 from app.core.events import UserRepliedEvent, event_bus
+from app.notifications.service import acknowledge_notification
 
 logger = logging.getLogger("channels.discord.messages")
 
-_BOT_CACHE_MAX = 500
-_BOT_MESSAGE_CACHE: OrderedDict[str, tuple[int | None, str]] = OrderedDict()
-
-
-def record_bot_message(
-    discord_message_id: str | int,
-    assistant_msg_id: int | None,
-    bubble_text: str,
-) -> None:
-    """Cache mapping from Discord sent message ID -> (local assistant message_id, snippet[:120])."""
-    key = str(discord_message_id).strip()
-    if not key:
-        return
-    _BOT_MESSAGE_CACHE[key] = (assistant_msg_id, (bubble_text or "").strip()[:120])
-    _BOT_MESSAGE_CACHE.move_to_end(key)
-    while len(_BOT_MESSAGE_CACHE) > _BOT_CACHE_MAX:
-        _BOT_MESSAGE_CACHE.popitem(last=False)
-
-
-def lookup_bot_message(discord_message_id: str | int) -> tuple[int | None, str] | None:
-    """Look up cached local message metadata for a Discord message ID."""
-    return _BOT_MESSAGE_CACHE.get(str(discord_message_id).strip())
-
-
-def split_message_content(text: str, limit: int = 1950) -> list[str]:
-    """Split long agent replies into chunks <= 2000 chars to satisfy Discord message length limits."""
-    cleaned = text.strip()
-    if not cleaned:
-        return ["（無回覆內容）"]
-    if len(cleaned) <= limit:
-        return [cleaned]
-    chunks: list[str] = []
-    lines = cleaned.split("\n")
-    cur = ""
-    for ln in lines:
-        candidate = f"{cur}\n{ln}" if cur else ln
-        if len(candidate) <= limit:
-            cur = candidate
-        else:
-            if cur:
-                chunks.append(cur)
-            while len(ln) > limit:
-                chunks.append(ln[:limit])
-                ln = ln[limit:]
-            cur = ln
-    if cur:
-        chunks.append(cur)
-    return chunks
+__all__ = [
+    "_BOT_MESSAGE_CACHE",
+    "_NOTIFY_MESSAGE_CACHE",
+    "handle_discord_message",
+    "handle_discord_raw_reaction_add",
+    "lookup_bot_message",
+    "lookup_notify_message",
+    "record_bot_message",
+    "record_notify_message",
+    "split_message_content",
+]
 
 
 def _is_dedicated_notify_channel(channel_id: str, cfg: DiscordRuntimeConfig) -> bool:
@@ -88,21 +61,7 @@ async def _resolve_dedicated_notify_channel(
     notify_id = cfg.notify_channel_id.strip()
     if not notify_id or not notify_id.isdigit() or notify_id == current_channel_id:
         return None
-    target = client.get_channel(int(notify_id))
-    if target is not None:
-        return target
-    try:
-        return await client.fetch_channel(int(notify_id))
-    except Exception as exc:  # noqa: BLE001 — lazy discord.DiscordException / network guard
-        try:
-            discord = importlib.import_module("discord")
-            if isinstance(exc, (discord.DiscordException, OSError, ValueError)):
-                logger.warning("Failed to fetch dedicated #notify channel %s: %s", notify_id, exc)
-                return None
-        except ImportError:
-            pass
-        logger.warning("Unexpected error resolving #notify channel %s: %s", notify_id, exc)
-        return None
+    return await resolve_discord_channel(client, notify_id)
 
 
 async def _send_bubbles_to_channel(
@@ -211,7 +170,7 @@ async def handle_discord_message(client: Any, message: Any) -> None:
 
 
 async def handle_discord_raw_reaction_add(client: Any, payload: Any) -> bool:
-    """Persist allowlisted user emoji reactions on Bot messages into interaction_signals."""
+    """Record allowlisted Discord emoji reactions and auto-ack #notify notifications."""
     try:
         if not getattr(client, "user", None):
             return False
@@ -223,12 +182,14 @@ async def handle_discord_raw_reaction_add(client: Any, payload: Any) -> bool:
         if not msg_id_str:
             return False
 
-        cached = lookup_bot_message(msg_id_str)
+        notify_cached = lookup_notify_message(msg_id_str)
+        bot_cached = lookup_bot_message(msg_id_str)
         author_id = getattr(payload, "message_author_id", None)
-        if cached is None and author_id != client.user.id:
+        if notify_cached is None and bot_cached is None and author_id != client.user.id:
             return False
 
-        emoji_val = str(getattr(payload, "emoji", "")).strip()
+        emoji_obj = getattr(payload, "emoji", "")
+        emoji_val = str(emoji_obj or "").strip()
         if not emoji_val:
             return False
 
@@ -236,7 +197,17 @@ async def handle_discord_raw_reaction_add(client: Any, payload: Any) -> bool:
             cfg = await get_discord_runtime_config(db)
             if not is_user_allowed(user_id, cfg.allowed_user_id):
                 return False
-            local_msg_id, snippet = cached if cached is not None else (None, "")
+
+            if notify_cached is not None:
+                notif_id, rule_name = notify_cached
+                ack_status = classify_reaction_ack_status(emoji_obj)
+                if notif_id is not None and ack_status is not None:
+                    await acknowledge_notification(db, notif_id, ack_status, channel="discord")
+                local_msg_id = bot_cached[0] if bot_cached is not None else None
+                snippet = rule_name or (bot_cached[1] if bot_cached is not None else "")
+            else:
+                local_msg_id, snippet = bot_cached if bot_cached is not None else (None, "")
+
             now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             await db.execute(
                 """

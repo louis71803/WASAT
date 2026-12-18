@@ -10,8 +10,10 @@ from app.agent.finance_tools import (
     execute_cancel_transaction_draft,
     execute_confirm_transaction,
     execute_get_finance_options,
+    execute_list_recent_transactions,
     execute_propose_transaction,
     execute_query_finance,
+    execute_update_transaction,
 )
 from app.agent.forget_tools import (
     execute_execute_forget_plan,
@@ -34,7 +36,11 @@ from app.agent.schedule_tools import (
     execute_update_schedule,
 )
 from app.agent.tool_definitions import AGENT_TOOLS_SCHEMA
-from app.finance.client import FireflyUnavailableError, FireflyValidationError
+from app.finance.client import (
+    FireflyNotFoundError,
+    FireflyUnavailableError,
+    FireflyValidationError,
+)
 from app.scheduler.pomodoro import pomodoro_manager
 
 __all__ = ["AGENT_TOOLS_SCHEMA", "StepOutcome", "dispatch_agent_tool"]
@@ -63,6 +69,10 @@ async def _dispatch_finance(
         data, prompt, card = await execute_cancel_transaction_draft(db, args)
     elif tool_name == "query_finance":
         data, prompt, card = await execute_query_finance(db, args)
+    elif tool_name == "list_recent_transactions":
+        data, prompt, card = await execute_list_recent_transactions(db, args)
+    elif tool_name == "update_transaction":
+        data, prompt, card = await execute_update_transaction(db, args)
     else:
         return None
     return StepOutcome(data=data, next_prompt=prompt, draft_card=card)
@@ -170,5 +180,5 @@ async def dispatch_agent_tool(
             ))
 
         return StepOutcome(data={"error": f"Unknown tool: {tool_name}"})
-    except (FireflyUnavailableError, FireflyValidationError, ValueError, KeyError) as exc:
+    except (FireflyNotFoundError, FireflyUnavailableError, FireflyValidationError, ValueError, KeyError) as exc:
         return StepOutcome(data={"error": str(exc)})

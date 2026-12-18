@@ -163,12 +163,13 @@ async def test_proactive_trigger_context_quiet_skip_and_toggle_skip(isolated_tes
         assert skip_review is not None
         assert skip_review.status == "skipped"
 
-        # 3. Trigger rule #2 during daytime -> generates persona notification with context & writes notifications table (not messages)
+        # 3. Trigger rule #2 during daytime -> writes standalone notification AND today's shared daily main thread
         ok_res = await trigger_proactive_rule(db, 2, force=False, now_utc=day_utc)
         assert ok_res is not None
         assert ok_res.status == "triggered"
         assert ok_res.notification_id is not None
-        assert ok_res.conversation_id is None
+        assert ok_res.conversation_id is not None
+        assert ok_res.message_id is not None
         assert "喝水" in ok_res.content
 
         # Verify context injected into LLM prompt
@@ -176,7 +177,7 @@ async def test_proactive_trigger_context_quiet_skip_and_toggle_skip(isolated_tes
         assert "喝水(0/8杯" in user_ctx
         assert "整理週報" in user_ctx
 
-        # Verify standalone notification stored in notifications table without polluting messages
+        # Verify standalone notification stored in notifications table AND appended to today's main thread
         notif_cur = await db.execute(
             "SELECT source_type, title, message, status FROM notifications WHERE id = ?",
             (ok_res.notification_id,),
@@ -187,8 +188,20 @@ async def test_proactive_trigger_context_quiet_skip_and_toggle_skip(isolated_tes
         assert notif_row["status"] == "pending"
         assert notif_row["message"] == ok_res.content
 
-        msg_cnt_cur = await db.execute("SELECT COUNT(*) AS cnt FROM messages")
-        assert int((await msg_cnt_cur.fetchone())["cnt"]) == 0
+        msg_row = await (
+            await db.execute(
+                """
+                SELECT m.role, m.content, c.channel FROM messages m
+                JOIN conversations c ON c.id = m.conversation_id
+                WHERE m.id = ?
+                """,
+                (ok_res.message_id,),
+            )
+        ).fetchone()
+        assert msg_row is not None
+        assert msg_row["role"] == "assistant"
+        assert msg_row["channel"] == "main"
+        assert msg_row["content"] == ok_res.content
 
 
 def test_proactive_event_triggers_cubic_and_persona_crud(isolated_test_env: Path) -> None:
