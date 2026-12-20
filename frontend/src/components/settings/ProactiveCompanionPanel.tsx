@@ -5,35 +5,36 @@ import {
   type ProactiveRuleCreate,
   type ProactiveRuleResponse,
 } from "@/api/proactive";
-import { settingsApi, type LLMProviderResponse } from "@/api/settings";
+import type { RoleAssignmentState } from "@/api/modelRoles";
 import { useAppStore } from "@/stores/useAppStore";
 import { DOW_OPTIONS, ProactiveRuleForm } from "@/components/settings/ProactiveRuleForm";
-import { Sparkles, Plus, Trash2, Zap, Moon, Cpu, CheckCircle2 } from "lucide-react";
+import { ArrowUp, Sparkles, Plus, Trash2, Zap, Moon, Cpu, CheckCircle2 } from "lucide-react";
 
-export const ProactiveCompanionPanel: React.FC = () => {
+interface Props {
+  workerRole: RoleAssignmentState | null;
+}
+
+export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
   const { appEnv } = useAppStore();
   const isDev = appEnv === "development";
 
   const [config, setConfig] = useState<ProactiveConfigResponse | null>(null);
   const [rules, setRules] = useState<ProactiveRuleResponse[]>([]);
-  const [providers, setProviders] = useState<LLMProviderResponse[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [triggeringId, setTriggeringId] = useState<number | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [deskKeywords, setDeskKeywords] = useState("");
 
   const loadAll = useCallback(async () => {
-    const [cfg, rList, pList] = await Promise.all([
+    const [cfg, rList] = await Promise.all([
       proactiveApi.getConfig().catch(() => null),
       proactiveApi.listRules().catch(() => []),
-      settingsApi.listProviders().catch(() => []),
     ]);
     if (cfg) {
       setConfig(cfg);
       setDeskKeywords(cfg.desk_whitelist_keywords ?? "");
     }
     setRules(rList);
-    setProviders(pList);
   }, []);
 
   useEffect(() => {
@@ -43,7 +44,6 @@ export const ProactiveCompanionPanel: React.FC = () => {
   const handleSaveConfig = async (patch: {
     quiet_start?: string;
     quiet_end?: string;
-    worker_provider_id?: number | null;
     desk_whitelist_keywords?: string;
   }) => {
     const updated = await proactiveApi.updateConfig(patch);
@@ -151,25 +151,25 @@ export const ProactiveCompanionPanel: React.FC = () => {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Cpu className="w-4 h-4 text-sky-500" />
-            <span className="font-bold">背景 Worker 供應商:</span>
-            <select
-              value={config.worker_provider_id ?? ""}
-              onChange={(e) =>
-                handleSaveConfig({
-                  worker_provider_id: e.target.value ? Number(e.target.value) : null,
-                })
-              }
-              className="flex-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Cpu className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+              <span className="font-bold text-slate-600 dark:text-slate-300">背景模型：</span>
+              <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-300 truncate">
+                {workerRole?.effective_model || "跟隨主對話"}
+              </span>
+              {workerRole?.inherits_chat && (
+                <span className="text-[10px] text-slate-400 shrink-0">(跟隨主對話)</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => document.getElementById("model-role-hub")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5 shrink-0"
             >
-              <option value="">沿用目前啟用主供應商 (預設)</option>
-              {providers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.default_model})
-                </option>
-              ))}
-            </select>
+              <span>前往角色中心調整</span>
+              <ArrowUp className="w-3 h-3" />
+            </button>
           </div>
 
           <div className="md:col-span-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-1.5">

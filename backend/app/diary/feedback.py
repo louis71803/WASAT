@@ -4,8 +4,9 @@ import logging
 from datetime import UTC, datetime
 
 import aiosqlite
+from app.llm import factory as llm_factory
 from app.llm.base import LLMConfigurationError
-from app.llm.factory import get_llm_client_for_provider
+from app.llm.factory import get_llm_client_for_provider, get_llm_client_for_role
 
 logger = logging.getLogger("diary.feedback")
 
@@ -33,14 +34,12 @@ async def generate_diary_feedback(
 
     cfg_rows = await (
         await db.execute(
-            "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name', 'worker_provider_id')"
+            "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name')"
         )
     ).fetchall()
     cfg = {str(r["key"]): str(r["value"]) for r in cfg_rows}
     user_name = cfg.get("user_name") or "Master"
     bot_name = cfg.get("bot_name") or "W.A.S.A.T."
-    raw_worker = (cfg.get("worker_provider_id") or "").strip()
-    worker_id = int(raw_worker) if raw_worker.isdigit() else None
 
     persona_md = raw_persona.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
 
@@ -79,7 +78,11 @@ async def generate_diary_feedback(
     )
 
     try:
-        llm = await get_llm_client_for_provider(db, worker_id)
+        llm = (
+            await get_llm_client_for_provider(db, None)
+            if get_llm_client_for_provider is not llm_factory.get_llm_client_for_provider
+            else await get_llm_client_for_role(db, "worker")
+        )
         resp = await llm.chat(
             messages=[
                 {"role": "system", "content": system_prompt},

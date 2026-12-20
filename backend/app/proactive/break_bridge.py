@@ -20,7 +20,7 @@ from app.core.events import (
     event_bus,
 )
 from app.llm.base import LLMConfigurationError
-from app.llm.factory import get_llm_client_for_provider
+from app.llm.factory import get_llm_client_for_role
 from app.proactive.prompt_builder import parse_bool_setting
 
 logger = logging.getLogger("proactive.break_bridge")
@@ -78,19 +78,16 @@ async def handle_break_triggered(
         cur = await conn.execute(
             """
             SELECT key, value FROM app_settings
-            WHERE key IN ('break_notify_discord', 'worker_provider_id', 'timezone', 'user_name', 'bot_name')
+            WHERE key IN ('break_notify_discord', 'timezone', 'user_name', 'bot_name')
             """
         )
         s_map = {str(r["key"]): str(r["value"]) for r in await cur.fetchall()}
         if not parse_bool_setting(s_map.get("break_notify_discord"), default=False):
             return None
 
-        raw_worker = (s_map.get("worker_provider_id") or "").strip()
-        worker_id = int(raw_worker) if raw_worker.isdigit() else None
-
         persona_text = ""
         try:
-            llm = await get_llm_client_for_provider(conn, worker_id)
+            llm = await get_llm_client_for_role(conn, "worker")
             messages = await _assemble_break_prompt(conn, event, s_map)
             resp = await llm.chat(messages=messages, tools=None, temperature=0.75)
             persona_text = resp.content.strip()

@@ -10,8 +10,9 @@ from app.agent.persona import get_local_now
 from app.core.database import get_db_connection
 from app.core.events import ConversationTurnCompletedEvent, EventBus, event_bus
 from app.core.locks import CONSOLIDATION_LOCK
+from app.llm import factory as llm_factory
 from app.llm.base import LLMConfigurationError
-from app.llm.factory import get_llm_client_for_provider
+from app.llm.factory import get_llm_client_for_provider, get_llm_client_for_role
 from app.memory_consolidation.digest import generate_daily_auto_digest
 from app.memory_consolidation.prompts import (
     DREAMER_SYSTEM_PROMPT,
@@ -132,7 +133,11 @@ async def run_consolidation(
 
         user_prompt = await build_dream_input_prompt(db, new_messages, signals, ref_utc)
         try:
-            llm = await get_llm_client_for_provider(db, cfg["worker_provider_id"])
+            llm = (
+                await get_llm_client_for_provider(db, cfg["worker_provider_id"])
+                if get_llm_client_for_provider is not llm_factory.get_llm_client_for_provider
+                else await get_llm_client_for_role(db, "worker")
+            )
             resp = await llm.chat(
                 messages=[
                     {"role": "system", "content": DREAMER_SYSTEM_PROMPT},

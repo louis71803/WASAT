@@ -16,6 +16,7 @@ from app.agent.semantic_schemas import (
 from app.core.security import decrypt_secret, encrypt_secret, mask_secret
 from app.llm.discovery import resolve_effective_api_key
 from app.llm.embedding_client import pack_vector
+from app.llm.roles import resolve_role_endpoint
 
 SEMANTIC_SETTING_KEYS = (
     "semantic_memory_enabled",
@@ -25,6 +26,8 @@ SEMANTIC_SETTING_KEYS = (
     "embedding_source_mode",
     "embedding_provider_id",
     "embedding_model",
+    "role_embedding_provider_id",
+    "role_embedding_model",
     "embedding_custom_base_url",
     "embedding_custom_api_key",
     "semantic_last_indexed_at",
@@ -105,8 +108,9 @@ async def get_semantic_runtime_config(db: aiosqlite.Connection) -> SemanticRunti
         for r in await cur.fetchall()
     }
     mode: Literal["provider", "custom"] = "custom" if m.get("embedding_source_mode", "").strip() == "custom" else "provider"
-    raw_pid = m.get("embedding_provider_id", "").strip()
+    raw_pid = (m["role_embedding_provider_id"] if "role_embedding_provider_id" in m else m.get("embedding_provider_id", "")).strip()
     provider_id = int(raw_pid) if raw_pid.isdigit() else None
+    emb_model = (m["role_embedding_model"] if "role_embedding_model" in m else m.get("embedding_model", "")).strip()
 
     return SemanticRuntimeConfig(
         enabled=_parse_bool(m.get("semantic_memory_enabled", "false")),
@@ -115,7 +119,7 @@ async def get_semantic_runtime_config(db: aiosqlite.Connection) -> SemanticRunti
         auto_recall_min_score=round(_parse_num(m.get("semantic_auto_recall_min_score", "0.55"), 0.55, 0.30, 0.90), 4),
         source_mode=mode,
         provider_id=provider_id,
-        embedding_model=m.get("embedding_model", "").strip(),
+        embedding_model=emb_model,
         custom_base_url=m.get("embedding_custom_base_url", "").strip(),
         custom_api_key=m.get("embedding_custom_api_key", "").strip(),
         last_indexed_at=m.get("semantic_last_indexed_at", "").strip(),
@@ -135,7 +139,9 @@ async def update_semantic_config(
         "semantic_auto_recall_min_score": None if payload.auto_recall_min_score is None else f"{payload.auto_recall_min_score:.2f}",
         "embedding_source_mode": payload.source_mode,
         "embedding_provider_id": None if payload.provider_id is None else str(payload.provider_id),
+        "role_embedding_provider_id": None if payload.provider_id is None else str(payload.provider_id),
         "embedding_model": None if payload.embedding_model is None else payload.embedding_model.strip(),
+        "role_embedding_model": None if payload.embedding_model is None else payload.embedding_model.strip(),
         "embedding_custom_base_url": None if payload.custom_base_url is None else payload.custom_base_url.strip(),
     }
     for key, val in updates.items():
@@ -152,7 +158,7 @@ async def resolve_embedding_endpoint(
     db: aiosqlite.Connection,
     override: SemanticTestRequest | None = None,
 ) -> tuple[str, str, str]:
-    """Resolve effective (base_url, api_key, model) from provider or custom mode + overrides."""
+    """Resolve effective (base_url, api_key, model) via unified embedding role or custom mode."""
     cfg = await get_semantic_runtime_config(db)
     mode = override.source_mode if (override and override.source_mode) else cfg.source_mode
     model = override.embedding_model.strip() if (override and override.embedding_model is not None) else cfg.embedding_model
@@ -168,19 +174,15 @@ async def resolve_embedding_endpoint(
             raw_key = cfg.custom_api_key
         return base_url, resolve_effective_api_key(base_url, raw_key), model
 
-    pid = override.provider_id if (override and override.provider_id is not None) else cfg.provider_id
-    row = None
-    if pid is not None:
-        row = await (await db.execute("SELECT base_url, api_key_encrypted FROM llm_providers WHERE id = ?", (pid,))).fetchone()
-    if row is None:
-        row = await (
-            await db.execute("SELECT base_url, api_key_encrypted FROM llm_providers ORDER BY is_active DESC, id ASC LIMIT 1")
-        ).fetchone()
-    if row is None:
-        return "", "", model
-    base_url = str(row["base_url"] or "").strip()
-    raw_key = decrypt_secret(str(row["api_key_encrypted"] or "")) if row["api_key_encrypted"] else ""
-    return base_url, resolve_effective_api_key(base_url, raw_key), model
+    ep = await resolve_role_endpoint(
+        db,
+        "embedding",
+        override_provider_id=override.provider_id if override else None,
+        override_model=override.embedding_model if override else None,
+        provider_override_set=bool(override and override.provider_id is not None),
+        model_override_set=bool(override and override.embedding_model is not None),
+    )
+    return ep.base_url, ep.api_key, ep.model
 
 
 def detect_vector_engine() -> tuple[Literal["sqlite-vec", "python-cosine"], bool]:

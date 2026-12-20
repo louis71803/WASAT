@@ -1,12 +1,12 @@
-"""Factory for instantiating the configured LLMClient (active provider, settings, or .env)."""
+"""Factory for instantiating configured LLMClients by role, provider ID, or fallback settings."""
 
 import aiosqlite
 
-from app.core.config import get_settings
 from app.core.security import decrypt_secret
-from app.llm.base import LLMClient
+from app.llm.base import LLMClient, LLMConfigurationError
 from app.llm.litellm_client import LiteLLMClient
 from app.llm.openai_client import OpenAICompatibleClient
+from app.llm.roles import resolve_role_endpoint
 
 _llm_client_override: LLMClient | None = None
 
@@ -29,83 +29,56 @@ def build_client_from_params(
     return OpenAICompatibleClient(base_url=base_url, raw_secret=raw_secret, model=model)
 
 
-async def create_llm_client(db: aiosqlite.Connection) -> LLMClient:
-    """Build an LLMClient from active llm_providers row, app_settings, or .env fallback."""
+async def get_llm_client_for_role(
+    db: aiosqlite.Connection,
+    role: str = "chat",
+) -> LLMClient:
+    """Resolve and build an LLMClient for a named model role (chat/worker/vision/decision)."""
     if _llm_client_override is not None:
         return _llm_client_override
 
-    # 1. Check if there is an active named provider in llm_providers
-    prov_cursor = await db.execute(
-        """
-        SELECT provider_mode, base_url, api_key_encrypted, default_model
-        FROM llm_providers
-        WHERE is_active = 1
-        ORDER BY id DESC
-        LIMIT 1
-        """
-    )
-    active_prov = await prov_cursor.fetchone()
-
-    # 2. Load app_settings overrides
-    env = get_settings()
-    cursor = await db.execute(
-        """
-        SELECT key, value, is_secret FROM app_settings
-        WHERE key IN ('llm_provider_mode', 'llm_base_url', 'llm_api_key', 'llm_model')
-        """
-    )
-    rows = await cursor.fetchall()
-    cfg: dict[str, str] = {}
-    for row in rows:
-        cfg[row["key"]] = decrypt_secret(row["value"]) if row["is_secret"] else row["value"]
-
-    if cfg:
-        mode = cfg.get("llm_provider_mode", env.llm_provider_mode)
-        base_url = cfg.get("llm_base_url", env.llm_base_url)
-        raw_secret = cfg.get("llm_api_key", env.llm_api_key)
-        model = cfg.get("llm_model", env.llm_model)
-        return build_client_from_params(mode, base_url, raw_secret, model)
-
-    if active_prov:
-        return build_client_from_params(
-            provider_mode=str(active_prov["provider_mode"]),
-            base_url=str(active_prov["base_url"]),
-            raw_secret=decrypt_secret(str(active_prov["api_key_encrypted"])),
-            model=str(active_prov["default_model"]),
-        )
-
+    ep = await resolve_role_endpoint(db, role)
+    if not ep.configured and role == "decision":
+        raise LLMConfigurationError("Decision model role is not configured.")
     return build_client_from_params(
-        env.llm_provider_mode,
-        env.llm_base_url,
-        env.llm_api_key,
-        env.llm_model,
+        provider_mode=ep.provider_mode,
+        base_url=ep.base_url,
+        raw_secret=ep.api_key,
+        model=ep.model,
     )
+
+
+async def create_llm_client(db: aiosqlite.Connection) -> LLMClient:
+    """Build the primary chat LLMClient from active provider, app_settings, or .env fallback."""
+    return await get_llm_client_for_role(db, "chat")
 
 
 async def get_llm_client_for_provider(
     db: aiosqlite.Connection,
     provider_id: int | None = None,
 ) -> LLMClient:
-    """Resolve LLMClient for a specific worker provider_id, falling back to primary client."""
+    """Resolve LLMClient for an explicit provider_id (backward-compatible) or worker role."""
     if _llm_client_override is not None:
         return _llm_client_override
 
-    if provider_id is not None:
-        cursor = await db.execute(
-            """
-            SELECT provider_mode, base_url, api_key_encrypted, default_model
-            FROM llm_providers
-            WHERE id = ?
-            """,
-            (provider_id,),
+    if provider_id is None:
+        return await get_llm_client_for_role(db, "worker")
+
+    cursor = await db.execute(
+        """
+        SELECT provider_mode, base_url, api_key_encrypted, default_model
+        FROM llm_providers
+        WHERE id = ?
+        """,
+        (provider_id,),
+    )
+    row = await cursor.fetchone()
+    if row:
+        return build_client_from_params(
+            provider_mode=str(row["provider_mode"]),
+            base_url=str(row["base_url"]),
+            raw_secret=decrypt_secret(str(row["api_key_encrypted"])),
+            model=str(row["default_model"]),
         )
-        row = await cursor.fetchone()
-        if row:
-            return build_client_from_params(
-                provider_mode=str(row["provider_mode"]),
-                base_url=str(row["base_url"]),
-                raw_secret=decrypt_secret(str(row["api_key_encrypted"])),
-                model=str(row["default_model"]),
-            )
 
     return await create_llm_client(db)

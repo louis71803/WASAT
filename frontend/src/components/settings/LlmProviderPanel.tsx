@@ -1,24 +1,25 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   settingsApi,
-  type LLMProviderResponse,
   type ConnectionTestResponse,
+  type LLMProviderResponse,
 } from "@/api/settings";
 import { LiteLLMYamlImporter } from "./LiteLLMYamlImporter";
 import {
-  Cpu,
-  Plus,
-  Trash2,
   CheckCircle,
-  XCircle,
-  RotateCw,
+  Cpu,
   Download,
   FileCode2,
+  Plus,
+  RotateCw,
   Save,
+  Trash2,
+  XCircle,
 } from "lucide-react";
 
 interface Props {
-  onActiveChanged: () => Promise<void>;
+  providers: LLMProviderResponse[];
+  onProvidersChanged: () => Promise<void>;
 }
 
 const PRESETS = {
@@ -27,10 +28,8 @@ const PRESETS = {
   openai: { name: "OpenAI Official", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
 } as const;
 
-export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
-  const [providers, setProviders] = useState<LLMProviderResponse[]>([]);
+export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChanged }) => {
   const [selectedId, setSelectedId] = useState<number | null>(null);
-
   const [name, setName] = useState("Local Ollama");
   const [mode, setMode] = useState<"openai_compatible" | "litellm">("openai_compatible");
   const [baseUrl, setBaseUrl] = useState("http://localhost:11434/v1");
@@ -55,16 +54,15 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
     setProbeRes(null);
   };
 
-  const loadProviders = async () => {
-    const list = await settingsApi.listProviders().catch(() => []);
-    setProviders(list);
-    const active = list.find((p) => p.is_active) || list[0];
-    if (active && selectedId === null) selectProvider(active);
-  };
-
   useEffect(() => {
-    loadProviders();
-  }, []);
+    if (providers.length === 0) return;
+    if (selectedId === null) {
+      selectProvider(providers.find((p) => p.is_active) ?? providers[0]);
+      return;
+    }
+    const updated = providers.find((p) => p.id === selectedId);
+    if (updated) setDiscoveredModels(updated.cached_models || []);
+  }, [providers, selectedId]);
 
   const applyPreset = (key: keyof typeof PRESETS) => {
     const p = PRESETS[key];
@@ -75,6 +73,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
     setBaseUrl(p.baseUrl);
     setApiKey("");
     setModel(p.model);
+    setDiscoveredModels([]);
   };
 
   const handleFetchModels = async () => {
@@ -89,6 +88,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
       if (res.ok && res.models.length > 0) {
         setDiscoveredModels(res.models);
         if (!res.models.includes(model)) setModel(res.models[0]);
+        if (selectedId !== null) await onProvidersChanged();
       }
       setProbeRes({ ok: res.ok, provider: mode, message: res.message });
     } catch (err) {
@@ -102,14 +102,15 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
     setTesting(true);
     setProbeRes(null);
     try {
-      const res = await settingsApi.testLLM({
-        provider_id: selectedId ?? undefined,
-        provider_mode: mode,
-        base_url: baseUrl,
-        api_key: apiKey,
-        model,
-      });
-      setProbeRes(res);
+      setProbeRes(
+        await settingsApi.testLLM({
+          provider_id: selectedId ?? undefined,
+          provider_mode: mode,
+          base_url: baseUrl,
+          api_key: apiKey,
+          model,
+        })
+      );
     } catch (err) {
       setProbeRes({ ok: false, provider: mode, message: String(err) });
     } finally {
@@ -121,6 +122,8 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
     setSavingProv(true);
     setProbeRes(null);
     try {
+      const existing = selectedId !== null ? providers.find((p) => p.id === selectedId) : undefined;
+      const shouldActivate = existing ? existing.is_active : providers.length === 0;
       const payload = {
         name,
         provider_mode: mode,
@@ -128,16 +131,15 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
         api_key: apiKey,
         default_model: model,
         cached_models: discoveredModels,
-        is_active: true,
+        is_active: shouldActivate,
       };
       const saved =
         selectedId !== null
           ? await settingsApi.updateProvider(selectedId, payload)
           : await settingsApi.createProvider(payload);
       selectProvider(saved);
-      await loadProviders();
-      await onActiveChanged();
-      setProbeRes({ ok: true, provider: mode, message: `已儲存並啟用供應商「${name}」！` });
+      await onProvidersChanged();
+      setProbeRes({ ok: true, provider: mode, message: `已儲存供應商「${saved.name}」並同步模型清單！` });
     } catch (err) {
       setProbeRes({ ok: false, provider: mode, message: String(err) });
     } finally {
@@ -149,11 +151,11 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
     <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-emerald-500" /> 命名 LLM 供應商管理 & 一鍵模型探測
+          <h2 className="text-sm font-extrabold flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-emerald-500" /> AI 供應商連線池 & /v1/models 探測
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            提示：連接本機 Ollama 或 LiteLLM Proxy 時請選 <b>OpenAI-Compatible</b>（免填 API Key）；僅直接在 Python 內呼叫原生模型時才選 LiteLLM SDK。
+            一般用戶只需填 1 組供應商即可於下方分配全部角色；若要跨廠商混搭（如 DeepSeek 聊天 ＋ Ollama Embedding）可在此新增第 2 組。本機端點免填 API Key。
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -182,19 +184,18 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
           >
             <span className={`w-2 h-2 rounded-full ${p.is_active ? "bg-emerald-500" : "bg-slate-400"}`} />
             <span>{p.name}</span>
-            <span className="text-[10px] font-mono opacity-75">({p.default_model})</span>
+            <span className="text-[10px] font-mono opacity-75">({p.cached_models.length || 1} 模型)</span>
             {!p.is_active && (
               <button
                 type="button"
                 onClick={async (e) => {
                   e.stopPropagation();
                   selectProvider(await settingsApi.activateProvider(p.id));
-                  await loadProviders();
-                  await onActiveChanged();
+                  await onProvidersChanged();
                 }}
                 className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold"
               >
-                啟用
+                設為主供應商
               </button>
             )}
             {providers.length > 1 && (
@@ -204,7 +205,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
                   e.stopPropagation();
                   await settingsApi.deleteProvider(p.id);
                   setSelectedId(null);
-                  await loadProviders();
+                  await onProvidersChanged();
                 }}
                 className="text-slate-400 hover:text-rose-500"
               >
@@ -223,8 +224,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
           onImported={async (imported) => {
             selectProvider(imported);
             setShowYamlImport(false);
-            await loadProviders();
-            await onActiveChanged();
+            await onProvidersChanged();
             setProbeRes({ ok: true, provider: "openai_compatible", message: `成功匯入 ${imported.cached_models.length} 個模型並啟用「${imported.name}」！` });
           }}
           onError={(msg) => setProbeRes({ ok: false, provider: "litellm", message: msg })}
@@ -262,7 +262,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
           <input type="text" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="本機可留空，遠端填 sk-..." className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
         </div>
         <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">模型名稱 (可拉取選單或手動輸入)</label>
+          <label className="block text-[11px] font-semibold text-slate-500 mb-1">預設模型（已探測 {discoveredModels.length} 個，完整列出無截斷）</label>
           <div className="flex gap-2">
             {discoveredModels.length > 0 && (
               <select
@@ -270,7 +270,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
                 onChange={(e) => e.target.value && setModel(e.target.value)}
                 className="w-1/2 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-slate-800"
               >
-                <option value="" disabled>已探測模型 ({discoveredModels.length})</option>
+                <option value="" disabled>全部模型 ({discoveredModels.length})</option>
                 {discoveredModels.map((m) => (
                   <option key={m} value={m}>{m}</option>
                 ))}
@@ -289,7 +289,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ onActiveChanged }) => {
           <RotateCw className={`w-3.5 h-3.5 ${testing ? "animate-spin" : ""}`} /> 直接測試連線
         </button>
         <button type="button" onClick={handleSaveProvider} disabled={savingProv} className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
-          <Save className="w-3.5 h-3.5" /> {savingProv ? "儲存中..." : "儲存並設為啟用供應商"}
+          <Save className="w-3.5 h-3.5" /> {savingProv ? "儲存中..." : "儲存供應商"}
         </button>
       </div>
     </div>

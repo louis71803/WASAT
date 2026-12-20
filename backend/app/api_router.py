@@ -16,6 +16,7 @@ from app.presence.router import router as presence_router
 from app.proactive.router import router as proactive_router
 from app.reports.router import router as reports_router
 from app.scheduler.router import router as scheduler_router
+from app.settings.role_router import router as model_roles_router
 from app.settings.router import router as settings_router
 
 
@@ -23,6 +24,7 @@ def register_routers(application: FastAPI) -> None:
     """Attach all domain routers to the FastAPI application."""
     for rtr in (
         settings_router,
+        model_roles_router,
         finance_router,
         scheduler_router,
         habits_router,

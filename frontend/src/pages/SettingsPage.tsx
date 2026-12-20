@@ -1,7 +1,13 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { settingsApi, type ConnectionTestResponse } from "@/api/settings";
+import { modelRolesApi, type ModelRolesResponse } from "@/api/modelRoles";
+import {
+  settingsApi,
+  type ConnectionTestResponse,
+  type LLMProviderResponse,
+} from "@/api/settings";
 import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCard";
 import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
+import { ModelRoleAssignmentCard } from "@/components/settings/ModelRoleAssignmentCard";
 import { SemanticMemoryPanel } from "@/components/settings/SemanticMemoryPanel";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
 import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
@@ -44,6 +50,18 @@ export const SettingsPage: React.FC = () => {
 
   const [fireflyTest, setFireflyTest] = useState<ConnectionTestResponse | null>(null);
   const [testingFf, setTestingFf] = useState(false);
+  const [providers, setProviders] = useState<LLMProviderResponse[]>([]);
+  const [modelRoles, setModelRoles] = useState<ModelRolesResponse | null>(null);
+  const [hubRefreshKey, setHubRefreshKey] = useState(0);
+
+  const loadModelHub = useCallback(async () => {
+    const [provList, rolesRes] = await Promise.all([
+      settingsApi.listProviders().catch(() => []),
+      modelRolesApi.getRoles().catch(() => null),
+    ]);
+    setProviders(provList);
+    setModelRoles(rolesRes);
+  }, []);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -60,11 +78,16 @@ export const SettingsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [syncFeatureToggles]);
+
+  const handleModelHubChanged = useCallback(async () => {
+    await Promise.all([loadModelHub(), loadSettings()]);
+    setHubRefreshKey((k) => k + 1);
+  }, [loadModelHub, loadSettings]);
 
   useEffect(() => {
-    loadSettings();
-  }, [loadSettings]);
+    void Promise.all([loadSettings(), loadModelHub()]);
+  }, [loadSettings, loadModelHub]);
 
   const handleSaveGeneral = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,14 +138,15 @@ export const SettingsPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Feature Modules & Named LLM Providers */}
+      {/* Feature Modules, Unified AI Provider Pool & Five-Role Model Routing Hub */}
       <FeatureModulesPanel onUpdated={loadSettings} />
-      <ProactiveCompanionPanel />
+      <LlmProviderPanel providers={providers} onProvidersChanged={handleModelHubChanged} />
+      <ModelRoleAssignmentCard providers={providers} roles={modelRoles} onSaved={handleModelHubChanged} />
+      <SemanticMemoryPanel embeddingRole={modelRoles?.embedding ?? null} refreshKey={hubRefreshKey} />
+      <ProactiveCompanionPanel workerRole={modelRoles?.worker ?? null} />
       <BreakPresencePanel />
       <DiscordChannelPanel />
       <GoogleSyncPanel />
-      <LlmProviderPanel onActiveChanged={loadSettings} />
-      <SemanticMemoryPanel />
 
       {saveMsg && (
         <div

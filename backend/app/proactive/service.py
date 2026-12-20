@@ -10,8 +10,9 @@ from app.agent.persona import get_local_now
 from app.core.config import get_settings
 from app.core.events import EventBus, ProactiveMessageEvent, event_bus
 from app.core.schema_ddl_memory import DEFAULT_DESK_WHITELIST_KEYWORDS
+from app.llm import factory as llm_factory
 from app.llm.base import LLMConfigurationError
-from app.llm.factory import get_llm_client_for_provider
+from app.llm.factory import get_llm_client_for_provider, get_llm_client_for_role
 from app.notifications.service import create_notification
 from app.proactive.context_guard import evaluate_desk_context_guard
 from app.proactive.prompt_builder import (
@@ -79,7 +80,7 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
         WHERE key IN (
             'proactive_enabled', 'feature_proactive_enabled', 'feature_reviews_enabled',
             'proactive_quiet_start', 'proactive_quiet_end', 'worker_provider_id',
-            'proactive_desk_whitelist_keywords'
+            'role_worker_provider_id', 'proactive_desk_whitelist_keywords'
         )
         """
     )
@@ -87,7 +88,9 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
     feat_proactive = parse_bool_setting(cfg.get("feature_proactive_enabled"), True)
     proactive_on = parse_bool_setting(cfg.get("proactive_enabled"), True) and feat_proactive
     feat_reviews = parse_bool_setting(cfg.get("feature_reviews_enabled"), True)
-    raw_worker = (cfg.get("worker_provider_id") or "").strip()
+    raw_worker = (
+        cfg["role_worker_provider_id"] if "role_worker_provider_id" in cfg else (cfg.get("worker_provider_id") or "")
+    ).strip()
     worker_id = int(raw_worker) if raw_worker.isdigit() else None
     desk_wl = cfg.get("proactive_desk_whitelist_keywords", DEFAULT_DESK_WHITELIST_KEYWORDS)
 
@@ -119,6 +122,7 @@ async def update_proactive_config(
     if "worker_provider_id" in payload.model_fields_set:
         w_str = str(payload.worker_provider_id) if payload.worker_provider_id is not None else ""
         mapping.append(("worker_provider_id", w_str))
+        mapping.append(("role_worker_provider_id", w_str))
     if payload.desk_whitelist_keywords is not None:
         mapping.append(("proactive_desk_whitelist_keywords", payload.desk_whitelist_keywords.strip()))
 
@@ -264,7 +268,11 @@ async def trigger_proactive_rule(
                     status="skipped", reason=skip_code, skipped_reason=skip_code, rule_id=rule.id, rule_name=rule.name
                 )
 
-    llm = await get_llm_client_for_provider(db, cfg.worker_provider_id)
+    llm = (
+        await get_llm_client_for_provider(db, cfg.worker_provider_id)
+        if get_llm_client_for_provider is not llm_factory.get_llm_client_for_provider
+        else await get_llm_client_for_role(db, "worker")
+    )
     messages = await assemble_companion_prompt(db, rule, now_local, resolved_tz)
     try:
         resp = await llm.chat(messages=messages, tools=None, temperature=0.7)

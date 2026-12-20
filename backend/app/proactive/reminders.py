@@ -16,7 +16,7 @@ from app.core.events import (
     event_bus,
 )
 from app.llm.base import LLMConfigurationError
-from app.llm.factory import get_llm_client_for_provider
+from app.llm.factory import get_llm_client_for_role
 from app.notifications.service import create_notification
 from app.proactive.prompt_builder import assemble_reminder_prompt
 from app.proactive.schemas import ProactiveConfigResponse
@@ -49,7 +49,7 @@ async def handle_reminder_triggered(
 
         content = ""
         try:
-            llm = await get_llm_client_for_provider(conn, cfg.worker_provider_id)
+            llm = await get_llm_client_for_role(conn, "worker")
             messages = await assemble_reminder_prompt(
                 conn,
                 kind=event.kind,

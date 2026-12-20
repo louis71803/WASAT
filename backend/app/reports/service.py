@@ -9,7 +9,7 @@ from app.agent.daily_rotation import append_proactive_message_to_daily_conversat
 from app.agent.persona import ensure_default_persona
 from app.core.events import ProactiveMessageEvent, event_bus
 from app.llm.base import LLMConfigurationError
-from app.llm.factory import create_llm_client
+from app.llm.factory import get_llm_client_for_role
 from app.notifications.service import create_notification
 from app.reports.aggregator import aggregate_monthly_metrics
 from app.reports.schemas import (
@@ -94,7 +94,7 @@ async def _generate_llm_summary_md(
     user_prompt = f"以下是 {metrics.month} 的月度生活總結數據：\n```json\n{metrics_dump}\n```"
 
     try:
-        llm = await create_llm_client(db)
+        llm = await get_llm_client_for_role(db, "worker")
         resp = await llm.chat(
             messages=[
                 {"role": "system", "content": sys_prompt},

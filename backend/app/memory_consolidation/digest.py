@@ -9,8 +9,9 @@ from app.agent.persona import get_local_now
 from app.core.config import get_settings
 from app.diary.schemas import DiaryEntryCreate
 from app.diary.service import create_diary_entry
+from app.llm import factory as llm_factory
 from app.llm.base import LLMConfigurationError
-from app.llm.factory import get_llm_client_for_provider
+from app.llm.factory import get_llm_client_for_provider, get_llm_client_for_role
 
 logger = logging.getLogger("memory_consolidation.digest")
 
@@ -120,12 +121,10 @@ async def generate_daily_auto_digest(
         return False
 
     cfg_rows = await (
-        await db.execute("SELECT key, value FROM app_settings WHERE key IN ('timezone', 'worker_provider_id')")
+        await db.execute("SELECT key, value FROM app_settings WHERE key = 'timezone'")
     ).fetchall()
     cfg = {str(r["key"]): str(r["value"]) for r in cfg_rows}
     tz_name = cfg.get("timezone") or get_settings().wasat_timezone
-    raw_worker = (cfg.get("worker_provider_id") or "").strip()
-    worker_id = int(raw_worker) if raw_worker.isdigit() else None
 
     materials = await _collect_day_materials(db, target_date, tz_name)
     if not any(materials.values()):
@@ -142,7 +141,11 @@ async def generate_daily_auto_digest(
 
     content = fallback_text
     try:
-        llm = await get_llm_client_for_provider(db, worker_id)
+        llm = (
+            await get_llm_client_for_provider(db, None)
+            if get_llm_client_for_provider is not llm_factory.get_llm_client_for_provider
+            else await get_llm_client_for_role(db, "worker")
+        )
         resp = await llm.chat(
             messages=[
                 {

@@ -1,18 +1,20 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Brain, CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowUp, Brain, CheckCircle2, XCircle } from "lucide-react";
+import type { RoleAssignmentState } from "@/api/modelRoles";
 import {
   semanticMemoryApi,
-  type EmbeddingSourceMode,
   type SemanticMemoryStatusResponse,
   type SemanticTestResponse,
 } from "@/api/semanticMemory";
-import { settingsApi, type LLMProviderResponse } from "@/api/settings";
 import { SemanticMemoryActionsBar } from "./SemanticMemoryActionsBar";
-import { SemanticMemoryConfigFields } from "./SemanticMemoryConfigFields";
 
-export const SemanticMemoryPanel: React.FC = () => {
+interface Props {
+  embeddingRole: RoleAssignmentState | null;
+  refreshKey: number;
+}
+
+export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey }) => {
   const [status, setStatus] = useState<SemanticMemoryStatusResponse | null>(null);
-  const [providers, setProviders] = useState<LLMProviderResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -23,11 +25,6 @@ export const SemanticMemoryPanel: React.FC = () => {
   const [autoRecallEnabled, setAutoRecallEnabled] = useState(false);
   const [autoRecallTopK, setAutoRecallTopK] = useState(3);
   const [autoRecallMinScore, setAutoRecallMinScore] = useState(0.55);
-  const [sourceMode, setSourceMode] = useState<EmbeddingSourceMode>("provider");
-  const [providerId, setProviderId] = useState<number | null>(null);
-  const [embeddingModel, setEmbeddingModel] = useState("");
-  const [customBaseUrl, setCustomBaseUrl] = useState("");
-  const [customApiKey, setCustomApiKey] = useState("");
   const [testResult, setTestResult] = useState<SemanticTestResponse | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; isErr: boolean } | null>(null);
 
@@ -37,20 +34,11 @@ export const SemanticMemoryPanel: React.FC = () => {
     setAutoRecallEnabled(res.auto_recall_enabled);
     setAutoRecallTopK(res.auto_recall_top_k);
     setAutoRecallMinScore(res.auto_recall_min_score);
-    setSourceMode(res.source_mode);
-    setProviderId(res.provider_id);
-    setEmbeddingModel(res.embedding_model);
-    setCustomBaseUrl(res.custom_base_url);
   };
 
-  const loadAll = useCallback(async () => {
+  const loadStatus = useCallback(async () => {
     try {
-      const [st, provs] = await Promise.all([
-        semanticMemoryApi.getStatus(),
-        settingsApi.listProviders(),
-      ]);
-      syncFromStatus(st);
-      setProviders(provs);
+      syncFromStatus(await semanticMemoryApi.getStatus());
     } catch (err) {
       setFeedback({ text: `讀取語意記憶設定失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
@@ -59,11 +47,12 @@ export const SemanticMemoryPanel: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    loadStatus();
+  }, [loadStatus, refreshKey]);
 
-  const resolvedProviderId =
-    providerId ?? providers.find((p) => p.is_active)?.id ?? providers[0]?.id;
+  const scrollToModelHub = () => {
+    document.getElementById("model-role-hub")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const handleToggleEnabled = async (nextVal: boolean) => {
     setEnabled(nextVal);
@@ -83,21 +72,14 @@ export const SemanticMemoryPanel: React.FC = () => {
     setSaving(true);
     setFeedback(null);
     try {
-      const trimmedKey = customApiKey.trim();
       const updated = await semanticMemoryApi.updateConfig({
         enabled,
         auto_recall_enabled: autoRecallEnabled,
         auto_recall_top_k: autoRecallTopK,
         auto_recall_min_score: autoRecallMinScore,
-        source_mode: sourceMode,
-        provider_id: sourceMode === "provider" ? resolvedProviderId : undefined,
-        embedding_model: embeddingModel,
-        custom_base_url: customBaseUrl,
-        custom_api_key: trimmedKey || undefined,
       });
-      setCustomApiKey("");
       syncFromStatus(updated);
-      setFeedback({ text: "語意向量記憶設定已安全儲存！", isErr: false });
+      setFeedback({ text: "語意向量記憶設定已儲存！", isErr: false });
     } catch (err) {
       setFeedback({ text: `儲存失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
@@ -109,15 +91,7 @@ export const SemanticMemoryPanel: React.FC = () => {
     setTesting(true);
     setTestResult(null);
     try {
-      const trimmedKey = customApiKey.trim();
-      const res = await semanticMemoryApi.testConnection({
-        source_mode: sourceMode,
-        provider_id: sourceMode === "provider" ? resolvedProviderId : undefined,
-        embedding_model: embeddingModel,
-        custom_base_url: customBaseUrl,
-        custom_api_key: trimmedKey || undefined,
-      });
-      setTestResult(res);
+      setTestResult(await semanticMemoryApi.testConnection());
     } catch (err) {
       setTestResult({ ok: false, dimensions: null, latency_ms: 0, message: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -131,7 +105,7 @@ export const SemanticMemoryPanel: React.FC = () => {
     setFeedback(null);
     try {
       const res = await semanticMemoryApi.reindex(fullRebuild);
-      await loadAll();
+      await loadStatus();
       setFeedback(
         res.errors.length > 0
           ? { text: `索引部分失敗：已建對話 ${res.indexed_messages} / 日記 ${res.indexed_diaries} 筆（${res.errors[0]}）`, isErr: true }
@@ -150,7 +124,7 @@ export const SemanticMemoryPanel: React.FC = () => {
     setFeedback(null);
     try {
       const res = await semanticMemoryApi.clearIndex();
-      await loadAll();
+      await loadStatus();
       setFeedback({ text: `已清空 ${res.deleted} 筆語意向量索引。`, isErr: false });
     } catch (err) {
       setFeedback({ text: `清空失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
@@ -166,6 +140,10 @@ export const SemanticMemoryPanel: React.FC = () => {
       </div>
     );
   }
+
+  const routeLabel = embeddingRole?.configured
+    ? `${embeddingRole.effective_provider_name} · ${embeddingRole.effective_model}`
+    : "尚未指派 Embedding 模型";
 
   return (
     <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
@@ -190,25 +168,29 @@ export const SemanticMemoryPanel: React.FC = () => {
             整合 FTS5 關鍵字與 OpenAI 相容 Embedding 餘弦檢索（RRF 混合排序），支援對話與日記跨語意召回
           </p>
         </div>
-
         <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={saving}
-            onChange={(e) => handleToggleEnabled(e.target.checked)}
-            className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
-          />
-          <span>啟用語意向量記憶（L2 Hybrid Search）</span>
+          <input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => handleToggleEnabled(e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
+          <span>啟用語意向量記憶</span>
         </label>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-slate-600 dark:text-slate-300">目前 Embedding 路由：</span>
+          <span className={`font-mono font-semibold ${embeddingRole?.configured ? "text-indigo-700 dark:text-indigo-300" : "text-amber-600 dark:text-amber-400"}`}>
+            {routeLabel}
+          </span>
+        </div>
+        <button type="button" onClick={scrollToModelHub} className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+          <span>前往上方模型角色中心調整</span>
+          <ArrowUp className="w-3 h-3" />
+        </button>
       </div>
 
       {status && status.mismatched_count > 0 && (
         <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>
-            偵測到 {status.mismatched_count} 筆向量索引與目前模型「{status.embedding_model || "未設定"}」不符，建議點擊「重建全部索引」以確保維度對齊。
-          </span>
+          <span>偵測到 {status.mismatched_count} 筆向量索引與目前模型「{status.embedding_model || "未設定"}」不符，建議點擊「重建全部索引」以確保維度對齊。</span>
         </div>
       )}
 
@@ -233,27 +215,30 @@ export const SemanticMemoryPanel: React.FC = () => {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-4">
-        <SemanticMemoryConfigFields
-          sourceMode={sourceMode}
-          providers={providers}
-          providerId={providerId}
-          embeddingModel={embeddingModel}
-          customBaseUrl={customBaseUrl}
-          customApiKey={customApiKey}
-          customApiKeyMasked={status?.custom_api_key_masked ?? ""}
-          autoRecallEnabled={autoRecallEnabled}
-          autoRecallTopK={autoRecallTopK}
-          autoRecallMinScore={autoRecallMinScore}
-          onChangeSourceMode={setSourceMode}
-          onChangeProviderId={setProviderId}
-          onChangeEmbeddingModel={setEmbeddingModel}
-          onChangeCustomBaseUrl={setCustomBaseUrl}
-          onChangeCustomApiKey={setCustomApiKey}
-          onChangeAutoRecallEnabled={setAutoRecallEnabled}
-          onChangeAutoRecallTopK={setAutoRecallTopK}
-          onChangeAutoRecallMinScore={setAutoRecallMinScore}
-        />
+      <form onSubmit={handleSave} className="space-y-4 text-xs">
+        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-bold text-slate-800 dark:text-slate-200">對話時自動語意召回（預設關閉）</div>
+              <div className="text-[10px] text-slate-500">開啟後每次提問自動檢索 Top-K 相關歷史記憶注入 System Prompt（自動排除本對話近 40 筆）</div>
+            </div>
+            <label className="flex items-center gap-2 font-bold cursor-pointer">
+              <input type="checkbox" checked={autoRecallEnabled} onChange={(e) => setAutoRecallEnabled(e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
+              <span>啟用自動召回</span>
+            </label>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">召回筆數 Top-K（1 – 5，預設 3）</label>
+              <input type="number" min={1} max={5} value={autoRecallTopK} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setAutoRecallTopK(Math.max(1, Math.min(5, n))); }} className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">相似度門檻（0.30 – 0.90，預設 0.55）</label>
+              <input type="number" min={0.3} max={0.9} step={0.05} value={autoRecallMinScore} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setAutoRecallMinScore(Math.max(0.3, Math.min(0.9, n))); }} className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+            </div>
+          </div>
+        </div>
+
         <SemanticMemoryActionsBar
           indexedMessages={status?.indexed_messages ?? 0}
           indexedDiaries={status?.indexed_diaries ?? 0}
