@@ -8,6 +8,7 @@ import aiosqlite
 
 from app.core.config import get_settings
 from app.core.security import decrypt_secret
+from app.llm.decision_client import probe_decision_role_endpoint
 from app.llm.discovery import resolve_effective_api_key
 from app.llm.embedding_client import EmbeddingClientError, embed_texts
 from app.llm.litellm_client import LiteLLMClient
@@ -274,6 +275,8 @@ async def test_role_connection(
         except EmbeddingClientError as exc:
             ms = int((time.perf_counter() - started) * 1000)
             return {"ok": False, "role": role, "provider_name": ep.provider_name, "model": ep.model, "latency_ms": ms, "dimensions": None, "message": exc.message}
+    if role == "decision":
+        return await probe_decision_role_endpoint(db, ep)
     client = LiteLLMClient(model=ep.model, raw_secret=ep.api_key, base_url=ep.base_url, timeout=15.0) if ep.provider_mode == "litellm" else OpenAICompatibleClient(base_url=ep.base_url, raw_secret=ep.api_key, model=ep.model, timeout=15.0)
     ok, msg = await client.probe_chat()
     ms = int((time.perf_counter() - started) * 1000)

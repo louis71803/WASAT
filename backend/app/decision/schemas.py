@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.llm.decision_client import DecisionApiProtocol, EffectiveDecisionProtocol
+
 ToolDomain = Literal[
     "finance",
     "schedule",
@@ -74,18 +76,21 @@ class DeskScheduleVerdict(BaseModel):
 
 
 class DecisionConfigResponse(BaseModel):
-    """Runtime status and per-gate toggles for the optional Decision role."""
+    """Runtime status, API protocol, and per-gate toggles for the optional Decision role."""
 
     role_configured: bool
     effective_model: str
+    api_protocol: DecisionApiProtocol = "auto"
+    effective_protocol: EffectiveDecisionProtocol = "chat_json"
     turn_router_enabled: bool = True
     forget_gate_enabled: bool = True
     schedule_guard_enabled: bool = True
 
 
 class DecisionConfigUpdate(BaseModel):
-    """Partial update payload for toggling individual M14B Decision gates."""
+    """Partial update payload for toggling individual M14B Decision gates and API protocol."""
 
+    api_protocol: DecisionApiProtocol | None = None
     turn_router_enabled: bool | None = None
     forget_gate_enabled: bool | None = None
     schedule_guard_enabled: bool | None = None

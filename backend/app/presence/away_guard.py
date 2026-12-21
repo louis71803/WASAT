@@ -171,7 +171,7 @@ async def is_in_away_schedule(
         cached = schedule_verdict_cache.get(sched_id, title, ref_utc)
         if cached is True:
             continue
-        if cached is False:
+        if cached is False or schedule_verdict_cache.is_in_cooldown(sched_id, title, ref_utc):
             return True
         # Non-blocking background cache warmup via EventBus (zero LLM latency in presence tick)
         try:

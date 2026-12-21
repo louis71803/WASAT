@@ -1,14 +1,20 @@
 import { request } from "./client";
 
+export type DecisionApiProtocol = "auto" | "systemone" | "chat_json";
+export type EffectiveDecisionProtocol = "systemone" | "chat_json";
+
 export interface DecisionConfigResponse {
   role_configured: boolean;
   effective_model: string;
+  api_protocol: DecisionApiProtocol;
+  effective_protocol: EffectiveDecisionProtocol;
   turn_router_enabled: boolean;
   forget_gate_enabled: boolean;
   schedule_guard_enabled: boolean;
 }
 
 export interface DecisionConfigUpdate {
+  api_protocol?: DecisionApiProtocol;
   turn_router_enabled?: boolean;
   forget_gate_enabled?: boolean;
   schedule_guard_enabled?: boolean;

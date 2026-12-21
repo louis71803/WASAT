@@ -194,6 +194,12 @@ def test_per_role_connection_probes_and_unsaved_overrides(isolated_test_env: Pat
             json={"id": "cmpl-1", "choices": [{"message": {"role": "assistant", "content": "ok"}}]},
         )
     )
+    systemone_route = respx.post("http://127.0.0.1:8989/v1/systemone").mock(
+        return_value=httpx.Response(
+            200,
+            json={"answers": {"is_expense": {"noul": 0.96}}},
+        )
+    )
 
     with TestClient(app) as client:
         prov = client.post(
@@ -238,7 +244,8 @@ def test_per_role_connection_probes_and_unsaved_overrides(isolated_test_env: Pat
             assert rb["model"] == model_name
             assert rb["dimensions"] is None
             assert rb["latency_ms"] >= 0
-        assert chat_route.call_count == 3
+        assert chat_route.call_count == 2
+        assert systemone_route.call_count == 1
 
 
 def test_unconfigured_decision_and_empty_worker_vision_fallback(isolated_test_env: Path) -> None:

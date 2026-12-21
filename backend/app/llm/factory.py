@@ -28,6 +28,11 @@ def set_role_llm_client_override(role: str, client: LLMClient | None) -> None:
         _role_llm_client_overrides[role] = client
 
 
+def has_role_client_override(role: str) -> bool:
+    """Return True when a test explicitly registered a per-role mock LLM client."""
+    return role in _role_llm_client_overrides
+
+
 def build_client_from_params(
     provider_mode: str,
     base_url: str,

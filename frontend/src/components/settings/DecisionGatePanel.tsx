@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   decisionApi,
+  type DecisionApiProtocol,
   type DecisionConfigResponse,
   type DecisionTraceItem,
 } from "@/api/decision";
@@ -15,6 +16,16 @@ const GATE_LABELS: Record<DecisionTraceItem["gate"], string> = {
   forget_gate: "Gate 2 遺忘鎖",
   schedule_guard: "Gate 3 行程靜默",
 };
+
+const PROTOCOL_OPTIONS: ReadonlyArray<{
+  value: DecisionApiProtocol;
+  label: string;
+  title: string;
+}> = [
+  { value: "auto", label: "✨ 自動偵測（推薦）", title: "依模型名稱自動判定 System One 或 Chat JSON" },
+  { value: "systemone", label: "⚡ System One (/v1/systemone)", title: "適用 wasat-decision / gemini-decision-2 / bespoke/nimble" },
+  { value: "chat_json", label: "💬 OpenAI Chat JSON", title: "適用一般輕量聊天模型如 gpt-4o-mini、qwen2.5" },
+];
 
 export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
   const [config, setConfig] = useState<DecisionConfigResponse | null>(null);
@@ -43,6 +54,16 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
     if (showTraces) void loadTraces();
   }, [showTraces, loadTraces]);
 
+  const updateProtocol = async (nextProtocol: DecisionApiProtocol) => {
+    setSavingKey("api_protocol");
+    try {
+      const updated = await decisionApi.updateConfig({ api_protocol: nextProtocol });
+      setConfig(updated);
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
   const toggleGate = async (
     key: "turn_router_enabled" | "forget_gate_enabled" | "schedule_guard_enabled",
     nextValue: boolean
@@ -57,6 +78,11 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
   };
 
   if (!config) return null;
+
+  const effectiveProtocolLabel =
+    config.effective_protocol === "systemone"
+      ? "System One (/v1/systemone)"
+      : "OpenAI Chat JSON";
 
   const gates: ReadonlyArray<{
     key: "turn_router_enabled" | "forget_gate_enabled" | "schedule_guard_enabled";
@@ -110,6 +136,34 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
             尚未指派決策模型 → 前往角色中心設定
           </a>
         )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mr-1">決策 API 協議：</span>
+          {PROTOCOL_OPTIONS.map((opt) => {
+            const active = config.api_protocol === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                title={opt.title}
+                disabled={savingKey === "api_protocol"}
+                onClick={() => void updateProtocol(opt.value)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                  active
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+          目前生效：{effectiveProtocolLabel}
+        </span>
       </div>
 
       <div className="space-y-2">

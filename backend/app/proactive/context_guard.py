@@ -226,13 +226,15 @@ async def evaluate_desk_context_guard(
         cached = schedule_verdict_cache.get(sched_id, title, ref_utc)
         if cached is True:
             continue
-        if cached is False:
+        if cached is False or schedule_verdict_cache.is_in_cooldown(sched_id, title, ref_utc):
             return False, f"busy_in_schedule: {title}"
         verdict = await decide_desk_schedule(db, title=title, description=desc)
         if not verdict.used_fallback and verdict.confidence >= SCHEDULE_GUARD_MIN_CONFIDENCE:
             schedule_verdict_cache.set(sched_id, title, verdict.is_desk_work, end_utc, reason=verdict.reason)
             if verdict.is_desk_work:
                 continue
+        elif verdict.used_fallback:
+            schedule_verdict_cache.record_failure(sched_id, title, now_utc=ref_utc)
         return False, f"busy_in_schedule: {title}"
 
     return True, None
