@@ -38,6 +38,10 @@
   - **Infra & Schema:** `Pillow`/`pypdf`/`python-multipart` + frontend `pdf-lib`; Nginx `client_max_body_size 20M`; `data/attachments/` in `.gitignore`/`.dockerignore`; `message_attachments` table + 3 indexes.
   - **Option C Vision & Governance:** `llm/base.py` `Message.content_parts` + 60s vision timeout; `attachment_media.py`/`attachments.py`/`attachment_governance.py` (EXIF transpose `<=1600px`, pypdf hybrid text/scanned extract, 30d auto-purge w/ pin protection); `vision_bridge.py` (two-stage `[CATEGORY: ...]` + Fast Path HTTP 400 fallback + 10-chunk PDF merge).
   - **Tools, Reports, Discord & Minimal Web UI:** `pin_attachment`/`list_attachments` tools; `/api/v1/agent/attachments/*` (410 Gone on purged files); monthly report unpinned reminder; Discord `#chat` image/PDF intake; `pdfSplitter.ts`, `AttachmentTray.tsx`, `ChatMessageBubble.tsx` thumbnails & `📌` pin toggle.
+- [x] **Milestone 14B — Optional OpenAI-Compatible Decision Gates & Flow Streamlining (`v0.13.0`)**
+  - **Decompression & LLM:** Extracted `agent/sync_runner.py` & `agent/finance_schemas.py` (9-domain `TOOLS_BY_DOMAIN`); added `llm/factory.py` `is_role_configured` (override-safe) + 4.0s decision timeout + optional `max_tokens`/`response_format` 400 fallback.
+  - **Decision Gates & Cache:** New `core/schedule_verdict_cache.py` + `ScheduleDeskVerdictRequestedEvent`; standalone `backend/app/decision/` (`core/`+`llm/` only) with `/api/v1/decision/{config,recent}`; Gate 1 (`tool_selector.py` 5 hard locks, always-on `save_user_preference`, conditional recall & Firefly skip, mood `tone_hint`), Gate 2 (same-turn block + `>=0.90` forget consent guard), Gate 3 (`context_guard.py` semantic verdict + `presence/away_guard.py` O(1) cache read).
+  - **M14A Edge Polish & Minimal UI:** History attachment tags (`history.py`), deduplicated Discord `UserRepliedEvent`, orphan pre-upload filter/24h purge, `feature_habits_enabled` dual-layer filter, `DecisionGatePanel.tsx` & updated role copy.
 
 ## Key Decisions & Reminders
 

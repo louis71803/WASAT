@@ -34,7 +34,6 @@ from app.channels.discord.notify_dispatch import (
 )
 from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
 from app.core.database import get_db_connection
-from app.core.events import UserRepliedEvent, event_bus
 from app.notifications.service import acknowledge_notification
 
 logger = logging.getLogger("channels.discord.messages")
@@ -189,7 +188,6 @@ async def handle_discord_message(client: Any, message: Any) -> None:
             if att_warnings:
                 await message.reply("\n".join(att_warnings), mention_author=False)
             return
-        await event_bus.publish(UserRepliedEvent(channel="discord", conversation_id=conv_id))
         chat_resp = await run_agent_chat_sync(
             db,
             user_message=clean_text,

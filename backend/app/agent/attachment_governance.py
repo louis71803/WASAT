@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -81,8 +81,32 @@ async def purge_expired_attachments(
     db: aiosqlite.Connection,
     now_utc: datetime | None = None,
 ) -> dict[str, int]:
-    """Delete physical files for expired unpinned attachments while preserving DB rows & extracted_text."""
-    now_iso = utc_now_str(now_utc)
+    """Delete expired unpinned physical files (preserving extracted_text) and >24h abandoned orphans."""
+    ref_dt = now_utc or datetime.now(UTC)
+    if ref_dt.tzinfo is None:
+        ref_dt = ref_dt.replace(tzinfo=UTC)
+    now_iso = utc_now_str(ref_dt)
+    orphan_cutoff_iso = utc_now_str(ref_dt - timedelta(hours=24))
+
+    orphan_rows = await (
+        await db.execute(
+            """
+            SELECT id, storage_path FROM message_attachments
+            WHERE message_id IS NULL
+              AND extracted_text IS NULL
+              AND is_pinned = 0
+              AND created_at <= ?
+            """,
+            (orphan_cutoff_iso,),
+        )
+    ).fetchall()
+    purged = 0
+    freed = 0
+    for r in orphan_rows:
+        freed += safe_unlink_attachment(str(r["storage_path"]))
+        await db.execute("DELETE FROM message_attachments WHERE id = ?", (int(r["id"]),))
+        purged += 1
+
     rows = await (
         await db.execute(
             """
@@ -92,8 +116,6 @@ async def purge_expired_attachments(
             (now_iso,),
         )
     ).fetchall()
-    purged = 0
-    freed = 0
     for r in rows:
         freed += safe_unlink_attachment(str(r["storage_path"]))
         await db.execute(

@@ -8,6 +8,7 @@ import {
 import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCard";
 import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
 import { ModelRoleAssignmentCard } from "@/components/settings/ModelRoleAssignmentCard";
+import { DecisionGatePanel } from "@/components/settings/DecisionGatePanel";
 import { SemanticMemoryPanel } from "@/components/settings/SemanticMemoryPanel";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
 import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
@@ -142,6 +143,7 @@ export const SettingsPage: React.FC = () => {
       <FeatureModulesPanel onUpdated={loadSettings} />
       <LlmProviderPanel providers={providers} onProvidersChanged={handleModelHubChanged} />
       <ModelRoleAssignmentCard providers={providers} roles={modelRoles} onSaved={handleModelHubChanged} />
+      <DecisionGatePanel refreshKey={hubRefreshKey} />
       <SemanticMemoryPanel embeddingRole={modelRoles?.embedding ?? null} refreshKey={hubRefreshKey} />
       <ProactiveCompanionPanel workerRole={modelRoles?.worker ?? null} />
       <BreakPresencePanel />

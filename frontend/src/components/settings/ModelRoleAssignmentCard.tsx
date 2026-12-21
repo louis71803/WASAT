@@ -30,8 +30,8 @@ const ROLE_META: ReadonlyArray<{
   { key: "chat", label: "💬 主對話 (Chat)", desc: "日常聊天、工具呼叫與記帳", emptyModelLabel: "使用供應商預設模型" },
   { key: "worker", label: "⚡ 背景任務 (Worker)", desc: "主動陪伴、護眼橋接、日記批註、月報、L4 做夢", emptyModelLabel: "跟隨主對話模型" },
   { key: "embedding", label: "🧠 語意記憶 (Embedding)", desc: "L2 向量檢索（需選擇 Embedding 模型）", emptyModelLabel: "未指派（請選擇 Embedding 模型）" },
-  { key: "vision", label: "👁️ 視覺閱讀 (Vision)", desc: "圖片與 PDF 多模態閱讀（M14A 預備）", emptyModelLabel: "跟隨主對話模型" },
-  { key: "decision", label: "🎯 決策閘門 (Decision)", desc: "輕量分類與前置路由（M14B 預備，OpenAI 相容）", emptyModelLabel: "未啟用（留空）" },
+  { key: "vision", label: "👁️ 視覺閱讀 (Vision)", desc: "圖片與 PDF 多模態閱讀（方案 C 黃金混合）", emptyModelLabel: "跟隨主對話模型" },
+  { key: "decision", label: "🎯 決策閘門 (Decision)", desc: "輕量分類、前置分流與確認鎖（OpenAI 相容）", emptyModelLabel: "未啟用（留空）" },
 ];
 
 const EMPTY_DRAFT: Record<ModelRoleName, RoleDraft> = {

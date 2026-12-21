@@ -1,5 +1,6 @@
-"""Read-only SQLite schedule guard for presence break engine (zero imports from agent/proactive)."""
+"""Read-only SQLite schedule guard for presence break engine (zero imports from agent/proactive/decision/llm)."""
 
+import asyncio
 import re
 from datetime import UTC, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -7,9 +8,13 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import aiosqlite
 
 from app.core.config import get_settings
+from app.core.events import ScheduleDeskVerdictRequestedEvent, event_bus
+from app.core.schedule_verdict_cache import schedule_verdict_cache
 from app.core.schema_ddl_memory import DEFAULT_DESK_WHITELIST_KEYWORDS
 from app.presence.schemas import BreakConfig
 from app.scheduler.pomodoro import pomodoro_manager
+
+_WARMUP_TASKS: set[asyncio.Task[None]] = set()
 
 _KEYWORD_SPLIT_RE = re.compile(r"[,，、\n]+")
 _FALLBACK_OFFSETS = {
@@ -137,7 +142,7 @@ async def is_in_away_schedule(
     sched_rows = await (
         await db.execute(
             """
-            SELECT title, start_at, end_at
+            SELECT id, title, description, start_at, end_at
             FROM schedule_items
             WHERE kind = 'schedule'
               AND status NOT IN ('cancelled', 'done')
@@ -156,11 +161,35 @@ async def is_in_away_schedule(
         start_utc, end_utc = bounds
         if not (start_utc <= ref_utc <= end_utc):
             continue
-        title_lower = str(row["title"] or "").strip().lower()
+        sched_id = int(row["id"])
+        title = str(row["title"] or "").strip()
+        title_lower = title.lower()
         if away_kw and any(kw in title_lower for kw in away_kw):
             return True
-        if not (desk_kw and any(kw in title_lower for kw in desk_kw)):
+        if desk_kw and any(kw in title_lower for kw in desk_kw):
+            continue
+        cached = schedule_verdict_cache.get(sched_id, title, ref_utc)
+        if cached is True:
+            continue
+        if cached is False:
             return True
+        # Non-blocking background cache warmup via EventBus (zero LLM latency in presence tick)
+        try:
+            task = asyncio.get_running_loop().create_task(
+                event_bus.publish(
+                    ScheduleDeskVerdictRequestedEvent(
+                        schedule_id=sched_id,
+                        title=title,
+                        description=str(row["description"] or "").strip(),
+                        end_utc_iso=end_utc.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    )
+                )
+            )
+            _WARMUP_TASKS.add(task)
+            task.add_done_callback(_WARMUP_TASKS.discard)
+        except RuntimeError:
+            pass
+        return True
     return False
 
 

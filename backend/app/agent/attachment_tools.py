@@ -185,6 +185,7 @@ async def execute_list_attachments(
         db,
         category=category,
         pinned_only=pinned_only,
+        bound_only=True,
         limit=max(1, min(limit, 30)),
     )
     return {

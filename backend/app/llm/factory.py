@@ -42,6 +42,17 @@ def build_client_from_params(
     return OpenAICompatibleClient(base_url=base_url, raw_secret=raw_secret, model=model, timeout=timeout)
 
 
+async def is_role_configured(
+    db: aiosqlite.Connection,
+    role: str,
+) -> bool:
+    """Return True only when an explicit role override or DB role endpoint is configured."""
+    if role in _role_llm_client_overrides:
+        return True
+    ep = await resolve_role_endpoint(db, role)
+    return ep.configured
+
+
 async def get_llm_client_for_role(
     db: aiosqlite.Connection,
     role: str = "chat",
@@ -49,13 +60,15 @@ async def get_llm_client_for_role(
     """Resolve and build an LLMClient for a named model role (chat/worker/vision/decision)."""
     if role in _role_llm_client_overrides:
         return _role_llm_client_overrides[role]
-    if _llm_client_override is not None:
+    if role != "decision" and _llm_client_override is not None:
         return _llm_client_override
 
     ep = await resolve_role_endpoint(db, role)
     if not ep.configured and role == "decision":
         raise LLMConfigurationError("Decision model role is not configured.")
-    role_timeout = 60.0 if role in ("worker", "vision") else 30.0
+    if role == "decision" and _llm_client_override is not None:
+        return _llm_client_override
+    role_timeout = 4.0 if role == "decision" else (60.0 if role in ("worker", "vision") else 30.0)
     return build_client_from_params(
         provider_mode=ep.provider_mode,
         base_url=ep.base_url,

@@ -18,6 +18,8 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
         _BOT_MESSAGE_CACHE,
         _NOTIFY_MESSAGE_CACHE,
     )
+    from app.core.schedule_verdict_cache import schedule_verdict_cache
+    from app.decision.service import clear_recent_traces
     from app.integrations.google.oauth import clear_pending_oauth_states
     from app.presence.engine import presence_engine
     from app.scheduler.pomodoro import pomodoro_manager
@@ -27,6 +29,8 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     discord_bot_manager._last_error = None
     _BOT_MESSAGE_CACHE.clear()
     _NOTIFY_MESSAGE_CACHE.clear()
+    schedule_verdict_cache.clear()
+    clear_recent_traces()
     clear_pending_oauth_states()
     pomodoro_manager.reset()
     presence_engine.reset_runtime()
@@ -41,6 +45,8 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
         presence_engine.reset_runtime()
         pomodoro_manager.reset()
         clear_pending_oauth_states()
+        clear_recent_traces()
+        schedule_verdict_cache.clear()
         _BOT_MESSAGE_CACHE.clear()
         _NOTIFY_MESSAGE_CACHE.clear()
         discord_bot_manager._client = None

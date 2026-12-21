@@ -145,9 +145,9 @@ async def get_attachment_by_id(db: aiosqlite.Connection, attachment_id: int) -> 
 
 async def list_attachments(
     db: aiosqlite.Connection, *, conversation_id: int | None = None, category: str | None = None,
-    pinned_only: bool = False, limit: int = 30,
+    pinned_only: bool = False, bound_only: bool = False, limit: int = 30,
 ) -> list[AttachmentSummary]:
-    """Query stored attachments filtered by conversation, category, or pinned status."""
+    """Query stored attachments filtered by conversation, category, pinned, or bound status."""
     clauses: list[str] = []
     params: list[Any] = []
     if conversation_id is not None:
@@ -160,6 +160,8 @@ async def list_attachments(
         params.append(category)
     if pinned_only:
         clauses.append("is_pinned = 1")
+    if bound_only:
+        clauses.append("message_id IS NOT NULL")
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     params.append(max(1, min(limit, 100)))
     rows = await (await db.execute(f"SELECT * FROM message_attachments {where} ORDER BY id DESC LIMIT ?", params)).fetchall()

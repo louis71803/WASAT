@@ -16,6 +16,8 @@ from app.llm.base import (
 )
 from app.llm.discovery import resolve_effective_api_key
 from app.llm.text_utils import (
+    is_max_tokens_unsupported_error,
+    is_response_format_unsupported_error,
     is_temperature_unsupported_error,
     probe_models_endpoint,
     probe_openai_chat_model,
@@ -54,8 +56,11 @@ class OpenAICompatibleClient:
         messages: Sequence[dict[str, Any] | Message],
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
+        *,
+        max_tokens: int | None = None,
+        response_format: dict[str, Any] | None = None,
     ) -> LLMResponse:
-        """Perform non-streaming chat completion with temperature fallback and <think> stripping."""
+        """Perform non-streaming chat completion with 400 param fallback and <think> stripping."""
         client = self._get_sdk_client()
         kwargs: dict[str, Any] = {
             "model": self.model,
@@ -65,19 +70,32 @@ class OpenAICompatibleClient:
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+        if max_tokens is not None:
+            kwargs["max_tokens"] = max_tokens
+        if response_format is not None:
+            kwargs["response_format"] = response_format
 
-        try:
-            resp = await client.chat.completions.create(**kwargs)
-        except OpenAIError as exc:
-            if "temperature" in kwargs and is_temperature_unsupported_error(exc):
-                logger.info("Model '%s' rejected temperature parameter; retrying without it.", self.model)
-                kwargs.pop("temperature", None)
-                try:
-                    resp = await client.chat.completions.create(**kwargs)
-                except OpenAIError as retry_exc:
-                    raise LLMConfigurationError(f"OpenAI SDK error: {retry_exc}") from retry_exc
-            else:
+        resp: Any = None
+        for _ in range(4):
+            try:
+                resp = await client.chat.completions.create(**kwargs)
+                break
+            except OpenAIError as exc:
+                if "temperature" in kwargs and is_temperature_unsupported_error(exc):
+                    logger.info("Model '%s' rejected temperature parameter; retrying without it.", self.model)
+                    kwargs.pop("temperature", None)
+                    continue
+                if "max_tokens" in kwargs and is_max_tokens_unsupported_error(exc):
+                    logger.info("Model '%s' rejected max_tokens; retrying with max_completion_tokens.", self.model)
+                    tok_val = kwargs.pop("max_tokens")
+                    kwargs["max_completion_tokens"] = tok_val
+                    continue
+                if "response_format" in kwargs and is_response_format_unsupported_error(exc):
+                    logger.info("Model '%s' rejected response_format; retrying without it.", self.model)
+                    kwargs.pop("response_format", None)
+                    continue
                 raise LLMConfigurationError(f"OpenAI SDK error: {exc}") from exc
+        assert resp is not None
 
         choice = resp.choices[0].message
         parsed_tools: list[ToolCall] = []

@@ -8,7 +8,9 @@ import aiosqlite
 
 from app.agent.persona import get_local_now
 from app.core.config import get_settings
+from app.core.schedule_verdict_cache import schedule_verdict_cache
 from app.core.schema_ddl_memory import DEFAULT_DESK_WHITELIST_KEYWORDS
+from app.decision.service import SCHEDULE_GUARD_MIN_CONFIDENCE, decide_desk_schedule
 from app.presence.engine import presence_engine
 from app.proactive.schemas import ProactiveRuleResponse
 from app.scheduler.pomodoro import pomodoro_manager
@@ -183,7 +185,7 @@ async def evaluate_desk_context_guard(
     sched_rows = await (
         await db.execute(
             """
-            SELECT title, start_at, end_at
+            SELECT id, title, description, start_at, end_at
             FROM schedule_items
             WHERE kind = 'schedule'
               AND status NOT IN ('cancelled', 'done')
@@ -195,26 +197,42 @@ async def evaluate_desk_context_guard(
         )
     ).fetchall()
 
-    active_titles: list[str] = []
+    active_items: list[tuple[int, str, str, datetime]] = []
     for row in sched_rows:
         bounds = _parse_non_all_day_bounds(row["start_at"], row["end_at"], now_local.tzinfo)
         if bounds is None:
             continue
         start_utc, end_utc = bounds
         if start_utc <= ref_utc <= end_utc:
-            active_titles.append(str(row["title"] or "").strip() or "進行中行程")
+            active_items.append((
+                int(row["id"]),
+                str(row["title"] or "").strip() or "進行中行程",
+                str(row["description"] or "").strip(),
+                end_utc,
+            ))
 
-    if not active_titles:
+    if not active_items:
         return True, None
 
-    # Priority 1: L1 away_schedule_keywords ALWAYS overrides whitelist
-    for title in active_titles:
+    # Priority 1: L1 away_schedule_keywords ALWAYS overrides whitelist & Decision
+    for _, title, _, _ in active_items:
         if away_kw and _matches_any(title.lower(), away_kw):
             return False, f"busy_in_schedule: {title}"
 
-    # Priority 2 & 3: Allow only if matched by L1 desk_work_keywords or system whitelist
-    for title in active_titles:
-        if not (desk_kw and _matches_any(title.lower(), desk_kw)):
+    # Priority 2 & 3: L1 desk_work_keywords/system whitelist, else Gate 3 cache/semantic check
+    for sched_id, title, desc, end_utc in active_items:
+        if desk_kw and _matches_any(title.lower(), desk_kw):
+            continue
+        cached = schedule_verdict_cache.get(sched_id, title, ref_utc)
+        if cached is True:
+            continue
+        if cached is False:
             return False, f"busy_in_schedule: {title}"
+        verdict = await decide_desk_schedule(db, title=title, description=desc)
+        if not verdict.used_fallback and verdict.confidence >= SCHEDULE_GUARD_MIN_CONFIDENCE:
+            schedule_verdict_cache.set(sched_id, title, verdict.is_desk_work, end_utc, reason=verdict.reason)
+            if verdict.is_desk_work:
+                continue
+        return False, f"busy_in_schedule: {title}"
 
     return True, None

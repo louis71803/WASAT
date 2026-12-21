@@ -17,6 +17,7 @@ from app.channels.discord.config import get_discord_runtime_config
 from app.channels.discord.manager import discord_bot_manager, is_discord_installed
 from app.core.database import get_db_connection, init_db
 from app.cubic_gateway.hub import cubic_hub
+from app.decision.service import bind_decision_events
 from app.integrations.google.scheduler import reload_google_pull_scheduler
 from app.integrations.google.sync_service import bind_google_sync_event_bus
 from app.memory_consolidation.dreamer import bind_consolidation_events
@@ -56,6 +57,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     bind_break_bridge_event_bus()
     bind_google_sync_event_bus()
     bind_vector_memory_events()
+    bind_decision_events()
     bind_consolidation_events()
     presence_engine.bind_event_bus()
     presence_engine.start()

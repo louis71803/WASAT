@@ -92,6 +92,9 @@ class LLMClient(Protocol):
         messages: Sequence[dict[str, Any] | Message],
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
+        *,
+        max_tokens: int | None = None,
+        response_format: dict[str, Any] | None = None,
     ) -> LLMResponse:
         """Execute a complete chat completion request."""
         ...

@@ -7,6 +7,7 @@ from app.agent.router import router as agent_router
 from app.agent.semantic_router import router as semantic_memory_router
 from app.channels.discord.router import router as discord_router
 from app.cubic_gateway.router import router as cubic_router
+from app.decision.router import router as decision_router
 from app.diary.router import router as diary_router
 from app.finance.router import router as finance_router
 from app.habits.router import router as habits_router
@@ -26,6 +27,7 @@ def register_routers(application: FastAPI) -> None:
     for rtr in (
         settings_router,
         model_roles_router,
+        decision_router,
         finance_router,
         scheduler_router,
         habits_router,

@@ -5,6 +5,10 @@ from typing import Any
 import aiosqlite
 
 from app.agent.forget_service import execute_forget_plan, plan_forget_memory
+from app.decision.service import (
+    FORGET_GATE_MIN_CONFIDENCE,
+    decide_forget_consent,
+)
 
 PLAN_FORGET_MEMORY_SCHEMA: dict[str, Any] = {
     "type": "function",
@@ -84,8 +88,49 @@ async def execute_execute_forget_plan(
     db: aiosqlite.Connection,
     plan_token: str,
     user_explicitly_confirmed: bool,
+    *,
+    user_message: str | None = None,
 ) -> dict[str, Any]:
-    """Run Stage 2 forget execution only when explicitly confirmed."""
+    """Run Stage 2 forget execution with optional Gate 2 objective consent verification."""
+    if bool(user_explicitly_confirmed) and user_message is not None:
+        plan_row = await (
+            await db.execute(
+                "SELECT scope_summary, status FROM forget_plans WHERE plan_token = ?",
+                (plan_token.strip(),),
+            )
+        ).fetchone()
+        if plan_row is not None and str(plan_row["status"]) == "pending":
+            verdict = await decide_forget_consent(
+                db,
+                user_message=user_message,
+                scope_summary=str(plan_row["scope_summary"] or ""),
+            )
+            if not verdict.used_fallback and (
+                not verdict.is_unambiguous_consent or verdict.confidence < FORGET_GATE_MIN_CONFIDENCE
+            ):
+                return {
+                    "plan_token": plan_token,
+                    "status": "rejected_by_decision_guard",
+                    "cleaned_verified": False,
+                    "tombstone_written": False,
+                    "deleted_counts": {
+                        "facts": 0,
+                        "people": 0,
+                        "policies": 0,
+                        "embeddings": 0,
+                        "briefs": 0,
+                    },
+                    "message": (
+                        "安全遺忘客觀確認鎖攔截：使用者本輪回覆尚未構成明確無歧義的永久遺忘同意"
+                        f"（信心度 {verdict.confidence:.2f} < {FORGET_GATE_MIN_CONFIDENCE:.2f}）。"
+                        "原遺忘計畫代碼仍保留有效，請再次向使用者取得明確完整確認後再執行。"
+                    ),
+                    "decision_reason": verdict.reason,
+                    "reply_guardrail": (
+                        "回覆使用者時嚴禁複述被遺忘的敏感原文；請溫和再次向使用者確認是否確定永久遺忘。"
+                    ),
+                }
+
     result = await execute_forget_plan(
         db,
         plan_token=plan_token,

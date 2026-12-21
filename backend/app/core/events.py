@@ -230,6 +230,17 @@ class BreakActionRequestedEvent:
     timestamp: int = field(default_factory=_utc_timestamp)
 
 
+@dataclass(frozen=True, slots=True)
+class ScheduleDeskVerdictRequestedEvent:
+    """Published non-blockingly by presence/ to warm up Gate 3 schedule desk verdict cache."""
+
+    schedule_id: int
+    title: str
+    description: str = ""
+    end_utc_iso: str = ""
+    timestamp: int = field(default_factory=_utc_timestamp)
+
+
 class EventBus:
     """In-process async publish/subscribe event bus."""
 

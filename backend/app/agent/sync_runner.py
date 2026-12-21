@@ -1,0 +1,147 @@
+"""Synchronous SSE collector and small loop helpers extracted from agent/loop.py."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import AsyncIterator, Callable
+from typing import Any
+
+import aiosqlite
+
+from app.agent.daily_rotation import get_active_daily_conversation
+from app.agent.history import ensure_conversation
+from app.agent.schemas import AttachmentSummary, ChatResponse, ToolExecutionCard
+
+
+def format_sse_event(event_type: str, data: dict[str, Any]) -> str:
+    """Format a Server-Sent Event frame."""
+    return f"event: {event_type}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+async def is_bubble_split_enabled(db: aiosqlite.Connection) -> bool:
+    """Return True unless chat_bubble_split_enabled is explicitly turned off."""
+    cur = await db.execute("SELECT value FROM app_settings WHERE key = 'chat_bubble_split_enabled'")
+    row = await cur.fetchone()
+    if not row:
+        return True
+    return str(row["value"]).strip().lower() not in ("0", "false", "no", "off")
+
+
+async def resolve_conversation_id(
+    db: aiosqlite.Connection,
+    conversation_id: int | None,
+    user_message: str,
+    channel: str,
+) -> int:
+    """Resolve active daily main thread or create/fetch the specified conversation ID."""
+    if conversation_id is None and channel == "main":
+        daily = await get_active_daily_conversation(db, create_if_missing=True)
+        assert daily is not None
+        return daily.id
+    return await ensure_conversation(db, conversation_id, user_message, channel)
+
+
+def build_decision_user_input(user_message: str, bound_atts: list[AttachmentSummary]) -> str:
+    """Compose compact Gate 1 input combining user text with attachment category/excerpt."""
+    base = user_message.strip()
+    if not bound_atts:
+        return base
+    att_bits: list[str] = []
+    for att in bound_atts[:4]:
+        snip = (att.extracted_text or "").replace("\n", " ").strip()[:300]
+        att_bits.append(f"[{att.file_category}: {att.filename}] {snip}".strip())
+    att_block = "\n".join(att_bits)
+    return f"{base}\n{att_block}".strip() if base else att_block
+
+
+async def collect_agent_chat_stream(
+    stream_fn: Callable[..., AsyncIterator[str]],
+    db: aiosqlite.Connection,
+    user_message: str,
+    conversation_id: int | None = None,
+    channel: str = "web",
+    max_steps: int = 6,
+    attachment_ids: list[int] | None = None,
+) -> ChatResponse:
+    """Collect SSE frames from stream_agent_chat into a single structured ChatResponse."""
+    conv_id = conversation_id or 1
+    reply_parts: list[str] = []
+    tool_cards: list[ToolExecutionCard] = []
+    pending_tools: dict[str, ToolExecutionCard] = {}
+    drafts: list[dict[str, Any]] = []
+    bubbles: list[str] = []
+    assistant_message_id: int | None = None
+    steps_used = 1
+
+    async for raw_frame in stream_fn(
+        db,
+        user_message=user_message,
+        conversation_id=conversation_id,
+        channel=channel,
+        max_steps=max_steps,
+        attachment_ids=attachment_ids,
+    ):
+        lines = [ln for ln in raw_frame.strip().split("\n") if ln]
+        if len(lines) < 2:
+            continue
+        ev_type = lines[0].replace("event: ", "").strip()
+        payload = json.loads(lines[1].replace("data: ", ""))
+        if ev_type == "meta":
+            conv_id = int(payload["conversation_id"])
+        elif ev_type == "text_delta":
+            reply_parts.append(str(payload.get("delta", "")))
+        elif ev_type == "tool_call":
+            card = ToolExecutionCard(
+                tool_name=str(payload["tool_name"]),
+                arguments=payload.get("arguments", {}),
+            )
+            pending_tools[str(payload["id"])] = card
+            tool_cards.append(card)
+        elif ev_type == "tool_result":
+            card_ref = pending_tools.get(str(payload["id"]))
+            if card_ref is not None:
+                card_ref.result = payload.get("result")
+        elif ev_type == "transaction_draft":
+            drafts.append(payload)
+        elif ev_type == "done":
+            steps_used = int(payload.get("steps_used", 1))
+            if payload.get("message_id") is not None:
+                assistant_message_id = int(payload["message_id"])
+            raw_b = payload.get("bubbles")
+            if isinstance(raw_b, list):
+                bubbles = [str(b) for b in raw_b if str(b).strip()]
+
+    reply_text = "".join(reply_parts)
+    if not bubbles and reply_text:
+        bubbles = [reply_text]
+    return ChatResponse(
+        conversation_id=conv_id,
+        reply=reply_text,
+        bubbles=bubbles,
+        assistant_message_id=assistant_message_id,
+        steps_used=steps_used,
+        tool_cards=tool_cards,
+        transaction_drafts=drafts,
+    )
+
+
+async def run_agent_chat_sync(
+    db: aiosqlite.Connection,
+    user_message: str,
+    conversation_id: int | None = None,
+    channel: str = "web",
+    max_steps: int = 6,
+    attachment_ids: list[int] | None = None,
+) -> ChatResponse:
+    """Collect the SSE stream into a single structured ChatResponse (for stream=False)."""
+    from app.agent.loop import stream_agent_chat
+
+    return await collect_agent_chat_stream(
+        stream_agent_chat,
+        db,
+        user_message=user_message,
+        conversation_id=conversation_id,
+        channel=channel,
+        max_steps=max_steps,
+        attachment_ids=attachment_ids,
+    )

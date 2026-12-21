@@ -14,7 +14,12 @@ from app.llm.base import (
     serialize_messages,
 )
 from app.llm.discovery import resolve_effective_api_key
-from app.llm.text_utils import is_temperature_unsupported_error, strip_think_tags
+from app.llm.text_utils import (
+    is_max_tokens_unsupported_error,
+    is_response_format_unsupported_error,
+    is_temperature_unsupported_error,
+    strip_think_tags,
+)
 
 logger = logging.getLogger("llm.litellm_client")
 
@@ -58,6 +63,9 @@ class LiteLLMClient:
         messages: Sequence[dict[str, Any] | Message],
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
+        *,
+        max_tokens: int | None = None,
+        response_format: dict[str, Any] | None = None,
     ) -> LLMResponse:
         """Perform async completion via litellm.acompletion."""
         litellm = _load_litellm()
@@ -76,18 +84,29 @@ class LiteLLMClient:
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+        if max_tokens is not None:
+            kwargs["max_tokens"] = max_tokens
+        if response_format is not None:
+            kwargs["response_format"] = response_format
 
-        try:
-            resp = await litellm.acompletion(**kwargs)
-        except Exception as exc:
-            if "temperature" in kwargs and is_temperature_unsupported_error(exc):
-                kwargs.pop("temperature", None)
-                try:
-                    resp = await litellm.acompletion(**kwargs)
-                except Exception as retry_exc:
-                    raise LLMConfigurationError(f"LiteLLM error: {retry_exc}") from retry_exc
-            else:
+        resp: Any = None
+        for _ in range(4):
+            try:
+                resp = await litellm.acompletion(**kwargs)
+                break
+            except Exception as exc:
+                if "temperature" in kwargs and is_temperature_unsupported_error(exc):
+                    kwargs.pop("temperature", None)
+                    continue
+                if "max_tokens" in kwargs and is_max_tokens_unsupported_error(exc):
+                    tok_val = kwargs.pop("max_tokens")
+                    kwargs["max_completion_tokens"] = tok_val
+                    continue
+                if "response_format" in kwargs and is_response_format_unsupported_error(exc):
+                    kwargs.pop("response_format", None)
+                    continue
                 raise LLMConfigurationError(f"LiteLLM error: {exc}") from exc
+        assert resp is not None
 
         msg = resp.choices[0].message
         parsed_tools: list[ToolCall] = []

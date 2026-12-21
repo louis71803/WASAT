@@ -85,6 +85,7 @@ async def dispatch_agent_tool(
     args: dict[str, Any],
     conversation_id: int | None = None,
     channel: str = "web",
+    user_message: str | None = None,
 ) -> StepOutcome:
     """Execute a registered Agent tool and return a structured StepOutcome."""
     try:
@@ -135,17 +136,21 @@ async def dispatch_agent_tool(
             ))
         if tool_name == "delete_user_preference":
             return StepOutcome(data=await delete_user_preference(db, fact_key=str(args.get("fact_key", ""))))
-        if tool_name == "create_habit":
-            return StepOutcome(data=await execute_create_habit(
-                db, name=str(args.get("name", "")), target_per_day=int(args.get("target_per_day", 1) or 1),
-                frequency_type=str(args.get("frequency_type", "daily") or "daily"),
-                target_per_week=int(args["target_per_week"]) if args.get("target_per_week") else None,
-                unit=str(args.get("unit", "次") or "次"), icon=str(args.get("icon", "✨") or "✨"),
-                color=str(args.get("color", "#22C55E") or "#22C55E"), end_date=args.get("end_date"),
-            ))
-        if tool_name == "list_habits":
-            return StepOutcome(data=await execute_list_habits(db))
-        if tool_name == "log_habit":
+        if tool_name in ("create_habit", "list_habits", "log_habit"):
+            from app.settings.service import get_runtime_settings
+
+            if not (await get_runtime_settings(db)).feature_habits_enabled:
+                return StepOutcome(data={"error": "習慣追蹤模組目前已停用。"})
+            if tool_name == "create_habit":
+                return StepOutcome(data=await execute_create_habit(
+                    db, name=str(args.get("name", "")), target_per_day=int(args.get("target_per_day", 1) or 1),
+                    frequency_type=str(args.get("frequency_type", "daily") or "daily"),
+                    target_per_week=int(args["target_per_week"]) if args.get("target_per_week") else None,
+                    unit=str(args.get("unit", "次") or "次"), icon=str(args.get("icon", "✨") or "✨"),
+                    color=str(args.get("color", "#22C55E") or "#22C55E"), end_date=args.get("end_date"),
+                ))
+            if tool_name == "list_habits":
+                return StepOutcome(data=await execute_list_habits(db))
             return StepOutcome(data=await execute_log_habit(
                 db, habit_name=str(args.get("habit_name", "")),
                 count=int(args.get("count", 1) or 1), note=str(args.get("note", "")),
@@ -178,6 +183,7 @@ async def dispatch_agent_tool(
             return StepOutcome(data=await execute_execute_forget_plan(
                 db, plan_token=str(args.get("plan_token", "")),
                 user_explicitly_confirmed=bool(args.get("user_explicitly_confirmed", False)),
+                user_message=user_message,
             ))
         if tool_name == "pin_attachment":
             raw_aid = args.get("attachment_id")

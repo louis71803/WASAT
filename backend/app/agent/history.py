@@ -13,6 +13,39 @@ from app.core.config import get_settings
 HISTORY_MESSAGE_WINDOW = 40
 MAX_TOOL_RESULT_PERSIST_LENGTH = 2500
 KEEP_BUBBLE_FORMAT_RECENT_ASSISTANT = 3
+ATTACHMENT_HISTORY_SNIPPET_CHARS = 160
+
+
+async def _load_attachment_tags_by_message(
+    db: aiosqlite.Connection,
+    user_msg_ids: list[int],
+) -> dict[int, list[str]]:
+    """Batch-load compact single-line attachment markers for recent user messages."""
+    if not user_msg_ids:
+        return {}
+    ph = ", ".join("?" for _ in user_msg_ids)
+    try:
+        rows = await (
+            await db.execute(
+                f"""
+                SELECT id, message_id, filename, file_category, extracted_text
+                FROM message_attachments
+                WHERE message_id IN ({ph})
+                ORDER BY id ASC
+                """,
+                user_msg_ids,
+            )
+        ).fetchall()
+    except aiosqlite.OperationalError:
+        return {}
+    grouped: dict[int, list[str]] = {}
+    for r in rows:
+        mid = int(r["message_id"])
+        cat = str(r["file_category"] or "other")
+        raw_txt = str(r["extracted_text"] or "").replace("\n", " ").strip()
+        snip = f" | 摘錄: {raw_txt[:ATTACHMENT_HISTORY_SNIPPET_CHARS]}" if raw_txt else ""
+        grouped.setdefault(mid, []).append(f"[隨附檔案 #{int(r['id'])}: {r['filename']} | 分類: {cat}{snip}]")
+    return grouped
 
 
 async def _is_bubble_split_enabled(db: aiosqlite.Connection) -> bool:
@@ -86,7 +119,7 @@ async def load_history_messages(
     """Load latest N messages in chronological order, injecting local timestamps for LLM context."""
     cursor = await db.execute(
         """
-        SELECT role, content, tool_calls_json, created_at FROM messages
+        SELECT id, role, content, tool_calls_json, created_at FROM messages
         WHERE conversation_id = ?
         ORDER BY id DESC
         LIMIT ?
@@ -100,6 +133,8 @@ async def load_history_messages(
     tz_name = await _resolve_user_timezone(db)
     bubble_split_on = await _is_bubble_split_enabled(db)
     chronological = [dict(r) for r in reversed(rows)]
+    user_msg_ids = [int(item["id"]) for item in chronological if str(item["role"]) == "user" and item.get("id") is not None]
+    att_tags_by_msg = await _load_attachment_tags_by_message(db, user_msg_ids)
     preserve_bubble_indices: set[int] = set()
     if bubble_split_on:
         asst_indices = [
@@ -140,9 +175,12 @@ async def load_history_messages(
                 "content": content,
             })
         elif role == "user":
+            mid = int(row_dict["id"]) if row_dict.get("id") is not None else None
+            tags = att_tags_by_msg.get(mid, []) if mid is not None else []
+            combined_user = (f"{content}\n" + "\n".join(tags)).strip() if tags else content
             raw_history.append({
                 "role": "user",
-                "content": _prepend_local_timestamp(content, created_at, tz_name),
+                "content": _prepend_local_timestamp(combined_user, created_at, tz_name),
             })
         elif role == "assistant":
             asst_content = (

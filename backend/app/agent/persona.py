@@ -153,6 +153,9 @@ async def build_system_prompt(
     is_first_conversation: bool = False,
     recalled_memory_block: str = "",
     previous_context_block: str = "",
+    *,
+    tone_hint: str = "",
+    include_firefly_context: bool = True,
 ) -> str:
     """Assemble full System Prompt with persona, timezone, Firefly, 5-layer memory, and live status."""
     await ensure_default_persona(db)
@@ -180,9 +183,10 @@ async def build_system_prompt(
     sections = [rendered.strip(), f"## Temporal & Timezone Context\n{temporal_section}"]
     if bubble_split_on:
         sections.append(MULTI_BUBBLE_PACING_MD)
-    firefly_line = await build_firefly_context_block(db, options_fetcher=get_finance_options)
-    if firefly_line:
-        sections.append(f"## Active Firefly Accounts & Currencies\n{firefly_line}")
+    if include_firefly_context:
+        firefly_line = await build_firefly_context_block(db, options_fetcher=get_finance_options)
+        if firefly_line:
+            sections.append(f"## Active Firefly Accounts & Currencies\n{firefly_line}")
     if l1_profile_block.strip():
         sections.append(f"## L1 Verified User Profile\n{l1_profile_block.strip()}")
     sections.extend(await build_five_layer_memory_sections(db))
@@ -190,5 +194,7 @@ async def build_system_prompt(
         sections.append(previous_context_block.strip())
     if recalled_memory_block.strip():
         sections.append(recalled_memory_block.strip())
+    if tone_hint.strip():
+        sections.append(f"## Turn Guidance\n{tone_hint.strip()}")
     sections.append(await build_realtime_status_block(db, now_utc=now_utc))
     return "\n\n".join(sections)

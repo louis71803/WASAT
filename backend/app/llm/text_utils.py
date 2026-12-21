@@ -33,6 +33,29 @@ def is_temperature_unsupported_error(exc: Exception) -> bool:
     )
 
 
+def is_max_tokens_unsupported_error(exc: Exception) -> bool:
+    """Return True when an HTTP 400 error requires max_completion_tokens instead of max_tokens."""
+    status_code = getattr(exc, "status_code", None)
+    msg = str(exc).lower()
+    if status_code is not None and int(status_code) != 400:
+        return False
+    return "max_completion_tokens" in msg or (
+        "max_tokens" in msg
+        and any(tok in msg for tok in ("unsupported", "not supported", "invalid", "use max_completion_tokens"))
+    )
+
+
+def is_response_format_unsupported_error(exc: Exception) -> bool:
+    """Return True when an HTTP 400 error indicates the model/proxy rejects response_format."""
+    status_code = getattr(exc, "status_code", None)
+    msg = str(exc).lower()
+    if status_code is not None and int(status_code) != 400:
+        return False
+    return "response_format" in msg and any(
+        tok in msg for tok in ("unsupported", "not supported", "invalid", "does not support", "unknown")
+    )
+
+
 def normalize_chat_completions_url(base_url: str) -> str:
     """Build the OpenAI-compatible POST /chat/completions endpoint URL from base_url."""
     cleaned = base_url.strip().rstrip("/") or "https://api.openai.com/v1"
@@ -96,6 +119,8 @@ async def probe_models_endpoint(base_url: str, api_key: str, model: str) -> tupl
 
 __all__ = [
     "LLMConfigurationError",
+    "is_max_tokens_unsupported_error",
+    "is_response_format_unsupported_error",
     "is_temperature_unsupported_error",
     "normalize_chat_completions_url",
     "probe_models_endpoint",
