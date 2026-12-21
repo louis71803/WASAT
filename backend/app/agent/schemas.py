@@ -2,16 +2,63 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+
+class AttachmentSummary(BaseModel):
+    """Metadata summary for an uploaded image or PDF attachment."""
+
+    id: int
+    conversation_id: int | None = None
+    message_id: int | None = None
+    filename: str
+    mime_type: str
+    kind: str
+    file_category: str = "other"
+    file_size: int = 0
+    storage_path: str = ""
+    batch_group_id: str | None = None
+    chunk_index: int | None = None
+    chunk_total: int | None = None
+    page_range: str | None = None
+    extracted_text: str | None = None
+    is_pinned: bool = False
+    pin_reason: str | None = None
+    expires_at: str = ""
+    file_deleted_at: str | None = None
+    created_at: str = ""
+    file_url: str = ""
+
+
+class AttachmentPatchRequest(BaseModel):
+    """Payload for PATCH /api/v1/agent/attachments/{id}."""
+
+    is_pinned: bool | None = None
+    pin_reason: str | None = Field(default=None, max_length=200)
+    file_category: str | None = None
+
+
+class AttachmentCleanupResponse(BaseModel):
+    """Response payload for POST /api/v1/agent/attachments/cleanup."""
+
+    purged_count: int
+    freed_bytes: int
 
 
 class ChatRequest(BaseModel):
     """Payload for POST /api/v1/agent/chat."""
 
-    message: str = Field(..., min_length=1, max_length=4000)
+    message: str = Field(default="", max_length=4000)
     conversation_id: int | None = None
     channel: Literal["main", "web", "discord", "cubic"] = "web"
     stream: bool = True
+    attachment_ids: list[int] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _ensure_message_or_attachments(self) -> "ChatRequest":
+        if not self.message.strip() and not self.attachment_ids:
+            raise ValueError("Either message text or attachment_ids must be provided.")
+        return self
 
 
 class ToolExecutionCard(BaseModel):
@@ -43,6 +90,7 @@ class MessageItem(BaseModel):
     content: str
     tool_calls_json: str | None = None
     created_at: str
+    attachments: list[AttachmentSummary] = Field(default_factory=list)
 
 
 class ConversationSummary(BaseModel):

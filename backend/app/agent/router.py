@@ -6,6 +6,7 @@ import aiosqlite
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 
+from app.agent.attachments import validate_attachment_ids_for_turn
 from app.agent.conversations import (
     delete_conversation,
     get_conversation_detail,
@@ -59,6 +60,11 @@ async def chat_with_agent(
     db: DbConn,
 ) -> StreamingResponse | ChatResponse:
     """Chat with the Agent via SSE stream (default) or JSON response (stream=False)."""
+    if payload.attachment_ids:
+        try:
+            await validate_attachment_ids_for_turn(db, payload.attachment_ids)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     if payload.stream:
         return StreamingResponse(
             stream_agent_chat(
@@ -66,6 +72,7 @@ async def chat_with_agent(
                 user_message=payload.message,
                 conversation_id=payload.conversation_id,
                 channel=payload.channel,
+                attachment_ids=payload.attachment_ids,
             ),
             media_type="text/event-stream",
         )
@@ -74,6 +81,7 @@ async def chat_with_agent(
         user_message=payload.message,
         conversation_id=payload.conversation_id,
         channel=payload.channel,
+        attachment_ids=payload.attachment_ids,
     )
 
 

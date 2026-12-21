@@ -2,10 +2,17 @@
 
 import importlib
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
-from app.llm.base import LLMChunk, LLMConfigurationError, LLMResponse, ToolCall
+from app.llm.base import (
+    LLMChunk,
+    LLMConfigurationError,
+    LLMResponse,
+    Message,
+    ToolCall,
+    serialize_messages,
+)
 from app.llm.discovery import resolve_effective_api_key
 from app.llm.text_utils import is_temperature_unsupported_error, strip_think_tags
 
@@ -48,7 +55,7 @@ class LiteLLMClient:
 
     async def chat(
         self,
-        messages: list[dict[str, Any]],
+        messages: Sequence[dict[str, Any] | Message],
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
     ) -> LLMResponse:
@@ -59,7 +66,7 @@ class LiteLLMClient:
 
         kwargs: dict[str, Any] = {
             "model": self.model,
-            "messages": messages,
+            "messages": serialize_messages(messages),
             "temperature": temperature,
             "api_key": self.secret_val,
             "timeout": self.timeout,
@@ -107,7 +114,7 @@ class LiteLLMClient:
 
     async def stream_chat(
         self,
-        messages: list[dict[str, Any]],
+        messages: Sequence[dict[str, Any] | Message],
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
     ) -> AsyncIterator[LLMChunk]:

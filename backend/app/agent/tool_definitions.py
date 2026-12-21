@@ -2,6 +2,10 @@
 
 from typing import Any
 
+from app.agent.attachment_tools import (
+    LIST_ATTACHMENTS_SCHEMA,
+    PIN_ATTACHMENT_SCHEMA,
+)
 from app.agent.diary_tools import (
     SEARCH_DIARY_SCHEMA,
     WRITE_DIARY_SCHEMA,
@@ -200,4 +204,6 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     ACKNOWLEDGE_NOTIFICATION_SCHEMA,
     PLAN_FORGET_MEMORY_SCHEMA,
     EXECUTE_FORGET_PLAN_SCHEMA,
+    PIN_ATTACHMENT_SCHEMA,
+    LIST_ATTACHMENTS_SCHEMA,
 ]

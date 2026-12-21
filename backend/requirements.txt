@@ -53,3 +53,8 @@ pyyaml>=6.0.1
 
 # Companion channel (Lightweight Discord Bot — lazy-imported at runtime)
 discord.py>=2.4.0
+
+# Lightweight multimodal image & PDF parsing (M14A, zero PyTorch / poppler)
+python-multipart>=0.0.9
+Pillow>=10.0.0
+pypdf>=5.0.0

@@ -49,6 +49,7 @@ class MonthlyReportMetrics(BaseModel):
     habits_stats: list[ReportHabitStat] = Field(default_factory=list)
     overall_habit_pct: float = 0.0
     diary_summary: dict[str, Any] | None = None
+    attachments: dict[str, Any] | None = None
 
 
 class MonthlyReportResponse(BaseModel):

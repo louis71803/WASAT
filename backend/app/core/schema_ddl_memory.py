@@ -71,3 +71,38 @@ CREATE TABLE IF NOT EXISTS forget_plans (
 CREATE INDEX IF NOT EXISTS idx_forget_plans_status_expires
 ON forget_plans(status, expires_at);
 """
+
+ATTACHMENTS_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS message_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NULL,
+    message_id INTEGER NULL,
+    filename TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    file_category TEXT NOT NULL DEFAULT 'other',
+    file_size INTEGER NOT NULL DEFAULT 0,
+    storage_path TEXT NOT NULL,
+    batch_group_id TEXT NULL,
+    chunk_index INTEGER NULL,
+    chunk_total INTEGER NULL,
+    page_range TEXT NULL,
+    extracted_text TEXT NULL,
+    is_pinned INTEGER NOT NULL DEFAULT 0,
+    pin_reason TEXT NULL,
+    expires_at TEXT NOT NULL,
+    file_deleted_at TEXT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
+    FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_attachments_conv_msg
+ON message_attachments(conversation_id, message_id);
+
+CREATE INDEX IF NOT EXISTS idx_attachments_cat_pin_exp
+ON message_attachments(file_category, is_pinned, expires_at);
+
+CREATE INDEX IF NOT EXISTS idx_attachments_batch
+ON message_attachments(batch_group_id);
+"""

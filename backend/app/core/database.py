@@ -169,5 +169,14 @@ async def init_db(db_path: Path | None = None) -> None:
         await conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_forget_plans_status_expires ON forget_plans(status, expires_at)"
         )
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_attachments_conv_msg ON message_attachments(conversation_id, message_id)"
+        )
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_attachments_cat_pin_exp ON message_attachments(file_category, is_pinned, expires_at)"
+        )
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_attachments_batch ON message_attachments(batch_group_id)"
+        )
 
         await conn.commit()

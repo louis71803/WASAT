@@ -1,5 +1,7 @@
 import React from "react";
 import { Send } from "lucide-react";
+import type { AttachmentSummary } from "@/api/attachments";
+import { AttachmentTray } from "@/components/agent/AttachmentTray";
 
 interface Props {
   inputMsg: string;
@@ -8,6 +10,14 @@ interface Props {
   onChange: (val: string) => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onSend: () => void;
+  pendingAttachments: AttachmentSummary[];
+  uploadProgress: string | null;
+  uploadError: string | null;
+  isUploading: boolean;
+  onSelectFiles: (files: File[]) => void;
+  onRemovePending: (id: number) => void;
+  onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
+  onDrop: (e: React.DragEvent<HTMLDivElement>) => void;
 }
 
 export const AgentChatInput: React.FC<Props> = ({
@@ -17,24 +27,47 @@ export const AgentChatInput: React.FC<Props> = ({
   onChange,
   onKeyDown,
   onSend,
+  pendingAttachments,
+  uploadProgress,
+  uploadError,
+  isUploading,
+  onSelectFiles,
+  onRemovePending,
+  onPaste,
+  onDrop,
 }) => {
+  const canSend = !isStreaming && !isUploading && (Boolean(inputMsg.trim()) || pendingAttachments.length > 0);
+
   return (
-    <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-col gap-1.5">
+    <div
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={onDrop}
+      className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-col gap-1.5"
+    >
+      <AttachmentTray
+        pending={pendingAttachments}
+        uploadProgress={uploadProgress}
+        uploadError={uploadError}
+        disabled={isStreaming || isUploading}
+        onSelectFiles={onSelectFiles}
+        onRemove={onRemovePending}
+      />
       <div className="flex items-end gap-2">
         <textarea
           ref={textareaRef}
           rows={1}
-          placeholder="請指示記帳、習慣打卡或排程（例：幫我記一筆午餐 15.5 歐元）..."
+          placeholder="請指示記帳、習慣打卡或排程，或直接貼上/拖曳發票與 PDF..."
           value={inputMsg}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           disabled={isStreaming}
           className="flex-1 px-4 py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none max-h-36 leading-relaxed"
         />
         <button
           type="button"
           onClick={onSend}
-          disabled={isStreaming || !inputMsg.trim()}
+          disabled={!canSend}
           className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 shadow-sm shrink-0 h-10"
         >
           <Send className="w-3.5 h-3.5" />
@@ -42,7 +75,7 @@ export const AgentChatInput: React.FC<Props> = ({
         </button>
       </div>
       <div className="text-[10px] text-slate-400 px-1 font-medium">
-        Enter 換行 · Ctrl + Enter 發送
+        Enter 換行 · Ctrl + Enter 發送 · 支援 Ctrl+V 貼圖與拖曳 PDF
       </div>
     </div>
   );

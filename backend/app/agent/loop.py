@@ -6,6 +6,7 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.attachments import bind_attachments_to_message
 from app.agent.bubbles import split_into_bubbles, strip_echoed_timestamps
 from app.agent.conversations import get_conversation_detail, list_conversations
 from app.agent.daily_rotation import (
@@ -22,9 +23,15 @@ from app.agent.history import (
 from app.agent.hybrid_search import build_auto_recall_block
 from app.agent.memory import format_l1_profile_markdown
 from app.agent.persona import build_system_prompt
-from app.agent.schemas import ChatResponse, ToolExecutionCard
+from app.agent.schemas import AttachmentSummary, ChatResponse, ToolExecutionCard
 from app.agent.tools import AGENT_TOOLS_SCHEMA, dispatch_agent_tool
 from app.agent.vector_memory import MIN_MESSAGE_INDEX_LEN
+from app.agent.vision_bridge import (
+    PreparedMultimodalTurn,
+    fallback_to_two_stage,
+    is_multimodal_tool_error,
+    prepare_multimodal_turn,
+)
 from app.core.events import (
     ConversationTurnCompletedEvent,
     MemoryIndexRequestedEvent,
@@ -74,9 +81,11 @@ async def stream_agent_chat(
     conversation_id: int | None = None,
     channel: str = "web",
     max_steps: int = MAX_AGENT_STEPS,
+    attachment_ids: list[int] | None = None,
 ) -> AsyncIterator[str]:
     """Run the Agent loop up to max_steps=6 and yield SSE frames for text, tools, and HITL drafts."""
-    conv_id = await _resolve_conversation_id(db, conversation_id, user_message, channel)
+    title_seed = user_message.strip() or ("附件對話" if attachment_ids else "New Conversation")
+    conv_id = await _resolve_conversation_id(db, conversation_id, title_seed, channel)
     yield _sse_event("meta", {"conversation_id": conv_id})
 
     async with get_conversation_lock(conv_id):
@@ -84,20 +93,15 @@ async def stream_agent_chat(
 
         msg_cnt_row = await (await db.execute("SELECT COUNT(*) AS cnt FROM messages")).fetchone()
         is_first_chat = bool(msg_cnt_row and int(msg_cnt_row["cnt"]) == 0)
-        conv_cnt_row = await (
-            await db.execute(
-                "SELECT COUNT(*) AS cnt FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')",
-                (conv_id,),
-            )
-        ).fetchone()
+        conv_cnt_row = await (await db.execute(
+            "SELECT COUNT(*) AS cnt FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')",
+            (conv_id,),
+        )).fetchone()
         current_conv_msg_count = int(conv_cnt_row["cnt"]) if conv_cnt_row else 0
-
-        recent_id_rows = await (
-            await db.execute(
-                "SELECT id FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
-                (conv_id, HISTORY_MESSAGE_WINDOW),
-            )
-        ).fetchall()
+        recent_id_rows = await (await db.execute(
+            "SELECT id FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
+            (conv_id, HISTORY_MESSAGE_WINDOW),
+        )).fetchall()
         recent_message_ids = {int(r["id"]) for r in recent_id_rows}
 
         l1_block = await format_l1_profile_markdown(db)
@@ -107,7 +111,6 @@ async def stream_agent_chat(
             db, l1_profile_block=l1_block, is_first_conversation=is_first_chat,
             recalled_memory_block=recalled_block, previous_context_block=prev_ctx_block,
         )
-
         history = await load_history_messages(db, conv_id, limit=HISTORY_MESSAGE_WINDOW)
 
         user_ins = await db.execute(
@@ -121,11 +124,16 @@ async def stream_agent_chat(
                 MemoryIndexRequestedEvent(source_type="message", source_id=int(user_msg_id), conversation_id=conv_id)
             )
 
-        messages: list[dict[str, Any]] = [
-            {"role": "system", "content": sys_prompt},
-            *history,
-            {"role": "user", "content": user_message},
-        ]
+        bound_atts: list[AttachmentSummary] = []
+        prepared = PreparedMultimodalTurn(augmented_user_text=user_message)
+        if attachment_ids and user_msg_id:
+            bound_atts = await bind_attachments_to_message(db, attachment_ids, conv_id, int(user_msg_id))
+            prepared = await prepare_multimodal_turn(db, user_message, bound_atts)
+
+        user_turn: dict[str, Any] = {"role": "user", "content": prepared.augmented_user_text}
+        if prepared.inline_content_parts:
+            user_turn["content_parts"] = prepared.inline_content_parts
+        messages: list[dict[str, Any]] = [{"role": "system", "content": sys_prompt}, *history, user_turn]
 
         llm = await create_llm_client(db)
         step = 0
@@ -136,10 +144,19 @@ async def stream_agent_chat(
             try:
                 resp = await llm.chat(messages=messages, tools=AGENT_TOOLS_SCHEMA)
             except LLMConfigurationError as exc:
-                err_msg = f"LLM 設定錯誤或尚未配置：{exc.message}"
-                yield _sse_event("text_delta", {"delta": err_msg})
-                final_reply = err_msg
-                break
+                if step == 1 and prepared.direct_fast_path and bound_atts and is_multimodal_tool_error(exc):
+                    prepared = await fallback_to_two_stage(db, user_message, bound_atts)
+                    messages[-1] = {"role": "user", "content": prepared.augmented_user_text}
+                    try:
+                        resp = await llm.chat(messages=messages, tools=AGENT_TOOLS_SCHEMA)
+                    except LLMConfigurationError as retry_exc:
+                        final_reply = f"LLM 設定錯誤或尚未配置：{retry_exc.message}"
+                        yield _sse_event("text_delta", {"delta": final_reply})
+                        break
+                else:
+                    final_reply = f"LLM 設定錯誤或尚未配置：{exc.message}"
+                    yield _sse_event("text_delta", {"delta": final_reply})
+                    break
 
             if not resp.tool_calls:
                 final_reply = strip_echoed_timestamps(resp.content.strip())
@@ -208,6 +225,7 @@ async def run_agent_chat_sync(
     conversation_id: int | None = None,
     channel: str = "web",
     max_steps: int = MAX_AGENT_STEPS,
+    attachment_ids: list[int] | None = None,
 ) -> ChatResponse:
     """Collect the SSE stream into a single structured ChatResponse (for stream=False)."""
     conv_id = conversation_id or 1
@@ -220,11 +238,8 @@ async def run_agent_chat_sync(
     steps_used = 1
 
     async for raw_frame in stream_agent_chat(
-        db,
-        user_message=user_message,
-        conversation_id=conversation_id,
-        channel=channel,
-        max_steps=max_steps,
+        db, user_message=user_message, conversation_id=conversation_id,
+        channel=channel, max_steps=max_steps, attachment_ids=attachment_ids,
     ):
         lines = [ln for ln in raw_frame.strip().split("\n") if ln]
         if len(lines) < 2:

@@ -65,6 +65,17 @@ def _generate_fallback_summary_md(metrics: MonthlyReportMetrics) -> str:
             lines.append(f"- 心情分佈：{moods}")
         lines.append("")
 
+    att = metrics.attachments or {}
+    if int(att.get("unpinned_count", 0)) > 0:
+        unpinned_cnt = int(att["unpinned_count"])
+        cats = ", ".join(f"{k}: {v}" for k, v in (att.get("by_category") or {}).items())
+        lines.append("## 📎 附件整理與 30 天原檔清理提醒")
+        lines.append(
+            f"- 上個月共有 **{unpinned_cnt}** 份未釘選檔案（{cats}），滿 30 天後將自動清理實體原檔（文字筆記會永久保留）。"
+        )
+        lines.append("- 如果有哪幾份很重要不能刪，直接告訴我我就幫你釘選保護喔！")
+        lines.append("")
+
     return "\n".join(lines)
 
 
@@ -89,6 +100,14 @@ async def _generate_llm_summary_md(
         "3. 在結尾給出 1～2 點下個月切實可行的溫馨小建議。\n"
         "4. 語氣遵循人設，跟隨使用者語言，嚴禁捏造數據。"
     )
+    att_info = metrics.attachments or {}
+    if int(att_info.get("unpinned_count", 0)) > 0:
+        sys_prompt += (
+            "\n5. 本月存在未釘選的圖片／PDF 附件（請參考 metrics.attachments）。"
+            "請在月報結尾用自然溫和的夥伴語氣提醒使用者：「上個月共有 N 份未釘選檔案（按分類簡述），"
+            "滿 30 天後將自動清理原檔（文字筆記會永久保留）；如果有哪幾份很重要不能刪，直接告訴我我就幫你釘選保護喔！」"
+            "並可順帶列出幾個代表檔名方便使用者回覆。"
+        )
 
     metrics_dump = json.dumps(metrics.model_dump(), ensure_ascii=False, indent=2)
     user_prompt = f"以下是 {metrics.month} 的月度生活總結數據：\n```json\n{metrics_dump}\n```"

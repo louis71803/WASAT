@@ -5,6 +5,7 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.attachment_tools import execute_list_attachments, execute_pin_attachment
 from app.agent.diary_tools import execute_search_diary, execute_write_diary
 from app.agent.finance_tools import (
     execute_cancel_transaction_draft,
@@ -177,6 +178,22 @@ async def dispatch_agent_tool(
             return StepOutcome(data=await execute_execute_forget_plan(
                 db, plan_token=str(args.get("plan_token", "")),
                 user_explicitly_confirmed=bool(args.get("user_explicitly_confirmed", False)),
+            ))
+        if tool_name == "pin_attachment":
+            raw_aid = args.get("attachment_id")
+            raw_pin = args.get("pinned")
+            return StepOutcome(data=await execute_pin_attachment(
+                db, conversation_id=conversation_id,
+                attachment_id=int(raw_aid) if raw_aid is not None else None,
+                filename_keyword=args.get("filename_keyword"),
+                pinned=True if raw_pin is None else bool(raw_pin),
+                reason=args.get("reason"), file_category=args.get("file_category"),
+            ))
+        if tool_name == "list_attachments":
+            return StepOutcome(data=await execute_list_attachments(
+                db, category=args.get("category"),
+                pinned_only=bool(args.get("pinned_only", False)),
+                limit=int(args.get("limit", 10) or 10),
             ))
 
         return StepOutcome(data={"error": f"Unknown tool: {tool_name}"})

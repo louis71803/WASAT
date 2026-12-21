@@ -34,6 +34,10 @@
   - **LLM & Proactive (`BUG-021`):** `llm/text_utils.py` (`<think>` strip, temp-400 retry, live chat probe), 60s worker timeout, empty-key fallback, active provider delete promotion, `proactive/helpers.py` (`last_llm_error` visibility, no `prompt_hint` chat pollution).
   - **Dreaming, Cleanup & Diary (`BUG-022`/`023`):** L1 `user_explicit` priority sort, `context_loader.py` (SOUL/L1/policies/people/manual diaries + bracket-safe truncate), `supersede_fact_keys`/`expires_at`, paused policy GC, `cleanup.py` (`POST /cleanup`), auto-digest default OFF + notification aggregation, `SimpleMarkdown.tsx` & Diary UI fixes.
   - **Concurrency & Guards (`BUG-024`~`028`):** Non-blocking `BreakTriggeredEvent` & truthful break stats, tombstone checks in `vector_index.py`/`hybrid_search.py`, per-conversation lock & orphan `tool_calls` repair, `EventBus` exception isolation, safe TZ & `done`-schedule exclusion.
+- [x] **Milestone 14A — Multimodal Images & Batched PDF Reading (`v0.12.0`)**
+  - **Infra & Schema:** `Pillow`/`pypdf`/`python-multipart` + frontend `pdf-lib`; Nginx `client_max_body_size 20M`; `data/attachments/` in `.gitignore`/`.dockerignore`; `message_attachments` table + 3 indexes.
+  - **Option C Vision & Governance:** `llm/base.py` `Message.content_parts` + 60s vision timeout; `attachment_media.py`/`attachments.py`/`attachment_governance.py` (EXIF transpose `<=1600px`, pypdf hybrid text/scanned extract, 30d auto-purge w/ pin protection); `vision_bridge.py` (two-stage `[CATEGORY: ...]` + Fast Path HTTP 400 fallback + 10-chunk PDF merge).
+  - **Tools, Reports, Discord & Minimal Web UI:** `pin_attachment`/`list_attachments` tools; `/api/v1/agent/attachments/*` (410 Gone on purged files); monthly report unpinned reminder; Discord `#chat` image/PDF intake; `pdfSplitter.ts`, `AttachmentTray.tsx`, `ChatMessageBubble.tsx` thumbnails & `📌` pin toggle.
 
 ## Key Decisions & Reminders
 

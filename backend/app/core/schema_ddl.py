@@ -1,6 +1,7 @@
 """Database schema and migrations DDL for SQLite state core."""
 
 from app.core.schema_ddl_memory import (
+    ATTACHMENTS_SCHEMA_SQL,
     DEFAULT_DESK_WHITELIST_KEYWORDS,
     MEMORY_SCHEMA_SQL,
 )
@@ -278,7 +279,7 @@ CREATE INDEX IF NOT EXISTS idx_notifications_status_created
 ON notifications(status, created_at);
 """
 
-SCHEMA_SQL = _BASE_SCHEMA_SQL + "\n" + MEMORY_SCHEMA_SQL
+SCHEMA_SQL = _BASE_SCHEMA_SQL + "\n" + MEMORY_SCHEMA_SQL + "\n" + ATTACHMENTS_SCHEMA_SQL
 
 DEFAULT_PROACTIVE_RULES: tuple[
     tuple[str, str, str, int | None, str | None, str | None, int | None, str, int],
@@ -290,4 +291,4 @@ DEFAULT_PROACTIVE_RULES: tuple[
     ("每週生活與習慣回顧", "weekly_review", "weekly", None, "20:30", "sun", None, "溫和總結本週習慣達成與生活亮點。", 0),
 )
 
-__all__ = ["DEFAULT_DESK_WHITELIST_KEYWORDS", "DEFAULT_PROACTIVE_RULES", "MEMORY_SCHEMA_SQL", "SCHEMA_SQL"]
+__all__ = ["ATTACHMENTS_SCHEMA_SQL", "DEFAULT_DESK_WHITELIST_KEYWORDS", "DEFAULT_PROACTIVE_RULES", "MEMORY_SCHEMA_SQL", "SCHEMA_SQL"]

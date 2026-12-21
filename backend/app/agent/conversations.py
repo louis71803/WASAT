@@ -2,6 +2,10 @@
 
 import aiosqlite
 
+from app.agent.attachments import (
+    delete_attachments_for_conversation,
+    get_attachments_for_conversation,
+)
 from app.agent.schemas import (
     ConversationDetailResponse,
     ConversationPatchRequest,
@@ -46,6 +50,7 @@ async def get_conversation_detail(
         (conversation_id,),
     )
     raw_msgs = [dict(r) for r in await msg_cursor.fetchall()]
+    att_by_msg = await get_attachments_for_conversation(db, conversation_id)
 
     # Filter out internal tool result records (role == 'tool') and empty intermediate assistant messages
     filtered_msgs: list[MessageItem] = []
@@ -56,7 +61,8 @@ async def get_conversation_detail(
             continue
         if role == "assistant" and not content and m.get("tool_calls_json"):
             continue
-        filtered_msgs.append(MessageItem(**m))
+        msg_id = int(m["id"])
+        filtered_msgs.append(MessageItem(**m, attachments=att_by_msg.get(msg_id, [])))
 
     return ConversationDetailResponse(**dict(conv), messages=filtered_msgs)
 
@@ -114,6 +120,9 @@ async def delete_conversation(
         """,
         (conversation_id,),
     )
+
+    # 1.5. Clean physical attachment files & metadata linked to this conversation
+    await delete_attachments_for_conversation(db, conversation_id)
 
     # 2. Explicitly delete messages so messages_ad FTS5 trigger fires cleanly
     await db.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))

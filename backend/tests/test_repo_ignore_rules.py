@@ -34,7 +34,7 @@ def _matches_ignore_rule(rel_posix: str, patterns: list[str]) -> bool:
 
         matched = False
         if dir_only:
-            if anchored:
+            if anchored or "/" in pat:
                 matched = rel_posix == pat or rel_posix.startswith(pat + "/")
             else:
                 matched = any(fnmatch.fnmatch(seg, pat) for seg in parts[:-1]) or fnmatch.fnmatch(rel_posix, pat)
@@ -114,6 +114,7 @@ def test_anti_secret_and_db_leak_rules() -> None:
         "data/wasat.db",
         "data/wasat.db-wal",
         "data/wasat.db-shm",
+        "data/attachments/2026-12/sample.jpg",
         "local.sqlite3",
     ]
 
@@ -144,4 +145,5 @@ def test_anti_secret_and_db_leak_rules() -> None:
             assert not (name == ".env" or name.startswith(".env.")), f"Tracked env file: {path_str}"
             assert not name.endswith((".key", ".pem", ".db", ".db-wal", ".db-shm")), f"Tracked secret/DB: {path_str}"
             assert ".sqlite" not in name, f"Tracked sqlite file: {path_str}"
+            assert not path_str.startswith("data/attachments/"), f"Tracked attachment file: {path_str}"
             assert name != "mykey.py", f"Tracked mykey.py: {path_str}"

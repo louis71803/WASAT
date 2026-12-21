@@ -1,4 +1,5 @@
 import { request } from "./client";
+import type { AttachmentSummary } from "./attachments";
 import type { TransactionDraftResponse } from "./finance";
 
 export interface ToolExecutionCard {
@@ -23,6 +24,7 @@ export interface MessageItem {
   content: string;
   tool_calls_json?: string | null;
   created_at: string;
+  attachments?: AttachmentSummary[];
 }
 
 export interface ConversationSummary {
@@ -153,7 +155,12 @@ export const agentApi = {
     request<MemorySearchHit[]>(`/api/v1/agent/memory/search?q=${encodeURIComponent(q)}`),
 
   streamChat: async (
-    payload: { message: string; conversation_id?: number; channel?: string },
+    payload: {
+      message: string;
+      conversation_id?: number;
+      channel?: string;
+      attachment_ids?: number[];
+    },
     callbacks: {
       onMeta?: (data: { conversation_id: number }) => void;
       onDelta?: (delta: string) => void;

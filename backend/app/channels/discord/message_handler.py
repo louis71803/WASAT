@@ -7,6 +7,13 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.attachments import (
+    MAX_IMAGE_RAW_BYTES,
+    MAX_PDF_RAW_BYTES,
+    MAX_STANDALONE_ATTACHMENTS,
+    detect_attachment_kind,
+    save_uploaded_attachment,
+)
 from app.agent.daily_rotation import get_active_daily_conversation
 from app.agent.loop import run_agent_chat_sync
 from app.channels.discord.config import (
@@ -107,6 +114,44 @@ async def _send_bubbles_to_channel(
                 record_bot_message(sent_id, assistant_msg_id, chunk)
 
 
+async def _ingest_discord_attachments(
+    db: aiosqlite.Connection,
+    message: Any,
+    conv_id: int,
+) -> tuple[list[int], list[str]]:
+    """Download supported Discord images/PDFs within size/count limits and save them."""
+    raw_atts = list(getattr(message, "attachments", None) or [])
+    if not raw_atts:
+        return [], []
+    saved_ids: list[int] = []
+    warnings: list[str] = []
+    for att in raw_atts:
+        fname = str(getattr(att, "filename", "") or "attachment")
+        ctype = getattr(att, "content_type", None)
+        try:
+            kind, _ = detect_attachment_kind(fname, ctype)
+        except ValueError:
+            continue
+        if len(saved_ids) >= MAX_STANDALONE_ATTACHMENTS:
+            warnings.append(f"單則訊息最多處理 {MAX_STANDALONE_ATTACHMENTS} 個附件，多檔或大份 PDF 建議改由網頁端分批上傳。")
+            break
+        size_limit = MAX_IMAGE_RAW_BYTES if kind == "image" else MAX_PDF_RAW_BYTES
+        declared_size = int(getattr(att, "size", 0) or 0)
+        if declared_size > size_limit:
+            lim_mb = size_limit // (1024 * 1024)
+            warnings.append(f"檔案 `{fname}` 超過 {lim_mb} MB 上限，大檔 PDF 請改由網頁端自動拆批上傳。")
+            continue
+        try:
+            raw_bytes = await att.read()
+            saved = await save_uploaded_attachment(
+                db, filename=fname, raw_bytes=raw_bytes, content_type=ctype, conversation_id=conv_id,
+            )
+            saved_ids.append(saved.id)
+        except (ValueError, OSError) as exc:
+            warnings.append(f"附件 `{fname}` 處理失敗：{exc}")
+    return saved_ids, warnings
+
+
 async def handle_discord_message(client: Any, message: Any) -> None:
     """Route incoming Discord message with #notify silence, shared daily thread, and draft routing."""
     if not client.user or message.author.id == client.user.id:
@@ -131,22 +176,31 @@ async def handle_discord_message(client: Any, message: Any) -> None:
         return
 
     clean_text = str(message.content or "").replace(f"<@{client.user.id}>", "").strip()
-    if not clean_text:
+    has_raw_attachments = bool(getattr(message, "attachments", None))
+    if not clean_text and not has_raw_attachments:
         return
 
     async with message.channel.typing(), get_db_connection() as db:
         daily_conv = await get_active_daily_conversation(db, create_if_missing=True)
         assert daily_conv is not None
         conv_id = daily_conv.id
+        attachment_ids, att_warnings = await _ingest_discord_attachments(db, message, conv_id)
+        if not clean_text and not attachment_ids:
+            if att_warnings:
+                await message.reply("\n".join(att_warnings), mention_author=False)
+            return
         await event_bus.publish(UserRepliedEvent(channel="discord", conversation_id=conv_id))
         chat_resp = await run_agent_chat_sync(
             db,
             user_message=clean_text,
             conversation_id=conv_id,
             channel="discord",
+            attachment_ids=attachment_ids,
         )
 
     bubbles = chat_resp.bubbles if chat_resp.bubbles else [chat_resp.reply]
+    if att_warnings:
+        bubbles = [*att_warnings, *bubbles]
     drafts = chat_resp.transaction_drafts or []
     asst_id = chat_resp.assistant_message_id
 

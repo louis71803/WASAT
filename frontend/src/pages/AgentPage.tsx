@@ -13,9 +13,11 @@ import {
   type FinanceOptionsResponse,
   type TransactionDraftConfirmRequest,
 } from "@/api/finance";
+import { attachmentsApi, type AttachmentSummary } from "@/api/attachments";
 import { AgentMemoryPanel } from "@/components/agent/AgentMemoryPanel";
 import { ConversationSidebar } from "@/components/agent/ConversationSidebar";
 import { AgentChatArea } from "@/components/agent/AgentChatArea";
+import { usePendingAttachments } from "@/components/agent/usePendingAttachments";
 import { AgentDiarySection } from "@/components/diary/AgentDiarySection";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
@@ -43,6 +45,7 @@ export const AgentPage: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const initializedRef = useRef(false);
+  const attState = usePendingAttachments(activeConvId);
 
   const loadConversations = useCallback(
     async (includeArch = showArchived) => {
@@ -137,23 +140,28 @@ export const AgentPage: React.FC = () => {
     await loadDraftsAndOptions();
   };
 
+  const handleTogglePinAttachment = async (att: AttachmentSummary) => {
+    const updated = await attachmentsApi.patch(att.id, { is_pinned: !att.is_pinned }).catch(() => null);
+    if (!updated) return;
+    setActiveConv((prev) =>
+      prev ? { ...prev, messages: prev.messages.map((m) => ({ ...m, attachments: m.attachments?.map((a) => (a.id === updated.id ? updated : a)) })) } : prev
+    );
+  };
+
   const executeSend = () => {
-    if (!inputMsg.trim() || isStreaming) return;
+    const attIds = attState.pendingAttachments.map((a) => a.id);
+    if ((!inputMsg.trim() && attIds.length === 0) || isStreaming || attState.isUploading) return;
     const userText = inputMsg.trim();
     setInputMsg("");
-    setOptimisticUserMsg(userText);
+    attState.clearPending();
+    setOptimisticUserMsg(userText || `已傳送 ${attIds.length} 個附件…`);
     setStreamingDelta("");
     setLiveTools([]);
     setIsStreaming(true);
 
     let resolvedConvId = activeConvId;
-
     agentApi.streamChat(
-      {
-        message: userText,
-        conversation_id: activeConvId ?? undefined,
-        channel: "main",
-      },
+      { message: userText, conversation_id: activeConvId ?? undefined, channel: "main", attachment_ids: attIds.length > 0 ? attIds : undefined },
       {
         onMeta: (data) => {
           resolvedConvId = data.conversation_id;
@@ -163,16 +171,8 @@ export const AgentPage: React.FC = () => {
           }
         },
         onDelta: (delta) => setStreamingDelta((prev) => prev + delta),
-        onToolCall: (tc) =>
-          setLiveTools((prev) => [
-            ...prev,
-            { tool_name: tc.tool_name, arguments: tc.arguments, result: null },
-          ]),
-        onToolResult: (res) => {
-          setLiveTools((prev) =>
-            prev.map((t) => (t.tool_name === res.tool_name ? { ...t, result: res.result } : t))
-          );
-        },
+        onToolCall: (tc) => setLiveTools((prev) => [...prev, { tool_name: tc.tool_name, arguments: tc.arguments, result: null }]),
+        onToolResult: (res) => setLiveTools((prev) => prev.map((t) => (t.tool_name === res.tool_name ? { ...t, result: res.result } : t))),
         onDraft: () => loadDraftsAndOptions(resolvedConvId),
         onDone: async (doneData) => {
           setOptimisticUserMsg(null);
@@ -181,8 +181,7 @@ export const AgentPage: React.FC = () => {
           const targetId = doneData.conversation_id || resolvedConvId;
           if (targetId) {
             setActiveConvId(targetId);
-            const detail = await agentApi.getConversationDetail(targetId);
-            setActiveConv(detail);
+            setActiveConv(await agentApi.getConversationDetail(targetId));
           }
           loadDraftsAndOptions(targetId);
           loadConversations();
@@ -264,6 +263,15 @@ export const AgentPage: React.FC = () => {
           onSend={executeSend}
           onConfirmDraft={handleConfirmDraft}
           onCancelDraft={handleCancelDraft}
+          pendingAttachments={attState.pendingAttachments}
+          uploadProgress={attState.uploadProgress}
+          uploadError={attState.uploadError}
+          isUploading={attState.isUploading}
+          onSelectFiles={attState.addFiles}
+          onRemovePending={attState.removePending}
+          onPaste={attState.handlePaste}
+          onDrop={attState.handleDrop}
+          onTogglePinAttachment={handleTogglePinAttachment}
         />
       )}
 

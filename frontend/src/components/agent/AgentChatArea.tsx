@@ -1,6 +1,7 @@
 import React from "react";
 import { Bot, Loader2 } from "lucide-react";
 import type { ConversationDetailResponse, ToolExecutionCard } from "@/api/agent";
+import type { AttachmentSummary } from "@/api/attachments";
 import type { TransactionDraftResponse, FinanceOptionsResponse, TransactionDraftConfirmRequest } from "@/api/finance";
 import { ChatMessageBubble, DevToolDebugCard } from "@/components/agent/ChatMessageBubble";
 import { DraftConfirmCard } from "@/components/agent/DraftConfirmCard";
@@ -23,6 +24,15 @@ interface Props {
   onSend: () => void;
   onConfirmDraft: (id: number, overrides?: TransactionDraftConfirmRequest) => Promise<void>;
   onCancelDraft: (id: number) => Promise<void>;
+  pendingAttachments: AttachmentSummary[];
+  uploadProgress: string | null;
+  uploadError: string | null;
+  isUploading: boolean;
+  onSelectFiles: (files: File[]) => void;
+  onRemovePending: (id: number) => void;
+  onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
+  onDrop: (e: React.DragEvent<HTMLDivElement>) => void;
+  onTogglePinAttachment: (att: AttachmentSummary) => void;
 }
 
 export const AgentChatArea: React.FC<Props> = ({
@@ -42,6 +52,15 @@ export const AgentChatArea: React.FC<Props> = ({
   onSend,
   onConfirmDraft,
   onCancelDraft,
+  pendingAttachments,
+  uploadProgress,
+  uploadError,
+  isUploading,
+  onSelectFiles,
+  onRemovePending,
+  onPaste,
+  onDrop,
+  onTogglePinAttachment,
 }) => {
   return (
     <div className="flex-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
@@ -61,7 +80,13 @@ export const AgentChatArea: React.FC<Props> = ({
           )}
 
         {activeConv?.messages.map((m) => (
-          <ChatMessageBubble key={m.id} role={m.role} content={m.content} />
+          <ChatMessageBubble
+            key={m.id}
+            role={m.role}
+            content={m.content}
+            attachments={m.attachments}
+            onTogglePinAttachment={onTogglePinAttachment}
+          />
         ))}
 
         {optimisticUserMsg && (
@@ -102,6 +127,14 @@ export const AgentChatArea: React.FC<Props> = ({
         onChange={onChangeInput}
         onKeyDown={onKeyDown}
         onSend={onSend}
+        pendingAttachments={pendingAttachments}
+        uploadProgress={uploadProgress}
+        uploadError={uploadError}
+        isUploading={isUploading}
+        onSelectFiles={onSelectFiles}
+        onRemovePending={onRemovePending}
+        onPaste={onPaste}
+        onDrop={onDrop}
       />
     </div>
   );

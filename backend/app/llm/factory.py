@@ -9,12 +9,23 @@ from app.llm.openai_client import OpenAICompatibleClient
 from app.llm.roles import resolve_role_endpoint
 
 _llm_client_override: LLMClient | None = None
+_role_llm_client_overrides: dict[str, LLMClient] = {}
 
 
 def set_llm_client_override(client: LLMClient | None) -> None:
     """Override the active LLMClient (used by tests to inject deterministic mock LLMs)."""
     global _llm_client_override
     _llm_client_override = client
+    if client is None:
+        _role_llm_client_overrides.clear()
+
+
+def set_role_llm_client_override(role: str, client: LLMClient | None) -> None:
+    """Override the LLMClient for a specific role (e.g. 'vision' vs 'chat' in tests)."""
+    if client is None:
+        _role_llm_client_overrides.pop(role, None)
+    else:
+        _role_llm_client_overrides[role] = client
 
 
 def build_client_from_params(
@@ -36,13 +47,15 @@ async def get_llm_client_for_role(
     role: str = "chat",
 ) -> LLMClient:
     """Resolve and build an LLMClient for a named model role (chat/worker/vision/decision)."""
+    if role in _role_llm_client_overrides:
+        return _role_llm_client_overrides[role]
     if _llm_client_override is not None:
         return _llm_client_override
 
     ep = await resolve_role_endpoint(db, role)
     if not ep.configured and role == "decision":
         raise LLMConfigurationError("Decision model role is not configured.")
-    role_timeout = 60.0 if role == "worker" else 30.0
+    role_timeout = 60.0 if role in ("worker", "vision") else 30.0
     return build_client_from_params(
         provider_mode=ep.provider_mode,
         base_url=ep.base_url,

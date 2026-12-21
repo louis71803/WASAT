@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any
 
 import aiosqlite
+from app.agent.attachments import get_monthly_attachments_summary
 from app.diary.service import get_monthly_diary_summary
 from app.finance.client import FireflyUnavailableError
 from app.finance.service import _build_firefly_client
@@ -226,34 +227,20 @@ async def aggregate_habits_metrics(
                 week_days[(iso.year, iso.week)] += 1
             successful_wks = sum(1 for cnt in week_days.values() if cnt >= target_per_wk)
             pct = min(100.0, round((successful_wks / weeks_in_month) * 100, 1))
-            stats.append(
-                ReportHabitStat(
-                    habit_id=h_id,
-                    name=str(h["name"]),
-                    icon=str(h["icon"]),
-                    frequency_type="weekly",
-                    target_description=f"每週 {target_per_wk} 天 (當月共 {weeks_in_month} 週)",
-                    actual_count=successful_wks,
-                    target_count=weeks_in_month,
-                    completion_pct=pct,
-                )
-            )
+            stats.append(ReportHabitStat(
+                habit_id=h_id, name=str(h["name"]), icon=str(h["icon"]),
+                frequency_type="weekly", target_description=f"每週 {target_per_wk} 天 (當月共 {weeks_in_month} 週)",
+                actual_count=successful_wks, target_count=weeks_in_month, completion_pct=pct,
+            ))
             pct_sum += pct
         else:
             actual_days = len(active_dates)
             pct = min(100.0, round((actual_days / total_days) * 100, 1))
-            stats.append(
-                ReportHabitStat(
-                    habit_id=h_id,
-                    name=str(h["name"]),
-                    icon=str(h["icon"]),
-                    frequency_type="daily",
-                    target_description=f"每天 (當月共 {total_days} 天)",
-                    actual_count=actual_days,
-                    target_count=total_days,
-                    completion_pct=pct,
-                )
-            )
+            stats.append(ReportHabitStat(
+                habit_id=h_id, name=str(h["name"]), icon=str(h["icon"]),
+                frequency_type="daily", target_description=f"每天 (當月共 {total_days} 天)",
+                actual_count=actual_days, target_count=total_days, completion_pct=pct,
+            ))
             pct_sum += pct
 
     overall_pct = round(pct_sum / len(habits), 1) if habits else 0.0
@@ -276,6 +263,8 @@ async def aggregate_monthly_metrics(
         if d_summary.total_entries > 0:
             diary_summary = d_summary.model_dump()
 
+    attachments_summary = await get_monthly_attachments_summary(db, month_str)
+
     return MonthlyReportMetrics(
         month=month_str,
         firefly_available=ff_ok,
@@ -284,4 +273,5 @@ async def aggregate_monthly_metrics(
         habits_stats=habit_stats,
         overall_habit_pct=overall_pct,
         diary_summary=diary_summary,
+        attachments=attachments_summary,
     )
