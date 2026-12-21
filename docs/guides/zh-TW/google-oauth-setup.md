@@ -73,6 +73,7 @@ http://localhost:8000/api/v1/integrations/google/callback
 - **對應規則：**
   - **行程（`schedule`）** ↔ **Google Calendar**
   - **待辦（`todo`）、提醒（`reminder`）與設有截止日（`end_date`）之習慣** ↔ **Google Tasks**
+- **Agent 全控排程與任務：** 您可直接於網頁或 Discord 對話中請 Agent 查詢、新增、改時間、勾選完成或刪除行程與待辦（`list_schedules`、`update_schedule`、`complete_schedule`、`delete_schedule`），甚至上傳海報／課表自動建檔，所有異動皆即時同步至 Google Calendar & Tasks。
 - **即時推送（EventBus）：** 無論透過網頁介面、Agent 工具或 Discord 新增、修改、勾選完成或刪除項目，皆會經由內部事件匯流排非同步推送至 Google。
 - **定期增量拉取（APScheduler）：** 預設每 `10` 分鐘自動拉取手機端或其他裝置的異動（可於設定頁調整 `5`–`60` 分鐘），亦可隨時按 **立即同步**：
   - **Google Calendar：** 使用 `syncToken` 進行增量拉取（遇到 HTTP `410 Gone` 時自動安全重置並完整重同步）。

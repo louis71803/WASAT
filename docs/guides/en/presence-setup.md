@@ -92,7 +92,9 @@ Uses native Win32 `user32.GetLastInputInfo()` and `shell32.SHQueryUserNotificati
 - **Pause during Pomodoro (`break_pause_during_pomodoro`) — Default: `OFF` (`false`)**
   Protects eyes and hydration during extended focus cycles. Enable if you want strictly uninterrupted Pomodoro sprints.
 - **Pause during Away Schedules (`break_pause_during_away_schedule`) — Default: `ON` (`true`)**
-  Integrates with your Timeline / Google Calendar schedule guard so outdoor or away events automatically silence desk break prompts.
+  Integrates with your Timeline / Google Calendar schedule guard (and optional Decision Gate 3 O(1) semantic schedule cache) so outdoor or away events automatically silence desk break prompts.
+- **Desk-Only Proactive Reminder Integration:**
+  Proactive companion rules marked as **Desk Only** (such as hydration check-ins) read your live host presence state so reminders stay silent when you are away from the computer; triggered breaks can also bridge into persona chat messages inside your shared daily thread.
 
 ### HoloCubic / VirtualCubic `BREAK_COMPANION` Controls
 

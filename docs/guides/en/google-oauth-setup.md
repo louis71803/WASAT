@@ -73,6 +73,7 @@ http://localhost:8000/api/v1/integrations/google/callback
 - **What Syncs Where:**
   - **Schedules (`schedule`)** ↔ **Google Calendar**
   - **Todos (`todo`), Reminders (`reminder`), and Habits with an `end_date`** ↔ **Google Tasks**
+- **Full Agent Schedule & Task Control:** You can ask W.A.S.A.T. in Web Chat or Discord to query, create, reschedule, complete, or delete events and tasks (`list_schedules`, `update_schedule`, `complete_schedule`, `delete_schedule`)—or even upload an event poster image—and every change syncs automatically to Google Calendar & Google Tasks.
 - **Instant Push (EventBus):** Creating, updating, completing, or deleting an item in W.A.S.A.T. (via Web UI, Agent tools, or Discord) publishes a domain event that pushes updates asynchronously to Google.
 - **Incremental Pull (APScheduler):** Runs automatically every `10` minutes by default (configurable between `5` and `60` minutes in Settings) or on demand via **Sync Now**:
   - **Google Calendar:** Uses `syncToken` incremental polling (with automatic HTTP `410 Gone` full-resync recovery).

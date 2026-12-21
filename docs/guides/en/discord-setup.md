@@ -62,13 +62,19 @@ Open W.A.S.A.T. → **Settings → Discord Companion Channel**:
 
 W.A.S.A.T. deliberately separates outbound alerts from natural conversation:
 
-- **`#notify` (Outbound Alerts & Confirmation Cards Only):**
-  - Receives scheduled reminders, proactive check-ins, monthly report summaries, and HITL accounting draft confirmation cards (with **Confirm / Cancel** buttons).
+- **`#notify` (Pure Notifications, Emoji Ack & Confirmation Cards):**
+  - **Single-Line Alerts:** Scheduled reminders, proactive check-ins, and monthly summaries are posted cleanly as single-line alerts (`✨ **Rule Name**`) while persona dialogue routes to `#chat`.
+  - **Direct Emoji Reaction Ack:** React to any `#notify` message with a positive emoji (`👍`, `✅`, `👌`, etc.) to mark it **Done**, or a negative emoji (`❌`, `👎`, `⏭️`, etc.) to mark it **Dismissed**—instantly clearing HoloCubic back to `IDLE` and updating your 30-day fulfillment stats.
+  - **HITL Draft Cards:** Accounting confirmation cards (with **Confirm / Cancel** buttons) are automatically routed to `#notify`.
   - **Strict Silence Rule:** The bot **never replies to chat messages sent in `#notify`**, keeping your notification feed clean and noise-free.
-- **`#chat` (Dedicated Natural Conversation):**
+
+<!-- Screenshot: ![Discord Single-Line Notification with Emoji Reaction Ack](../images/discord-notify-reaction.png) -->
+
+- **`#chat` (Dedicated Natural Conversation & Multimodal Intake):**
   - Talk freely without `@mentioning` the bot.
+  - **Direct Image & PDF Uploads:** Drop a receipt photo, event poster, or PDF right into `#chat`—even without typing any text—to trigger W.A.S.A.T.'s multimodal vision/PDF pipeline for instant accounting drafts, schedule extraction, or Q&A.
   - **Multi-Bubble Pacing:** Replies split naturally into 2–4 short messages with realistic `typing...` pacing (code blocks, lists, and tables are preserved intact).
-  - **Implicit Emoji Reaction Feedback:** Reacting to the bot's messages with emojis logs lightweight signals (`interaction_signals`) used during nightly L4 dreaming consolidation.
+  - **Implicit Emoji Reaction Feedback:** Reacting to the bot's chat messages with emojis logs lightweight signals (`interaction_signals`) used during nightly L4 dreaming consolidation.
   - **Natural Notification Ack:** Mentioning in `#chat` that you completed a reminder lets the Agent automatically mark the pending notification as done.
 - **Web & Discord Shared Daily Main Thread:**
   - Web Chat and Discord share the same daily main thread (`channel="main"`).

@@ -82,10 +82,11 @@ W.A.S.A.T. 在記帳體驗上同時重視精準度與帳本安全：
 
 - **嚴格多幣別隔離：** 總覽統計、分類圓餅圖、Discord `/summary` 與月度報表一律嚴格按幣別（如 `TWD`、`USD`、`EUR`）分組計算，**絕不將不同幣別金額混加**。
 - **帳戶原生幣別繼承與後綴正規化：** 記帳時若未特別指定幣別，後端會自動繼承所選資產帳戶的原生幣別；即使 LLM 將選單上的幣別後綴一併帶入帳戶名稱（如 `現金錢包 (TWD)`），後端也會自動正規化並正確對應真實帳戶。
-- **HITL（Human-in-the-Loop）兩階段確認記帳：**
-  1. 在網頁對話或 Discord 隨口提及花費、收入或轉帳時，Agent 會先呼叫 `propose_transaction` 產生一張**可編輯的待確認記帳草稿卡**（支援支出、收入、轉帳、分類與標籤）。
+- **HITL（Human-in-the-Loop）兩階段確認記帳與事後修改：**
+  1. 在網頁對話或 Discord 隨口提及花費、收入或轉帳（或直接上傳發票／收據照片）時，Agent 會先呼叫 `propose_transaction` 產生一張**可編輯的待確認記帳草稿卡**（支援支出、收入、轉帳、分類與標籤）。
   2. 在您檢視或微調欄位並點擊 **確認入帳**（網頁草稿卡或 Discord `#notify` 確認卡）之前，任何資料皆不會寫入 Firefly III。
-  3. 若不小心入錯帳，總覽頁的近期交易列表提供**一鍵刪除錯帳**（`DELETE /api/v1/transactions/{id}`）。
+  3. **已入帳交易事後修改標籤與欄位：** 入帳後想補加標籤、修改分類或微調摘要？可直接於對話中請 Agent 協助修改（`list_recent_transactions` / `update_transaction`）或透過 `PATCH /api/v1/finance/transactions/{tx_id}` 安全合併更新，不產生重複帳目。
+  4. **一鍵刪除錯帳：** 若不小心入錯帳，總覽頁的近期交易列表提供**一鍵刪除錯帳**（`DELETE /api/v1/transactions/{id}`）。
 
 <!-- Screenshot: ![W.A.S.A.T. HITL 兩階段確認記帳卡片](../images/firefly-hitl-card.png) -->
 
