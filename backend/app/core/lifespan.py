@@ -37,11 +37,15 @@ from app.settings.providers import ensure_default_provider
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Initialize SQLite WAL DB, defaults, startup cleanups, EventBus, and schedulers."""
     await init_db()
+    db_timezone: str | None = None
     async with get_db_connection() as db:
         await ensure_default_persona(db)
         await ensure_default_provider(db)
         await cleanup_past_pending_schedules(db)
         await archive_stale_daily_conversations(db)
+        tz_row = await (await db.execute("SELECT value FROM app_settings WHERE key = 'timezone'")).fetchone()
+        if tz_row and str(tz_row["value"]).strip():
+            db_timezone = str(tz_row["value"]).strip()
     cubic_hub.bind_event_bus()
     cubic_hub.start_idle_sync()
     bind_proactive_event_bus()
@@ -54,7 +58,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     discord_bot_manager.bind_event_bus()
     scheduler_engine.start()
     register_monthly_report_scheduler()
-    register_consolidation_scheduler()
+    register_consolidation_scheduler(tz_name=db_timezone)
     asyncio.create_task(check_and_run_missed_monthly_report())
     asyncio.create_task(check_and_run_startup_consolidation())
     async with get_db_connection() as db:

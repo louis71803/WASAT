@@ -133,18 +133,19 @@ export const MemoryEntitiesSection: React.FC<Props> = ({ people, policies, onCha
                     <button
                       type="button"
                       disabled={busy}
+                      title="點擊切換啟用／停用"
                       onClick={() =>
                         void runAction(async () => {
                           await consolidationApi.updatePolicy(pol.id, { active: !pol.active });
                         })
                       }
-                      className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold ${
+                      className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold whitespace-nowrap ${
                         pol.active
                           ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
                           : "bg-slate-200 text-slate-500 dark:bg-slate-700"
                       }`}
                     >
-                      {pol.active ? "啟用" : "停用"}
+                      {pol.active ? "● 啟用中" : "○ 已停用"}
                     </button>
                     <button
                       type="button"

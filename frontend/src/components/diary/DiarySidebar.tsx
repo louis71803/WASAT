@@ -1,5 +1,6 @@
 import React from "react";
 import type { DiaryEntryResponse } from "@/api/diary";
+import { stripMarkdownPreview } from "@/components/common/SimpleMarkdown";
 import { Plus, Search, Calendar, Tag } from "lucide-react";
 
 interface Props {
@@ -100,7 +101,7 @@ export const DiarySidebar: React.FC<Props> = ({
                   {entry.title || "（未命名日記）"}
                 </div>
                 <div className="text-[11px] text-slate-400 line-clamp-2 mt-0.5 leading-relaxed">
-                  {entry.content}
+                  {stripMarkdownPreview(entry.content)}
                 </div>
                 {entry.tags.length > 0 && (
                   <div className="flex items-center gap-1 mt-1.5 overflow-hidden">

@@ -87,8 +87,9 @@ async def start_break_session(
     break_type: BreakType,
     idea_index: int,
     now: datetime,
-) -> ActiveBreak:
-    """Create a break notification, construct ActiveBreak, and publish BreakTriggeredEvent."""
+    publish_now: bool = False,
+) -> tuple[ActiveBreak, BreakTriggeredEvent]:
+    """Create a break notification, construct ActiveBreak, and return its BreakTriggeredEvent."""
     idea = pick_break_idea(break_type, idea_index)
     duration_sec = cfg.break_long_duration_sec if break_type == "long" else cfg.break_micro_duration_sec
     notif = await create_notification(
@@ -111,18 +112,18 @@ async def start_break_session(
         avatar_action=idea.avatar_action,
         started_at=now,
     )
-    await bus.publish(
-        BreakTriggeredEvent(
-            break_id=break_id,
-            notification_id=notif.id,
-            break_type=break_type,
-            title=idea.title,
-            suggestion=idea.suggestion,
-            duration_sec=duration_sec,
-            avatar_action=idea.avatar_action,
-        )
+    event = BreakTriggeredEvent(
+        break_id=break_id,
+        notification_id=notif.id,
+        break_type=break_type,
+        title=idea.title,
+        suggestion=idea.suggestion,
+        duration_sec=duration_sec,
+        avatar_action=idea.avatar_action,
     )
-    return ab
+    if publish_now:
+        await bus.publish(event)
+    return ab, event
 
 
 async def settle_break_action(
@@ -167,8 +168,7 @@ async def tick_active_break_session(
     snap = build_active_break_resp(ab, now)
     assert snap is not None
     if snap.remaining_sec <= 0:
-        if ab.notification_id is not None:
-            await acknowledge_notification(db, ab.notification_id, "done", channel="system", now_utc=now)
+        # Keep notification pending so fulfillment stats stay truthful (no artificial auto-'done')
         await bus.publish(BreakEndedEvent(break_id=ab.break_id, outcome="completed"))
         return True
     await bus.publish(

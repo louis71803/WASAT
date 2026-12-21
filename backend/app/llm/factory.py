@@ -22,11 +22,13 @@ def build_client_from_params(
     base_url: str,
     raw_secret: str,
     model: str,
+    *,
+    timeout: float = 30.0,
 ) -> LLMClient:
     """Instantiate an LLMClient directly from explicit parameters."""
     if provider_mode == "litellm":
-        return LiteLLMClient(model=model, raw_secret=raw_secret, base_url=base_url)
-    return OpenAICompatibleClient(base_url=base_url, raw_secret=raw_secret, model=model)
+        return LiteLLMClient(model=model, raw_secret=raw_secret, base_url=base_url, timeout=timeout)
+    return OpenAICompatibleClient(base_url=base_url, raw_secret=raw_secret, model=model, timeout=timeout)
 
 
 async def get_llm_client_for_role(
@@ -40,11 +42,13 @@ async def get_llm_client_for_role(
     ep = await resolve_role_endpoint(db, role)
     if not ep.configured and role == "decision":
         raise LLMConfigurationError("Decision model role is not configured.")
+    role_timeout = 60.0 if role == "worker" else 30.0
     return build_client_from_params(
         provider_mode=ep.provider_mode,
         base_url=ep.base_url,
         raw_secret=ep.api_key,
         model=ep.model,
+        timeout=role_timeout,
     )
 
 

@@ -130,15 +130,22 @@ async def is_in_away_schedule(
                 if kw not in away_kw:
                     away_kw.append(kw)
 
+    local_date = ref_utc.astimezone(tzinfo).date()
+    win_start = (local_date - timedelta(days=2)).isoformat()
+    win_end = (local_date + timedelta(days=2)).isoformat()
+
     sched_rows = await (
         await db.execute(
             """
             SELECT title, start_at, end_at
             FROM schedule_items
             WHERE kind = 'schedule'
-              AND status != 'cancelled'
+              AND status NOT IN ('cancelled', 'done')
               AND start_at IS NOT NULL
-            """
+              AND substr(start_at, 1, 10) >= ?
+              AND substr(start_at, 1, 10) <= ?
+            """,
+            (win_start, win_end),
         )
     ).fetchall()
 

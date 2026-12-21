@@ -1,11 +1,15 @@
 """Optional Track B LLM client using lazy-imported litellm."""
 
 import importlib
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
 from app.llm.base import LLMChunk, LLMConfigurationError, LLMResponse, ToolCall
 from app.llm.discovery import resolve_effective_api_key
+from app.llm.text_utils import is_temperature_unsupported_error, strip_think_tags
+
+logger = logging.getLogger("llm.litellm_client")
 
 
 def _load_litellm() -> Any:
@@ -69,7 +73,14 @@ class LiteLLMClient:
         try:
             resp = await litellm.acompletion(**kwargs)
         except Exception as exc:
-            raise LLMConfigurationError(f"LiteLLM error: {exc}") from exc
+            if "temperature" in kwargs and is_temperature_unsupported_error(exc):
+                kwargs.pop("temperature", None)
+                try:
+                    resp = await litellm.acompletion(**kwargs)
+                except Exception as retry_exc:
+                    raise LLMConfigurationError(f"LiteLLM error: {retry_exc}") from retry_exc
+            else:
+                raise LLMConfigurationError(f"LiteLLM error: {exc}") from exc
 
         msg = resp.choices[0].message
         parsed_tools: list[ToolCall] = []
@@ -84,8 +95,12 @@ class LiteLLMClient:
                         arguments_json=str(getattr(fn, "arguments", "{}")),
                     )
                 )
+        raw_content = str(getattr(msg, "content", "") or "")
+        cleaned_content = strip_think_tags(raw_content)
+        if not cleaned_content and not parsed_tools:
+            logger.warning("LiteLLM '%s' returned empty content with no tool_calls.", self.model)
         return LLMResponse(
-            content=getattr(msg, "content", "") or "",
+            content=cleaned_content,
             tool_calls=parsed_tools,
             model=getattr(resp, "model", self.model),
         )
@@ -116,3 +131,24 @@ class LiteLLMClient:
         if not self.secret_val:
             return False, "LLM API key is not configured."
         return True, f"LiteLLM ready (model: {self.model})"
+
+    async def probe_chat(self) -> tuple[bool, str]:
+        """Execute a lightweight real chat completion via LiteLLM to verify model availability."""
+        ok, msg = await self.test_connection()
+        if not ok:
+            return False, msg
+        litellm = _load_litellm()
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": "hi"}],
+            "max_tokens": 8,
+            "api_key": self.secret_val,
+            "timeout": min(15.0, self.timeout),
+        }
+        if self.base_url:
+            kwargs["api_base"] = self.base_url
+        try:
+            await litellm.acompletion(**kwargs)
+            return True, f"LiteLLM model '{self.model}' chat probe succeeded."
+        except Exception as exc:  # noqa: BLE001 — LiteLLM wraps arbitrary provider errors
+            return False, f"LiteLLM chat probe failed: {exc}"

@@ -29,9 +29,11 @@
 - [x] **Milestone 13C.2 — Hotfix (`v0.10.2`, BUG-018, BUG-019 & BUG-020)**
   - Presence-aware `proactive/context_guard.py`; `proactive/break_bridge.py` Worker persona bridge; `channels/discord/notify_dispatch.py` `#notify` Emoji ack; Firefly `get_transaction`/`update_transaction`, `PATCH /api/v1/finance/transactions/{tx_id}`, Agent `list_recent_transactions`/`update_transaction`.
 - [x] **Milestone 13D — Unified AI Provider Pool & Five-Role Model Routing Hub (`v0.11.0`)**
-  - **Backend (`llm/roles.py`, `llm/factory.py`, `settings/role_router.py`):** Five-role routing (`chat`/`worker`/`embedding`/`vision`/`decision`) with single-provider multi-model overrides, legacy key migration (`worker_provider_id`/`embedding_*`/`custom`), bidirectional sync, `/api/v1/settings/model-roles` CRUD & per-role inline probes; migrated `proactive/`, `reports/`, `diary/feedback.py`, `memory_consolidation/` to `get_llm_client_for_role(db, "worker")` & `semantic_config.py` to `resolve_role_endpoint(db, "embedding")`.
-  - **Frontend:** Added `api/modelRoles.ts` & `ModelRoleAssignmentCard.tsx` (zero 8-item truncation, full `<select>` + hidden manual fallback, per-role test badges); synced provider pool via `SettingsPage.tsx`; slimmed `LlmProviderPanel.tsx`, `SemanticMemoryPanel.tsx` (removed `SemanticMemoryConfigFields.tsx`), and `ProactiveCompanionPanel.tsx`.
-  - **Verified:** `ruff check` (0), `pytest` (125 passed), `tsc --noEmit` (0), Vite build (0), `main.py` 67L, all source files `<= 300L`.
+  - Five-role routing (`chat`/`worker`/`embedding`/`vision`/`decision`), single-provider multi-model overrides, legacy key migration, `/api/v1/settings/model-roles` CRUD & per-role probes, `ModelRoleAssignmentCard.tsx`.
+- [x] **Milestone 13D.1 — Deep Audit Fixes (`v0.11.1`, BUG-021 ~ BUG-028) & Safe Memory Cleanup**
+  - **LLM & Proactive (`BUG-021`):** `llm/text_utils.py` (`<think>` strip, temp-400 retry, live chat probe), 60s worker timeout, empty-key fallback, active provider delete promotion, `proactive/helpers.py` (`last_llm_error` visibility, no `prompt_hint` chat pollution).
+  - **Dreaming, Cleanup & Diary (`BUG-022`/`023`):** L1 `user_explicit` priority sort, `context_loader.py` (SOUL/L1/policies/people/manual diaries + bracket-safe truncate), `supersede_fact_keys`/`expires_at`, paused policy GC, `cleanup.py` (`POST /cleanup`), auto-digest default OFF + notification aggregation, `SimpleMarkdown.tsx` & Diary UI fixes.
+  - **Concurrency & Guards (`BUG-024`~`028`):** Non-blocking `BreakTriggeredEvent` & truthful break stats, tombstone checks in `vector_index.py`/`hybrid_search.py`, per-conversation lock & orphan `tool_calls` repair, `EventBus` exception isolation, safe TZ & `done`-schedule exclusion.
 
 ## Key Decisions & Reminders
 

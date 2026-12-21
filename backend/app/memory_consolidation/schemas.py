@@ -9,13 +9,41 @@ class ConsolidationStatusResponse(BaseModel):
     """Current status and backlog metrics for the L4 dreaming pipeline."""
 
     enabled: bool = True
+    auto_digest_enabled: bool = False
     running: bool = False
     last_run_at: str | None = None
     watermark_message_id: int = 0
     pending_messages: int = 0
     pending_signals: int = 0
+    pending_diaries: int = 0
     cooldown_hours: int = 4
     min_new_messages: int = 15
+
+
+class ConsolidationConfigUpdate(BaseModel):
+    """Runtime toggles for L4 dreaming and optional daily auto-digest."""
+
+    enabled: bool | None = None
+    auto_digest_enabled: bool | None = None
+
+
+class ConsolidationCleanupRequest(BaseModel):
+    """Options for one-click safe memory deduplication and cleanup."""
+
+    remove_paused_auto_policies: bool = True
+    remove_auto_digests: bool = False
+    semantic_dedupe_with_llm: bool = True
+
+
+class ConsolidationCleanupResponse(BaseModel):
+    """Summary counts from safe memory deduplication and cleanup."""
+
+    paused_policies_deleted: int = 0
+    auto_digests_deleted: int = 0
+    facts_superseded: int = 0
+    policies_deduped: int = 0
+    llm_used: bool = False
+    note: str = ""
 
 
 class ConsolidationRunResponse(BaseModel):

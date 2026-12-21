@@ -8,7 +8,7 @@ import {
 import type { RoleAssignmentState } from "@/api/modelRoles";
 import { useAppStore } from "@/stores/useAppStore";
 import { DOW_OPTIONS, ProactiveRuleForm } from "@/components/settings/ProactiveRuleForm";
-import { ArrowUp, Sparkles, Plus, Trash2, Zap, Moon, Cpu, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowUp, Sparkles, Plus, Trash2, Zap, Moon, Cpu, CheckCircle2 } from "lucide-react";
 
 interface Props {
   workerRole: RoleAssignmentState | null;
@@ -123,6 +123,16 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
           <span>新增陪伴規則</span>
         </button>
       </div>
+
+      {config?.last_llm_error && (
+        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <div className="min-w-0">
+            <div className="font-bold">最近一次主動陪伴背景模型（Worker）呼叫失敗，已降級為純通知：</div>
+            <div className="font-mono text-[11px] break-all opacity-90 mt-0.5">{config.last_llm_error}</div>
+          </div>
+        </div>
+      )}
 
       {statusMsg && (
         <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">

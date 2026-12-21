@@ -21,8 +21,9 @@ async def load_consolidation_config(db: aiosqlite.Connection) -> dict[str, Any]:
             """
             SELECT key, value FROM app_settings
             WHERE key IN (
-                'consolidation_enabled', 'consolidation_last_run_at',
-                'consolidation_watermark_msg_id', 'consolidation_cooldown_hours',
+                'consolidation_enabled', 'consolidation_auto_digest_enabled',
+                'consolidation_last_run_at', 'consolidation_watermark_msg_id',
+                'consolidation_diary_updated_at', 'consolidation_cooldown_hours',
                 'consolidation_min_new_messages', 'worker_provider_id', 'timezone'
             )
             """
@@ -38,10 +39,13 @@ async def load_consolidation_config(db: aiosqlite.Connection) -> dict[str, Any]:
             return default
 
     raw_worker = (cfg.get("worker_provider_id") or "").strip()
+    auto_digest_raw = cfg.get("consolidation_auto_digest_enabled", "false").strip().lower()
     return {
         "enabled": cfg.get("consolidation_enabled", "true").strip().lower() not in ("0", "false", "no", "off"),
+        "auto_digest_enabled": auto_digest_raw in ("1", "true", "yes", "on"),
         "last_run_at": (cfg.get("consolidation_last_run_at") or "").strip() or None,
         "watermark_message_id": max(0, _as_int("consolidation_watermark_msg_id", 0)),
+        "diary_updated_at": (cfg.get("consolidation_diary_updated_at") or "").strip(),
         "cooldown_hours": max(0, _as_int("consolidation_cooldown_hours", 4)),
         "min_new_messages": max(1, _as_int("consolidation_min_new_messages", 15)),
         "worker_provider_id": int(raw_worker) if raw_worker.isdigit() else None,
@@ -49,17 +53,47 @@ async def load_consolidation_config(db: aiosqlite.Connection) -> dict[str, Any]:
     }
 
 
+async def update_consolidation_config(
+    db: aiosqlite.Connection,
+    *,
+    enabled: bool | None = None,
+    auto_digest_enabled: bool | None = None,
+) -> dict[str, Any]:
+    """Persist consolidation toggles (enabled / auto_digest_enabled) into app_settings."""
+    pairs: list[tuple[str, str]] = []
+    if enabled is not None:
+        pairs.append(("consolidation_enabled", "true" if enabled else "false"))
+    if auto_digest_enabled is not None:
+        pairs.append(("consolidation_auto_digest_enabled", "true" if auto_digest_enabled else "false"))
+    for key, val in pairs:
+        await db.execute(
+            """
+            INSERT INTO app_settings (key, value, is_secret, updated_at)
+            VALUES (?, ?, 0, datetime('now'))
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+            """,
+            (key, val),
+        )
+    if pairs:
+        await db.commit()
+    return await load_consolidation_config(db)
+
+
 async def save_consolidation_checkpoint(
     db: aiosqlite.Connection,
     *,
     watermark_msg_id: int,
     last_run_at_iso: str,
+    diary_updated_at: str | None = None,
 ) -> None:
-    """Persist watermark message ID and last_run_at timestamp into app_settings."""
-    for key, val in (
+    """Persist watermark message ID, diary updated_at watermark, and last_run_at timestamp."""
+    pairs: list[tuple[str, str]] = [
         ("consolidation_watermark_msg_id", str(watermark_msg_id)),
         ("consolidation_last_run_at", last_run_at_iso),
-    ):
+    ]
+    if diary_updated_at is not None:
+        pairs.append(("consolidation_diary_updated_at", diary_updated_at))
+    for key, val in pairs:
         await db.execute(
             """
             INSERT INTO app_settings (key, value, is_secret, updated_at)

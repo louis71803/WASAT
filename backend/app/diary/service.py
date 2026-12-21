@@ -210,7 +210,10 @@ async def get_monthly_diary_summary(db: aiosqlite.Connection, month: str) -> Mon
     tag_counter: Counter[str] = Counter()
     highlights: list[dict[str, str]] = []
 
-    for e in entries:
+    manual_entries = [e for e in entries if e.source != "auto_digest"]
+    stat_entries = manual_entries if manual_entries else entries
+
+    for e in stat_entries:
         mood_counter[e.mood] += 1
         for t in e.tags:
             tag_counter[t] += 1
@@ -227,7 +230,7 @@ async def get_monthly_diary_summary(db: aiosqlite.Connection, month: str) -> Mon
 
     return MonthlyDiarySummary(
         month=month,
-        total_entries=len(entries),
+        total_entries=len(stat_entries),
         mood_counts=dict(mood_counter),
         top_tags=top_tags,
         highlights=highlights,

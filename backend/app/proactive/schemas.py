@@ -33,6 +33,7 @@ class ProactiveConfigResponse(BaseModel):
     quiet_end: str = "08:00"
     worker_provider_id: int | None = None
     desk_whitelist_keywords: str = DEFAULT_DESK_WHITELIST_KEYWORDS
+    last_llm_error: str | None = None
 
 
 class ProactiveConfigUpdate(BaseModel):

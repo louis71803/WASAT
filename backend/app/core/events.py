@@ -1,10 +1,13 @@
 """Lightweight asynchronous EventBus and domain events for module decoupling."""
 
+import logging
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, TypeVar
+
+logger = logging.getLogger("core.events")
 
 EventT = TypeVar("EventT")
 EventHandler = Callable[[Any], Awaitable[None]]
@@ -135,6 +138,7 @@ class ProactiveMessageEvent:
     content: str = ""
     avatar_mood: str = "happy"
     notification_id: int | None = None
+    chat_push: bool = True
     timestamp: int = field(default_factory=_utc_timestamp)
 
 
@@ -248,10 +252,13 @@ class EventBus:
         self._subscribers.clear()
 
     async def publish(self, event: Any) -> None:
-        """Publish an event instance to all subscribers of its concrete type."""
+        """Publish an event instance to all subscribers with per-handler exception isolation."""
         handlers = list(self._subscribers.get(type(event), []))
         for handler in handlers:
-            await handler(event)
+            try:
+                await handler(event)
+            except Exception:
+                logger.exception("EventBus handler %r failed for %s", handler, type(event).__name__)
 
 
 event_bus = EventBus()

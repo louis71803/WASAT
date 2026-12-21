@@ -79,19 +79,14 @@ async def ensure_default_provider(db: aiosqlite.Connection) -> None:
     row = await (await db.execute("SELECT COUNT(*) AS cnt FROM llm_providers")).fetchone()
     if row and int(row["cnt"]) > 0:
         return
-
     env = get_settings()
     s_cur = await db.execute(
         "SELECT key, value FROM app_settings WHERE key IN ('llm_provider_mode', 'llm_base_url', 'llm_api_key', 'llm_model')"
     )
     s_map = {r["key"]: str(r["value"]) for r in await s_cur.fetchall()}
-    mode = s_map.get("llm_provider_mode", env.llm_provider_mode)
-    base_url = s_map.get("llm_base_url", env.llm_base_url)
-    enc_key = s_map.get("llm_api_key") or (
-        encrypt_secret(env.llm_api_key) if env.llm_api_key.strip() else ""
-    )
+    mode, base_url = s_map.get("llm_provider_mode", env.llm_provider_mode), s_map.get("llm_base_url", env.llm_base_url)
+    enc_key = s_map.get("llm_api_key") or (encrypt_secret(env.llm_api_key) if env.llm_api_key.strip() else "")
     model = s_map.get("llm_model", env.llm_model)
-
     await db.execute(
         "INSERT INTO llm_providers (name, provider_mode, base_url, api_key_encrypted, default_model, cached_models_json, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)",
         ("Default Provider", mode, base_url, enc_key, model, json.dumps([model])),
@@ -120,21 +115,8 @@ async def create_llm_provider(
 
     try:
         cursor = await db.execute(
-            """
-            INSERT INTO llm_providers (
-                name, provider_mode, base_url, api_key_encrypted, default_model, cached_models_json, is_active
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                payload.name.strip(),
-                payload.provider_mode,
-                payload.base_url.strip(),
-                enc_key,
-                payload.default_model.strip(),
-                json.dumps(models, ensure_ascii=False),
-                1 if payload.is_active else 0,
-            ),
+            "INSERT INTO llm_providers (name, provider_mode, base_url, api_key_encrypted, default_model, cached_models_json, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (payload.name.strip(), payload.provider_mode, payload.base_url.strip(), enc_key, payload.default_model.strip(), json.dumps(models, ensure_ascii=False), 1 if payload.is_active else 0),
         )
     except sqlite3.IntegrityError as exc:
         raise ValueError(f"Provider name '{payload.name}' already exists.") from exc
@@ -200,8 +182,27 @@ async def update_llm_provider(
 
 
 async def delete_llm_provider(db: aiosqlite.Connection, provider_id: int) -> bool:
-    """Delete a named LLM provider by ID."""
+    """Delete a named LLM provider; if it was active, promote another or clear cached app_settings."""
+    target = await (
+        await db.execute("SELECT id, is_active FROM llm_providers WHERE id = ?", (provider_id,))
+    ).fetchone()
+    if not target:
+        return False
+    was_active = bool(target["is_active"])
     cur = await db.execute("DELETE FROM llm_providers WHERE id = ?", (provider_id,))
+    if was_active:
+        nxt = await (
+            await db.execute("SELECT * FROM llm_providers ORDER BY updated_at DESC, id DESC LIMIT 1")
+        ).fetchone()
+        if nxt:
+            await db.execute("UPDATE llm_providers SET is_active = 1, updated_at = datetime('now') WHERE id = ?", (nxt["id"],))
+            await _sync_active_to_app_settings(
+                db, str(nxt["provider_mode"]), str(nxt["base_url"]), str(nxt["api_key_encrypted"] or ""), str(nxt["default_model"])
+            )
+        else:
+            await db.execute(
+                "DELETE FROM app_settings WHERE key IN ('llm_provider_mode', 'llm_base_url', 'llm_api_key', 'llm_model')"
+            )
     await db.commit()
     return cur.rowcount > 0
 
@@ -269,15 +270,11 @@ async def import_litellm_yaml_profile(
     existing = await cur.fetchone()
     if existing:
         updated = await update_llm_provider(
-            db,
-            int(existing["id"]),
+            db, int(existing["id"]),
             LLMProviderUpdate(
-                provider_mode="openai_compatible",
-                base_url=req.base_url.strip(),
-                api_key=effective_key if effective_key else None,
-                default_model=default_model,
-                cached_models=models,
-                is_active=req.activate,
+                provider_mode="openai_compatible", base_url=req.base_url.strip(),
+                api_key=effective_key if effective_key else None, default_model=default_model,
+                cached_models=models, is_active=req.activate,
             ),
         )
         assert updated is not None
@@ -286,12 +283,7 @@ async def import_litellm_yaml_profile(
     return await create_llm_provider(
         db,
         LLMProviderCreate(
-            name=req.name.strip(),
-            provider_mode="openai_compatible",
-            base_url=req.base_url.strip(),
-            api_key=effective_key,
-            default_model=default_model,
-            cached_models=models,
-            is_active=req.activate,
+            name=req.name.strip(), provider_mode="openai_compatible", base_url=req.base_url.strip(),
+            api_key=effective_key, default_model=default_model, cached_models=models, is_active=req.activate,
         ),
     )

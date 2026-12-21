@@ -107,12 +107,11 @@ async def load_tombstone_hashes(db: aiosqlite.Connection) -> set[str]:
     return hashes
 
 
-async def is_blocked_by_tombstones(
-    db: aiosqlite.Connection,
+def is_text_blocked_by_hashes(
     candidate_texts: list[str],
+    tombstones: set[str],
 ) -> bool:
-    """Return True if any candidate text or extracted sub-phrase matches a forgotten tombstone."""
-    tombstones = await load_tombstone_hashes(db)
+    """Pure in-memory check against a preloaded tombstone hash set (zero DB queries)."""
     if not tombstones:
         return False
     for raw in candidate_texts:
@@ -122,6 +121,17 @@ async def is_blocked_by_tombstones(
             if hashlib.sha256(sub.encode("utf-8")).hexdigest() in tombstones:
                 return True
     return False
+
+
+async def is_blocked_by_tombstones(
+    db: aiosqlite.Connection,
+    candidate_texts: list[str],
+    *,
+    tombstones: set[str] | None = None,
+) -> bool:
+    """Return True if any candidate text or extracted sub-phrase matches a forgotten tombstone."""
+    hashes = tombstones if tombstones is not None else await load_tombstone_hashes(db)
+    return is_text_blocked_by_hashes(candidate_texts, hashes)
 
 
 async def list_tombstones(db: aiosqlite.Connection) -> list[dict[str, Any]]:

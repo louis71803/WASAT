@@ -162,25 +162,34 @@ async def create_policy(db: aiosqlite.Connection, payload: PolicyCreateRequest) 
 async def update_policy(
     db: aiosqlite.Connection, policy_id: int, payload: PolicyUpdateRequest
 ) -> RelationshipPolicyItem | None:
-    """Manually edit or toggle a relationship policy (forced source='user_explicit')."""
+    """Manually edit or toggle a relationship policy (preserving source when only toggling active)."""
     existing = await (await db.execute("SELECT * FROM relationship_policies WHERE id = ?", (policy_id,))).fetchone()
     if not existing:
         return None
-    new_cat = payload.category if payload.category is not None else str(existing["category"] or "style")
+    old_cat = str(existing["category"] or "style")
+    old_instr = str(existing["instruction"])
+    old_source = str(existing["source"] or "auto_inferred")
+    old_conf = float(existing["confidence"]) if existing["confidence"] is not None else 0.7
+    new_cat = payload.category if payload.category is not None else old_cat
     if new_cat not in VALID_POLICY_CATEGORIES:
         new_cat = "style"
-    new_instr = payload.instruction.strip()[:300] if payload.instruction is not None else str(existing["instruction"])
+    new_instr = payload.instruction.strip()[:300] if payload.instruction is not None else old_instr
     if not new_instr:
         raise ValueError("Policy instruction must not be empty.")
     new_active = int(payload.active) if payload.active is not None else int(existing["active"])
+    content_changed = (payload.instruction is not None and new_instr != old_instr) or (
+        payload.category is not None and new_cat != old_cat
+    )
+    new_source = "user_explicit" if (content_changed or old_source == "user_explicit") else old_source
+    new_conf = 1.0 if new_source == "user_explicit" else old_conf
     await db.execute(
         """
         UPDATE relationship_policies
         SET category = ?, instruction = ?, active = ?,
-            source = 'user_explicit', confidence = 1.0, updated_at = datetime('now')
+            source = ?, confidence = ?, updated_at = datetime('now')
         WHERE id = ?
         """,
-        (new_cat, new_instr, new_active, policy_id),
+        (new_cat, new_instr, new_active, new_source, new_conf, policy_id),
     )
     await db.commit()
     row = await (await db.execute("SELECT * FROM relationship_policies WHERE id = ?", (policy_id,))).fetchone()

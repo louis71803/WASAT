@@ -5,7 +5,6 @@ from datetime import datetime, time
 
 import aiosqlite
 
-from app.agent.daily_rotation import append_proactive_message_to_daily_conversation
 from app.agent.persona import get_local_now
 from app.core.config import get_settings
 from app.core.events import EventBus, ProactiveMessageEvent, event_bus
@@ -13,8 +12,15 @@ from app.core.schema_ddl_memory import DEFAULT_DESK_WHITELIST_KEYWORDS
 from app.llm import factory as llm_factory
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_provider, get_llm_client_for_role
-from app.notifications.service import create_notification
 from app.proactive.context_guard import evaluate_desk_context_guard
+from app.proactive.helpers import (
+    GENTLE_FALLBACK_MESSAGE,
+    PROACTIVE_LAST_LLM_ERROR_KEY,
+    parse_hhmm,
+    record_proactive_delivery,
+    row_to_proactive_rule,
+    save_proactive_llm_error,
+)
 from app.proactive.prompt_builder import (
     REVIEW_RULE_TYPES,
     assemble_companion_prompt,
@@ -32,44 +38,16 @@ from app.proactive.schemas import (
 logger = logging.getLogger("proactive.service")
 
 
-def _parse_hhmm(hhmm: str, fallback: time) -> time:
-    try:
-        parts = hhmm.strip().split(":")
-        return time(int(parts[0]), int(parts[1]))
-    except (ValueError, IndexError):
-        return fallback
-
-
 def is_in_quiet_hours(now_local: datetime, quiet_start: str, quiet_end: str) -> bool:
     """Return True if now_local falls inside [quiet_start, quiet_end), supporting overnight spans."""
-    start_t = _parse_hhmm(quiet_start, time(23, 0))
-    end_t = _parse_hhmm(quiet_end, time(8, 0))
+    start_t = parse_hhmm(quiet_start, time(23, 0))
+    end_t = parse_hhmm(quiet_end, time(8, 0))
     if start_t == end_t:
         return False
     cur_t = time(now_local.hour, now_local.minute)
     if start_t < end_t:
         return start_t <= cur_t < end_t
     return cur_t >= start_t or cur_t < end_t
-
-
-def _row_to_rule(row: aiosqlite.Row) -> ProactiveRuleResponse:
-    return ProactiveRuleResponse(
-        id=int(row["id"]),
-        name=str(row["name"]),
-        rule_type=str(row["rule_type"]),
-        trigger_type=str(row["trigger_type"]),
-        interval_minutes=int(row["interval_minutes"]) if row["interval_minutes"] is not None else None,
-        time_of_day=str(row["time_of_day"]) if row["time_of_day"] else None,
-        day_of_week=str(row["day_of_week"]) if row["day_of_week"] else None,
-        day_of_month=int(row["day_of_month"]) if row["day_of_month"] is not None else None,
-        cron_expr=str(row["cron_expr"]) if row["cron_expr"] else None,
-        prompt_hint=str(row["prompt_hint"] or ""),
-        enabled=bool(row["enabled"]),
-        desk_only=bool(dict(row).get("desk_only", 0)),
-        last_triggered_at=str(row["last_triggered_at"]) if row["last_triggered_at"] else None,
-        created_at=str(row["created_at"]),
-        updated_at=str(row["updated_at"]),
-    )
 
 
 async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigResponse:
@@ -80,7 +58,8 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
         WHERE key IN (
             'proactive_enabled', 'feature_proactive_enabled', 'feature_reviews_enabled',
             'proactive_quiet_start', 'proactive_quiet_end', 'worker_provider_id',
-            'role_worker_provider_id', 'proactive_desk_whitelist_keywords'
+            'role_worker_provider_id', 'proactive_desk_whitelist_keywords',
+            'proactive_last_llm_error'
         )
         """
     )
@@ -93,6 +72,7 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
     ).strip()
     worker_id = int(raw_worker) if raw_worker.isdigit() else None
     desk_wl = cfg.get("proactive_desk_whitelist_keywords", DEFAULT_DESK_WHITELIST_KEYWORDS)
+    last_err = (cfg.get(PROACTIVE_LAST_LLM_ERROR_KEY) or "").strip() or None
 
     return ProactiveConfigResponse(
         proactive_enabled=proactive_on,
@@ -102,6 +82,7 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
         quiet_end=cfg.get("proactive_quiet_end") or "08:00",
         worker_provider_id=worker_id,
         desk_whitelist_keywords=desk_wl,
+        last_llm_error=last_err,
     )
 
 
@@ -143,7 +124,7 @@ async def list_proactive_rules(db: aiosqlite.Connection) -> list[ProactiveRuleRe
     """List all proactive rules ordered by id."""
     cur = await db.execute("SELECT * FROM proactive_rules ORDER BY id ASC")
     rows = await cur.fetchall()
-    return [_row_to_rule(r) for r in rows]
+    return [row_to_proactive_rule(r) for r in rows]
 
 
 async def get_proactive_rule(
@@ -153,7 +134,7 @@ async def get_proactive_rule(
     """Fetch a single proactive rule by ID."""
     cur = await db.execute("SELECT * FROM proactive_rules WHERE id = ?", (rule_id,))
     row = await cur.fetchone()
-    return _row_to_rule(row) if row else None
+    return row_to_proactive_rule(row) if row else None
 
 
 async def create_proactive_rule(
@@ -213,26 +194,6 @@ async def delete_proactive_rule(db: aiosqlite.Connection, rule_id: int) -> bool:
     return cur.rowcount > 0
 
 
-async def _record_proactive_notification(
-    db: aiosqlite.Connection,
-    rule: ProactiveRuleResponse,
-    content: str,
-    now_local: datetime,
-    now_utc: datetime | None = None,
-) -> tuple[int, int, int]:
-    """Persist standalone notification, append to today's shared main thread, and update rule timestamp."""
-    notif = await create_notification(
-        db, "proactive", rule.name, content, source_id=rule.id, avatar_mood="happy", ttl_hours=6, now_utc=now_utc
-    )
-    conv_id, msg_id = await append_proactive_message_to_daily_conversation(db, content, now_utc=now_utc)
-    await db.execute(
-        "UPDATE proactive_rules SET last_triggered_at = ?, updated_at = datetime('now') WHERE id = ?",
-        (now_local.isoformat(timespec="seconds"), rule.id),
-    )
-    await db.commit()
-    return notif.id, conv_id, msg_id
-
-
 async def trigger_proactive_rule(
     db: aiosqlite.Connection,
     rule_id: int,
@@ -274,17 +235,33 @@ async def trigger_proactive_rule(
         else await get_llm_client_for_role(db, "worker")
     )
     messages = await assemble_companion_prompt(db, rule, now_local, resolved_tz)
+    degraded = False
     try:
         resp = await llm.chat(messages=messages, tools=None, temperature=0.7)
-        content = resp.content.strip() or f"（{rule.name}）記得照顧好自己喔！"
-    except LLMConfigurationError:
-        content = f"✨ {rule.name}：{rule.prompt_hint or '今天過得好嗎？記得休息一下喔！'}"
+        content = resp.content.strip()
+        if not content:
+            degraded = True
+            err_msg = f"[{now_local.strftime('%m/%d %H:%M')}] {rule.name}: Worker LLM returned empty content."
+            logger.warning("Proactive rule %s LLM returned empty content.", rule.id)
+            await save_proactive_llm_error(db, err_msg)
+            content = GENTLE_FALLBACK_MESSAGE
+        else:
+            await save_proactive_llm_error(db, "")
+    except (LLMConfigurationError, Exception) as exc:  # noqa: BLE001 — degrade gracefully on any LLM failure
+        degraded = True
+        logger.warning("Proactive rule %s LLM failed: %s", rule.id, exc)
+        err_summary = f"[{now_local.strftime('%m/%d %H:%M')}] {rule.name}: {str(exc).strip()[:180]}"
+        await save_proactive_llm_error(db, err_summary)
+        content = GENTLE_FALLBACK_MESSAGE
 
-    notif_id, conv_id, msg_id = await _record_proactive_notification(db, rule, content, now_local, now_utc=now_utc)
+    notif_id, conv_id, msg_id = await record_proactive_delivery(
+        db, rule, content, now_local, write_to_chat=not degraded, now_utc=now_utc
+    )
     await event_bus.publish(
         ProactiveMessageEvent(
             rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id,
-            message_id=msg_id, notification_id=notif_id, content=content, avatar_mood="happy",
+            message_id=msg_id, notification_id=notif_id, content=content,
+            avatar_mood="happy", chat_push=not degraded,
         )
     )
     return ProactiveTriggerResponse(

@@ -4,13 +4,35 @@ export type PolicyCategory = "banter" | "warmth" | "style" | "boundary";
 
 export interface ConsolidationStatusResponse {
   enabled: boolean;
+  auto_digest_enabled: boolean;
   running: boolean;
   last_run_at: string | null;
   watermark_message_id: number;
   pending_messages: number;
   pending_signals: number;
+  pending_diaries: number;
   cooldown_hours: number;
   min_new_messages: number;
+}
+
+export interface ConsolidationConfigUpdate {
+  enabled?: boolean;
+  auto_digest_enabled?: boolean;
+}
+
+export interface ConsolidationCleanupRequest {
+  remove_paused_auto_policies?: boolean;
+  remove_auto_digests?: boolean;
+  semantic_dedupe_with_llm?: boolean;
+}
+
+export interface ConsolidationCleanupResponse {
+  paused_policies_deleted: number;
+  auto_digests_deleted: number;
+  facts_superseded: number;
+  policies_deduped: number;
+  llm_used: boolean;
+  note: string;
 }
 
 export interface ConsolidationRunResponse {
@@ -99,6 +121,18 @@ const BASE = "/api/v1/memory/consolidation";
 
 export const consolidationApi = {
   getStatus: () => request<ConsolidationStatusResponse>(`${BASE}/status`),
+
+  updateConfig: (payload: ConsolidationConfigUpdate) =>
+    request<ConsolidationStatusResponse>(`${BASE}/config`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  cleanup: (payload: ConsolidationCleanupRequest) =>
+    request<ConsolidationCleanupResponse>(`${BASE}/cleanup`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   run: (force = false) =>
     request<ConsolidationRunResponse>(`${BASE}/run?force=${force ? "true" : "false"}`, {

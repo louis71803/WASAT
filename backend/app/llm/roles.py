@@ -132,7 +132,7 @@ def _resolve_chat(
     if any(k in s_map for k in ("llm_provider_mode", "llm_base_url", "llm_api_key", "llm_model")):
         mode = s_map.get("llm_provider_mode") or (active_prov.provider_mode if active_prov else env.llm_provider_mode)
         url = (s_map.get("llm_base_url") or (active_prov.base_url if active_prov else env.llm_base_url)).strip()
-        key = s_map.get("llm_api_key", active_prov.raw_key if active_prov else env.llm_api_key)
+        key = s_map.get("llm_api_key") or (active_prov.raw_key if active_prov else "") or env.llm_api_key
         model = (s_map.get("llm_model") or (active_prov.default_model if active_prov else env.llm_model)).strip()
     elif active_prov is not None:
         mode, url, key, model = active_prov.provider_mode, active_prov.base_url, active_prov.raw_key, active_prov.default_model
@@ -274,7 +274,7 @@ async def test_role_connection(
         except EmbeddingClientError as exc:
             ms = int((time.perf_counter() - started) * 1000)
             return {"ok": False, "role": role, "provider_name": ep.provider_name, "model": ep.model, "latency_ms": ms, "dimensions": None, "message": exc.message}
-    client = LiteLLMClient(model=ep.model, raw_secret=ep.api_key, base_url=ep.base_url) if ep.provider_mode == "litellm" else OpenAICompatibleClient(base_url=ep.base_url, raw_secret=ep.api_key, model=ep.model)
-    ok, msg = await client.test_connection()
+    client = LiteLLMClient(model=ep.model, raw_secret=ep.api_key, base_url=ep.base_url, timeout=15.0) if ep.provider_mode == "litellm" else OpenAICompatibleClient(base_url=ep.base_url, raw_secret=ep.api_key, model=ep.model, timeout=15.0)
+    ok, msg = await client.probe_chat()
     ms = int((time.perf_counter() - started) * 1000)
     return {"ok": ok, "role": role, "provider_name": ep.provider_name, "model": ep.model, "latency_ms": ms, "dimensions": None, "message": msg}

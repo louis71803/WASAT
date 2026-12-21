@@ -175,6 +175,7 @@ async def test_bug019_break_bridge_discord_split_and_emoji_ack(isolated_test_env
             ),
         )
         active_brk = await presence_engine.trigger_break(db, "micro")
+        await presence_engine.wait_pending_events()
 
     assert active_brk.notification_id is not None
     assert hub.state_machine.current_state == "BREAK_COMPANION"

@@ -1,6 +1,7 @@
-"""Silent daily auto-digest generator for days without a diary entry."""
+"""Optional daily auto-digest generator for days without a diary entry (aggregates notifications)."""
 
 import logging
+from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 
 import aiosqlite
@@ -14,6 +15,10 @@ from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_provider, get_llm_client_for_role
 
 logger = logging.getLogger("memory_consolidation.digest")
+
+_KIND_LABELS = {"schedule": "行程", "todo": "待辦", "reminder": "提醒"}
+_STATUS_LABELS = {"done": "已完成", "pending": "待處理", "cancelled": "已取消"}
+_NOTIF_STATUS_LABELS = {"done": "完成", "dismissed": "略過", "expired": "逾時", "pending": "待確認"}
 
 
 def _local_date_utc_bounds(target_date: str, tz_name: str) -> tuple[str, str, str, str]:
@@ -33,12 +38,31 @@ def _local_date_utc_bounds(target_date: str, tz_name: str) -> tuple[str, str, st
     )
 
 
+def aggregate_notification_summaries(rows: list[tuple[str, str]]) -> list[str]:
+    """Group duplicate notifications by (title, status) into compact Chinese counts."""
+    grouped: dict[str, dict[str, int]] = defaultdict(dict)
+    for title, status in rows:
+        clean_title = (title or "提醒").strip() or "提醒"
+        clean_status = (status or "pending").strip().lower()
+        grouped[clean_title][clean_status] = grouped[clean_title].get(clean_status, 0) + 1
+
+    summaries: list[str] = []
+    for title, counts in grouped.items():
+        parts = [
+            f"{_NOTIF_STATUS_LABELS.get(st, st)} {cnt}"
+            for st in ("done", "dismissed", "expired", "pending")
+            if (cnt := counts.get(st, 0)) > 0
+        ]
+        summaries.append(f"{title}（{'／'.join(parts)}）" if parts else title)
+    return summaries
+
+
 async def _collect_day_materials(
     db: aiosqlite.Connection,
     target_date: str,
     tz_name: str,
 ) -> dict[str, list[str]]:
-    """Collect messages, schedules, habit check-ins, and notifications for target_date."""
+    """Collect messages, natural-language schedules, habit check-ins, and aggregated notifications."""
     sql_start, sql_end, iso_start, iso_end = _local_date_utc_bounds(target_date, tz_name)
 
     msg_rows = await (
@@ -53,7 +77,7 @@ async def _collect_day_materials(
             (sql_start, sql_end),
         )
     ).fetchall()
-    msgs = [f"{r['role']}: {str(r['content']).strip()[:120]}" for r in msg_rows if str(r["content"]).strip()]
+    msgs = [f"{r['role']}: {str(r['content']).strip()[:180]}" for r in msg_rows if str(r["content"]).strip()]
 
     sched_rows = await (
         await db.execute(
@@ -65,7 +89,10 @@ async def _collect_day_materials(
             (target_date,),
         )
     ).fetchall()
-    scheds = [f"[{r['kind']}/{r['status']}] {r['title']}" for r in sched_rows]
+    scheds = [
+        f"{_KIND_LABELS.get(str(r['kind']), '行程')}「{r['title']}」（{_STATUS_LABELS.get(str(r['status']), str(r['status']))}）"
+        for r in sched_rows
+    ]
 
     habit_rows = await (
         await db.execute(
@@ -85,35 +112,23 @@ async def _collect_day_materials(
             """
             SELECT title, status FROM notifications
             WHERE created_at >= ? AND created_at < ?
-            ORDER BY id ASC LIMIT 20
+            ORDER BY id ASC LIMIT 100
             """,
             (iso_start, iso_end),
         )
     ).fetchall()
-    notifs = [f"{r['title']} ({r['status']})" for r in notif_rows]
+    notifs = aggregate_notification_summaries(
+        [(str(r["title"]), str(r["status"])) for r in notif_rows]
+    )
 
     return {"messages": msgs, "schedules": scheds, "habits": habits, "notifications": notifs}
-
-
-def _build_fallback_summary(target_date: str, materials: dict[str, list[str]]) -> str:
-    """Build a crisp deterministic structured summary when Worker LLM is offline."""
-    lines = [f"### {target_date} 每日自動日誌摘要"]
-    if materials["schedules"]:
-        lines.append("- **行程與待辦**：" + "、".join(materials["schedules"][:6]))
-    if materials["habits"]:
-        lines.append("- **習慣打卡**：" + "、".join(materials["habits"][:6]))
-    if materials["notifications"]:
-        lines.append("- **提醒履約**：" + "、".join(materials["notifications"][:6]))
-    if materials["messages"]:
-        lines.append(f"- **對話重點**：當日共交流 {len(materials['messages'])} 則訊息。")
-    return "\n".join(lines)
 
 
 async def generate_daily_auto_digest(
     db: aiosqlite.Connection,
     target_date: str,
 ) -> bool:
-    """Silently create an auto_digest diary entry for target_date if none exists yet."""
+    """Create an optional auto_digest diary entry via Worker LLM; skips cleanly if LLM fails."""
     existing = await (
         await db.execute("SELECT id FROM diary_entries WHERE entry_date = ? LIMIT 1", (target_date,))
     ).fetchone()
@@ -130,16 +145,14 @@ async def generate_daily_auto_digest(
     if not any(materials.values()):
         return False
 
-    fallback_text = _build_fallback_summary(target_date, materials)
     material_prompt = (
         f"日期：{target_date}\n"
         f"行程：{'; '.join(materials['schedules']) or '無'}\n"
         f"習慣：{'; '.join(materials['habits']) or '無'}\n"
-        f"通知：{'; '.join(materials['notifications']) or '無'}\n"
+        f"通知履約：{'; '.join(materials['notifications']) or '無'}\n"
         f"對話節錄：\n" + ("\n".join(materials["messages"][:20]) or "無")
     )
 
-    content = fallback_text
     try:
         llm = (
             await get_llm_client_for_provider(db, None)
@@ -152,7 +165,7 @@ async def generate_daily_auto_digest(
                     "role": "system",
                     "content": (
                         "你是個人生活日誌整理助手。請根據今日資料撰寫一篇 150–300 字清爽、客觀而有溫度的每日自動日誌"
-                        "（繁體中文 Markdown），只根據事實彙整，不捏造事件，直接輸出正文。"
+                        "（繁體中文），只根據事實彙整，不捏造事件，不使用生硬系統標籤，直接輸出正文。"
                     ),
                 },
                 {"role": "user", "content": material_prompt},
@@ -160,10 +173,14 @@ async def generate_daily_auto_digest(
             tools=None,
             temperature=0.5,
         )
-        if resp.content and resp.content.strip():
-            content = resp.content.strip()[:1200]
+        content = (resp.content or "").strip()[:1200]
     except (LLMConfigurationError, OSError, RuntimeError, ValueError, TimeoutError) as exc:
-        logger.info("Auto-digest falling back to structured summary for %s: %s", target_date, exc)
+        logger.warning("Auto-digest skipped for %s because Worker LLM failed: %s", target_date, exc)
+        return False
+
+    if not content:
+        logger.warning("Auto-digest skipped for %s because Worker LLM returned empty content.", target_date)
+        return False
 
     await create_diary_entry(
         db,

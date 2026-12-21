@@ -31,6 +31,7 @@ from app.core.events import (
     UserRepliedEvent,
     event_bus,
 )
+from app.core.locks import get_conversation_lock
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import create_llm_client
 
@@ -78,143 +79,127 @@ async def stream_agent_chat(
     conv_id = await _resolve_conversation_id(db, conversation_id, user_message, channel)
     yield _sse_event("meta", {"conversation_id": conv_id})
 
-    # Notify EventBus that user replied, immediately clearing transient notifications on terminals
-    await event_bus.publish(UserRepliedEvent(channel=channel, conversation_id=conv_id))
+    async with get_conversation_lock(conv_id):
+        await event_bus.publish(UserRepliedEvent(channel=channel, conversation_id=conv_id))
 
-    msg_cnt_row = await (await db.execute("SELECT COUNT(*) AS cnt FROM messages")).fetchone()
-    is_first_chat = bool(msg_cnt_row and int(msg_cnt_row["cnt"]) == 0)
-    conv_cnt_row = await (
-        await db.execute(
-            "SELECT COUNT(*) AS cnt FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')",
-            (conv_id,),
-        )
-    ).fetchone()
-    current_conv_msg_count = int(conv_cnt_row["cnt"]) if conv_cnt_row else 0
-
-    # 1. Load latest history window and recent IDs before persisting current user message
-    recent_id_rows = await (
-        await db.execute(
-            "SELECT id FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
-            (conv_id, HISTORY_MESSAGE_WINDOW),
-        )
-    ).fetchall()
-    recent_message_ids = {int(r["id"]) for r in recent_id_rows}
-
-    l1_block = await format_l1_profile_markdown(db)
-    recalled_block = await build_auto_recall_block(db, user_message, conv_id, recent_message_ids)
-    prev_ctx_block = await build_previous_day_context_block(db, conv_id, current_conv_msg_count)
-    sys_prompt = await build_system_prompt(
-        db,
-        l1_profile_block=l1_block,
-        is_first_conversation=is_first_chat,
-        recalled_memory_block=recalled_block,
-        previous_context_block=prev_ctx_block,
-    )
-
-    history = await load_history_messages(db, conv_id, limit=HISTORY_MESSAGE_WINDOW)
-
-    # 2. Persist current user message
-    user_ins = await db.execute(
-        "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'user', ?)",
-        (conv_id, user_message),
-    )
-    user_msg_id = user_ins.lastrowid
-    await db.commit()
-    if user_msg_id and len(user_message.strip()) >= MIN_MESSAGE_INDEX_LEN:
-        await event_bus.publish(
-            MemoryIndexRequestedEvent(source_type="message", source_id=int(user_msg_id), conversation_id=conv_id)
-        )
-
-    # 3. Assemble messages for LLM: exactly 1 copy of current user_message at the end
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": sys_prompt},
-        *history,
-        {"role": "user", "content": user_message},
-    ]
-
-    llm = await create_llm_client(db)
-    step = 0
-    final_reply = ""
-
-    while step < max_steps:
-        step += 1
-        try:
-            resp = await llm.chat(messages=messages, tools=AGENT_TOOLS_SCHEMA)
-        except LLMConfigurationError as exc:
-            err_msg = f"LLM 設定錯誤或尚未配置：{exc.message}"
-            yield _sse_event("text_delta", {"delta": err_msg})
-            final_reply = err_msg
-            break
-
-        if not resp.tool_calls:
-            final_reply = strip_echoed_timestamps(resp.content.strip())
-            if final_reply:
-                yield _sse_event("text_delta", {"delta": final_reply})
-            break
-
-        assistant_tc_payload = [
-            {"id": tc.id, "type": "function", "function": {"name": tc.name, "arguments": tc.arguments_json}}
-            for tc in resp.tool_calls
-        ]
-        cleaned_mid = strip_echoed_timestamps(resp.content or "")
-        messages.append({"role": "assistant", "content": cleaned_mid, "tool_calls": assistant_tc_payload})
-        await persist_tool_call_message(db, conv_id, cleaned_mid, assistant_tc_payload)
-
-        for tc in resp.tool_calls:
-            try:
-                parsed_args = json.loads(tc.arguments_json) if tc.arguments_json else {}
-            except json.JSONDecodeError:
-                parsed_args = {}
-
-            yield _sse_event("tool_call", {"id": tc.id, "tool_name": tc.name, "arguments": parsed_args})
-            outcome = await dispatch_agent_tool(
-                db, tool_name=tc.name, args=parsed_args, conversation_id=conv_id, channel=channel
+        msg_cnt_row = await (await db.execute("SELECT COUNT(*) AS cnt FROM messages")).fetchone()
+        is_first_chat = bool(msg_cnt_row and int(msg_cnt_row["cnt"]) == 0)
+        conv_cnt_row = await (
+            await db.execute(
+                "SELECT COUNT(*) AS cnt FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')",
+                (conv_id,),
             )
-            yield _sse_event("tool_result", {"id": tc.id, "tool_name": tc.name, "result": outcome.data})
-            if outcome.draft_card is not None:
-                yield _sse_event("transaction_draft", outcome.draft_card)
+        ).fetchone()
+        current_conv_msg_count = int(conv_cnt_row["cnt"]) if conv_cnt_row else 0
 
-            await persist_tool_result_message(db, conv_id, tc.id, tc.name, outcome.data)
-            messages.append({
-                "role": "tool",
-                "tool_call_id": tc.id,
-                "name": tc.name,
-                "content": json.dumps(outcome.data, ensure_ascii=False),
-            })
-    else:
-        if not final_reply:
-            final_reply = "已達單輪工具呼叫步數上限（max_steps=6），請確認目前結果或繼續指示。"
-            yield _sse_event("text_delta", {"delta": final_reply})
+        recent_id_rows = await (
+            await db.execute(
+                "SELECT id FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
+                (conv_id, HISTORY_MESSAGE_WINDOW),
+            )
+        ).fetchall()
+        recent_message_ids = {int(r["id"]) for r in recent_id_rows}
 
-    final_reply = strip_echoed_timestamps(final_reply)
-    bubble_enabled = await _is_bubble_split_enabled(db)
-    bubbles = split_into_bubbles(final_reply, enabled=bubble_enabled)
-
-    asst_ins = await db.execute(
-        "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'assistant', ?)",
-        (conv_id, final_reply),
-    )
-    asst_msg_id = asst_ins.lastrowid
-    await db.execute(
-        "UPDATE conversations SET updated_at = datetime('now') WHERE id = ?",
-        (conv_id,),
-    )
-    await db.commit()
-    if asst_msg_id and len(final_reply.strip()) >= MIN_MESSAGE_INDEX_LEN:
-        await event_bus.publish(
-            MemoryIndexRequestedEvent(source_type="message", source_id=int(asst_msg_id), conversation_id=conv_id)
+        l1_block = await format_l1_profile_markdown(db)
+        recalled_block = await build_auto_recall_block(db, user_message, conv_id, recent_message_ids)
+        prev_ctx_block = await build_previous_day_context_block(db, conv_id, current_conv_msg_count)
+        sys_prompt = await build_system_prompt(
+            db, l1_profile_block=l1_block, is_first_conversation=is_first_chat,
+            recalled_memory_block=recalled_block, previous_context_block=prev_ctx_block,
         )
-    if asst_msg_id:
-        await event_bus.publish(ConversationTurnCompletedEvent(conversation_id=conv_id, message_id=int(asst_msg_id)))
-    yield _sse_event(
-        "done",
-        {
-            "conversation_id": conv_id,
-            "message_id": int(asst_msg_id) if asst_msg_id else None,
-            "steps_used": step,
-            "bubbles": bubbles,
-        },
-    )
+
+        history = await load_history_messages(db, conv_id, limit=HISTORY_MESSAGE_WINDOW)
+
+        user_ins = await db.execute(
+            "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'user', ?)",
+            (conv_id, user_message),
+        )
+        user_msg_id = user_ins.lastrowid
+        await db.commit()
+        if user_msg_id and len(user_message.strip()) >= MIN_MESSAGE_INDEX_LEN:
+            await event_bus.publish(
+                MemoryIndexRequestedEvent(source_type="message", source_id=int(user_msg_id), conversation_id=conv_id)
+            )
+
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": sys_prompt},
+            *history,
+            {"role": "user", "content": user_message},
+        ]
+
+        llm = await create_llm_client(db)
+        step = 0
+        final_reply = ""
+
+        while step < max_steps:
+            step += 1
+            try:
+                resp = await llm.chat(messages=messages, tools=AGENT_TOOLS_SCHEMA)
+            except LLMConfigurationError as exc:
+                err_msg = f"LLM 設定錯誤或尚未配置：{exc.message}"
+                yield _sse_event("text_delta", {"delta": err_msg})
+                final_reply = err_msg
+                break
+
+            if not resp.tool_calls:
+                final_reply = strip_echoed_timestamps(resp.content.strip())
+                if final_reply:
+                    yield _sse_event("text_delta", {"delta": final_reply})
+                break
+
+            assistant_tc_payload = [
+                {"id": tc.id, "type": "function", "function": {"name": tc.name, "arguments": tc.arguments_json}}
+                for tc in resp.tool_calls
+            ]
+            cleaned_mid = strip_echoed_timestamps(resp.content or "")
+            messages.append({"role": "assistant", "content": cleaned_mid, "tool_calls": assistant_tc_payload})
+            await persist_tool_call_message(db, conv_id, cleaned_mid, assistant_tc_payload)
+
+            for tc in resp.tool_calls:
+                try:
+                    parsed_args = json.loads(tc.arguments_json) if tc.arguments_json else {}
+                except json.JSONDecodeError:
+                    parsed_args = {}
+
+                yield _sse_event("tool_call", {"id": tc.id, "tool_name": tc.name, "arguments": parsed_args})
+                outcome = await dispatch_agent_tool(
+                    db, tool_name=tc.name, args=parsed_args, conversation_id=conv_id, channel=channel
+                )
+                yield _sse_event("tool_result", {"id": tc.id, "tool_name": tc.name, "result": outcome.data})
+                if outcome.draft_card is not None:
+                    yield _sse_event("transaction_draft", outcome.draft_card)
+
+                await persist_tool_result_message(db, conv_id, tc.id, tc.name, outcome.data)
+                messages.append({
+                    "role": "tool", "tool_call_id": tc.id, "name": tc.name,
+                    "content": json.dumps(outcome.data, ensure_ascii=False),
+                })
+        else:
+            if not final_reply:
+                final_reply = "已達單輪工具呼叫步數上限（max_steps=6），請確認目前結果或繼續指示。"
+                yield _sse_event("text_delta", {"delta": final_reply})
+
+        final_reply = strip_echoed_timestamps(final_reply)
+        bubble_enabled = await _is_bubble_split_enabled(db)
+        bubbles = split_into_bubbles(final_reply, enabled=bubble_enabled)
+
+        asst_ins = await db.execute(
+            "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'assistant', ?)",
+            (conv_id, final_reply),
+        )
+        asst_msg_id = asst_ins.lastrowid
+        await db.execute("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?", (conv_id,))
+        await db.commit()
+        if asst_msg_id and len(final_reply.strip()) >= MIN_MESSAGE_INDEX_LEN:
+            await event_bus.publish(
+                MemoryIndexRequestedEvent(source_type="message", source_id=int(asst_msg_id), conversation_id=conv_id)
+            )
+        if asst_msg_id:
+            await event_bus.publish(ConversationTurnCompletedEvent(conversation_id=conv_id, message_id=int(asst_msg_id)))
+        yield _sse_event(
+            "done",
+            {"conversation_id": conv_id, "message_id": int(asst_msg_id) if asst_msg_id else None, "steps_used": step, "bubbles": bubbles},
+        )
 
 
 async def run_agent_chat_sync(

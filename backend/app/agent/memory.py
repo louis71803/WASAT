@@ -115,7 +115,9 @@ async def list_profile_facts(
         """
         SELECT * FROM user_profile_facts
         WHERE status = 'active'
-        ORDER BY category ASC, fact_key ASC
+        ORDER BY CASE WHEN source = 'user_explicit' THEN 0 ELSE 1 END,
+                 updated_at DESC,
+                 id DESC
         """
     )
     rows = await cursor.fetchall()

@@ -188,8 +188,11 @@ def test_per_role_connection_probes_and_unsaved_overrides(isolated_test_env: Pat
             json={"object": "list", "data": [{"index": 0, "embedding": [0.1] * 768}]},
         )
     )
-    models_route = respx.get("http://127.0.0.1:8989/v1/models").mock(
-        return_value=httpx.Response(200, json={"data": [{"id": "wasat-fast"}]})
+    chat_route = respx.post("http://127.0.0.1:8989/v1/chat/completions").mock(
+        return_value=httpx.Response(
+            200,
+            json={"id": "cmpl-1", "choices": [{"message": {"role": "assistant", "content": "ok"}}]},
+        )
     )
 
     with TestClient(app) as client:
@@ -235,7 +238,7 @@ def test_per_role_connection_probes_and_unsaved_overrides(isolated_test_env: Pat
             assert rb["model"] == model_name
             assert rb["dimensions"] is None
             assert rb["latency_ms"] >= 0
-        assert models_route.call_count == 3
+        assert chat_route.call_count == 3
 
 
 def test_unconfigured_decision_and_empty_worker_vision_fallback(isolated_test_env: Path) -> None:

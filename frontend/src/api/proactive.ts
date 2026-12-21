@@ -8,6 +8,7 @@ export interface ProactiveConfigResponse {
   quiet_end: string;
   worker_provider_id: number | null;
   desk_whitelist_keywords: string;
+  last_llm_error?: string | null;
 }
 
 export interface ProactiveConfigUpdate {

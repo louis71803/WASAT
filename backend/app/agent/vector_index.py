@@ -12,6 +12,11 @@ from app.agent.semantic_config import (
     upsert_semantic_setting,
 )
 from app.agent.semantic_schemas import SemanticReindexResponse
+from app.agent.tombstones import (
+    is_blocked_by_tombstones,
+    is_text_blocked_by_hashes,
+    load_tombstone_hashes,
+)
 from app.core.database import get_db_connection
 from app.core.events import (
     MemoryDeleteRequestedEvent,
@@ -124,6 +129,8 @@ async def index_single_memory(db: aiosqlite.Connection, source_type: str, source
         return False
 
     text, conv_id, created_at = item
+    if await is_blocked_by_tombstones(db, [text]):
+        return False
     try:
         vectors = await embed_texts(base_url, api_key, model, [text], timeout=15.0)
     except EmbeddingClientError as exc:
@@ -152,6 +159,7 @@ async def reindex_all_memories(db: aiosqlite.Connection, full_rebuild: bool = Fa
 
     candidates: list[tuple[str, int, int | None, str, str]] = []
     skipped = 0
+    tombstones = await load_tombstone_hashes(db)
 
     for r in await (await db.execute("SELECT id, conversation_id, role, content, created_at FROM messages ORDER BY id ASC")).fetchall():
         cleaned = str(r["content"] or "").strip()
@@ -160,6 +168,7 @@ async def reindex_all_memories(db: aiosqlite.Connection, full_rebuild: bool = Fa
             str(r["role"]) not in ("user", "assistant")
             or len(cleaned) < MIN_MESSAGE_INDEX_LEN
             or (not full_rebuild and existing.get(key) == model)
+            or is_text_blocked_by_hashes([cleaned], tombstones)
         ):
             skipped += 1
         else:
@@ -168,7 +177,11 @@ async def reindex_all_memories(db: aiosqlite.Connection, full_rebuild: bool = Fa
     for r in await (await db.execute("SELECT id, title, content, entry_date, created_at FROM diary_entries ORDER BY id ASC")).fetchall():
         combined = f"{str(r['title'] or '').strip()}\n{str(r['content'] or '').strip()}".strip()
         key = ("diary", int(r["id"]))
-        if not combined or (not full_rebuild and existing.get(key) == model):
+        if (
+            not combined
+            or (not full_rebuild and existing.get(key) == model)
+            or is_text_blocked_by_hashes([combined], tombstones)
+        ):
             skipped += 1
         else:
             candidates.append(("diary", int(r["id"]), None, combined, str(r["created_at"] or r["entry_date"] or _now_iso())))

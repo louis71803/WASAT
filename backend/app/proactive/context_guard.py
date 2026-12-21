@@ -177,15 +177,21 @@ async def evaluate_desk_context_guard(
 
     desk_kw, away_kw = await _load_keyword_sets(db, ref_utc)
 
+    win_start = (now_local.date() - timedelta(days=2)).isoformat()
+    win_end = (now_local.date() + timedelta(days=2)).isoformat()
+
     sched_rows = await (
         await db.execute(
             """
             SELECT title, start_at, end_at
             FROM schedule_items
             WHERE kind = 'schedule'
-              AND status != 'cancelled'
+              AND status NOT IN ('cancelled', 'done')
               AND start_at IS NOT NULL
-            """
+              AND substr(start_at, 1, 10) >= ?
+              AND substr(start_at, 1, 10) <= ?
+            """,
+            (win_start, win_end),
         )
     ).fetchall()
 

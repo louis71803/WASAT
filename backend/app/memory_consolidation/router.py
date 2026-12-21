@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.agent.forget_service import execute_forget_plan, plan_forget_memory
 from app.agent.tombstones import list_tombstones
 from app.core.database import get_db
+from app.memory_consolidation.cleanup import run_safe_memory_cleanup
 from app.memory_consolidation.crud import (
     create_person,
     create_policy,
@@ -21,6 +22,9 @@ from app.memory_consolidation.crud import (
 from app.memory_consolidation.dreamer import get_consolidation_status, run_consolidation
 from app.memory_consolidation.exporter import export_memory_markdown
 from app.memory_consolidation.schemas import (
+    ConsolidationCleanupRequest,
+    ConsolidationCleanupResponse,
+    ConsolidationConfigUpdate,
     ConsolidationRunResponse,
     ConsolidationStatusResponse,
     ForgetExecuteRequest,
@@ -38,7 +42,10 @@ from app.memory_consolidation.schemas import (
     TombstoneItem,
     TombstonesListResponse,
 )
-from app.memory_consolidation.store import get_memory_overview
+from app.memory_consolidation.store import (
+    get_memory_overview,
+    update_consolidation_config,
+)
 
 router = APIRouter(prefix="/api/v1/memory/consolidation", tags=["memory_consolidation"])
 DbConn = Annotated[aiosqlite.Connection, Depends(get_db)]
@@ -48,6 +55,29 @@ DbConn = Annotated[aiosqlite.Connection, Depends(get_db)]
 async def read_consolidation_status(db: DbConn) -> ConsolidationStatusResponse:
     """Get L4 consolidation enabled state, cooldown, watermark, and pending backlog."""
     return await get_consolidation_status(db)
+
+
+@router.put("/config", response_model=ConsolidationStatusResponse)
+async def save_consolidation_config(
+    payload: ConsolidationConfigUpdate,
+    db: DbConn,
+) -> ConsolidationStatusResponse:
+    """Toggle L4 consolidation or optional daily auto-digest generation."""
+    await update_consolidation_config(
+        db,
+        enabled=payload.enabled,
+        auto_digest_enabled=payload.auto_digest_enabled,
+    )
+    return await get_consolidation_status(db)
+
+
+@router.post("/cleanup", response_model=ConsolidationCleanupResponse)
+async def cleanup_redundant_memory(
+    payload: ConsolidationCleanupRequest,
+    db: DbConn,
+) -> ConsolidationCleanupResponse:
+    """One-click safe cleanup of paused/duplicate auto_inferred memory (zero impact on user_explicit)."""
+    return await run_safe_memory_cleanup(db, payload)
 
 
 @router.post("/run", response_model=ConsolidationRunResponse)

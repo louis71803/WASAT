@@ -1,13 +1,21 @@
 """Default Track A LLM client using the official openai AsyncOpenAI SDK."""
 
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
-import httpx
 from openai import AsyncOpenAI, OpenAIError
 
 from app.llm.base import LLMChunk, LLMConfigurationError, LLMResponse, ToolCall
-from app.llm.discovery import normalize_models_url, resolve_effective_api_key
+from app.llm.discovery import resolve_effective_api_key
+from app.llm.text_utils import (
+    is_temperature_unsupported_error,
+    probe_models_endpoint,
+    probe_openai_chat_model,
+    strip_think_tags,
+)
+
+logger = logging.getLogger("llm.openai_client")
 
 
 class OpenAICompatibleClient:
@@ -40,7 +48,7 @@ class OpenAICompatibleClient:
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
     ) -> LLMResponse:
-        """Perform non-streaming chat completion with optional tool definitions."""
+        """Perform non-streaming chat completion with temperature fallback and <think> stripping."""
         client = self._get_sdk_client()
         kwargs: dict[str, Any] = {
             "model": self.model,
@@ -54,7 +62,15 @@ class OpenAICompatibleClient:
         try:
             resp = await client.chat.completions.create(**kwargs)
         except OpenAIError as exc:
-            raise LLMConfigurationError(f"OpenAI SDK error: {exc}") from exc
+            if "temperature" in kwargs and is_temperature_unsupported_error(exc):
+                logger.info("Model '%s' rejected temperature parameter; retrying without it.", self.model)
+                kwargs.pop("temperature", None)
+                try:
+                    resp = await client.chat.completions.create(**kwargs)
+                except OpenAIError as retry_exc:
+                    raise LLMConfigurationError(f"OpenAI SDK error: {retry_exc}") from retry_exc
+            else:
+                raise LLMConfigurationError(f"OpenAI SDK error: {exc}") from exc
 
         choice = resp.choices[0].message
         parsed_tools: list[ToolCall] = []
@@ -69,8 +85,12 @@ class OpenAICompatibleClient:
                             arguments_json=fn.arguments or "{}",
                         )
                     )
+        raw_content = choice.content or ""
+        cleaned_content = strip_think_tags(raw_content)
+        if not cleaned_content and not parsed_tools:
+            logger.warning("LLM '%s' returned empty content with no tool_calls (raw_len=%d).", self.model, len(raw_content))
         return LLMResponse(
-            content=choice.content or "",
+            content=cleaned_content,
             tool_calls=parsed_tools,
             model=resp.model or self.model,
         )
@@ -93,15 +113,8 @@ class OpenAICompatibleClient:
 
     async def test_connection(self) -> tuple[bool, str]:
         """Probe the OpenAI-compatible /models endpoint (supports keyless local endpoints)."""
-        if not self.secret_val:
-            return False, "LLM API key is not configured."
-        models_url = normalize_models_url(self.base_url)
-        headers = {"Authorization": f"Bearer {self.secret_val}"}
-        try:
-            async with httpx.AsyncClient(timeout=8.0) as http_client:
-                resp = await http_client.get(models_url, headers=headers)
-            if resp.status_code == 200:
-                return True, f"Connected to endpoint (model: {self.model})"
-            return False, f"LLM endpoint returned HTTP {resp.status_code}"
-        except httpx.HTTPError as exc:
-            return False, f"LLM endpoint unreachable: {exc}"
+        return await probe_models_endpoint(self.base_url, self.secret_val, self.model)
+
+    async def probe_chat(self) -> tuple[bool, str]:
+        """Execute a lightweight real chat completion probe to verify model availability."""
+        return await probe_openai_chat_model(self.base_url, self.secret_val, self.model)

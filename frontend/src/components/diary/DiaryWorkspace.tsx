@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from "react";
 import type { DiaryEntryResponse, DiaryEntryCreate } from "@/api/diary";
+import { SimpleMarkdown } from "@/components/common/SimpleMarkdown";
 import { Save, Trash2, Calendar, Smile, Tag, Eye, Edit3, Sparkles, MessageCircleHeart } from "lucide-react";
+
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 interface Props {
   entry: DiaryEntryResponse | null;
@@ -43,9 +52,8 @@ export const DiaryWorkspace: React.FC<Props> = ({
       setContent(entry.content || "");
       setTagsInput((entry.tags || []).join(", "));
     } else {
-      const today = new Date().toISOString().split("T")[0];
       setTitle("");
-      setEntryDate(today);
+      setEntryDate(getLocalTodayIso());
       setMood("neutral");
       setContent("");
       setTagsInput("");
@@ -95,10 +103,10 @@ export const DiaryWorkspace: React.FC<Props> = ({
     <div className="flex flex-col h-full bg-white dark:bg-slate-900">
       <form onSubmit={handleSave} className="flex flex-col h-full">
         {/* Top Action Bar */}
-        <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 text-xs text-slate-500 font-mono">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+        <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1 text-xs text-slate-500 font-mono shrink-0">
+              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <input
                 type="date"
                 value={entryDate}
@@ -108,8 +116,8 @@ export const DiaryWorkspace: React.FC<Props> = ({
               />
             </div>
 
-            <div className="flex items-center gap-1">
-              <Smile className="w-3.5 h-3.5 text-slate-400" />
+            <div className="flex items-center gap-1 shrink-0">
+              <Smile className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <select
                 value={mood}
                 onChange={(e) => setMood(e.target.value)}
@@ -124,17 +132,17 @@ export const DiaryWorkspace: React.FC<Props> = ({
             </div>
 
             {entry?.source === "auto_digest" && (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
                 ✨ 自動日誌
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setPreview(!preview)}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 shrink-0"
               title={preview ? "切換至編輯模式" : "預覽 Markdown"}
             >
               {preview ? <Edit3 className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -144,7 +152,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={handleDelete}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-500"
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-500 shrink-0"
                 title="刪除日記"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -154,9 +162,9 @@ export const DiaryWorkspace: React.FC<Props> = ({
             <button
               type="submit"
               disabled={saving || !content.trim()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm disabled:opacity-50 shrink-0 whitespace-nowrap"
             >
-              <Save className="w-3.5 h-3.5" />
+              <Save className="w-3.5 h-3.5 shrink-0" />
               <span>{saving ? "儲存中..." : "儲存日記"}</span>
             </button>
           </div>
@@ -187,9 +195,10 @@ export const DiaryWorkspace: React.FC<Props> = ({
         {/* Content / Markdown Preview */}
         <div className="flex-1 p-4 overflow-y-auto min-h-[140px]">
           {preview ? (
-            <div className="prose dark:prose-invert max-w-none text-xs leading-relaxed whitespace-pre-wrap font-sans text-slate-800 dark:text-slate-200">
-              {content || "（無內容）"}
-            </div>
+            <SimpleMarkdown
+              content={content || "（無內容）"}
+              className="space-y-1.5 text-xs text-slate-800 dark:text-slate-200"
+            />
           ) : (
             <textarea
               value={content}

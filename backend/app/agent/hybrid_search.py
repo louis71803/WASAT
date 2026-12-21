@@ -9,6 +9,7 @@ import aiosqlite
 from app.agent.persona import get_local_now
 from app.agent.schemas import MemorySearchHit
 from app.agent.semantic_config import get_semantic_runtime_config
+from app.agent.tombstones import is_text_blocked_by_hashes, load_tombstone_hashes
 from app.agent.vector_memory import search_vectors
 from app.core.config import get_settings
 
@@ -173,7 +174,11 @@ async def hybrid_search_memories(
         )
         return (score, c.similarity or 0.0, c.created_at)
 
-    ranked = sorted(merged.values(), key=_rrf_key, reverse=True)[:safe_limit]
+    tombstones = await load_tombstone_hashes(db)
+    safe_candidates = [
+        c for c in merged.values() if not is_text_blocked_by_hashes([c.content], tombstones)
+    ]
+    ranked = sorted(safe_candidates, key=_rrf_key, reverse=True)[:safe_limit]
     tz_name = await _resolve_timezone(db)
 
     hits: list[MemorySearchHit] = []
@@ -227,6 +232,10 @@ async def build_auto_recall_block(
         exclude_recent_message_ids=excluded_ids,
         timeout=AUTO_RECALL_TIMEOUT_SEC,
     )
+    if not hits:
+        return ""
+    tombstones = await load_tombstone_hashes(db)
+    hits = [h for h in hits if not is_text_blocked_by_hashes([h.content_preview], tombstones)]
     if not hits:
         return ""
 

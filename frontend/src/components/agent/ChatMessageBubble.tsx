@@ -1,6 +1,7 @@
 import React from "react";
 import { Bot, User, Wrench } from "lucide-react";
 import type { ToolExecutionCard } from "@/api/agent";
+import { SimpleMarkdown } from "@/components/common/SimpleMarkdown";
 
 interface BubbleProps {
   role: string;
@@ -37,85 +38,6 @@ function splitAssistantBubbles(content: string): string[] {
   const tail = buf.trim();
   if (tail) parts.push(tail);
   return parts.length > 0 ? parts : [content];
-}
-
-function renderInlineMarkdown(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return (
-        <strong key={idx} className="font-bold">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return (
-        <code
-          key={idx}
-          className="px-1 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono text-[11px]"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
-}
-
-function renderMarkdownBlocks(content: string): React.ReactNode {
-  const lines = content.split("\n");
-  const elements: React.ReactNode[] = [];
-  let listItems: string[] = [];
-
-  const flushList = (keyBase: number) => {
-    if (listItems.length === 0) return;
-    elements.push(
-      <ul key={`ul-${keyBase}`} className="list-disc pl-4 space-y-1 my-1">
-        {listItems.map((item, i) => (
-          <li key={i}>{renderInlineMarkdown(item)}</li>
-        ))}
-      </ul>
-    );
-    listItems = [];
-  };
-
-  lines.forEach((rawLine, idx) => {
-    const trimmed = rawLine.trim();
-    const bulletMatch = /^[-*]\s+(.+)$/.exec(trimmed);
-    const numMatch = /^\d+\.\s+(.+)$/.exec(trimmed);
-
-    if (bulletMatch || numMatch) {
-      listItems.push((bulletMatch?.[1] || numMatch?.[1]) ?? "");
-      return;
-    }
-
-    flushList(idx);
-    if (!trimmed) {
-      elements.push(<div key={`br-${idx}`} className="h-1.5" />);
-    } else if (trimmed.startsWith("### ")) {
-      elements.push(
-        <p key={`h3-${idx}`} className="font-extrabold text-[13px] mt-1">
-          {renderInlineMarkdown(trimmed.slice(4))}
-        </p>
-      );
-    } else if (trimmed.startsWith("## ")) {
-      elements.push(
-        <p key={`h2-${idx}`} className="font-extrabold text-sm mt-1">
-          {renderInlineMarkdown(trimmed.slice(3))}
-        </p>
-      );
-    } else {
-      elements.push(
-        <p key={`p-${idx}`} className="leading-relaxed">
-          {renderInlineMarkdown(rawLine)}
-        </p>
-      );
-    }
-  });
-
-  flushList(lines.length);
-  return elements;
 }
 
 export const ChatMessageBubble: React.FC<BubbleProps> = ({
@@ -156,7 +78,7 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
             <div className="w-7 shrink-0" />
           )}
           <div className="max-w-[80%] rounded-2xl p-3.5 text-xs space-y-1 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-bl-none border border-slate-200 dark:border-slate-700/60">
-            {renderMarkdownBlocks(bubbleText)}
+            <SimpleMarkdown content={bubbleText} />
           </div>
         </div>
       ))}

@@ -245,6 +245,7 @@ async def test_presence_break_engine_lifecycle_guards_and_cubic_keys(
         t_20m = t0 + timedelta(minutes=20)
         engine.record_heartbeat(hb_active, now_utc=t_20m)
         await engine.tick(db, now_utc=t_20m)
+        await engine.wait_pending_events()
 
         assert engine.active_break is not None
         assert engine.active_break.break_type == "micro"
@@ -281,6 +282,7 @@ async def test_presence_break_engine_lifecycle_guards_and_cubic_keys(
         t_fs20 = t_fs0 + timedelta(minutes=20)
         engine.record_heartbeat(hb_fs, now_utc=t_fs20)
         await engine.tick(db, now_utc=t_fs20)
+        await engine.wait_pending_events()
         assert engine.active_break is not None  # default pause_during_fullscreen=False -> triggers!
 
         # Cubic RIGHT key -> snooze (keeps notification pending, returns Cubic to IDLE)
@@ -327,6 +329,7 @@ async def test_presence_break_engine_lifecycle_guards_and_cubic_keys(
         t_pomo2 = t_pomo + timedelta(seconds=10)
         engine.record_heartbeat(hb_active, now_utc=t_pomo2)
         await engine.tick(db, now_utc=t_pomo2)
+        await engine.wait_pending_events()
         assert engine.active_break is not None
         skip_nid = engine.active_break.notification_id
         await hub.handle_key_event("LEFT", "SHORT")

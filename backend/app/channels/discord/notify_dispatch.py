@@ -161,6 +161,15 @@ async def _is_bubble_split_enabled(db: aiosqlite.Connection) -> bool:
     return str(row["value"]).strip().lower() not in ("0", "false", "no", "off")
 
 
+async def _safe_send(channel: Any, text: str) -> Any | None:
+    """Send a Discord message safely without propagating network/permission exceptions."""
+    try:
+        return await channel.send(text)
+    except Exception as exc:  # noqa: BLE001 — lazy discord.DiscordException guard
+        logger.warning("Failed sending Discord message to channel %s: %s", getattr(channel, "id", "?"), exc)
+        return None
+
+
 async def _send_chat_bubbles(
     chat_ch: Any,
     content: str,
@@ -181,8 +190,8 @@ async def _send_chat_bubbles(
                 async with ctx:
                     await asyncio.sleep(delay)
         for chunk in split_message_content(bubble):
-            sent = await chat_ch.send(chunk)
-            sent_id = getattr(sent, "id", None)
+            sent = await _safe_send(chat_ch, chunk)
+            sent_id = getattr(sent, "id", None) if sent is not None else None
             if sent_id is not None:
                 record_bot_message(sent_id, assistant_msg_id, chunk)
 
@@ -198,16 +207,17 @@ async def dispatch_proactive_to_discord(
     chat_id = cfg.chat_channel_id.strip()
     has_dedicated_notify = bool(notify_id and notify_id.isdigit() and notify_id != chat_id)
     single_line = f"✨ **{event.rule_name.strip() or '提醒'}**"
+    allow_chat_push = bool(getattr(event, "chat_push", True))
 
     if has_dedicated_notify:
         notify_ch = await resolve_discord_channel(client, notify_id)
         if notify_ch is not None:
-            sent_notify = await notify_ch.send(single_line)
-            sent_nid = getattr(sent_notify, "id", None)
+            sent_notify = await _safe_send(notify_ch, single_line)
+            sent_nid = getattr(sent_notify, "id", None) if sent_notify is not None else None
             if sent_nid is not None:
                 record_notify_message(sent_nid, event.notification_id, event.rule_name)
 
-        if chat_id and chat_id.isdigit() and chat_id != notify_id and event.content.strip():
+        if allow_chat_push and chat_id and chat_id.isdigit() and chat_id != notify_id and event.content.strip():
             chat_ch = await resolve_discord_channel(client, chat_id)
             if chat_ch is not None:
                 bubble_on = await _is_bubble_split_enabled(db)
@@ -227,10 +237,10 @@ async def dispatch_proactive_to_discord(
     if target is None:
         return False, "找不到可用的推播目標（未設定有效 Notify Channel ID 或 Allowed User ID）。"
 
-    body = f"{single_line}\n{event.content.strip()}" if event.content.strip() else single_line
+    body = f"{single_line}\n{event.content.strip()}" if (allow_chat_push and event.content.strip()) else single_line
     for idx, chunk in enumerate(split_message_content(body)):
-        sent = await target.send(chunk)
-        sent_id = getattr(sent, "id", None)
+        sent = await _safe_send(target, chunk)
+        sent_id = getattr(sent, "id", None) if sent is not None else None
         if sent_id is not None:
             if idx == 0:
                 record_notify_message(sent_id, event.notification_id, event.rule_name)

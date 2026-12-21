@@ -48,6 +48,7 @@ class PresenceBreakEngine:
         self._bus: EventBus = event_bus
         self._db_factory: Callable[[], AbstractAsyncContextManager[aiosqlite.Connection]] = get_db_connection
         self._task: asyncio.Task[None] | None = None
+        self._bg_tasks: set[asyncio.Task[None]] = set()
         self.reset_runtime()
 
     def reset_runtime(self) -> None:
@@ -67,12 +68,8 @@ class PresenceBreakEngine:
         """Record a presence heartbeat into independent host/browser slots (zero SQLite writes)."""
         now = utc_now(now_utc)
         sample = HeartbeatSample(
-            device_id=req.device_id.strip() or "unknown",
-            os_type=req.os_type.strip().lower() or "unknown",
-            idle_sec=max(0, int(req.idle_sec)),
-            is_fullscreen=bool(req.is_fullscreen),
-            source=req.source,
-            received_at=now,
+            device_id=req.device_id.strip() or "unknown", os_type=req.os_type.strip().lower() or "unknown",
+            idle_sec=max(0, int(req.idle_sec)), is_fullscreen=bool(req.is_fullscreen), source=req.source, received_at=now,
         )
         if req.source == "host_agent":
             self._host_heartbeat = sample
@@ -127,33 +124,37 @@ class PresenceBreakEngine:
         ):
             pending_dt = max(0.0, (now - self._last_tick_at).total_seconds())
         return build_status_response(
-            cfg=cfg,
-            sample=sample,
-            host_connected=host_connected,
-            active_break=self.active_break,
+            cfg=cfg, sample=sample, host_connected=host_connected, active_break=self.active_break,
             continuous_active_sec=self.continuous_active_sec + pending_dt,
             since_last_micro_sec=self.since_last_micro_sec + pending_dt,
             since_last_long_sec=self.since_last_long_sec + pending_dt,
-            snooze_until=self._snooze_until,
-            paused_reason=self.paused_reason,
-            now=now,
+            snooze_until=self._snooze_until, paused_reason=self.paused_reason, now=now,
         )
 
     async def trigger_break(
         self, db: aiosqlite.Connection, break_type: BreakType, now_utc: datetime | None = None
     ) -> ActiveBreakResponse:
-        """Start a micro or long break immediately and broadcast BreakTriggeredEvent."""
+        """Start a micro or long break immediately and publish BreakTriggeredEvent asynchronously."""
         now = utc_now(now_utc)
         cfg = await get_break_config(db)
-        self.active_break = await start_break_session(
-            db, bus=self._bus, cfg=cfg, break_type=break_type, idea_index=self._idea_cursor, now=now
+        ab, triggered_event = await start_break_session(
+            db, bus=self._bus, cfg=cfg, break_type=break_type, idea_index=self._idea_cursor, now=now, publish_now=False
         )
+        self.active_break = ab
         self._idea_cursor += 1
         self.paused_reason = None
         self._snooze_until = None
+        task = asyncio.create_task(self._bus.publish(triggered_event))
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
         resp = build_active_break_resp(self.active_break, now)
         assert resp is not None
         return resp
+
+    async def wait_pending_events(self) -> None:
+        """Await any background BreakTriggeredEvent dispatch tasks (useful for deterministic tests)."""
+        if self._bg_tasks:
+            await asyncio.gather(*list(self._bg_tasks), return_exceptions=True)
 
     async def handle_break_action(
         self,
@@ -228,8 +229,7 @@ class PresenceBreakEngine:
             return
 
         due_type: BreakType | None = (
-            "long"
-            if self.since_last_long_sec >= cfg.break_long_interval_min * 60
+            "long" if self.since_last_long_sec >= cfg.break_long_interval_min * 60
             else ("micro" if self.since_last_micro_sec >= cfg.break_micro_interval_min * 60 else None)
         )
         if due_type is None:
