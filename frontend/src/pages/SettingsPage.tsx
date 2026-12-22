@@ -10,6 +10,7 @@ import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
 import { ModelRoleAssignmentCard } from "@/components/settings/ModelRoleAssignmentCard";
 import { DecisionGatePanel } from "@/components/settings/DecisionGatePanel";
 import { SemanticMemoryPanel } from "@/components/settings/SemanticMemoryPanel";
+import { SettingsAppearanceBar } from "@/components/settings/SettingsAppearanceBar";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
 import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
 import { BreakPresencePanel } from "@/components/settings/BreakPresencePanel";
@@ -128,13 +129,15 @@ export const SettingsPage: React.FC = () => {
   if (loading) return <div className="p-8 text-center text-xs text-slate-400">載入設定中...</div>;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div className="max-w-7xl mx-auto space-y-6">
+      <SettingsAppearanceBar />
+
+      <div className="wasat-card p-4 rounded-2xl">
         <h1 className="text-xl font-extrabold flex items-center gap-2">
-          <Settings className="w-5 h-5 text-indigo-500" />
+          <Settings className="w-5 h-5 text-[#D97757] dark:text-[#E88D6D]" />
           系統環境與供應商設定
         </h1>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-[var(--wasat-text-muted)]">
           管理命名 LLM 供應商、/v1/models 探測、LiteLLM YAML 匯入、時區及 Firefly III
         </p>
       </div>
@@ -266,14 +269,16 @@ export const SettingsPage: React.FC = () => {
         <button
           type="submit"
           disabled={saving}
-          className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md disabled:opacity-50"
+          className="w-full py-2.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md disabled:opacity-50 transition-colors"
         >
           <Save className="w-4 h-4" />
           <span>{saving ? "儲存中..." : "儲存個人與 Firefly 設定"}</span>
         </button>
       </form>
 
-      <CubicSimulatorCard />
+      <div id="cubic-simulator">
+        <CubicSimulatorCard />
+      </div>
     </div>
   );
 };

@@ -54,13 +54,13 @@ export const ProactiveToast: React.FC = () => {
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 w-80 max-w-[calc(100vw-2.5rem)] rounded-2xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/80 shadow-2xl p-4 space-y-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
+    <div className="fixed bottom-5 right-5 z-50 w-80 max-w-[calc(100vw-2.5rem)] rounded-2xl bg-[var(--wasat-surface)] border border-[#D97757]/35 dark:border-[#E88D6D]/35 shadow-2xl p-4 space-y-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-xl bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
-          <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+          <span className="text-xs font-extrabold text-[var(--wasat-text)] truncate">
             {notifyPayload.title || "生活助理通知"}
           </span>
         </div>
@@ -93,7 +93,7 @@ export const ProactiveToast: React.FC = () => {
           type="button"
           disabled={submitting}
           onClick={() => handleAck("done")}
-          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm disabled:opacity-50"
+          className="px-3 py-1.5 rounded-xl bg-[#4F8A6E] hover:bg-[#43785F] dark:bg-[#6EB08F] dark:hover:bg-[#5E9E7E] text-white text-[11px] font-bold flex items-center gap-1 shadow-sm disabled:opacity-50"
         >
           <Check className="w-3 h-3" />
           <span>做了</span>

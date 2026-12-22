@@ -103,19 +103,19 @@ export const NotificationDrawer: React.FC<Props> = ({ open, onClose }) => {
     >
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 bg-white dark:bg-slate-900 shadow-2xl h-full w-full max-w-md border-l border-slate-200 dark:border-slate-800 flex flex-col"
+        className="relative z-10 bg-[var(--wasat-surface)] text-[var(--wasat-text)] shadow-2xl h-full w-full max-w-md border-l border-[var(--wasat-border)] flex flex-col"
       >
         {/* Header */}
-        <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-4 py-3.5 border-b border-[var(--wasat-border)] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-indigo-500" />
-            <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+            <Bell className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+            <h2 className="text-sm font-extrabold text-[var(--wasat-text)]">
               通知中心
             </h2>
             {stats && (
               <span
                 title="近 30 天已結案通知之完成率 (done / (done + dismissed + expired))"
-                className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-indigo-50 text-indigo-600 border border-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-300 dark:border-indigo-800"
+                className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] border border-[#D97757]/25 dark:border-[#E88D6D]/30"
               >
                 30天履約率 {ratePct}%
               </span>
@@ -143,15 +143,15 @@ export const NotificationDrawer: React.FC<Props> = ({ open, onClose }) => {
         </div>
 
         {/* Filter Tabs */}
-        <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
-          <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
+        <div className="px-4 py-2.5 border-b border-[var(--wasat-border)] flex items-center justify-between gap-2">
+          <div className="inline-flex p-1 rounded-xl bg-[var(--wasat-surface-muted)] text-xs font-bold">
             <button
               type="button"
               onClick={() => setFilter("pending")}
               className={`px-3 py-1 rounded-lg transition-all ${
                 filter === "pending"
-                  ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                  : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  ? "bg-[var(--wasat-surface)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
+                  : "text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
               }`}
             >
               待處理
@@ -161,8 +161,8 @@ export const NotificationDrawer: React.FC<Props> = ({ open, onClose }) => {
               onClick={() => setFilter("all")}
               className={`px-3 py-1 rounded-lg transition-all ${
                 filter === "all"
-                  ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                  : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  ? "bg-[var(--wasat-surface)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
+                  : "text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
               }`}
             >
               全部
@@ -178,8 +178,8 @@ export const NotificationDrawer: React.FC<Props> = ({ open, onClose }) => {
         {/* Notification List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {items.length === 0 ? (
-            <div className="h-48 flex flex-col items-center justify-center text-center text-slate-400 space-y-2">
-              <Sparkles className="w-7 h-7 text-indigo-400/60" />
+            <div className="h-48 flex flex-col items-center justify-center text-center text-[var(--wasat-text-muted)] space-y-2">
+              <Sparkles className="w-7 h-7 text-[#D97757]/60 dark:text-[#E88D6D]/60" />
               <p className="text-xs font-semibold">
                 {filter === "pending" ? "目前沒有待處理通知 ✨" : "尚無歷史通知紀錄"}
               </p>
@@ -192,15 +192,15 @@ export const NotificationDrawer: React.FC<Props> = ({ open, onClose }) => {
               return (
                 <div
                   key={item.id}
-                  className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
+                  className="p-3.5 rounded-2xl border border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/75 space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-300">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D]">
                           {SOURCE_LABELS[item.source_type] ?? item.source_type}
                         </span>
-                        <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                        <span className="text-xs font-extrabold text-[var(--wasat-text)] truncate">
                           {item.title}
                         </span>
                       </div>
@@ -236,7 +236,7 @@ export const NotificationDrawer: React.FC<Props> = ({ open, onClose }) => {
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleAck(item.id, "done")}
-                        className="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm disabled:opacity-50"
+                        className="px-3 py-1 rounded-xl bg-[#4F8A6E] hover:bg-[#43785F] dark:bg-[#6EB08F] dark:hover:bg-[#5E9E7E] text-white text-[11px] font-bold flex items-center gap-1 shadow-sm disabled:opacity-50"
                       >
                         <Check className="w-3 h-3" />
                         <span>做了</span>

@@ -54,14 +54,14 @@ export const AgentMemoryPanel: React.FC<Props> = ({
 
   return (
     <>
-      <div className="w-72 shrink-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 flex flex-col hidden lg:flex space-y-3">
-        <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-[11px] font-bold">
+      <div className="w-72 shrink-0 wasat-card rounded-2xl p-3.5 flex flex-col hidden lg:flex space-y-3">
+        <div className="flex rounded-xl bg-[var(--wasat-surface-muted)] p-1 text-[11px] font-bold">
           <button
             onClick={() => setSideTab("profile")}
             className={`flex-1 py-1 rounded-lg transition-all ${
               sideTab === "profile"
-                ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                : "text-slate-500"
+                ? "bg-[var(--wasat-surface)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
+                : "text-[var(--wasat-text-muted)]"
             }`}
           >
             L1 畫像
@@ -70,8 +70,8 @@ export const AgentMemoryPanel: React.FC<Props> = ({
             onClick={() => setSideTab("dreaming")}
             className={`flex-1 py-1 rounded-lg transition-all ${
               sideTab === "dreaming"
-                ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                : "text-slate-500"
+                ? "bg-[var(--wasat-surface)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
+                : "text-[var(--wasat-text-muted)]"
             }`}
           >
             🌙 做夢
@@ -80,8 +80,8 @@ export const AgentMemoryPanel: React.FC<Props> = ({
             onClick={() => setSideTab("search")}
             className={`flex-1 py-1 rounded-lg transition-all ${
               sideTab === "search"
-                ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                : "text-slate-500"
+                ? "bg-[var(--wasat-surface)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
+                : "text-[var(--wasat-text-muted)]"
             }`}
           >
             記憶檢索
@@ -90,8 +90,8 @@ export const AgentMemoryPanel: React.FC<Props> = ({
             onClick={() => setSideTab("persona")}
             className={`flex-1 py-1 rounded-lg transition-all ${
               sideTab === "persona"
-                ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                : "text-slate-500"
+                ? "bg-[var(--wasat-surface)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
+                : "text-[var(--wasat-text-muted)]"
             }`}
           >
             人設
@@ -132,7 +132,7 @@ export const AgentMemoryPanel: React.FC<Props> = ({
               />
               <button
                 type="submit"
-                className="p-1.5 rounded-xl bg-indigo-600 text-white"
+                className="p-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white"
                 disabled={searchLoading}
               >
                 <Search className="w-3.5 h-3.5" />
@@ -201,7 +201,7 @@ export const AgentMemoryPanel: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
-                className="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                className="w-full py-2 px-3 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>展開人設編輯器</span>

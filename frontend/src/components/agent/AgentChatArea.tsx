@@ -63,13 +63,13 @@ export const AgentChatArea: React.FC<Props> = ({
   onTogglePinAttachment,
 }) => {
   return (
-    <div className="flex-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
+    <div className="flex-1 wasat-card rounded-2xl flex flex-col overflow-hidden">
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {(!activeConv?.messages || activeConv.messages.length === 0) &&
           !optimisticUserMsg &&
           !streamingDelta && (
-            <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 p-8 space-y-2">
-              <Bot className="w-10 h-10 text-indigo-400 opacity-60" />
+            <div className="h-full flex flex-col items-center justify-center text-center text-[var(--wasat-text-muted)] p-8 space-y-2">
+              <Bot className="w-10 h-10 text-[#D97757] dark:text-[#E88D6D] opacity-70" />
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                 我是您的個人助理 W.A.S.A.T.
               </p>
@@ -97,8 +97,8 @@ export const AgentChatArea: React.FC<Props> = ({
           liveTools.map((tc, idx) => <DevToolDebugCard key={idx} tool={tc} />)}
 
         {isStreaming && !streamingDelta && (
-          <div className="flex items-center gap-2 text-xs text-slate-400 pl-1">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />
+          <div className="flex items-center gap-2 text-xs text-[var(--wasat-text-muted)] pl-1">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D97757] dark:text-[#E88D6D]" />
             <span>思考與處理中…</span>
           </div>
         )}

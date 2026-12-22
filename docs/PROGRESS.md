@@ -41,6 +41,8 @@
 - [x] **Milestone 14B / 14B.1 — Optional Decision Gates (`auto` System One + Chat JSON) & Flow Streamlining (`v0.13.1`)**
   - **Decompression & Dual Protocol:** Extracted `agent/sync_runner.py` & `agent/finance_schemas.py` (9-domain `TOOLS_BY_DOMAIN`); added `llm/factory.py` `is_role_configured` + 4.0s timeout, `llm/decision_client.py` (`/v1/systemone` + auto protocol resolver & probe), and `decision/systemone_adapter.py` (zero-output-token parallel `noul`/`score` gates + 404 auto-fallback).
   - **Gates, Negative Cache & M14A Polish:** `core/schedule_verdict_cache.py` (10m failure cooldown) + `ScheduleDeskVerdictRequestedEvent`; Gate 1 (`tool_selector.py` 5 hard locks, always-on `save_user_preference`, conditional recall & Firefly skip, mood `tone_hint`), Gate 2 (same-turn block + `>=0.90` forget guard), Gate 3 (`context_guard.py` + `presence/away_guard.py` O(1) cache); history attachment tags, Discord dedup, orphan cleanup, `feature_habits_enabled` filter & `DecisionGatePanel.tsx` protocol selector.
+- [x] **Milestone 15A — Warm Companion UI Shell, Dot-Wave Canvas & Collapsible Sidebar (`v0.14.0`)**
+  - **Pure Frontend Redesign (Zero Backend Diff):** Dual warm theme tokens (`#EFEAE0`/`#FFFDF9`/`#D97757` light, `#151311`/`#211E1B`/`#E88D6D` dark) w/ `localStorage` persistence; pure MIT `<canvas>` `AmbientDotWave.tsx` (ripple trail + idle 0% CPU); borderless collapsible `Sidebar.tsx` + Portal `SidebarTooltip.tsx` + `CompanionAvatarButton.tsx` (external WebP slot w/ warm gradient fallback & wiggling bell badge); removed `Navbar.tsx`, moved theme switch & Cubic Live to `SettingsAppearanceBar.tsx`, harmonized page surfaces.
 
 ## Key Decisions & Reminders
 

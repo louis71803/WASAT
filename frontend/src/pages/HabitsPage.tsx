@@ -106,8 +106,8 @@ export const HabitsPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div className="max-w-7xl mx-auto space-y-6">
+      <div className="wasat-card flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-extrabold tracking-tight">習慣追蹤 & 熱力圖</h1>
@@ -133,7 +133,7 @@ export const HabitsPage: React.FC = () => {
               setEditingHabit(null);
               setModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm transition-all"
           >
             <Plus className="w-4 h-4" />
             <span>新增習慣</span>
@@ -169,7 +169,7 @@ export const HabitsPage: React.FC = () => {
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
           <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">年度活躍天數</span>
           <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-extrabold font-mono text-indigo-600 dark:text-indigo-400">
+            <span className="text-2xl font-extrabold font-mono text-[#D97757] dark:text-[#E88D6D]">
               {heatmap?.active_days ?? 0}
             </span>
             <span className="text-xs text-slate-400">天 / 365天</span>
@@ -235,7 +235,7 @@ export const HabitsPage: React.FC = () => {
 
         {habits.length === 0 ? (
           <div className="p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-            <Sparkles className="w-8 h-8 text-indigo-500 mx-auto" />
+            <Sparkles className="w-8 h-8 text-[#D97757] dark:text-[#E88D6D] mx-auto" />
             <p className="text-sm font-bold">目前尚未建立任何習慣</p>
             <p className="text-xs text-slate-400">
               點擊右上角「新增習慣」開始追蹤，或在對話中告訴助理「我剛完成健身」自動打卡！

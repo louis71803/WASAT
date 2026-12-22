@@ -3,12 +3,149 @@
 @tailwind utilities;
 
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  color-scheme: light dark;
+  --wasat-canvas: #EFEAE0;
+  --wasat-surface: #FFFDF9;
+  --wasat-surface-muted: #F7F3EB;
+  --wasat-border: #E5DDD0;
+  --wasat-border-strong: #D6CBB8;
+  --wasat-text: #2C2621;
+  --wasat-text-muted: #756B61;
+  --wasat-accent: #D97757;
+  --wasat-accent-hover: #C46344;
+  --wasat-accent-soft: #FBF0EB;
+  --wasat-sage: #4F8A6E;
+  --wasat-card-shadow: 0 2px 12px rgba(44, 38, 33, 0.05), 0 1px 2px rgba(44, 38, 33, 0.04);
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+
+.dark {
+  --wasat-canvas: #151311;
+  --wasat-surface: #211E1B;
+  --wasat-surface-muted: #2A2622;
+  --wasat-border: #342F2A;
+  --wasat-border-strong: #453E37;
+  --wasat-text: #F2ECE4;
+  --wasat-text-muted: #A3988C;
+  --wasat-accent: #E88D6D;
+  --wasat-accent-hover: #F09D80;
+  --wasat-accent-soft: rgba(232, 141, 109, 0.14);
+  --wasat-sage: #6EB08F;
+  --wasat-card-shadow: 0 4px 18px rgba(0, 0, 0, 0.34), 0 1px 2px rgba(0, 0, 0, 0.24);
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background-color: var(--wasat-canvas);
+  color: var(--wasat-text);
+  transition: background-color 220ms ease, color 220ms ease;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .wasat-surface {
+    background-color: var(--wasat-surface);
+    color: var(--wasat-text);
+    border-color: var(--wasat-border);
+  }
+
+  .wasat-surface-muted {
+    background-color: var(--wasat-surface-muted);
+    color: var(--wasat-text);
+    border-color: var(--wasat-border);
+  }
+
+  .wasat-card {
+    background-color: var(--wasat-surface);
+    color: var(--wasat-text);
+    border: 1px solid var(--wasat-border);
+    box-shadow: var(--wasat-card-shadow);
+    transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+  }
+}
+
+/* Harmonize existing foreground cards inside main content with warm paper surfaces */
+.wasat-shell .bg-white {
+  background-color: var(--wasat-surface);
+}
+
+.dark .wasat-shell .dark\:bg-slate-900 {
+  background-color: var(--wasat-surface);
+}
+
+.wasat-shell .bg-slate-50 {
+  background-color: var(--wasat-surface-muted);
+}
+
+.dark .wasat-shell .dark\:bg-slate-800 {
+  background-color: var(--wasat-surface-muted);
+}
+
+.wasat-shell .border-slate-200 {
+  border-color: var(--wasat-border);
+}
+
+.dark .wasat-shell .dark\:border-slate-800 {
+  border-color: var(--wasat-border);
+}
+
+.dark .wasat-shell .dark\:border-slate-700 {
+  border-color: var(--wasat-border-strong);
+}
+
+.wasat-shell .shadow-sm {
+  box-shadow: var(--wasat-card-shadow);
+}
+
+@keyframes wasat-bell-wiggle {
+  0%, 76%, 100% {
+    transform: rotate(0deg);
+  }
+  80% {
+    transform: rotate(15deg);
+  }
+  84% {
+    transform: rotate(-13deg);
+  }
+  88% {
+    transform: rotate(10deg);
+  }
+  92% {
+    transform: rotate(-7deg);
+  }
+  96% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes wasat-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translate(-4px, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, -50%) scale(1);
+  }
+}
+
+.wasat-bell-wiggle {
+  transform-origin: 50% 15%;
+  animation: wasat-bell-wiggle 4.4s ease-in-out infinite;
+}
+
+.wasat-tooltip-in {
+  animation: wasat-tooltip-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wasat-bell-wiggle {
+    animation: none;
+  }
+  .wasat-tooltip-in {
+    animation: none;
+  }
 }

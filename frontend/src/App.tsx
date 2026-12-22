@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { Navbar, type NavTab } from "./components/layout/Navbar";
+import { AmbientDotWave } from "./components/layout/AmbientDotWave";
+import { Sidebar, type NavTab } from "./components/layout/Sidebar";
+import { NotificationDrawer } from "./components/layout/NotificationDrawer";
 import { ProactiveToast } from "./components/layout/ProactiveToast";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AgentPage } from "./pages/AgentPage";
@@ -7,6 +9,7 @@ import { TimelinePage } from "./pages/TimelinePage";
 import { HabitsPage } from "./pages/HabitsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { cubicWsClient } from "./api/cubicWs";
+import { notificationsApi } from "./api/notifications";
 import { presenceApi } from "./api/presence";
 import { settingsApi } from "./api/settings";
 import { useCubicStore } from "./stores/useCubicStore";
@@ -20,20 +23,28 @@ export function App() {
     }
     return "dashboard";
   });
-  const { setUpdate, setConnected, tickTtl } = useCubicStore();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { setUpdate, setConnected, setUnreadCount, tickTtl } = useCubicStore();
   const { featureHabitsEnabled, setAppEnv, syncFeatureToggles } = useAppStore();
   const lastActivityRef = useRef<number>(Date.now());
 
   useEffect(() => {
     settingsApi
       .getHealth()
-      .then((res) => setAppEnv(res.env))
+      .then((res) => setAppEnv(res.env, res.firefly_target))
       .catch(() => null);
     settingsApi
       .getSettings()
       .then((res) => syncFeatureToggles(res))
       .catch(() => null);
   }, [setAppEnv, syncFeatureToggles]);
+
+  useEffect(() => {
+    notificationsApi
+      .list("pending", 1)
+      .then((res) => setUnreadCount(res.pending_count))
+      .catch(() => null);
+  }, [activeTab, setUnreadCount]);
 
   useEffect(() => {
     if (!featureHabitsEnabled && activeTab === "habits") {
@@ -94,15 +105,23 @@ export function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
-      <Navbar activeTab={activeTab} onTabChange={setActiveTab} />
-      <main className="w-full">
-        {activeTab === "dashboard" && <DashboardPage />}
-        {activeTab === "agent" && <AgentPage />}
-        {activeTab === "timeline" && <TimelinePage />}
-        {activeTab === "habits" && featureHabitsEnabled && <HabitsPage />}
-        {activeTab === "settings" && <SettingsPage />}
-      </main>
+    <div className="relative min-h-screen bg-[var(--wasat-canvas)] text-[var(--wasat-text)] transition-colors duration-200">
+      <AmbientDotWave />
+      <div className="relative z-10 flex min-h-screen">
+        <Sidebar
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          onOpenNotifications={() => setDrawerOpen(true)}
+        />
+        <main className="wasat-shell flex-1 min-w-0 px-3 py-4 sm:px-5 md:px-7 md:py-6">
+          {activeTab === "dashboard" && <DashboardPage />}
+          {activeTab === "agent" && <AgentPage />}
+          {activeTab === "timeline" && <TimelinePage />}
+          {activeTab === "habits" && featureHabitsEnabled && <HabitsPage />}
+          {activeTab === "settings" && <SettingsPage />}
+        </main>
+      </div>
+      <NotificationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <ProactiveToast />
     </div>
   );

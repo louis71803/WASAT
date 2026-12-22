@@ -30,17 +30,17 @@ export const ConversationSidebar: React.FC<Props> = ({
   onDeleteConv,
 }) => {
   return (
-    <div className="w-64 shrink-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 flex flex-col justify-between hidden md:flex">
+    <div className="w-64 shrink-0 wasat-card rounded-2xl p-3 flex flex-col justify-between hidden md:flex">
       <div className="flex flex-col h-full overflow-hidden">
         {showDiaryTab && onTabChange && (
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-3 text-xs font-bold">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-[var(--wasat-surface-muted)] rounded-xl mb-3 text-xs font-bold">
             <button
               type="button"
               onClick={() => onTabChange("chat")}
               className={`py-1.5 rounded-lg transition-all ${
                 activeTab === "chat"
-                  ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm"
-                  : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  ? "bg-[var(--wasat-surface)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
+                  : "text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
               }`}
             >
               💬 對話
@@ -50,8 +50,8 @@ export const ConversationSidebar: React.FC<Props> = ({
               onClick={() => onTabChange("diary")}
               className={`py-1.5 rounded-lg transition-all ${
                 activeTab === "diary"
-                  ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm"
-                  : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  ? "bg-[var(--wasat-surface)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
+                  : "text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
               }`}
             >
               📓 日記
@@ -61,7 +61,7 @@ export const ConversationSidebar: React.FC<Props> = ({
 
         <button
           onClick={onNewChat}
-          className="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm mb-3"
+          className="w-full py-2 px-3 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm mb-3 transition-colors"
         >
           <Plus className="w-4 h-4" />
           <span>開啟新對話</span>
@@ -92,8 +92,8 @@ export const ConversationSidebar: React.FC<Props> = ({
                 onClick={() => onSelectConv(c.id)}
                 className={`group w-full text-left p-2 rounded-xl text-xs font-medium flex items-center justify-between cursor-pointer transition-all ${
                   activeConvId === c.id
-                    ? "bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800"
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] border border-[#D97757]/25 dark:border-[#E88D6D]/30"
+                    : "text-[var(--wasat-text-muted)] hover:bg-[var(--wasat-surface-muted)]"
                 } ${c.is_archived ? "opacity-60" : ""}`}
               >
                 <div className="flex items-center gap-2 truncate flex-1 pr-1">

@@ -205,7 +205,7 @@ export const AgentPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 h-[calc(100vh-5rem)] flex gap-4">
+    <div className="max-w-7xl mx-auto h-[calc(100vh-2rem)] md:h-[calc(100vh-3rem)] flex gap-4">
       <ConversationSidebar
         conversations={conversations}
         activeConvId={activeConvId}

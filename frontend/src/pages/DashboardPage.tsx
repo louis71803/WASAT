@@ -67,8 +67,8 @@ export const DashboardPage: React.FC = () => {
     : options?.currencies.map((c) => c.code) || ["TWD", "EUR", "USD"];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div className="max-w-7xl mx-auto space-y-6">
+      <div className="wasat-card flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
             今日總覽儀表板
@@ -100,15 +100,15 @@ export const DashboardPage: React.FC = () => {
             </a>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+          <div className="flex items-center gap-1.5 bg-[var(--wasat-surface-muted)] p-1 rounded-xl border border-[var(--wasat-border)]">
             {currencies.map((c) => (
               <button
                 key={c}
                 onClick={() => setCurrency(c)}
                 className={`px-3 py-1 rounded-lg text-xs font-bold font-mono transition-all ${
                   currency === c
-                    ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                    : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+                    ? "bg-[var(--wasat-surface)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
+                    : "text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
                 }`}
               >
                 {c}
@@ -143,7 +143,7 @@ export const DashboardPage: React.FC = () => {
             <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
                 <span>本月總開銷 ({currency})</span>
-                <Wallet className="w-4 h-4 text-indigo-500" />
+                <Wallet className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
               </div>
               <div className="text-2xl font-extrabold font-mono text-slate-900 dark:text-slate-100 mt-2">
                 {summary?.month_spent.toLocaleString() || "0"}
@@ -207,7 +207,7 @@ export const DashboardPage: React.FC = () => {
                       </button>
                       <span className="text-xs font-semibold truncate">{t.title}</span>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 font-bold">
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] font-bold">
                       {t.category}
                     </span>
                   </div>
@@ -223,7 +223,7 @@ export const DashboardPage: React.FC = () => {
           </h2>
           <VirtualCubicFrame />
           <p className="text-[11px] text-slate-400 text-center mt-4 leading-relaxed">
-            與物理硬體完全共用 <code className="font-mono text-indigo-500">/ws/cubic</code> 反向 WebSocket 協議。
+            與物理硬體完全共用 <code className="font-mono text-[#D97757] dark:text-[#E88D6D]">/ws/cubic</code> 反向 WebSocket 協議。
           </p>
         </div>
       </div>
