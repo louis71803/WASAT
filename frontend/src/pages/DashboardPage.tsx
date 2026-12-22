@@ -87,10 +87,10 @@ export const DashboardPage: React.FC = () => {
         </button>
       </header>
 
-      {/* 12-Column Responsive Bento Grid */}
+      {/* 12-Column Responsive Bento Grid (Balanced 8/4 split) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Primary Viewport */}
-        <div className="lg:col-span-8 xl:col-span-9 flex flex-col gap-4">
+        <div className="lg:col-span-8 flex flex-col gap-4">
           <FinanceOverviewCard
             currency={currency}
             currencies={currencies}
@@ -114,7 +114,7 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {/* Right Ambient Info Column */}
-        <div className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
+        <div className="lg:col-span-4 flex flex-col gap-4">
           <WarmInteractiveCard glowTone="neutral" padding="sm">
             <div className="flex flex-col items-center">
               <h2 className="text-sm font-extrabold text-[var(--wasat-text)] mb-2.5 self-start flex items-center gap-2">

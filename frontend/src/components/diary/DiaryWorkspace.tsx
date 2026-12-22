@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import type { DiaryEntryResponse, DiaryEntryCreate } from "@/api/diary";
 import { SimpleMarkdown } from "@/components/common/SimpleMarkdown";
+import { WarmSelect } from "@/components/common/WarmSelect";
 import { Save, Trash2, Calendar, Smile, Tag, Eye, Edit3, Sparkles, MessageCircleHeart } from "lucide-react";
 
 function getLocalTodayIso(): string {
@@ -118,17 +119,14 @@ export const DiaryWorkspace: React.FC<Props> = ({
 
             <div className="flex items-center gap-1 shrink-0">
               <Smile className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <select
+              <WarmSelect
+                size="sm"
+                ariaLabel="日記心情"
                 value={mood}
-                onChange={(e) => setMood(e.target.value)}
-                className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none"
-              >
-                {MOODS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+                options={MOODS.map((m) => ({ value: m.id, label: m.label }))}
+                onChange={setMood}
+                className="w-28"
+              />
             </div>
 
             {entry?.source === "auto_digest" && (

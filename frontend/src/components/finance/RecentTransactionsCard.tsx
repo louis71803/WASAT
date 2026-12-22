@@ -24,9 +24,9 @@ export const RecentTransactionsCard: React.FC<Props> = ({ items, onDeleted }) =>
   };
 
   const renderIcon = (txType: string) => {
-    if (txType === "transfer") return <ArrowRightLeft className="w-3.5 h-3.5 text-sky-500 shrink-0" />;
-    if (txType === "deposit") return <ArrowDownLeft className="w-3.5 h-3.5 text-[#4F8A6E] dark:text-[#6EB08F] shrink-0" />;
-    return <ArrowUpRight className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D] shrink-0" />;
+    if (txType === "transfer") return <ArrowRightLeft className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />;
+    if (txType === "deposit") return <ArrowDownLeft className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D] shrink-0" />;
+    return <ArrowUpRight className="w-3.5 h-3.5 text-[#4F8A6E] dark:text-[#6EB08F] shrink-0" />;
   };
 
   return (

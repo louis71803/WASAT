@@ -1,4 +1,13 @@
 import React from "react";
+import { WarmSelect } from "@/components/common/WarmSelect";
+
+const PULL_INTERVAL_OPTIONS = [
+  { value: "5", label: "5 分鐘" },
+  { value: "10", label: "10 分鐘（預設）" },
+  { value: "15", label: "15 分鐘" },
+  { value: "30", label: "30 分鐘" },
+  { value: "60", label: "60 分鐘" },
+];
 
 interface Props {
   clientId: string;
@@ -50,17 +59,14 @@ export const GoogleSyncConfigFields: React.FC<Props> = ({
 
         <div className="flex items-center justify-between gap-2">
           <span className="font-semibold text-slate-600 dark:text-slate-400">自動拉取間隔</span>
-          <select
-            value={pullIntervalMinutes}
-            onChange={(e) => onChangePullIntervalMinutes(Number(e.target.value))}
-            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
-          >
-            <option value={5}>5 分鐘</option>
-            <option value={10}>10 分鐘（預設）</option>
-            <option value={15}>15 分鐘</option>
-            <option value={30}>30 分鐘</option>
-            <option value={60}>60 分鐘</option>
-          </select>
+          <WarmSelect
+            size="sm"
+            ariaLabel="自動拉取間隔"
+            value={String(pullIntervalMinutes)}
+            options={PULL_INTERVAL_OPTIONS}
+            onChange={(val) => onChangePullIntervalMinutes(Number(val))}
+            className="w-40 font-mono"
+          />
         </div>
       </div>
 

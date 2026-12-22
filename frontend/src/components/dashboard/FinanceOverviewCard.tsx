@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { TrendingUp, ExternalLink, Wallet, TrendingDown, ShieldAlert } from "lucide-react";
 import type { FinanceSummaryResponse } from "@/api/finance";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import { WarmSelect } from "@/components/common/WarmSelect";
 import {
   FinanceChartView,
   type DashboardChartMode,
@@ -134,18 +135,14 @@ export const FinanceOverviewCard: React.FC<Props> = ({
                 ))}
               </div>
             ) : (
-              <select
-                aria-label="切換幣別"
+              <WarmSelect
+                size="sm"
+                ariaLabel="切換幣別"
                 value={currency}
-                onChange={(e) => onCurrencyChange(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl text-xs font-bold font-mono bg-[var(--wasat-surface-muted)] border border-[var(--wasat-border)] text-[var(--wasat-text)]"
-              >
-                {currencies.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                options={currencies.map((c) => ({ value: c, label: c }))}
+                onChange={onCurrencyChange}
+                className="w-24 font-mono font-bold"
+              />
             )}
 
             <a

@@ -6,6 +6,7 @@ import {
   type RoleConnectionTestResponse,
 } from "@/api/modelRoles";
 import type { LLMProviderResponse } from "@/api/settings";
+import { WarmSelect } from "@/components/common/WarmSelect";
 import { CheckCircle2, RotateCw, Save, SlidersHorizontal, XCircle } from "lucide-react";
 
 interface Props {
@@ -165,24 +166,25 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({ providers, roles, onS
                   <div className="text-[10px] text-slate-500 truncate">{meta.desc}</div>
                 </div>
                 <div className="lg:col-span-3">
-                  <select
-                    aria-label={`${meta.key} 供應商`}
-                    value={item.provider_id ?? ""}
-                    onChange={(e) => {
-                      const nextPid = e.target.value ? Number(e.target.value) : null;
+                  <WarmSelect
+                    size="sm"
+                    ariaLabel={`${meta.key} 供應商`}
+                    value={item.provider_id !== null ? String(item.provider_id) : ""}
+                    options={[
+                      ...(meta.key !== "chat"
+                        ? [{ value: "", label: `跟隨主對話供應商${chatProvider ? `（${chatProvider.name}）` : ""}` }]
+                        : []),
+                      ...providers.map((p) => ({ value: String(p.id), label: p.name })),
+                    ]}
+                    onChange={(val) => {
+                      const nextPid = val ? Number(val) : null;
                       const picked = nextPid !== null ? providers.find((p) => p.id === nextPid) : null;
                       updateRoleDraft(meta.key, {
                         provider_id: nextPid,
                         ...(meta.key === "chat" && picked ? { model: picked.default_model } : {}),
                       });
                     }}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  >
-                    {meta.key !== "chat" && (
-                      <option value="">跟隨主對話供應商{chatProvider ? `（${chatProvider.name}）` : ""}</option>
-                    )}
-                    {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
+                  />
                 </div>
                 <div className="lg:col-span-4">
                   {isManual ? (
@@ -199,25 +201,27 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({ providers, roles, onS
                       </button>
                     </div>
                   ) : (
-                    <select
-                      aria-label={`${meta.key} 模型`}
+                    <WarmSelect
+                      size="sm"
+                      ariaLabel={`${meta.key} 模型`}
                       value={item.model}
-                      onChange={(e) => {
-                        if (e.target.value === MANUAL_OPTION) {
+                      className="font-mono"
+                      options={[
+                        ...(meta.key !== "chat" ? [{ value: "", label: emptyModelText }] : []),
+                        ...(meta.key === "chat" && models.length === 0
+                          ? [{ value: item.model, label: item.model || meta.emptyModelLabel }]
+                          : []),
+                        ...models.map((m) => ({ value: m, label: m })),
+                        { value: MANUAL_OPTION, label: "✏️ 手動輸入其他模型名稱…" },
+                      ]}
+                      onChange={(val) => {
+                        if (val === MANUAL_OPTION) {
                           setManualMode((p) => ({ ...p, [meta.key]: true }));
                           return;
                         }
-                        updateRoleDraft(meta.key, { model: e.target.value });
+                        updateRoleDraft(meta.key, { model: val });
                       }}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-                    >
-                      {meta.key !== "chat" && <option value="">{emptyModelText}</option>}
-                      {meta.key === "chat" && models.length === 0 && (
-                        <option value={item.model}>{item.model || meta.emptyModelLabel}</option>
-                      )}
-                      {models.map((m) => <option key={m} value={m}>{m}</option>)}
-                      <option value={MANUAL_OPTION}>✏️ 手動輸入其他模型名稱…</option>
-                    </select>
+                    />
                   )}
                 </div>
                 <div className="lg:col-span-1 flex justify-end">

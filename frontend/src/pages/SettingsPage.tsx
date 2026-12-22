@@ -16,6 +16,7 @@ import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanio
 import { BreakPresencePanel } from "@/components/settings/BreakPresencePanel";
 import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
 import { GoogleSyncPanel } from "@/components/settings/GoogleSyncPanel";
+import { WarmSelect } from "@/components/common/WarmSelect";
 import { useAppStore } from "@/stores/useAppStore";
 import {
   Settings,
@@ -35,6 +36,12 @@ const TIMEZONES = [
   { value: "Europe/Berlin", label: "Europe/Berlin (UTC+1)" },
   { value: "America/New_York", label: "America/New_York (UTC-5)" },
   { value: "UTC", label: "UTC (UTC+0)" },
+];
+
+const CURRENCY_OPTIONS = [
+  { value: "TWD", label: "TWD (新台幣)" },
+  { value: "EUR", label: "EUR (歐元)" },
+  { value: "USD", label: "USD (美元)" },
 ];
 
 export const SettingsPage: React.FC = () => {
@@ -195,29 +202,25 @@ export const SettingsPage: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 mb-1">時區 (IANA)</label>
-                <select
+                <WarmSelect
+                  size="sm"
+                  ariaLabel="時區"
                   value={timezone}
-                  onChange={(e) => setTimezone(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono"
-                >
-                  {TIMEZONES.map((tz) => (
-                    <option key={tz.value} value={tz.value}>
-                      {tz.label}
-                    </option>
-                  ))}
-                </select>
+                  options={TIMEZONES}
+                  onChange={setTimezone}
+                  className="font-mono"
+                />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 mb-1">預設貨幣</label>
-                <select
+                <WarmSelect
+                  size="sm"
+                  ariaLabel="預設貨幣"
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono"
-                >
-                  <option value="TWD">TWD (新台幣)</option>
-                  <option value="EUR">EUR (歐元)</option>
-                  <option value="USD">USD (美元)</option>
-                </select>
+                  options={CURRENCY_OPTIONS}
+                  onChange={setCurrency}
+                  className="font-mono"
+                />
               </div>
             </div>
           </div>

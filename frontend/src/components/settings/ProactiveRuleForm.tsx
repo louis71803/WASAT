@@ -1,5 +1,13 @@
 import React, { useState } from "react";
 import type { ProactiveRuleCreate } from "@/api/proactive";
+import { WarmSelect } from "@/components/common/WarmSelect";
+
+const TRIGGER_OPTIONS = [
+  { value: "interval", label: "每隔 N 分鐘 (interval)" },
+  { value: "daily", label: "每日固定時間 (daily)" },
+  { value: "weekly", label: "每週固定日 (weekly)" },
+  { value: "monthly", label: "每月固定日 (monthly)" },
+];
 
 export const RULE_TYPE_LABELS: Record<string, string> = {
   hydration: "💧 喝水伸展",
@@ -76,31 +84,23 @@ export const ProactiveRuleForm: React.FC<Props> = ({ onCreate }) => {
           className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
           required
         />
-        <select
+        <WarmSelect
+          size="sm"
+          ariaLabel="規則類型"
           value={ruleType}
-          onChange={(e) => {
-            const next = e.target.value;
+          options={Object.entries(RULE_TYPE_LABELS).map(([k, label]) => ({ value: k, label }))}
+          onChange={(next) => {
             setRuleType(next);
             setDeskOnly(next === "hydration");
           }}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-        >
-          {Object.entries(RULE_TYPE_LABELS).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
+        />
+        <WarmSelect
+          size="sm"
+          ariaLabel="觸發頻率"
           value={triggerType}
-          onChange={(e) => setTriggerType(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-        >
-          <option value="interval">每隔 N 分鐘 (interval)</option>
-          <option value="daily">每日固定時間 (daily)</option>
-          <option value="weekly">每週固定日 (weekly)</option>
-          <option value="monthly">每月固定日 (monthly)</option>
-        </select>
+          options={TRIGGER_OPTIONS}
+          onChange={setTriggerType}
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -119,17 +119,15 @@ export const ProactiveRuleForm: React.FC<Props> = ({ onCreate }) => {
         ) : (
           <>
             {triggerType === "weekly" && (
-              <select
-                value={dayOfWeek}
-                onChange={(e) => setDayOfWeek(e.target.value)}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-              >
-                {DOW_OPTIONS.map((d) => (
-                  <option key={d.value} value={d.value}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
+              <div className="w-24">
+                <WarmSelect
+                  size="sm"
+                  ariaLabel="每週固定日"
+                  value={dayOfWeek}
+                  options={DOW_OPTIONS}
+                  onChange={setDayOfWeek}
+                />
+              </div>
             )}
             {triggerType === "monthly" && (
               <label className="flex items-center gap-1">

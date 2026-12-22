@@ -8,6 +8,7 @@ import {
 } from "@/api/finance";
 import { TagSelector } from "@/components/finance/TagSelector";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import { WarmSelect } from "@/components/common/WarmSelect";
 
 interface Props {
   currency: string;
@@ -104,6 +105,23 @@ export const QuickExpenseForm: React.FC<Props> = ({
     ? options.accounts
     : [{ id: "1", name: "Cash", currency_code: "TWD", currency_symbol: "NT$", current_balance: 0 }];
 
+  const currencyOpts = enabledCurrencies.map((c) => ({
+    value: c.code,
+    label: c.code,
+    description: `${c.name} (${c.symbol})`,
+  }));
+  const categoryList = options?.categories.length
+    ? options.categories
+    : ["餐飲", "交通", "娛樂", "學習", "其他"];
+  const categoryOpts = [
+    { value: "", label: "（未分類）" },
+    ...categoryList.map((cat) => ({ value: cat, label: cat })),
+  ];
+  const accountOpts = accounts.map((acc) => ({
+    value: acc.name,
+    label: `${acc.name} (${acc.currency_code})`,
+  }));
+
   return (
     <WarmInteractiveCard glowTone="terracotta" padding="md" className="h-full">
       <div className="space-y-2.5">
@@ -174,38 +192,29 @@ export const QuickExpenseForm: React.FC<Props> = ({
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">幣別</label>
-            <select
+            <WarmSelect
+              size="md"
+              ariaLabel="幣別"
               value={formCurrency}
-              onChange={(e) => {
-                setFormCurrency(e.target.value);
-                onCurrencyChange(e.target.value);
+              options={currencyOpts}
+              onChange={(val) => {
+                setFormCurrency(val);
+                onCurrencyChange(val);
               }}
-              className="w-full px-2 py-1.5 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-            >
-              {enabledCurrencies.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code} ({c.symbol})
-                </option>
-              ))}
-            </select>
+              className="font-mono"
+            />
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">分類</label>
-            <select
+            <WarmSelect
+              size="md"
+              ariaLabel="分類"
               disabled={txType === "transfer"}
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-2 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 disabled:opacity-50"
-            >
-              <option value="">（未分類）</option>
-              {(options?.categories.length ? options.categories : ["餐飲", "交通", "娛樂", "學習", "其他"]).map(
-                (cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                )
-              )}
-            </select>
+              options={categoryOpts}
+              onChange={setCategory}
+              placeholder="（未分類）"
+            />
           </div>
         </div>
 
@@ -223,32 +232,24 @@ export const QuickExpenseForm: React.FC<Props> = ({
             <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
               {txType === "transfer" ? "轉出帳戶" : txType === "deposit" ? "入帳帳戶" : "扣款帳戶"}
             </label>
-            <select
+            <WarmSelect
+              size="md"
+              ariaLabel={txType === "transfer" ? "轉出帳戶" : txType === "deposit" ? "入帳帳戶" : "扣款帳戶"}
               value={sourceName || accounts[0].name}
-              onChange={(e) => handleAccountSelect(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-            >
-              {accounts.map((acc) => (
-                <option key={acc.name} value={acc.name}>
-                  {acc.name} ({acc.currency_code})
-                </option>
-              ))}
-            </select>
+              options={accountOpts}
+              onChange={handleAccountSelect}
+            />
           </div>
           {txType === "transfer" && (
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">轉入帳戶</label>
-              <select
+              <WarmSelect
+                size="md"
+                ariaLabel="轉入帳戶"
                 value={destName || accounts[accounts.length > 1 ? 1 : 0].name}
-                onChange={(e) => setDestName(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-              >
-                {accounts.map((acc) => (
-                  <option key={acc.name} value={acc.name}>
-                    {acc.name} ({acc.currency_code})
-                  </option>
-                ))}
-              </select>
+                options={accountOpts}
+                onChange={setDestName}
+              />
             </div>
           )}
         </div>

@@ -5,6 +5,7 @@ import {
   type LLMProviderResponse,
 } from "@/api/settings";
 import { LiteLLMYamlImporter } from "./LiteLLMYamlImporter";
+import { WarmSelect } from "@/components/common/WarmSelect";
 import {
   CheckCircle,
   Cpu,
@@ -245,10 +246,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChange
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-slate-500 mb-1">驅動模式</label>
-          <select value={mode} onChange={(e) => setMode(e.target.value as "openai_compatible" | "litellm")} className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
-            <option value="openai_compatible">OpenAI-Compatible (推薦/Proxy)</option>
-            <option value="litellm">LiteLLM Python SDK</option>
-          </select>
+          <WarmSelect size="sm" ariaLabel="驅動模式" value={mode} onChange={(v) => setMode(v as "openai_compatible" | "litellm")} className="font-mono" options={[{ value: "openai_compatible", label: "OpenAI-Compatible (推薦/Proxy)" }, { value: "litellm", label: "LiteLLM Python SDK" }]} />
         </div>
         <div className="sm:col-span-2">
           <label className="block text-[11px] font-semibold text-slate-500 mb-1">Base URL (本機 localhost / 127.0.0.1 免填 API Key)</label>
@@ -265,16 +263,17 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChange
           <label className="block text-[11px] font-semibold text-slate-500 mb-1">預設模型（已探測 {discoveredModels.length} 個，完整列出無截斷）</label>
           <div className="flex gap-2">
             {discoveredModels.length > 0 && (
-              <select
-                value={discoveredModels.includes(model) ? model : ""}
-                onChange={(e) => e.target.value && setModel(e.target.value)}
-                className="w-1/2 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-slate-800"
-              >
-                <option value="" disabled>全部模型 ({discoveredModels.length})</option>
-                {discoveredModels.map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
+              <div className="w-1/2">
+                <WarmSelect
+                  size="sm"
+                  ariaLabel="探測模型清單"
+                  value={discoveredModels.includes(model) ? model : ""}
+                  placeholder={`全部模型 (${discoveredModels.length})`}
+                  options={discoveredModels.map((m) => ({ value: m, label: m }))}
+                  onChange={(val) => { if (val) setModel(val); }}
+                  className="font-mono"
+                />
+              </div>
             )}
             <input type="text" value={model} onChange={(e) => setModel(e.target.value)} className="flex-1 px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
           </div>

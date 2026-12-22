@@ -6,6 +6,7 @@ import type {
   TransactionDraftResponse,
 } from "@/api/finance";
 import { TagSelector } from "@/components/finance/TagSelector";
+import { WarmSelect } from "@/components/common/WarmSelect";
 
 interface Props {
   draft: TransactionDraftResponse;
@@ -133,79 +134,54 @@ export const DraftConfirmCard: React.FC<Props> = ({
         </div>
         <div>
           <label className="text-[10px] text-slate-400 block mb-1">幣別</label>
-          <select
+          <WarmSelect
+            size="sm"
+            ariaLabel="幣別"
             value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-            className={`w-full px-2 py-1 rounded-lg border text-xs font-mono ${
-              !isCurrencyOk
-                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700"
-                : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-            }`}
-          >
-            <option value="">⚠️ 請選擇有效幣別</option>
-            {currencies.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+            options={currencies.map((c) => ({ value: c, label: c }))}
+            onChange={setCurrency}
+            placeholder="⚠️ 請選擇有效幣別"
+            className={`font-mono ${!isCurrencyOk ? "!border-rose-500 !bg-rose-50 dark:!bg-rose-950/60 !text-rose-700" : ""}`}
+          />
         </div>
         <div>
           <label className="text-[10px] text-slate-400 block mb-1">
             {draft.tx_type === "transfer" ? "轉出帳戶" : "扣款帳戶"}
           </label>
-          <select
+          <WarmSelect
+            size="sm"
+            ariaLabel={draft.tx_type === "transfer" ? "轉出帳戶" : "扣款帳戶"}
             value={sourceName}
-            onChange={(e) => handleAccountChange(e.target.value)}
-            className={`w-full px-2 py-1 rounded-lg border text-xs ${
-              !isSourceOk
-                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700"
-                : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-            }`}
-          >
-            <option value="">⚠️ 請選擇有效帳戶</option>
-            {accounts.map((acc) => (
-              <option key={acc.name} value={acc.name}>
-                {acc.name} ({acc.currency_code})
-              </option>
-            ))}
-          </select>
+            options={accounts.map((acc) => ({ value: acc.name, label: `${acc.name} (${acc.currency_code})` }))}
+            onChange={handleAccountChange}
+            placeholder="⚠️ 請選擇有效帳戶"
+            className={!isSourceOk ? "!border-rose-500 !bg-rose-50 dark:!bg-rose-950/60 !text-rose-700" : ""}
+          />
         </div>
         {draft.tx_type === "transfer" ? (
           <div>
             <label className="text-[10px] text-slate-400 block mb-1">轉入帳戶</label>
-            <select
+            <WarmSelect
+              size="sm"
+              ariaLabel="轉入帳戶"
               value={destName}
-              onChange={(e) => setDestName(e.target.value)}
-              className={`w-full px-2 py-1 rounded-lg border text-xs ${
-                !isDestOk
-                  ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700"
-                  : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-              }`}
-            >
-              <option value="">⚠️ 請選擇轉入帳戶</option>
-              {accounts.map((acc) => (
-                <option key={acc.name} value={acc.name}>
-                  {acc.name} ({acc.currency_code})
-                </option>
-              ))}
-            </select>
+              options={accounts.map((acc) => ({ value: acc.name, label: `${acc.name} (${acc.currency_code})` }))}
+              onChange={setDestName}
+              placeholder="⚠️ 請選擇轉入帳戶"
+              className={!isDestOk ? "!border-rose-500 !bg-rose-50 dark:!bg-rose-950/60 !text-rose-700" : ""}
+            />
           </div>
         ) : (
           <div>
             <label className="text-[10px] text-slate-400 block mb-1">分類</label>
-            <select
+            <WarmSelect
+              size="sm"
+              ariaLabel="分類"
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
-            >
-              <option value="">（未分類）</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+              options={[{ value: "", label: "（未分類）" }, ...categories.map((cat) => ({ value: cat, label: cat }))]}
+              onChange={setCategory}
+              placeholder="（未分類）"
+            />
           </div>
         )}
       </div>

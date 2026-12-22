@@ -47,6 +47,8 @@
   - **Backend + Frontend:** Added `finance/series.py` & `FinanceSummaryResponse.daily_series` (timezone-aware daily/cumulative totals w/ `None` future days, zero extra Firefly HTTP calls); upgraded `AmbientDotWave.tsx` w/ dual-theme watercolor wash & `pointerdown` ripples; built shared `WarmInteractiveCard.tsx` (Plan 3 frosted dashed card + cursor edge shadow lift); rebuilt `DashboardPage.tsx` 12-col Bento w/ persisted `[每日|累計|分類]` `FinanceOverviewCard.tsx`/`FinanceChartView.tsx`, warm `QuickExpenseForm`/`RecentTransactionsCard`, top-right `VirtualCubicFrame`, `DashboardTodoCard.tsx`; removed unused `CategoryDonutCard.tsx`.
 - [x] **Milestone 15B-1.1 — Slim Scrollbars, Recharts Focus Fix, 100% Density & Cross-Layer Card Ripple (`v0.14.2`)**
   - **Pure Frontend Polish:** Warm 6px rounded scrollbars (`index.css`), removed Recharts `:focus` black ring, softened `VirtualCubicFrame` charcoal shell (`#1B1917`), balanced `RecentTransactionsCard` w/ sage green, lowered Bento split to `lg:grid-cols-12` + compact 100% single-screen spacing, added cross-layer soft watercolor click ripple to `WarmInteractiveCard.tsx` w/ interactive-element guard.
+- [x] **Milestone 15B-1.2 — Global `WarmSelect`, Spinner/Scrollbar Fix & Dashboard Todo Dates (`v0.14.3`)**
+  - **Pure Frontend Control Upgrade:** Built accessible portal `WarmSelect.tsx` (auto flip, grouping, search, keyboard nav) and replaced all 21 native `<select>` across 10 files; hid number input spinners & isolated Firefox `@supports` scrollbar rule to eliminate Chrome 121+ scrollbar triangles; swapped expense/income arrow colors in `RecentTransactionsCard.tsx`; widened Bento right column (`8/4`) and added two-line due-date & overdue display in `DashboardTodoCard.tsx`.
 
 ## Key Decisions & Reminders
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
+import { WarmSelect } from "@/components/common/WarmSelect";
 
 export interface MemoryEditField {
   name: string;
@@ -122,20 +123,16 @@ export const MemoryEditModal: React.FC<Props> = ({
                     {f.label}
                   </label>
                   {f.type === "select" ? (
-                    <select
+                    <WarmSelect
+                      size="sm"
+                      ariaLabel={f.label}
                       value={fieldValues[f.name] ?? f.value}
                       disabled={f.readOnly || busy || submitting}
-                      onChange={(e) =>
-                        setFieldValues((prev) => ({ ...prev, [f.name]: e.target.value }))
+                      options={f.options ?? []}
+                      onChange={(val) =>
+                        setFieldValues((prev) => ({ ...prev, [f.name]: val }))
                       }
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                    >
-                      {(f.options ?? []).map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   ) : (
                     <input
                       type="text"
