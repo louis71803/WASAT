@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import {
   Activity,
   CheckCircle,
@@ -141,7 +142,7 @@ export const BreakPresencePanel: React.FC = () => {
     status?.next_long_in_sec != null ? Math.max(0, status.next_long_in_sec - liveOffset) : null;
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-4">
       {/* Top Status Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
@@ -267,6 +268,6 @@ export const BreakPresencePanel: React.FC = () => {
           <span>🧘 試跑長休息</span>
         </button>
       </div>
-    </div>
+    </WarmInteractiveCard>
   );
 };

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Radio, Play } from "lucide-react";
 import { request } from "@/api/client";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 
 export const CubicSimulatorCard: React.FC = () => {
   const [simTitle, setSimTitle] = useState("測試彈窗標題");
@@ -33,7 +34,7 @@ export const CubicSimulatorCard: React.FC = () => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <WarmInteractiveCard glowTone="amber" padding="md" contentClassName="space-y-4">
       <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
         <Radio className="w-4 h-4 text-amber-500" />
         HoloCubic 終端四態模擬測試
@@ -113,12 +114,12 @@ export const CubicSimulatorCard: React.FC = () => {
           type="button"
           onClick={() => handleSimulateCubic("AGENT_NOTIFY")}
           disabled={simPosting}
-          className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5"
+          className="px-3.5 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] text-white text-xs font-bold flex items-center gap-1.5"
         >
           <Play className="w-3.5 h-3.5" />
           助理提醒 (NOTIFY)
         </button>
       </div>
-    </div>
+    </WarmInteractiveCard>
   );
 };

@@ -117,7 +117,7 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
             </div>
           )}
           {content.trim() && (
-            <div className="rounded-2xl p-3.5 text-xs space-y-1 bg-indigo-600 text-white rounded-br-none">
+            <div className="rounded-2xl p-3.5 text-xs space-y-1 bg-[#D97757] dark:bg-[#C86B4C] text-white rounded-br-none shadow-sm">
               <p className="whitespace-pre-wrap leading-relaxed">{content}</p>
             </div>
           )}
@@ -137,7 +137,7 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
         <div key={idx} className="flex gap-3 justify-start">
           {idx === 0 ? (
             <div
-              className={`w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 ${
+              className={`w-7 h-7 rounded-xl bg-[#D97757] dark:bg-[#E88D6D] text-white flex items-center justify-center shrink-0 ${
                 isStreaming ? "animate-pulse" : ""
               }`}
             >
@@ -161,7 +161,7 @@ interface ToolCardProps {
 
 export const DevToolDebugCard: React.FC<ToolCardProps> = ({ tool }) => (
   <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-[11px] font-mono space-y-1">
-    <div className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-bold">
+    <div className="flex items-center gap-1.5 text-[#D97757] dark:text-[#E88D6D] font-bold">
       <Wrench className="w-3.5 h-3.5" />
       <span>Tool: {tool.tool_name}</span>
     </div>

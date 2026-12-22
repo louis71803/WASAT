@@ -1,14 +1,21 @@
 import React, { useState } from "react";
-import { History, Trash2, ArrowRightLeft, ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { financeApi, type RecentTransactionItem } from "@/api/finance";
+import { History, Pencil, Trash2, ArrowRightLeft, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import {
+  financeApi,
+  type FinanceOptionsResponse,
+  type RecentTransactionItem,
+} from "@/api/finance";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import { TransactionEditModal } from "@/components/dashboard/TransactionEditModal";
 
 interface Props {
   items: RecentTransactionItem[];
+  options?: FinanceOptionsResponse | null;
   onDeleted: () => Promise<void>;
 }
 
-export const RecentTransactionsCard: React.FC<Props> = ({ items, onDeleted }) => {
+export const RecentTransactionsCard: React.FC<Props> = ({ items, options = null, onDeleted }) => {
+  const [editingTx, setEditingTx] = useState<RecentTransactionItem | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -30,6 +37,7 @@ export const RecentTransactionsCard: React.FC<Props> = ({ items, onDeleted }) =>
   };
 
   return (
+    <>
     <WarmInteractiveCard glowTone="sage" padding="md" className="h-full">
       <div className="flex flex-col h-full space-y-2.5">
         <div className="flex items-center justify-between">
@@ -91,14 +99,24 @@ export const RecentTransactionsCard: React.FC<Props> = ({ items, onDeleted }) =>
                       </button>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmId(tx.id)}
-                      title="刪除此筆交易"
-                      className="p-1 text-[var(--wasat-text-muted)] hover:text-rose-500 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingTx(tx)}
+                        title="編輯此筆交易"
+                        className="p-1 text-[#756B61]/70 dark:text-[#A3988C]/70 hover:text-[#D97757] dark:hover:text-[#E88D6D] transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmId(tx.id)}
+                        title="刪除此筆交易"
+                        className="p-1 text-[#756B61]/70 dark:text-[#A3988C]/70 hover:text-rose-500 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -107,5 +125,13 @@ export const RecentTransactionsCard: React.FC<Props> = ({ items, onDeleted }) =>
         )}
       </div>
     </WarmInteractiveCard>
+
+    <TransactionEditModal
+      tx={editingTx}
+      options={options}
+      onClose={() => setEditingTx(null)}
+      onSaved={onDeleted}
+    />
+    </>
   );
 };

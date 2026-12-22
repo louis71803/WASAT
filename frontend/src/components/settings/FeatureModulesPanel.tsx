@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Blocks, Flame, Sparkles, CalendarCheck, BookHeart, MessagesSquare } from "lucide-react";
 import { settingsApi } from "@/api/settings";
 import { useAppStore } from "@/stores/useAppStore";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 
 interface Props {
   onUpdated?: () => void;
@@ -38,10 +39,10 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-4">
       <div>
         <h2 className="text-sm font-extrabold flex items-center gap-2">
-          <Blocks className="w-4 h-4 text-indigo-500" />
+          <Blocks className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
           選配功能模組開關 (Feature Modules)
         </h2>
         <p className="text-[11px] text-slate-500 mt-0.5">
@@ -134,7 +135,7 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
         <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col justify-between gap-3">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 font-bold">
-              <MessagesSquare className="w-4 h-4 text-indigo-500 shrink-0" />
+              <MessagesSquare className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D] shrink-0" />
               <span>對話分段氣泡模式</span>
             </div>
             <input
@@ -150,6 +151,6 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
           </p>
         </div>
       </div>
-    </div>
+    </WarmInteractiveCard>
   );
 };

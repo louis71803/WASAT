@@ -6,6 +6,7 @@ import {
   type RoleConnectionTestResponse,
 } from "@/api/modelRoles";
 import type { LLMProviderResponse } from "@/api/settings";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { WarmSelect } from "@/components/common/WarmSelect";
 import { CheckCircle2, RotateCw, Save, SlidersHorizontal, XCircle } from "lucide-react";
 
@@ -122,10 +123,10 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({ providers, roles, onS
   };
 
   return (
-    <div id="model-role-hub" className="scroll-mt-20 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <WarmInteractiveCard id="model-role-hub" glowTone="terracotta" padding="md" className="scroll-mt-20" contentClassName="space-y-4">
       <div>
         <h2 className="text-sm font-extrabold flex items-center gap-2">
-          <SlidersHorizontal className="w-4 h-4 text-indigo-500" />
+          <SlidersHorizontal className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
           🎯 模型角色分配中心（統一路由）
         </h2>
         <p className="text-[11px] text-slate-500 mt-0.5">
@@ -249,11 +250,11 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({ providers, roles, onS
       </div>
 
       <div className="flex justify-end pt-1">
-        <button type="button" onClick={handleSaveRoles} disabled={saving} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50">
+        <button type="button" onClick={handleSaveRoles} disabled={saving} className="px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
           <Save className="w-3.5 h-3.5" />
           <span>{saving ? "儲存中..." : "💾 儲存角色分配"}</span>
         </button>
       </div>
-    </div>
+    </WarmInteractiveCard>
   );
 };

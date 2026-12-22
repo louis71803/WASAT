@@ -30,7 +30,7 @@ export const ConversationSidebar: React.FC<Props> = ({
   onDeleteConv,
 }) => {
   return (
-    <div className="w-64 shrink-0 wasat-card rounded-2xl p-3 flex flex-col justify-between hidden md:flex">
+    <div className="w-64 shrink-0 wasat-pane rounded-2xl p-3 flex flex-col justify-between hidden md:flex">
       <div className="flex flex-col h-full overflow-hidden">
         {showDiaryTab && onTabChange && (
           <div className="grid grid-cols-2 gap-1 p-1 bg-[var(--wasat-surface-muted)] rounded-xl mb-3 text-xs font-bold">
@@ -74,8 +74,8 @@ export const ConversationSidebar: React.FC<Props> = ({
             onClick={onToggleShowArchived}
             className={`text-[10px] px-1.5 py-0.5 rounded-lg border transition-colors ${
               showArchived
-                ? "bg-indigo-50 text-indigo-600 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-400 dark:border-indigo-800 font-bold"
-                : "text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-600"
+                ? "bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] border-[#D97757]/30 font-bold"
+                : "text-[var(--wasat-text-muted)] border-[var(--wasat-border)] hover:text-[var(--wasat-text)]"
             }`}
           >
             {showArchived ? "含隱藏" : "僅一般"}

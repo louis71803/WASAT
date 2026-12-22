@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, ArrowUp, Brain, CheckCircle2, XCircle } from "lucide-react";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import type { RoleAssignmentState } from "@/api/modelRoles";
 import {
   semanticMemoryApi,
@@ -135,9 +136,9 @@ export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+      <WarmInteractiveCard glowTone="neutral" padding="md" className="text-xs text-[var(--wasat-text-muted)]">
         載入語意向量記憶設定中...
-      </div>
+      </WarmInteractiveCard>
     );
   }
 
@@ -146,12 +147,12 @@ export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey
     : "尚未指派 Embedding 模型";
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-extrabold flex items-center gap-2">
-              <Brain className="w-4 h-4 text-violet-500" />
+              <Brain className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
               語意向量記憶（L2 Hybrid Search）
             </h2>
             {status?.sqlite_vec_available ? (
@@ -174,14 +175,14 @@ export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--wasat-accent-soft)] border border-[#D97757]/25 text-xs">
         <div className="flex items-center gap-2">
-          <span className="font-bold text-slate-600 dark:text-slate-300">目前 Embedding 路由：</span>
-          <span className={`font-mono font-semibold ${embeddingRole?.configured ? "text-indigo-700 dark:text-indigo-300" : "text-amber-600 dark:text-amber-400"}`}>
+          <span className="font-bold text-[var(--wasat-text-muted)]">目前 Embedding 路由：</span>
+          <span className={`font-mono font-semibold ${embeddingRole?.configured ? "text-[#C46344] dark:text-[#E88D6D]" : "text-amber-600 dark:text-amber-400"}`}>
             {routeLabel}
           </span>
         </div>
-        <button type="button" onClick={scrollToModelHub} className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+        <button type="button" onClick={scrollToModelHub} className="text-[11px] font-bold text-[#D97757] dark:text-[#E88D6D] hover:underline flex items-center gap-1">
           <span>前往上方模型角色中心調整</span>
           <ArrowUp className="w-3 h-3" />
         </button>
@@ -252,6 +253,6 @@ export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey
           onClear={handleClear}
         />
       </form>
-    </div>
+    </WarmInteractiveCard>
   );
 };

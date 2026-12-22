@@ -62,13 +62,13 @@ export const AgentChatInput: React.FC<Props> = ({
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           disabled={isStreaming}
-          className="flex-1 px-4 py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none max-h-36 leading-relaxed"
+          className="flex-1 px-4 py-2.5 text-xs rounded-xl border border-[#DFD4C4] dark:border-[#3A342E] bg-[var(--wasat-surface)] focus:outline-none focus:ring-2 focus:ring-[#D97757]/30 resize-none max-h-36 leading-relaxed"
         />
         <button
           type="button"
           onClick={onSend}
           disabled={!canSend}
-          className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 shadow-sm shrink-0 h-10"
+          className="px-4 py-2.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 shadow-sm shrink-0 h-10 transition-colors"
         >
           <Send className="w-3.5 h-3.5" />
           <span>發送</span>

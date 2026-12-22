@@ -1,5 +1,6 @@
 import React from "react";
 import type { HabitResponse } from "@/api/habits";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { Flame, CheckCircle2, RotateCcw, Pencil, Trash2, Archive } from "lucide-react";
 
 interface Props {
@@ -30,7 +31,8 @@ export const HabitCard: React.FC<Props> = ({
     : Math.min(100, Math.round((habit.today_count / habit.target_per_day) * 100));
 
   return (
-    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-4 hover:border-slate-300 dark:hover:border-slate-700 transition-all">
+    <WarmInteractiveCard glowTone={isCompleted ? "sage" : "terracotta"} padding="md" className="h-full">
+      <div className="flex flex-col justify-between gap-4 h-full">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <div
@@ -105,13 +107,14 @@ export const HabitCard: React.FC<Props> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+      <div className="flex items-center gap-2 pt-1 border-t border-dashed border-[var(--wasat-border)]">
         <button
+          type="button"
           onClick={() => onQuickLog(habit.id)}
           className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all ${
             isCompleted
-              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-              : "bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm"
+              ? "bg-[#4F8A6E]/15 text-[#4F8A6E] dark:bg-[#6EB08F]/15 dark:text-[#6EB08F] border border-[#4F8A6E]/30"
+              : "bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white shadow-sm"
           }`}
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -120,14 +123,16 @@ export const HabitCard: React.FC<Props> = ({
 
         {lastLogId !== undefined && (
           <button
+            type="button"
             onClick={() => onUndoLog(lastLogId)}
             title="撤銷今日最近一筆打卡"
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 text-slate-500 transition-colors"
+            className="p-2 rounded-xl border border-[var(--wasat-border)] hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 text-[var(--wasat-text-muted)] transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
-    </div>
+      </div>
+    </WarmInteractiveCard>
   );
 };

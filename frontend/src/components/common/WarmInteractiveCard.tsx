@@ -5,7 +5,9 @@ export type WarmCardPadding = "none" | "sm" | "md";
 
 interface Props {
   children: React.ReactNode;
+  id?: string;
   className?: string;
+  contentClassName?: string;
   glowTone?: WarmGlowTone;
   padding?: WarmCardPadding;
 }
@@ -54,7 +56,9 @@ const TONE_TINTS: Record<
 
 export const WarmInteractiveCard: React.FC<Props> = ({
   children,
+  id,
   className = "",
+  contentClassName = "",
   glowTone = "terracotta",
   padding = "md",
 }) => {
@@ -111,6 +115,7 @@ export const WarmInteractiveCard: React.FC<Props> = ({
 
   return (
     <div
+      id={id}
       ref={cardRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
@@ -138,7 +143,7 @@ export const WarmInteractiveCard: React.FC<Props> = ({
           />
         ))}
       </div>
-      <div className="relative z-10 h-full">{children}</div>
+      <div className={`relative z-10 h-full ${contentClassName}`}>{children}</div>
     </div>
   );
 };

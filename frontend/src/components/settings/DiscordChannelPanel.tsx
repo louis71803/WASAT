@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { discordApi, type DiscordStatusResponse } from "@/api/discord";
 import { DismissibleNoticeBanner } from "@/components/settings/DismissibleNoticeBanner";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import {
   MessageSquare,
   ShieldAlert,
@@ -117,9 +118,9 @@ export const DiscordChannelPanel: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+      <WarmInteractiveCard glowTone="neutral" padding="md" className="text-xs text-[var(--wasat-text-muted)]">
         載入 Discord 隨身通道狀態中...
-      </div>
+      </WarmInteractiveCard>
     );
   }
 
@@ -127,12 +128,12 @@ export const DiscordChannelPanel: React.FC = () => {
   const running = status?.running ?? false;
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <WarmInteractiveCard glowTone="amber" padding="md" contentClassName="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-extrabold flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-indigo-500" />
+              <MessageSquare className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
               Discord Bot 隨身通訊通道 (Discord Companion Channel)
             </h2>
             {!installed ? (
@@ -264,7 +265,7 @@ export const DiscordChannelPanel: React.FC = () => {
             type="button"
             onClick={handleTestNotify}
             disabled={!running || testing}
-            className="px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-300 font-bold flex items-center gap-1.5 disabled:opacity-40"
+            className="px-3.5 py-2 rounded-xl border border-[#D97757]/35 text-[#C46344] dark:text-[#E88D6D] font-bold flex items-center gap-1.5 disabled:opacity-40"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{testing ? "發送中..." : "發送測試推播"}</span>
@@ -273,13 +274,13 @@ export const DiscordChannelPanel: React.FC = () => {
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+            className="px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saving ? "套用中..." : "儲存並套用"}</span>
           </button>
         </div>
       </form>
-    </div>
+    </WarmInteractiveCard>
   );
 };

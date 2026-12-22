@@ -1,5 +1,6 @@
 import React from "react";
 import type { MonthlyReportMetrics } from "@/api/reports";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { DollarSign, Clock, Flame, Smile, CheckCircle2 } from "lucide-react";
 
 interface Props {
@@ -11,58 +12,59 @@ export const ReportMetricsCards: React.FC<Props> = ({ metrics }) => {
     <div className="space-y-4">
       {/* Overview Top Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-          <div className="flex items-center gap-1.5 text-slate-500 font-bold mb-1">
-            <Flame className="w-3.5 h-3.5 text-emerald-500" />
+        <WarmInteractiveCard glowTone="sage" padding="sm">
+          <div className="flex items-center gap-1.5 text-[var(--wasat-text-muted)] font-bold mb-1">
+            <Flame className="w-3.5 h-3.5 text-[#4F8A6E] dark:text-[#6EB08F]" />
             <span>習慣平均達成率</span>
           </div>
-          <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
+          <div className="text-xl font-extrabold text-[#4F8A6E] dark:text-[#6EB08F] font-mono">
             {metrics.overall_habit_pct}%
           </div>
-        </div>
+        </WarmInteractiveCard>
 
-        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-          <div className="flex items-center gap-1.5 text-slate-500 font-bold mb-1">
-            <Clock className="w-3.5 h-3.5 text-indigo-500" />
+        <WarmInteractiveCard glowTone="terracotta" padding="sm">
+          <div className="flex items-center gap-1.5 text-[var(--wasat-text-muted)] font-bold mb-1">
+            <Clock className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D]" />
             <span>專注總時間</span>
           </div>
-          <div className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
+          <div className="text-xl font-extrabold text-[#D97757] dark:text-[#E88D6D] font-mono">
             {metrics.focus_stats.total_minutes} <span className="text-xs font-normal">分鐘</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-0.5">
+          <p className="text-[10px] text-[var(--wasat-text-muted)] mt-0.5">
             共 {metrics.focus_stats.total_sessions} 次番茄鐘
           </p>
-        </div>
+        </WarmInteractiveCard>
 
-        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-          <div className="flex items-center gap-1.5 text-slate-500 font-bold mb-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-sky-500" />
+        <WarmInteractiveCard glowTone="amber" padding="sm">
+          <div className="flex items-center gap-1.5 text-[var(--wasat-text-muted)] font-bold mb-1">
+            <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
             <span>排程與待辦完成</span>
           </div>
-          <div className="text-xl font-extrabold text-sky-600 dark:text-sky-400 font-mono">
+          <div className="text-xl font-extrabold text-amber-700 dark:text-amber-400 font-mono">
             {metrics.focus_stats.completed_schedules_count + metrics.focus_stats.completed_todos_count} <span className="text-xs font-normal">項</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-0.5">
+          <p className="text-[10px] text-[var(--wasat-text-muted)] mt-0.5">
             行程 {metrics.focus_stats.completed_schedules_count} · 待辦 {metrics.focus_stats.completed_todos_count}
           </p>
-        </div>
+        </WarmInteractiveCard>
 
-        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-          <div className="flex items-center gap-1.5 text-slate-500 font-bold mb-1">
-            <Smile className="w-3.5 h-3.5 text-rose-500" />
+        <WarmInteractiveCard glowTone="neutral" padding="sm">
+          <div className="flex items-center gap-1.5 text-[var(--wasat-text-muted)] font-bold mb-1">
+            <Smile className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D]" />
             <span>日記篇數</span>
           </div>
-          <div className="text-xl font-extrabold text-rose-600 dark:text-rose-400 font-mono">
+          <div className="text-xl font-extrabold text-[var(--wasat-text)] font-mono">
             {metrics.diary_summary?.total_entries ?? 0} <span className="text-xs font-normal">篇</span>
           </div>
-        </div>
+        </WarmInteractiveCard>
       </div>
 
       {/* Multi-Currency Financial Cards (Zero cross-currency mixing) */}
       {metrics.firefly_available && metrics.financial_stats.length > 0 && (
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
-          <div className="flex items-center gap-2 font-bold text-xs text-slate-800 dark:text-slate-200">
-            <DollarSign className="w-4 h-4 text-emerald-500" />
+        <WarmInteractiveCard glowTone="terracotta" padding="md">
+          <div className="space-y-3">
+          <div className="flex items-center gap-2 font-bold text-xs text-[var(--wasat-text)]">
+            <DollarSign className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
             <span>財務收支明細（依幣別獨立統計）</span>
           </div>
 
@@ -100,7 +102,7 @@ export const ReportMetricsCards: React.FC<Props> = ({ metrics }) => {
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 block">淨結餘</span>
-                    <span className="font-bold text-indigo-600">{f.net_savings.toLocaleString()}</span>
+                    <span className="font-bold text-[#D97757] dark:text-[#E88D6D]">{f.net_savings.toLocaleString()}</span>
                   </div>
                 </div>
 
@@ -120,14 +122,16 @@ export const ReportMetricsCards: React.FC<Props> = ({ metrics }) => {
               </div>
             ))}
           </div>
-        </div>
+          </div>
+        </WarmInteractiveCard>
       )}
 
       {/* Habits Progress breakdown */}
       {metrics.habits_stats.length > 0 && (
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
-          <div className="flex items-center gap-2 font-bold text-xs text-slate-800 dark:text-slate-200">
-            <Flame className="w-4 h-4 text-emerald-500" />
+        <WarmInteractiveCard glowTone="sage" padding="md">
+          <div className="space-y-3">
+          <div className="flex items-center gap-2 font-bold text-xs text-[var(--wasat-text)]">
+            <Flame className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
             <span>習慣達成榜</span>
           </div>
 
@@ -157,7 +161,8 @@ export const ReportMetricsCards: React.FC<Props> = ({ metrics }) => {
               </div>
             ))}
           </div>
-        </div>
+          </div>
+        </WarmInteractiveCard>
       )}
     </div>
   );

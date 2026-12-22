@@ -54,7 +54,7 @@ export const AgentMemoryPanel: React.FC<Props> = ({
 
   return (
     <>
-      <div className="w-72 shrink-0 wasat-card rounded-2xl p-3.5 flex flex-col hidden lg:flex space-y-3">
+      <div className="w-72 shrink-0 wasat-pane rounded-2xl p-3.5 flex flex-col hidden lg:flex space-y-3">
         <div className="flex rounded-xl bg-[var(--wasat-surface-muted)] p-1 text-[11px] font-bold">
           <button
             onClick={() => setSideTab("profile")}
@@ -184,7 +184,7 @@ export const AgentMemoryPanel: React.FC<Props> = ({
             <div className="p-3.5 rounded-2xl border bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-indigo-500" />
+                  <Sparkles className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
                   <span className="font-bold text-slate-800 dark:text-slate-200">
                     {activePersona?.name || "預設人設"}
                   </span>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import {
   decisionApi,
   type DecisionApiProtocol,
@@ -111,7 +112,7 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
   ];
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3.5">
+    <WarmInteractiveCard glowTone="amber" padding="md" contentClassName="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-extrabold flex items-center gap-2">
@@ -152,8 +153,8 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
                 onClick={() => void updateProtocol(opt.value)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
                   active
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300"
+                    ? "bg-[#D97757] dark:bg-[#E88D6D] text-white border-[#D97757] shadow-sm"
+                    : "bg-[var(--wasat-surface)] text-[var(--wasat-text-muted)] border-[var(--wasat-border)] hover:border-[#D97757]/50"
                 }`}
               >
                 {opt.label}
@@ -219,7 +220,7 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
                 {traces.map((t, idx) => (
                   <div key={`${t.created_at}-${idx}`} className="px-3 py-2 flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[10px] text-slate-400 shrink-0">{t.created_at.slice(11, 19)}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold shrink-0">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--wasat-accent-soft)] text-[#C46344] dark:text-[#E88D6D] font-semibold shrink-0">
                       {GATE_LABELS[t.gate]}
                     </span>
                     <span className="font-mono text-slate-500 shrink-0">{t.latency_ms}ms</span>
@@ -238,6 +239,6 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
           </div>
         )}
       </div>
-    </div>
+    </WarmInteractiveCard>
   );
 };

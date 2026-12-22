@@ -108,6 +108,7 @@ export const DashboardPage: React.FC = () => {
             />
             <RecentTransactionsCard
               items={recentTxs}
+              options={options}
               onDeleted={() => loadData(currency)}
             />
           </div>
@@ -128,7 +129,11 @@ export const DashboardPage: React.FC = () => {
             </div>
           </WarmInteractiveCard>
 
-          <DashboardTodoCard items={todayTasks} onToggleDone={handleToggleTask} />
+          <DashboardTodoCard
+            items={todayTasks}
+            onToggleDone={handleToggleTask}
+            onChanged={() => loadData(currency)}
+          />
         </div>
       </div>
     </div>

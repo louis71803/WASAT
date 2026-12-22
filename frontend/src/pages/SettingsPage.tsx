@@ -16,6 +16,7 @@ import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanio
 import { BreakPresencePanel } from "@/components/settings/BreakPresencePanel";
 import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
 import { GoogleSyncPanel } from "@/components/settings/GoogleSyncPanel";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { WarmSelect } from "@/components/common/WarmSelect";
 import { useAppStore } from "@/stores/useAppStore";
 import {
@@ -136,18 +137,18 @@ export const SettingsPage: React.FC = () => {
   if (loading) return <div className="p-8 text-center text-xs text-slate-400">載入設定中...</div>;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      <SettingsAppearanceBar />
-
-      <div className="wasat-card p-4 rounded-2xl">
-        <h1 className="text-xl font-extrabold flex items-center gap-2">
+    <div className="max-w-[1440px] mx-auto space-y-5">
+      <header className="px-1">
+        <h1 className="text-xl md:text-2xl font-bold flex items-center gap-2 tracking-tight text-[var(--wasat-text)]">
           <Settings className="w-5 h-5 text-[#D97757] dark:text-[#E88D6D]" />
           系統環境與供應商設定
         </h1>
-        <p className="text-xs text-[var(--wasat-text-muted)]">
+        <p className="text-xs text-[var(--wasat-text-muted)] mt-0.5">
           管理命名 LLM 供應商、/v1/models 探測、LiteLLM YAML 匯入、時區及 Firefly III
         </p>
-      </div>
+      </header>
+
+      <SettingsAppearanceBar />
 
       {/* Feature Modules, Unified AI Provider Pool & Five-Role Model Routing Hub */}
       <FeatureModulesPanel onUpdated={loadSettings} />
@@ -173,11 +174,11 @@ export const SettingsPage: React.FC = () => {
         </div>
       )}
 
-      <form onSubmit={handleSaveGeneral} className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+      <form onSubmit={handleSaveGeneral} className="space-y-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-3">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Globe className="w-4 h-4 text-sky-500" /> 個人稱呼與時區
+              <Globe className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" /> 個人稱呼與時區
             </h2>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -223,12 +224,12 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
             </div>
-          </div>
+          </WarmInteractiveCard>
 
-          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold flex items-center gap-2">
-                <Flame className="w-4 h-4 text-rose-500" /> Firefly III 服務設定
+                <Flame className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" /> Firefly III 服務設定
               </h2>
               <button
                 type="button"
@@ -266,7 +267,7 @@ export const SettingsPage: React.FC = () => {
                 className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
             </div>
-          </div>
+          </WarmInteractiveCard>
         </div>
 
         <button

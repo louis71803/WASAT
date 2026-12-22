@@ -73,7 +73,7 @@ export const ProactiveRuleForm: React.FC<Props> = ({ onCreate }) => {
   return (
     <form
       onSubmit={handleSubmit}
-      className="p-4 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-3 text-xs"
+      className="p-4 rounded-xl border border-[#D97757]/25 bg-[var(--wasat-accent-soft)] space-y-3 text-xs"
     >
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <input
@@ -170,7 +170,7 @@ export const ProactiveRuleForm: React.FC<Props> = ({ onCreate }) => {
         <button
           type="submit"
           disabled={submitting}
-          className="px-4 py-1.5 rounded-xl bg-indigo-600 text-white font-bold disabled:opacity-50"
+          className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold disabled:opacity-50 transition-colors"
         >
           {submitting ? "儲存中..." : "儲存規則"}
         </button>

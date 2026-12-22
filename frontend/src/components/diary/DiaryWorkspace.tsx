@@ -140,7 +140,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setPreview(!preview)}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 shrink-0"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-[#D97757] dark:hover:text-[#E88D6D] shrink-0"
               title={preview ? "切換至編輯模式" : "預覽 Markdown"}
             >
               {preview ? <Edit3 className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -160,7 +160,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
             <button
               type="submit"
               disabled={saving || !content.trim()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm disabled:opacity-50 shrink-0 whitespace-nowrap"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm disabled:opacity-50 shrink-0 whitespace-nowrap transition-colors"
             >
               <Save className="w-3.5 h-3.5 shrink-0" />
               <span>{saving ? "儲存中..." : "儲存日記"}</span>

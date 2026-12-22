@@ -8,6 +8,7 @@ import {
 import { HabitHeatmap } from "@/components/habits/HabitHeatmap";
 import { HabitFormModal } from "@/components/habits/HabitFormModal";
 import { HabitCard } from "@/components/habits/HabitCard";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { Plus, RefreshCw, Sparkles } from "lucide-react";
 
 export const HabitsPage: React.FC = () => {
@@ -106,108 +107,115 @@ export const HabitsPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      <div className="wasat-card flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl">
+    <div className="max-w-[1440px] mx-auto space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-extrabold tracking-tight">習慣追蹤 & 熱力圖</h1>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-[var(--wasat-text)]">
+              習慣追蹤 & 熱力圖
+            </h1>
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#4F8A6E]/15 text-[#4F8A6E] dark:text-[#6EB08F] font-bold border border-[#4F8A6E]/25">
               GitHub Contribution Heatmap
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-[var(--wasat-text-muted)] mt-0.5">
             依使用者時區精準記錄打卡、累積連續天數 (Streak)，打卡自動連動 Cubic 終端推播
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => loadData()}
             title="重新整理資料"
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition-colors"
+            className="p-2 rounded-full bg-[#FFFDF9]/85 dark:bg-[#211E1B]/85 backdrop-blur-md border border-dashed border-[#DFD4C4] dark:border-[#3A342E] hover:border-[#D97757]/55 text-[var(--wasat-text-muted)] hover:text-[#D97757] transition-colors shadow-sm"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
           <button
+            type="button"
             onClick={() => {
               setEditingHabit(null);
               setModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm transition-all"
           >
             <Plus className="w-4 h-4" />
             <span>新增習慣</span>
           </button>
         </div>
-      </div>
+      </header>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">今日每日習慣完成率</span>
+        <WarmInteractiveCard glowTone="sage" padding="md">
+          <span className="text-[11px] text-[var(--wasat-text-muted)] font-semibold">今日每日習慣完成率</span>
           <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+            <span className="text-2xl font-extrabold font-mono text-[#4F8A6E] dark:text-[#6EB08F]">
               {stats.dailyRate}%
             </span>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-[var(--wasat-text-muted)]">
               ({stats.completedDaily}/{stats.totalDaily})
             </span>
           </div>
-        </div>
+        </WarmInteractiveCard>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">本週彈性習慣達標</span>
+        <WarmInteractiveCard glowTone="neutral" padding="md">
+          <span className="text-[11px] text-[var(--wasat-text-muted)] font-semibold">本週彈性習慣達標</span>
           <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-extrabold font-mono text-sky-600 dark:text-sky-400">
+            <span className="text-2xl font-extrabold font-mono text-[var(--wasat-text)]">
               {stats.completedWeekly} / {stats.totalWeekly}
             </span>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-[var(--wasat-text-muted)]">
               ({stats.weeklyRate}%)
             </span>
           </div>
-        </div>
+        </WarmInteractiveCard>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">年度活躍天數</span>
+        <WarmInteractiveCard glowTone="terracotta" padding="md">
+          <span className="text-[11px] text-[var(--wasat-text-muted)] font-semibold">年度活躍天數</span>
           <div className="flex items-baseline gap-1 mt-1">
             <span className="text-2xl font-extrabold font-mono text-[#D97757] dark:text-[#E88D6D]">
               {heatmap?.active_days ?? 0}
             </span>
-            <span className="text-xs text-slate-400">天 / 365天</span>
+            <span className="text-xs text-[var(--wasat-text-muted)]">天 / 365天</span>
           </div>
-        </div>
+        </WarmInteractiveCard>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">最長連續紀錄</span>
+        <WarmInteractiveCard glowTone="amber" padding="md">
+          <span className="text-[11px] text-[var(--wasat-text-muted)] font-semibold">最長連續紀錄</span>
           <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-extrabold font-mono text-amber-500">
+            <span className="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400">
               {heatmap?.max_streak ?? 0}
             </span>
-            <span className="text-xs text-slate-400">天</span>
+            <span className="text-xs text-[var(--wasat-text-muted)]">天</span>
           </div>
-        </div>
+        </WarmInteractiveCard>
       </div>
 
-      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+      <WarmInteractiveCard glowTone="sage" padding="md">
+        <div className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
+              type="button"
               onClick={() => setSelectedHabitId(null)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 selectedHabitId === null
-                  ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-sm"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  ? "bg-[#2C2621] text-[#FFFDF9] dark:bg-[#F2ECE4] dark:text-[#211E1B] shadow-sm"
+                  : "bg-[var(--wasat-surface-muted)] text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
               }`}
             >
               全部習慣
             </button>
             {habits.map((h) => (
               <button
+                type="button"
                 key={h.id}
                 onClick={() => setSelectedHabitId(h.id)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                   selectedHabitId === h.id
                     ? "text-white shadow-sm"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    : "bg-[var(--wasat-surface-muted)] text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
                 }`}
                 style={{ backgroundColor: selectedHabitId === h.id ? h.color : undefined }}
               >
@@ -216,31 +224,34 @@ export const HabitsPage: React.FC = () => {
               </button>
             ))}
           </div>
-          <span className="text-[11px] font-mono text-slate-400">
+          <span className="text-[11px] font-mono text-[var(--wasat-text-muted)]">
             {activeHabit ? `篩選檢視：${activeHabit.name}` : "檢視：全域 365 天總打卡"}
           </span>
         </div>
 
         <HabitHeatmap
           cells={heatmap?.cells ?? []}
-          accentColor={activeHabit?.color ?? "#22C55E"}
+          accentColor={activeHabit?.color ?? "#4F8A6E"}
         />
-      </div>
+        </div>
+      </WarmInteractiveCard>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between px-1">
           <h2 className="text-base font-extrabold">追蹤中習慣 ({habits.length})</h2>
-          <span className="text-xs text-slate-400">點擊按鈕直接快速打卡</span>
+          <span className="text-xs text-[var(--wasat-text-muted)]">點擊按鈕直接快速打卡</span>
         </div>
 
         {habits.length === 0 ? (
-          <div className="p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-            <Sparkles className="w-8 h-8 text-[#D97757] dark:text-[#E88D6D] mx-auto" />
-            <p className="text-sm font-bold">目前尚未建立任何習慣</p>
-            <p className="text-xs text-slate-400">
-              點擊右上角「新增習慣」開始追蹤，或在對話中告訴助理「我剛完成健身」自動打卡！
-            </p>
-          </div>
+          <WarmInteractiveCard glowTone="neutral" padding="md">
+            <div className="py-8 text-center space-y-3">
+              <Sparkles className="w-8 h-8 text-[#D97757] dark:text-[#E88D6D] mx-auto" />
+              <p className="text-sm font-bold">目前尚未建立任何習慣</p>
+              <p className="text-xs text-[var(--wasat-text-muted)]">
+                點擊右上角「新增習慣」開始追蹤，或在對話中告訴助理「我剛完成健身」自動打卡！
+              </p>
+            </div>
+          </WarmInteractiveCard>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {habits.map((habit) => (

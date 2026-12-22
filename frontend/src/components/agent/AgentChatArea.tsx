@@ -63,7 +63,7 @@ export const AgentChatArea: React.FC<Props> = ({
   onTogglePinAttachment,
 }) => {
   return (
-    <div className="flex-1 wasat-card rounded-2xl flex flex-col overflow-hidden">
+    <div className="flex-1 wasat-pane rounded-2xl flex flex-col overflow-hidden">
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {(!activeConv?.messages || activeConv.messages.length === 0) &&
           !optimisticUserMsg &&

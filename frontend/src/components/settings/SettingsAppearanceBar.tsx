@@ -2,6 +2,7 @@ import React from "react";
 import { Sun, Moon, Radio, Terminal } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 
 interface Props {
   onJumpToCubic?: () => void;
@@ -23,7 +24,7 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ onJumpToCubic }) => {
   };
 
   return (
-    <div className="wasat-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+    <WarmInteractiveCard glowTone="neutral" padding="md" contentClassName="flex flex-wrap items-center justify-between gap-4">
       {/* Appearance Mode Segmented Switch */}
       <div className="flex flex-wrap items-center gap-3">
         <div>
@@ -106,6 +107,6 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ onJumpToCubic }) => {
           </span>
         </button>
       </div>
-    </div>
+    </WarmInteractiveCard>
   );
 };

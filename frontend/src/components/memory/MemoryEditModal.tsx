@@ -179,7 +179,7 @@ export const MemoryEditModal: React.FC<Props> = ({
             <button
               type="submit"
               disabled={isDisabled}
-              className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+              className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{submitting || busy ? "儲存中..." : submitLabel}</span>

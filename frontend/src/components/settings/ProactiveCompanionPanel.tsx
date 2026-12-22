@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import {
   proactiveApi,
   type ProactiveConfigResponse,
@@ -103,7 +104,7 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-extrabold flex items-center gap-2">
@@ -117,7 +118,7 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
         <button
           type="button"
           onClick={() => setShowAdd((v) => !v)}
-          className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+          className="px-3 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>新增陪伴規則</span>
@@ -195,7 +196,7 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
               <button
                 type="button"
                 onClick={() => handleSaveConfig({ desk_whitelist_keywords: deskKeywords })}
-                className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold"
+                className="px-3 py-1 rounded-lg bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold transition-colors"
               >
                 儲存
               </button>
@@ -274,6 +275,6 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
           </div>
         ))}
       </div>
-    </div>
+    </WarmInteractiveCard>
   );
 };

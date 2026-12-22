@@ -5,6 +5,7 @@ import {
   type LLMProviderResponse,
 } from "@/api/settings";
 import { LiteLLMYamlImporter } from "./LiteLLMYamlImporter";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { WarmSelect } from "@/components/common/WarmSelect";
 import {
   CheckCircle,
@@ -149,7 +150,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChange
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-extrabold flex items-center gap-2">
@@ -166,7 +167,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChange
           <button type="button" onClick={() => applyPreset("litellm_proxy")} className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-slate-100 dark:bg-slate-800">
             + LiteLLM Proxy
           </button>
-          <button type="button" onClick={() => setShowYamlImport((v) => !v)} className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+          <button type="button" onClick={() => setShowYamlImport((v) => !v)} className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-[#D97757]/40 text-[#D97757] dark:text-[#E88D6D] flex items-center gap-1">
             <FileCode2 className="w-3.5 h-3.5" /> 匯入 config.yaml
           </button>
         </div>
@@ -179,7 +180,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChange
             onClick={() => selectProvider(p)}
             className={`cursor-pointer px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-2 ${
               selectedId === p.id
-                ? "bg-indigo-50 dark:bg-indigo-950/80 border-indigo-400 text-indigo-700 dark:text-indigo-300"
+                ? "bg-[var(--wasat-accent-soft)] border-[#D97757]/50 text-[#C46344] dark:text-[#E88D6D]"
                 : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700"
             }`}
           >
@@ -287,10 +288,10 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChange
         <button type="button" onClick={handleInlineTest} disabled={testing} className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5">
           <RotateCw className={`w-3.5 h-3.5 ${testing ? "animate-spin" : ""}`} /> 直接測試連線
         </button>
-        <button type="button" onClick={handleSaveProvider} disabled={savingProv} className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+        <button type="button" onClick={handleSaveProvider} disabled={savingProv} className="px-4 py-1.5 rounded-xl bg-[#4F8A6E] hover:bg-[#41755C] text-white text-xs font-bold flex items-center gap-1.5">
           <Save className="w-3.5 h-3.5" /> {savingProv ? "儲存中..." : "儲存供應商"}
         </button>
       </div>
-    </div>
+    </WarmInteractiveCard>
   );
 };

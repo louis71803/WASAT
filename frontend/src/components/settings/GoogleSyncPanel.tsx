@@ -3,6 +3,7 @@ import { googleApi, type GoogleStatusResponse } from "@/api/google";
 import { GoogleSyncActions } from "@/components/settings/GoogleSyncActions";
 import { GoogleSyncConfigFields } from "@/components/settings/GoogleSyncConfigFields";
 import { DismissibleNoticeBanner } from "@/components/settings/DismissibleNoticeBanner";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { CalendarCheck, CheckCircle2, XCircle, Info } from "lucide-react";
 
 export const GoogleSyncPanel: React.FC = () => {
@@ -170,21 +171,21 @@ export const GoogleSyncPanel: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+      <WarmInteractiveCard glowTone="neutral" padding="md" className="text-xs text-[var(--wasat-text-muted)]">
         載入 Google 日曆與 Tasks 同步設定中...
-      </div>
+      </WarmInteractiveCard>
     );
   }
 
   const connected = status?.connected ?? false;
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-extrabold flex items-center gap-2">
-              <CalendarCheck className="w-4 h-4 text-sky-500" />
+              <CalendarCheck className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
               Google 日曆 & Tasks 雙向同步 (Google Calendar & Tasks)
             </h2>
             {connected ? (
@@ -291,6 +292,6 @@ export const GoogleSyncPanel: React.FC = () => {
           onDisconnect={handleDisconnect}
         />
       </form>
-    </div>
+    </WarmInteractiveCard>
   );
 };

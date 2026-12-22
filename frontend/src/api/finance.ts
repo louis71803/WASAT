@@ -65,6 +65,17 @@ export interface TransactionCreateRequest {
   conversation_id?: number;
 }
 
+export interface TransactionUpdateRequest {
+  title?: string;
+  amount?: number;
+  category?: string;
+  tags?: string[];
+  source_name?: string;
+  destination_name?: string;
+  tx_date?: string;
+  notes?: string;
+}
+
 export interface TransactionResponse {
   id: string;
   title: string;
@@ -139,6 +150,12 @@ export const financeApi = {
   createTransaction: (data: TransactionCreateRequest) =>
     request<TransactionResponse>("/api/v1/finance/transactions", {
       method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  updateTransaction: (txId: string, data: TransactionUpdateRequest) =>
+    request<TransactionResponse>(`/api/v1/finance/transactions/${encodeURIComponent(txId)}`, {
+      method: "PATCH",
       body: JSON.stringify(data),
     }),
 

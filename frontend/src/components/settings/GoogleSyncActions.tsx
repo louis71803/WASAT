@@ -46,7 +46,7 @@ export const GoogleSyncActions: React.FC<Props> = ({
         <button
           type="submit"
           disabled={saving}
-          className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+          className="px-3.5 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
         >
           <Save className="w-3.5 h-3.5" />
           <span>儲存設定</span>

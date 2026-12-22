@@ -73,6 +73,9 @@ input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--wasat-accent);
+}
 
 /* Remove abrupt browser black focus ring on Recharts SVG containers */
 .recharts-wrapper,
@@ -106,6 +109,19 @@ input[type="number"] {
     border: 1px solid var(--wasat-border);
     box-shadow: var(--wasat-card-shadow);
     transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+  }
+
+  .wasat-pane {
+    background-color: rgba(255, 253, 249, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px dashed rgba(223, 212, 196, 0.9);
+    color: var(--wasat-text);
+    box-shadow: 0 2px 10px rgba(44, 38, 33, 0.045);
+  }
+  .dark .wasat-pane {
+    background-color: rgba(33, 30, 27, 0.85);
+    border-color: rgba(58, 52, 46, 0.9);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
   }
 
   .wasat-ambient-wash {
@@ -172,37 +188,14 @@ input[type="number"] {
 }
 
 /* Harmonize existing foreground cards inside main content with warm paper surfaces */
-.wasat-shell .bg-white {
-  background-color: var(--wasat-surface);
-}
-
-.dark .wasat-shell .dark\:bg-slate-900 {
-  background-color: var(--wasat-surface);
-}
-
-.wasat-shell .bg-slate-50 {
-  background-color: var(--wasat-surface-muted);
-}
-
-.dark .wasat-shell .dark\:bg-slate-800 {
-  background-color: var(--wasat-surface-muted);
-}
-
-.wasat-shell .border-slate-200 {
-  border-color: var(--wasat-border);
-}
-
-.dark .wasat-shell .dark\:border-slate-800 {
-  border-color: var(--wasat-border);
-}
-
-.dark .wasat-shell .dark\:border-slate-700 {
-  border-color: var(--wasat-border-strong);
-}
-
-.wasat-shell .shadow-sm {
-  box-shadow: var(--wasat-card-shadow);
-}
+.wasat-shell .bg-white,
+.dark .wasat-shell .dark\:bg-slate-900 { background-color: var(--wasat-surface); }
+.wasat-shell .bg-slate-50,
+.dark .wasat-shell .dark\:bg-slate-800 { background-color: var(--wasat-surface-muted); }
+.wasat-shell .border-slate-200,
+.dark .wasat-shell .dark\:border-slate-800 { border-color: var(--wasat-border); }
+.dark .wasat-shell .dark\:border-slate-700 { border-color: var(--wasat-border-strong); }
+.wasat-shell .shadow-sm { box-shadow: var(--wasat-card-shadow); }
 
 @keyframes wasat-bell-wiggle {
   0%, 76%, 100% {

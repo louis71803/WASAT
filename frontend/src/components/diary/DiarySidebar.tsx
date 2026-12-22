@@ -38,7 +38,7 @@ export const DiarySidebar: React.FC<Props> = ({
       <div className="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 font-bold text-xs">
-            <Calendar className="w-3.5 h-3.5 text-indigo-500" />
+            <Calendar className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D]" />
             <input
               type="month"
               value={selectedMonth}
@@ -47,8 +47,9 @@ export const DiarySidebar: React.FC<Props> = ({
             />
           </div>
           <button
+            type="button"
             onClick={onNew}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold shadow-sm"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white text-[11px] font-bold shadow-sm transition-colors"
           >
             <Plus className="w-3 h-3" />
             <span>寫日記</span>
@@ -82,8 +83,8 @@ export const DiarySidebar: React.FC<Props> = ({
                 onClick={() => onSelect(entry)}
                 className={`w-full text-left p-2.5 rounded-xl transition-all border ${
                   isSelected
-                    ? "bg-indigo-50/90 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800"
-                    : "border-transparent hover:bg-white dark:hover:bg-slate-800/60"
+                    ? "bg-[var(--wasat-accent-soft)] border-[#D97757]/30"
+                    : "border-transparent hover:bg-[var(--wasat-surface)]/80"
                 }`}
               >
                 <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">

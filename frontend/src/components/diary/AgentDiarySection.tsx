@@ -60,7 +60,7 @@ export const AgentDiarySection: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex overflow-hidden shadow-sm">
+    <div className="flex-1 wasat-pane rounded-2xl flex overflow-hidden">
       <div className="w-72 shrink-0 h-full">
         <DiarySidebar
           entries={entries}
