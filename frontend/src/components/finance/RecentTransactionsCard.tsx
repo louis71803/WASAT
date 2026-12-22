@@ -30,15 +30,15 @@ export const RecentTransactionsCard: React.FC<Props> = ({ items, onDeleted }) =>
   };
 
   return (
-    <WarmInteractiveCard glowTone="amber" padding="md" className="h-full">
-      <div className="flex flex-col h-full space-y-3">
+    <WarmInteractiveCard glowTone="sage" padding="md" className="h-full">
+      <div className="flex flex-col h-full space-y-2.5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-extrabold text-[var(--wasat-text)] flex items-center gap-2">
-            <History className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+            <History className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
             <span>近期交易與錯帳刪除</span>
           </h2>
           {items.length > 0 && (
-            <span className="text-[10px] font-mono text-[var(--wasat-text-muted)]">
+            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#4F8A6E]/10 text-[#4F8A6E] dark:bg-[#6EB08F]/15 dark:text-[#6EB08F]">
               最近 {items.length} 筆
             </span>
           )}
@@ -49,11 +49,11 @@ export const RecentTransactionsCard: React.FC<Props> = ({ items, onDeleted }) =>
             <p className="text-xs text-[var(--wasat-text-muted)] text-center">尚無近期交易紀錄。</p>
           </div>
         ) : (
-          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[245px] 2xl:max-h-[290px] overflow-y-auto pr-1">
             {items.map((tx) => (
               <div
                 key={tx.id}
-                className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--wasat-surface-muted)]/85 border border-[var(--wasat-border)] text-xs transition-colors hover:border-[#D97757]/35"
+                className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--wasat-surface-muted)]/85 border border-[var(--wasat-border)] text-xs transition-colors hover:border-[#4F8A6E]/40"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {renderIcon(tx.tx_type)}

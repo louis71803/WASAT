@@ -79,9 +79,9 @@ export const FinanceOverviewCard: React.FC<Props> = ({
 
   return (
     <WarmInteractiveCard glowTone="terracotta" padding="md">
-      <div className="space-y-4">
+      <div className="space-y-3">
         {/* Top Control Row */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-extrabold tracking-tight flex items-center gap-2 text-[var(--wasat-text)]">
               <TrendingUp className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
@@ -179,24 +179,24 @@ export const FinanceOverviewCard: React.FC<Props> = ({
         />
 
         {/* Embedded Bottom 3-KPI Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-dashed border-[var(--wasat-border)]">
-          <div className="space-y-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 mt-2.5 border-t border-dashed border-[var(--wasat-border)]">
+          <div className="space-y-0.5">
             <div className="flex items-center justify-between text-xs text-[var(--wasat-text-muted)] font-medium">
               <span>本日開銷 ({currency})</span>
               <TrendingDown className="w-3.5 h-3.5 text-amber-500" />
             </div>
-            <div className="text-2xl font-extrabold font-mono text-[var(--wasat-text)]">
+            <div className="text-xl 2xl:text-2xl font-extrabold font-mono text-[var(--wasat-text)]">
               {todaySpent.toLocaleString()}
             </div>
             <div className="text-[11px] text-[var(--wasat-text-muted)]">單一幣別即時統計</div>
           </div>
 
-          <div className="space-y-1 sm:border-l sm:border-dashed sm:border-[var(--wasat-border)] sm:pl-4">
+          <div className="space-y-0.5 sm:border-l sm:border-dashed sm:border-[var(--wasat-border)] sm:pl-4">
             <div className="flex items-center justify-between text-xs text-[var(--wasat-text-muted)] font-medium">
               <span>本月總開銷 ({currency})</span>
               <Wallet className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D]" />
             </div>
-            <div className="text-2xl font-extrabold font-mono text-[var(--wasat-text)]">
+            <div className="text-xl 2xl:text-2xl font-extrabold font-mono text-[var(--wasat-text)]">
               {monthSpent.toLocaleString()}
             </div>
             <div className="text-[11px] text-[var(--wasat-text-muted)]">
@@ -204,12 +204,12 @@ export const FinanceOverviewCard: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="space-y-1 sm:border-l sm:border-dashed sm:border-[var(--wasat-border)] sm:pl-4">
+          <div className="space-y-0.5 sm:border-l sm:border-dashed sm:border-[var(--wasat-border)] sm:pl-4">
             <div className="flex items-center justify-between text-xs text-[var(--wasat-text-muted)] font-medium">
               <span>預算剩餘額度</span>
               <ShieldAlert className={`w-3.5 h-3.5 ${remainingTone}`} />
             </div>
-            <div className={`text-2xl font-extrabold font-mono ${remainingTone}`}>
+            <div className={`text-xl 2xl:text-2xl font-extrabold font-mono ${remainingTone}`}>
               {monthRemaining.toLocaleString()}
             </div>
             <div className="text-[11px] text-[var(--wasat-text-muted)]">{remainingHint}</div>

@@ -106,7 +106,7 @@ export const QuickExpenseForm: React.FC<Props> = ({
 
   return (
     <WarmInteractiveCard glowTone="terracotta" padding="md" className="h-full">
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">
             <PlusCircle className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" /> 快速手動記帳
@@ -145,9 +145,9 @@ export const QuickExpenseForm: React.FC<Props> = ({
         </div>
       )}
 
-      <form onSubmit={handleQuickAdd} className="space-y-3">
+      <form onSubmit={handleQuickAdd} className="space-y-2.5">
         <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+          <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
             {txType === "transfer" ? "轉帳備註" : "品項描述"}
           </label>
           <input
@@ -156,12 +156,12 @@ export const QuickExpenseForm: React.FC<Props> = ({
             placeholder={txType === "transfer" ? "例：從台銀轉入 Revolut" : "例：午餐拉麵、薪資入帳"}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+            className="w-full px-3 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
           />
         </div>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">金額</label>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">金額</label>
             <input
               type="number"
               step="any"
@@ -169,18 +169,18 @@ export const QuickExpenseForm: React.FC<Props> = ({
               placeholder="0.0"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              className="w-full px-3 py-1.5 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">幣別</label>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">幣別</label>
             <select
               value={formCurrency}
               onChange={(e) => {
                 setFormCurrency(e.target.value);
                 onCurrencyChange(e.target.value);
               }}
-              className="w-full px-2 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              className="w-full px-2 py-1.5 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             >
               {enabledCurrencies.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -190,12 +190,12 @@ export const QuickExpenseForm: React.FC<Props> = ({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">分類</label>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">分類</label>
             <select
               disabled={txType === "transfer"}
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-2 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 disabled:opacity-50"
+              className="w-full px-2 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 disabled:opacity-50"
             >
               <option value="">（未分類）</option>
               {(options?.categories.length ? options.categories : ["餐飲", "交通", "娛樂", "學習", "其他"]).map(
@@ -218,15 +218,15 @@ export const QuickExpenseForm: React.FC<Props> = ({
           />
         )}
 
-        <div className={txType === "transfer" ? "grid grid-cols-2 gap-2.5" : ""}>
+        <div className={txType === "transfer" ? "grid grid-cols-2 gap-2" : ""}>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+            <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
               {txType === "transfer" ? "轉出帳戶" : txType === "deposit" ? "入帳帳戶" : "扣款帳戶"}
             </label>
             <select
               value={sourceName || accounts[0].name}
               onChange={(e) => handleAccountSelect(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              className="w-full px-3 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             >
               {accounts.map((acc) => (
                 <option key={acc.name} value={acc.name}>
@@ -237,11 +237,11 @@ export const QuickExpenseForm: React.FC<Props> = ({
           </div>
           {txType === "transfer" && (
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">轉入帳戶</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">轉入帳戶</label>
               <select
                 value={destName || accounts[accounts.length > 1 ? 1 : 0].name}
                 onChange={(e) => setDestName(e.target.value)}
-                className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                className="w-full px-3 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               >
                 {accounts.map((acc) => (
                   <option key={acc.name} value={acc.name}>
@@ -256,7 +256,7 @@ export const QuickExpenseForm: React.FC<Props> = ({
         <button
           type="submit"
           disabled={posting}
-          className="w-full py-2.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs shadow-sm transition-colors disabled:opacity-50"
+          className="w-full py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs shadow-sm transition-colors disabled:opacity-50"
         >
           {posting ? "寫入 Firefly..." : "送出記帳"}
         </button>

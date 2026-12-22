@@ -37,9 +37,9 @@ export const VirtualCubicFrame: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-col items-center w-full">
       {/* 68x46mm Aspect Ratio Outer Body Shell */}
-      <div className="relative w-full max-w-[288px] aspect-cubic bg-gradient-to-br from-slate-800 via-slate-900 to-black p-3 rounded-2xl shadow-xl border border-slate-700/80 flex flex-col justify-between">
+      <div className="relative w-full max-w-[290px] mx-auto aspect-cubic bg-gradient-to-br from-[#272320] via-[#1B1917] to-[#141210] p-3 rounded-2xl shadow-[0_10px_24px_-10px_rgba(20,18,16,0.55)] border border-[#342F2A]/60 flex flex-col justify-between">
         {/* Hardware Status Header */}
         <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono mb-1.5 px-1">
           <div className="flex items-center gap-1.5">
@@ -65,7 +65,7 @@ export const VirtualCubicFrame: React.FC = () => {
         </div>
 
         {/* Inner 320x240 LCD Glass Frame */}
-        <div className="relative w-full flex-1 rounded-lg overflow-hidden border-2 border-slate-950 shadow-inner bg-black">
+        <div className="relative w-full flex-1 rounded-lg overflow-hidden border border-[#2C2723] shadow-inner bg-[#0F0E0D]">
           {renderScreen()}
         </div>
 
@@ -78,25 +78,25 @@ export const VirtualCubicFrame: React.FC = () => {
       </div>
 
       {/* 5 Physical/Virtual Control Keys (LEFT, RIGHT, UP, DOWN, HOME) */}
-      <div className="flex items-center gap-2 mt-3 bg-slate-900/90 dark:bg-slate-950/90 p-2 rounded-xl border border-slate-800 shadow-md">
+      <div className="flex items-center gap-1.5 mt-2.5 bg-[#1B1917]/90 p-1.5 rounded-xl border border-[#342F2A]/70 shadow-sm">
         <button
           onClick={() => sendKey("LEFT")}
           title="LEFT (切換上一頁)"
-          className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 transition-all text-xs flex items-center justify-center shadow"
+          className="p-1.5 rounded-lg bg-[#2A2622] hover:bg-[#38322C] active:scale-95 text-[#D8CFC4] transition-all text-xs flex items-center justify-center shadow-sm"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
         <button
           onClick={() => sendKey("UP")}
           title="UP (上/標記已讀)"
-          className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 transition-all text-xs flex items-center justify-center shadow"
+          className="p-1.5 rounded-lg bg-[#2A2622] hover:bg-[#38322C] active:scale-95 text-[#D8CFC4] transition-all text-xs flex items-center justify-center shadow-sm"
         >
           <ChevronUp className="w-4 h-4" />
         </button>
         <button
           onClick={() => sendKey("HOME")}
           title="HOME (關閉彈窗回待機)"
-          className="px-2.5 py-2 rounded-lg bg-[#D97757] hover:bg-[#C46344] active:scale-95 text-white font-bold transition-all text-xs flex items-center gap-1 shadow"
+          className="px-2.5 py-1.5 rounded-lg bg-[#D97757] hover:bg-[#C46344] active:scale-95 text-white font-bold transition-all text-xs flex items-center gap-1 shadow-sm"
         >
           <Circle className="w-3.5 h-3.5 fill-current" />
           <span>HOME</span>
@@ -104,14 +104,14 @@ export const VirtualCubicFrame: React.FC = () => {
         <button
           onClick={() => sendKey("DOWN")}
           title="DOWN (下)"
-          className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 transition-all text-xs flex items-center justify-center shadow"
+          className="p-1.5 rounded-lg bg-[#2A2622] hover:bg-[#38322C] active:scale-95 text-[#D8CFC4] transition-all text-xs flex items-center justify-center shadow-sm"
         >
           <ChevronDown className="w-4 h-4" />
         </button>
         <button
           onClick={() => sendKey("RIGHT")}
           title="RIGHT (切換下一頁)"
-          className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 transition-all text-xs flex items-center justify-center shadow"
+          className="p-1.5 rounded-lg bg-[#2A2622] hover:bg-[#38322C] active:scale-95 text-[#D8CFC4] transition-all text-xs flex items-center justify-center shadow-sm"
         >
           <ChevronRight className="w-4 h-4" />
         </button>

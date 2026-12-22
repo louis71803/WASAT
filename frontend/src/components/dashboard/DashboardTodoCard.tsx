@@ -29,7 +29,7 @@ export const DashboardTodoCard: React.FC<Props> = ({ items, onToggleDone }) => {
             今天目前沒有待處理的排程。
           </p>
         ) : (
-          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
             {items.map((item) => (
               <div
                 key={item.id}

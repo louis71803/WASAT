@@ -55,7 +55,7 @@ export const FinanceChartView: React.FC<Props> = ({
   if (mode === "category") {
     if (categories.length === 0) {
       return (
-        <div className="h-[240px] flex flex-col items-center justify-center text-xs text-[var(--wasat-text-muted)]">
+        <div className="h-[185px] 2xl:h-[215px] flex flex-col items-center justify-center text-xs text-[var(--wasat-text-muted)]">
           本月尚無 {currency} 分類支出紀錄。
         </div>
       );
@@ -75,8 +75,8 @@ export const FinanceChartView: React.FC<Props> = ({
     };
 
     return (
-      <div className="h-[240px] w-full flex flex-col justify-center">
-        <div className="h-[196px] w-full">
+      <div className="h-[185px] 2xl:h-[215px] w-full flex flex-col justify-center">
+        <div className="flex-1 min-h-0 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={categories}
@@ -136,7 +136,7 @@ export const FinanceChartView: React.FC<Props> = ({
 
   if (dailySeries.length === 0) {
     return (
-      <div className="h-[240px] flex flex-col items-center justify-center text-xs text-[var(--wasat-text-muted)]">
+      <div className="h-[185px] 2xl:h-[215px] flex flex-col items-center justify-center text-xs text-[var(--wasat-text-muted)]">
         尚無本月 {currency} 開銷時間序列資料。
       </div>
     );
@@ -171,9 +171,9 @@ export const FinanceChartView: React.FC<Props> = ({
   };
 
   return (
-    <div className="h-[240px] w-full">
+    <div className="h-[185px] 2xl:h-[215px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={dailySeries} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
+        <AreaChart data={dailySeries} margin={{ top: 8, right: 10, left: 0, bottom: 2 }}>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={strokeColor} stopOpacity={darkMode ? 0.36 : 0.3} />

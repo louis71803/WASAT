@@ -113,7 +113,7 @@ export function App() {
           onTabChange={setActiveTab}
           onOpenNotifications={() => setDrawerOpen(true)}
         />
-        <main className="wasat-shell flex-1 min-w-0 px-3 py-4 sm:px-5 md:px-7 md:py-6">
+        <main className="wasat-shell flex-1 min-w-0 px-4 py-3.5 md:px-6 md:py-4">
           {activeTab === "dashboard" && <DashboardPage />}
           {activeTab === "agent" && <AgentPage />}
           {activeTab === "timeline" && <TimelinePage />}
