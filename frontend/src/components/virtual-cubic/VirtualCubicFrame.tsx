@@ -39,7 +39,7 @@ export const VirtualCubicFrame: React.FC = () => {
   return (
     <div className="flex flex-col items-center">
       {/* 68x46mm Aspect Ratio Outer Body Shell */}
-      <div className="relative w-72 sm:w-80 aspect-cubic bg-gradient-to-br from-slate-800 via-slate-900 to-black p-3.5 rounded-2xl shadow-2xl border border-slate-700/80 flex flex-col justify-between">
+      <div className="relative w-full max-w-[288px] aspect-cubic bg-gradient-to-br from-slate-800 via-slate-900 to-black p-3 rounded-2xl shadow-xl border border-slate-700/80 flex flex-col justify-between">
         {/* Hardware Status Header */}
         <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono mb-1.5 px-1">
           <div className="flex items-center gap-1.5">
@@ -96,7 +96,7 @@ export const VirtualCubicFrame: React.FC = () => {
         <button
           onClick={() => sendKey("HOME")}
           title="HOME (關閉彈窗回待機)"
-          className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-bold transition-all text-xs flex items-center gap-1 shadow"
+          className="px-2.5 py-2 rounded-lg bg-[#D97757] hover:bg-[#C46344] active:scale-95 text-white font-bold transition-all text-xs flex items-center gap-1 shadow"
         >
           <Circle className="w-3.5 h-3.5 fill-current" />
           <span>HOME</span>

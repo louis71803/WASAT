@@ -160,6 +160,20 @@ class CategorySummaryItem(BaseModel):
     color: str = Field(..., description="CSS hex color code (#RRGGBB)")
 
 
+class DailySpendPoint(BaseModel):
+    """Single calendar day point inside the monthly daily & cumulative spend series."""
+
+    date: str = Field(..., description="ISO calendar date YYYY-MM-DD")
+    day: int = Field(..., ge=1, le=31)
+    daily_spent: float = Field(default=0.0, ge=0)
+    cumulative_spent: float | None = Field(
+        default=None,
+        description="Running month-to-date total; None for future dates after today",
+    )
+    tx_count: int = Field(default=0, ge=0)
+    is_future: bool = Field(default=False)
+
+
 class FinanceSummaryResponse(BaseModel):
     """Response model for GET /api/v1/finance/summary."""
 
@@ -177,4 +191,8 @@ class FinanceSummaryResponse(BaseModel):
         default_factory=list,
         max_length=4,
         description="Up to 4 categories; 4th aggregates remaining as '其他'",
+    )
+    daily_series: list[DailySpendPoint] = Field(
+        default_factory=list,
+        description="Full-month daily & cumulative spending series in user timezone",
     )

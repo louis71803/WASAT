@@ -29,6 +29,15 @@ export interface CategorySummaryItem {
   color: string;
 }
 
+export interface DailySpendPoint {
+  date: string;
+  day: number;
+  daily_spent: number;
+  cumulative_spent: number | null;
+  tx_count: number;
+  is_future: boolean;
+}
+
 export interface FinanceSummaryResponse {
   range_type: "today" | "month";
   currency: string;
@@ -38,6 +47,7 @@ export interface FinanceSummaryResponse {
   month_budget: number;
   month_remaining: number;
   top_categories: CategorySummaryItem[];
+  daily_series?: DailySpendPoint[];
 }
 
 export type TxType = "withdrawal" | "deposit" | "transfer";

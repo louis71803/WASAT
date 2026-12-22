@@ -7,6 +7,7 @@ import {
   type TxType,
 } from "@/api/finance";
 import { TagSelector } from "@/components/finance/TagSelector";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 
 interface Props {
   currency: string;
@@ -104,34 +105,35 @@ export const QuickExpenseForm: React.FC<Props> = ({
     : [{ id: "1", name: "Cash", currency_code: "TWD", currency_symbol: "NT$", current_balance: 0 }];
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-bold flex items-center gap-2">
-          <PlusCircle className="w-4 h-4 text-indigo-500" /> 快速手動記帳
-        </h2>
-        <div className="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
-          {(
-            [
-              ["withdrawal", "支出"],
-              ["deposit", "收入"],
-              ["transfer", "轉帳"],
-            ] as const
-          ).map(([val, lbl]) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => setTxType(val)}
-              className={`px-2 py-0.5 rounded-md transition-all ${
-                txType === val
-                  ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                  : "text-slate-500"
-              }`}
-            >
-              {lbl}
-            </button>
-          ))}
+    <WarmInteractiveCard glowTone="terracotta" padding="md" className="h-full">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">
+            <PlusCircle className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" /> 快速手動記帳
+          </h2>
+          <div className="flex rounded-xl bg-[var(--wasat-surface-muted)] border border-[var(--wasat-border)] p-0.5 text-[11px] font-bold">
+            {(
+              [
+                ["withdrawal", "支出"],
+                ["deposit", "收入"],
+                ["transfer", "轉帳"],
+              ] as const
+            ).map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setTxType(val)}
+                className={`px-2.5 py-0.5 rounded-lg transition-all ${
+                  txType === val
+                    ? "bg-[#D97757] dark:bg-[#E88D6D] text-white shadow-sm"
+                    : "text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
       {msg && (
         <div
@@ -254,11 +256,12 @@ export const QuickExpenseForm: React.FC<Props> = ({
         <button
           type="submit"
           disabled={posting}
-          className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md disabled:opacity-50"
+          className="w-full py-2.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs shadow-sm transition-colors disabled:opacity-50"
         >
           {posting ? "寫入 Firefly..." : "送出記帳"}
         </button>
       </form>
-    </div>
+      </div>
+    </WarmInteractiveCard>
   );
 };

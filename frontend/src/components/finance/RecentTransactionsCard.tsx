@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { History, Trash2, ArrowRightLeft, ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { financeApi, type RecentTransactionItem } from "@/api/finance";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 
 interface Props {
   items: RecentTransactionItem[];
@@ -23,77 +24,88 @@ export const RecentTransactionsCard: React.FC<Props> = ({ items, onDeleted }) =>
   };
 
   const renderIcon = (txType: string) => {
-    if (txType === "transfer") return <ArrowRightLeft className="w-3.5 h-3.5 text-sky-500" />;
-    if (txType === "deposit") return <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-500" />;
-    return <ArrowUpRight className="w-3.5 h-3.5 text-amber-500" />;
+    if (txType === "transfer") return <ArrowRightLeft className="w-3.5 h-3.5 text-sky-500 shrink-0" />;
+    if (txType === "deposit") return <ArrowDownLeft className="w-3.5 h-3.5 text-[#4F8A6E] dark:text-[#6EB08F] shrink-0" />;
+    return <ArrowUpRight className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D] shrink-0" />;
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-      <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-        <History className="w-4 h-4 text-indigo-500" />
-        近期交易與錯帳刪除
-      </h2>
+    <WarmInteractiveCard glowTone="amber" padding="md" className="h-full">
+      <div className="flex flex-col h-full space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-extrabold text-[var(--wasat-text)] flex items-center gap-2">
+            <History className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+            <span>近期交易與錯帳刪除</span>
+          </h2>
+          {items.length > 0 && (
+            <span className="text-[10px] font-mono text-[var(--wasat-text-muted)]">
+              最近 {items.length} 筆
+            </span>
+          )}
+        </div>
 
-      {items.length === 0 ? (
-        <p className="text-xs text-slate-400 py-3 text-center">尚無近期交易紀錄。</p>
-      ) : (
-        <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-          {items.map((tx) => (
-            <div
-              key={tx.id}
-              className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-xs"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                {renderIcon(tx.tx_type)}
-                <div className="min-w-0">
-                  <div className="font-semibold truncate text-slate-800 dark:text-slate-200">
-                    {tx.title}
-                  </div>
-                  <div className="text-[10px] text-slate-400 font-mono truncate">
-                    {tx.date} · {tx.source_name} → {tx.destination_name}
+        {items.length === 0 ? (
+          <div className="flex-1 flex items-center justify-center py-8">
+            <p className="text-xs text-[var(--wasat-text-muted)] text-center">尚無近期交易紀錄。</p>
+          </div>
+        ) : (
+          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+            {items.map((tx) => (
+              <div
+                key={tx.id}
+                className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--wasat-surface-muted)]/85 border border-[var(--wasat-border)] text-xs transition-colors hover:border-[#D97757]/35"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {renderIcon(tx.tx_type)}
+                  <div className="min-w-0">
+                    <div className="font-semibold truncate text-[var(--wasat-text)]">
+                      {tx.title}
+                    </div>
+                    <div className="text-[10px] text-[var(--wasat-text-muted)] font-mono truncate">
+                      {tx.date} · {tx.source_name} → {tx.destination_name}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2 shrink-0 ml-2">
-                <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
-                  {tx.currency} {tx.amount}
-                </span>
+                <div className="flex items-center gap-2 shrink-0 ml-2">
+                  <span className="font-mono font-bold text-[var(--wasat-text)]">
+                    {tx.currency} {tx.amount.toLocaleString()}
+                  </span>
 
-                {confirmId === tx.id ? (
-                  <div className="flex items-center gap-1">
+                  {confirmId === tx.id ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={deletingId === tx.id}
+                        onClick={() => void handleDelete(tx.id)}
+                        className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold"
+                      >
+                        確認刪除
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmId(null)}
+                        className="px-1.5 py-0.5 rounded-lg bg-[var(--wasat-surface)] border border-[var(--wasat-border)] text-[10px]"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  ) : (
                     <button
                       type="button"
-                      disabled={deletingId === tx.id}
-                      onClick={() => handleDelete(tx.id)}
-                      className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"
+                      onClick={() => setConfirmId(tx.id)}
+                      title="刪除此筆交易"
+                      className="p-1 text-[var(--wasat-text-muted)] hover:text-rose-500 transition-colors"
                     >
-                      確認刪除
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmId(null)}
-                      className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-[10px]"
-                    >
-                      取消
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmId(tx.id)}
-                    title="刪除此筆交易"
-                    className="p-1 text-slate-400 hover:text-rose-500 transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </WarmInteractiveCard>
   );
 };

@@ -9,6 +9,7 @@ import aiosqlite
 from app.core.config import get_settings
 from app.core.events import TransactionRecordedEvent, event_bus
 from app.core.security import decrypt_secret
+from app.finance import series as finance_series
 from app.finance.client import FireflyClient
 from app.finance.schemas import (
     AssetAccountOption,
@@ -170,7 +171,8 @@ async def get_finance_summary(
     """Compute spending summary strictly filtered by a single currency (never mix currencies)."""
     client, default_currency = await _build_firefly_client(db)
     target_currency = (currency or default_currency).strip().upper()
-    today = reference_date or date.today()
+    tz_name = await finance_series.get_user_timezone(db)
+    today = reference_date or finance_series.resolve_local_today(tz_name)
     today_str = today.isoformat()
     month_start_str = today.replace(day=1).isoformat()
 
@@ -218,6 +220,7 @@ async def get_finance_summary(
 
     target_splits = today_splits if range_type == "today" else month_splits
     top_categories = aggregate_top_categories(target_splits)
+    daily_series = finance_series.build_daily_series(month_splits, today, tz_name)
 
     return FinanceSummaryResponse(
         range_type=range_type,
@@ -228,6 +231,7 @@ async def get_finance_summary(
         month_budget=month_budget,
         month_remaining=month_remaining,
         top_categories=top_categories,
+        daily_series=daily_series,
     )
 
 
