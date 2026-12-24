@@ -285,7 +285,6 @@ DEFAULT_PROACTIVE_RULES: tuple[
     tuple[str, str, str, int | None, str | None, str | None, int | None, str, int],
     ...,
 ] = (
-    ("喝水與伸展提醒", "hydration", "interval", 90, None, None, None, "溫馨提醒主人喝杯水、伸展一下。", 1),
     ("午後近況與排程關懷", "checkin", "daily", None, "15:00", None, None, "關心下午步調，順帶提醒待辦與習慣。", 0),
     ("睡前記帳與習慣回顧", "finance_review", "daily", None, "21:30", None, None, "陪伴主人回顧今日收支與打卡並道晚安。", 0),
     ("每週生活與習慣回顧", "weekly_review", "weekly", None, "20:30", "sun", None, "溫和總結本週習慣達成與生活亮點。", 0),

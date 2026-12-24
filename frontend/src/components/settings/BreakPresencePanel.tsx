@@ -47,7 +47,11 @@ function presenceBadge(status: PresenceStatusResponse | null): { text: string; c
   };
 }
 
-export const BreakPresencePanel: React.FC = () => {
+interface Props {
+  embedded?: boolean;
+}
+
+export const BreakPresencePanel: React.FC<Props> = ({ embedded = false }) => {
   const [status, setStatus] = useState<PresenceStatusResponse | null>(null);
   const [draft, setDraft] = useState<BreakConfig | null>(null);
   const [tickOffsetSec, setTickOffsetSec] = useState(0);
@@ -141,13 +145,13 @@ export const BreakPresencePanel: React.FC = () => {
   const liveNextLongSec =
     status?.next_long_in_sec != null ? Math.max(0, status.next_long_in_sec - liveOffset) : null;
 
-  return (
-    <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-4">
+  const content = (
+    <div className="space-y-4">
       {/* Top Status Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <Eye className="w-4 h-4 text-teal-500" />
-          <h2 className="text-sm font-bold">在席偵測與 20-20-20 微休息健康引擎</h2>
+          <h2 className="text-sm font-bold">在席偵測與 20-20-20 護眼休息</h2>
           <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${badge.cls}`}>
             {badge.text}
           </span>
@@ -208,15 +212,15 @@ export const BreakPresencePanel: React.FC = () => {
       {/* Dismissible Privacy & Launch Notice */}
       <DismissibleNoticeBanner
         storageKey="wasat_presence_privacy_notice"
-        title="隱私邊界透明聲明與本機腳本啟動指引"
-        description="本機腳本 tools/presence_agent.py 僅使用 Python 標準庫讀取作業系統「距上次滑鼠／鍵盤輸入秒數」與「是否全螢幕」，絕不側錄按鍵文字、滑鼠座標、視窗標題或螢幕畫面，且所有心跳僅送往本機 Docker (http://127.0.0.1:3000)。Windows 已實機支援，macOS / Linux 為社群 Best-effort 支援。"
+        title="隱私保障與快速啟動方式"
+        description="在席偵測僅讀取作業系統「距上次滑鼠／鍵盤輸入秒數」與「是否全螢幕」，絕不側錄按鍵文字、滑鼠座標、視窗標題或螢幕畫面，所有心跳僅送往本機 (http://127.0.0.1:3000)。Windows 使用者直接雙擊專案資料夾內的 start-wasat.bat 即可一鍵啟動系統與背景在席偵測，或雙擊 tools/setup-presence-autostart.bat 設定開機自動啟動。"
         reopenLabel="📖 隱私與啟動指引"
-        dismissLabel="我已了解隱私範圍與設定方式（隱藏提示）"
+        dismissLabel="我已了解隱私範圍與啟動方式（隱藏提示）"
         icon={<ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-teal-600 dark:text-teal-400" />}
         bannerClassName="p-3 rounded-xl bg-teal-50/80 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-800/70 text-teal-900 dark:text-teal-100 text-xs flex flex-col sm:flex-row sm:items-start justify-between gap-3"
       >
         <div className="text-[11px] font-mono bg-slate-900 text-teal-200 px-2.5 py-1.5 rounded-lg overflow-x-auto">
-          python tools/presence_agent.py &nbsp;# Windows 無黑窗背景：pythonw tools/presence_agent.py
+          雙擊 start-wasat.bat（一鍵啟動）｜進階手動：pythonw tools/presence_agent.py
         </div>
       </DismissibleNoticeBanner>
 
@@ -268,6 +272,14 @@ export const BreakPresencePanel: React.FC = () => {
           <span>🧘 試跑長休息</span>
         </button>
       </div>
+    </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <WarmInteractiveCard glowTone="sage" padding="md">
+      {content}
     </WarmInteractiveCard>
   );
 };

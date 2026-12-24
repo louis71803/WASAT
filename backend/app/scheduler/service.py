@@ -61,7 +61,9 @@ async def create_schedule_item(
     created = await get_schedule_item(db, item_id)
     assert created is not None
     if emit_event:
-        await event_bus.publish(ScheduleChangedEvent(item_id=created.id, kind=created.kind))
+        await event_bus.publish(
+            ScheduleChangedEvent(item_id=created.id, kind=created.kind, status=created.status)
+        )
     return created
 
 
@@ -154,7 +156,9 @@ async def update_schedule_item(
     await db.commit()
     updated = await get_schedule_item(db, item_id)
     if updated is not None and emit_event:
-        await event_bus.publish(ScheduleChangedEvent(item_id=updated.id, kind=updated.kind))
+        await event_bus.publish(
+            ScheduleChangedEvent(item_id=updated.id, kind=updated.kind, status=updated.status)
+        )
     return updated
 
 

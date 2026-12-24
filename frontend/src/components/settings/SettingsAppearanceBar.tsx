@@ -5,10 +5,11 @@ import { useCubicStore } from "@/stores/useCubicStore";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 
 interface Props {
+  embedded?: boolean;
   onJumpToCubic?: () => void;
 }
 
-export const SettingsAppearanceBar: React.FC<Props> = ({ onJumpToCubic }) => {
+export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJumpToCubic }) => {
   const { darkMode, setDarkMode, appEnv, fireflyTarget } = useAppStore();
   const { connected, state } = useCubicStore();
 
@@ -23,8 +24,8 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ onJumpToCubic }) => {
     });
   };
 
-  return (
-    <WarmInteractiveCard glowTone="neutral" padding="md" contentClassName="flex flex-wrap items-center justify-between gap-4">
+  const barContent = (
+    <div className="flex flex-wrap items-center justify-between gap-4">
       {/* Appearance Mode Segmented Switch */}
       <div className="flex flex-wrap items-center gap-3">
         <div>
@@ -32,7 +33,7 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ onJumpToCubic }) => {
             外觀與終端狀態
           </span>
           <span className="text-[11px] text-[var(--wasat-text-muted)]">
-            切換書房暖色主題，或即時檢視 HoloCubic 連線狀態
+            切換淺色／深色暖系主題，並即時檢視 HoloCubic 連線狀態
           </span>
         </div>
 
@@ -100,13 +101,27 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ onJumpToCubic }) => {
           />
           <Radio className="w-3.5 h-3.5 text-[var(--wasat-text-muted)]" />
           <span className="font-mono text-[var(--wasat-text)]">
-            {connected ? "Cubic Live" : "重連中"}
+            {connected ? "HoloCubic 已連線" : "重連中"}
           </span>
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-[var(--wasat-surface)] text-[var(--wasat-text-muted)] border border-[var(--wasat-border)]">
             {state}
           </span>
         </button>
       </div>
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div className="p-3.5 rounded-xl bg-[var(--wasat-surface-muted)]/55 border border-[var(--wasat-border)]">
+        {barContent}
+      </div>
+    );
+  }
+
+  return (
+    <WarmInteractiveCard glowTone="neutral" padding="md">
+      {barContent}
     </WarmInteractiveCard>
   );
 };

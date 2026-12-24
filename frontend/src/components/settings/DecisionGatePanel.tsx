@@ -10,12 +10,13 @@ import { ChevronDown, ChevronRight, GitBranch, RotateCw, ShieldCheck } from "luc
 
 interface Props {
   refreshKey?: number;
+  embedded?: boolean;
 }
 
 const GATE_LABELS: Record<DecisionTraceItem["gate"], string> = {
-  turn_router: "Gate 1 分流",
-  forget_gate: "Gate 2 遺忘鎖",
-  schedule_guard: "Gate 3 行程靜默",
+  turn_router: "智慧分流",
+  forget_gate: "遺忘安全鎖",
+  schedule_guard: "行程靜默",
 };
 
 const PROTOCOL_OPTIONS: ReadonlyArray<{
@@ -23,12 +24,12 @@ const PROTOCOL_OPTIONS: ReadonlyArray<{
   label: string;
   title: string;
 }> = [
-  { value: "auto", label: "✨ 自動偵測（推薦）", title: "依模型名稱自動判定 System One 或 Chat JSON" },
-  { value: "systemone", label: "⚡ System One (/v1/systemone)", title: "適用 wasat-decision / gemini-decision-2 / bespoke/nimble" },
-  { value: "chat_json", label: "💬 OpenAI Chat JSON", title: "適用一般輕量聊天模型如 gpt-4o-mini、qwen2.5" },
+  { value: "auto", label: "✨ 自動偵測（推薦）", title: "依模型名稱自動選擇最佳協議" },
+  { value: "systemone", label: "⚡ 專用高速協議 (System One)", title: "適用 System One 專用分類模型" },
+  { value: "chat_json", label: "💬 通用 OpenAI 對話格式", title: "適用一般輕量聊天模型" },
 ];
 
-export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
+export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0, embedded = false }) => {
   const [config, setConfig] = useState<DecisionConfigResponse | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [showTraces, setShowTraces] = useState(false);
@@ -82,8 +83,8 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
 
   const effectiveProtocolLabel =
     config.effective_protocol === "systemone"
-      ? "System One (/v1/systemone)"
-      : "OpenAI Chat JSON";
+      ? "專用高速協議 (System One)"
+      : "通用 OpenAI 格式";
 
   const gates: ReadonlyArray<{
     key: "turn_router_enabled" | "forget_gate_enabled" | "schedule_guard_enabled";
@@ -93,34 +94,34 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
   }> = [
     {
       key: "turn_router_enabled",
-      title: "Gate 1｜對話前置工具分流 ＋ 條件記憶召回 ＋ 即時讀空氣",
-      desc: "依語意動態精簡 9 大工具域（純閒聊省 >93% 工具 Token），保留 5 項活躍狀態硬鎖與常駐偏好工具",
+      title: "智慧工具分流與語氣感應",
+      desc: "自動判斷對話需要哪些功能，純閒聊時大幅精簡負擔，同時確保進行中的記帳與排程絕不漏接",
       checked: config.turn_router_enabled,
     },
     {
       key: "forget_gate_enabled",
-      title: "Gate 2｜安全遺忘客觀確認鎖（≥ 0.90 信心門檻）",
-      desc: "針對對話中的不可逆遺忘執行指令，獨立驗證是否為明確無歧義同意（不影響網頁安全遺忘精靈）",
+      title: "刪除記憶兩步驟安全確認",
+      desc: "針對對話中的永久刪除記憶指令，額外驗證是否為明確同意，避免誤刪重要紀錄",
       checked: config.forget_gate_enabled,
     },
     {
       key: "schedule_guard_enabled",
-      title: "Gate 3｜未知行程語意桌前靜默裁決（整場行程快取 1 次）",
-      desc: "僅對未命中 L1 黑白名單的灰色進行中行程判定是否適合喝水／護眼提醒，並以快取零阻塞同步至在席引擎",
+      title: "外出行程自動靜默判斷",
+      desc: "對未設定關鍵字的進行中行程，自動判斷是否正在外出或開會，避免在不方便時打擾",
       checked: config.schedule_guard_enabled,
     },
   ];
 
-  return (
-    <WarmInteractiveCard glowTone="amber" padding="md" contentClassName="space-y-3.5">
+  const content = (
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-extrabold flex items-center gap-2">
             <GitBranch className="w-4 h-4 text-violet-500" />
-            <span>🎯 選配 Decision 決策閘門</span>
+            <span>🎯 智慧分流與安全確認</span>
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            未指派模型或端點逾時（4.0 秒）時自動 Fail-Open 退回原生全工具流程，確保零中斷
+            未指派模型或連線逾時（4 秒）時自動退回完整模式，確保對話零中斷
           </p>
         </div>
 
@@ -130,18 +131,15 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
             <span>已就緒：{config.effective_model}</span>
           </span>
         ) : (
-          <a
-            href="#model-role-hub"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800"
-          >
-            尚未指派決策模型 → 前往角色中心設定
-          </a>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800">
+            尚未指派分流模型（可於上方選擇）
+          </span>
         )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mr-1">決策 API 協議：</span>
+          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mr-1">通訊格式：</span>
           {PROTOCOL_OPTIONS.map((opt) => {
             const active = config.api_protocol === opt.value;
             return (
@@ -226,7 +224,7 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
                     <span className="font-mono text-slate-500 shrink-0">{t.latency_ms}ms</span>
                     {t.fallback && (
                       <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold shrink-0">
-                        Fail-Open
+                        退回完整
                       </span>
                     )}
                     <span className="font-mono text-slate-700 dark:text-slate-200 truncate flex-1 min-w-[140px]">
@@ -239,6 +237,14 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0 }) => {
           </div>
         )}
       </div>
+    </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <WarmInteractiveCard glowTone="amber" padding="md">
+      {content}
     </WarmInteractiveCard>
   );
 };

@@ -12,7 +12,12 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-export const DiscordChannelPanel: React.FC = () => {
+interface Props {
+  embedded?: boolean;
+  onStatusChange?: (status: DiscordStatusResponse) => void;
+}
+
+export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatusChange }) => {
   const [status, setStatus] = useState<DiscordStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -32,6 +37,7 @@ export const DiscordChannelPanel: React.FC = () => {
     setAllowedUserId(res.config.allowed_user_id);
     setNotifyChannelId(res.config.notify_channel_id);
     setChatChannelId(res.config.chat_channel_id);
+    onStatusChange?.(res);
   };
 
   const loadStatus = useCallback(async () => {
@@ -117,28 +123,25 @@ export const DiscordChannelPanel: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <WarmInteractiveCard glowTone="neutral" padding="md" className="text-xs text-[var(--wasat-text-muted)]">
-        載入 Discord 隨身通道狀態中...
-      </WarmInteractiveCard>
-    );
+    const msg = <div className="text-xs text-[var(--wasat-text-muted)]">載入 Discord 連線狀態中...</div>;
+    return embedded ? msg : <WarmInteractiveCard glowTone="neutral" padding="md">{msg}</WarmInteractiveCard>;
   }
 
   const installed = status?.installed ?? false;
   const running = status?.running ?? false;
 
-  return (
-    <WarmInteractiveCard glowTone="amber" padding="md" contentClassName="space-y-4">
+  const content = (
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-extrabold flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-              Discord Bot 隨身通訊通道 (Discord Companion Channel)
+              Discord 機器人連線設定
             </h2>
             {!installed ? (
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">
-                ⚠️ 未安裝 discord.py（執行 pip install discord.py）
+                ⚠️ 尚未安裝 Discord 套件
               </span>
             ) : running ? (
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
@@ -151,7 +154,7 @@ export const DiscordChannelPanel: React.FC = () => {
             )}
           </div>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            支援手機隨時私訊記帳（附 HITL 確認按鈕）、6 顆零 Token 快捷指令（/help, /summary, /habit, /today, /pomo, /new）與主動關懷推播
+            支援手機隨時私訊記帳（附兩步驟確認按鈕）、6 顆快捷指令（/help, /summary, /habit, /today, /pomo, /new）與主動關懷推播
           </p>
         </div>
 
@@ -209,7 +212,7 @@ export const DiscordChannelPanel: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-              Discord Bot Token（Fernet 加密儲存，留空不覆蓋既有金鑰）
+              Discord Bot Token（安全加密儲存，留空保留原值）
             </label>
             <input
               type="password"
@@ -281,6 +284,8 @@ export const DiscordChannelPanel: React.FC = () => {
           </button>
         </div>
       </form>
-    </WarmInteractiveCard>
+    </div>
   );
+
+  return embedded ? content : <WarmInteractiveCard glowTone="amber" padding="md">{content}</WarmInteractiveCard>;
 };

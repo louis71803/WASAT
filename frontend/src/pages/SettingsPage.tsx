@@ -1,43 +1,47 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { discordApi, type DiscordStatusResponse } from "@/api/discord";
+import { googleApi, type GoogleStatusResponse } from "@/api/google";
 import { modelRolesApi, type ModelRolesResponse } from "@/api/modelRoles";
 import {
   settingsApi,
+  type AppSettingsResponse,
   type ConnectionTestResponse,
   type LLMProviderResponse,
 } from "@/api/settings";
-import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCard";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import { AvatarPreviewPanel } from "@/components/settings/AvatarPreviewPanel";
+import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
+import { GeneralFireflyPanel } from "@/components/settings/GeneralFireflyPanel";
+import { GoogleSyncPanel } from "@/components/settings/GoogleSyncPanel";
 import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
 import { ModelRoleAssignmentCard } from "@/components/settings/ModelRoleAssignmentCard";
-import { DecisionGatePanel } from "@/components/settings/DecisionGatePanel";
-import { SemanticMemoryPanel } from "@/components/settings/SemanticMemoryPanel";
+import { SettingsAccordionItem } from "@/components/settings/SettingsAccordionItem";
 import { SettingsAppearanceBar } from "@/components/settings/SettingsAppearanceBar";
-import { AvatarPreviewPanel } from "@/components/settings/AvatarPreviewPanel";
-import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
-import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
-import { BreakPresencePanel } from "@/components/settings/BreakPresencePanel";
-import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
-import { GoogleSyncPanel } from "@/components/settings/GoogleSyncPanel";
-import { GeneralFireflySettingsForm } from "@/components/settings/GeneralFireflySettingsForm";
+import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCard";
 import { useAppStore } from "@/stores/useAppStore";
-import { Settings, CheckCircle, XCircle } from "lucide-react";
+import { useAvatarStore } from "@/stores/useAvatarStore";
+import {
+  Bot,
+  CalendarCheck,
+  Flame,
+  KeyRound,
+  MessageSquare,
+  Palette,
+  Settings,
+  Sparkles,
+} from "lucide-react";
 
 export const SettingsPage: React.FC = () => {
   const { syncFeatureToggles } = useAppStore();
+  const activePack = useAvatarStore((s) => s.activePack);
+
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [saveMsg, setSaveMsg] = useState<{ text: string; isErr: boolean } | null>(null);
-
-  const [userName, setUserName] = useState("");
-  const [botName, setBotName] = useState("");
-  const [timezone, setTimezone] = useState("Asia/Taipei");
-  const [currency, setCurrency] = useState("TWD");
-  const [fireflyUrl, setFireflyUrl] = useState("");
-  const [fireflyToken, setFireflyToken] = useState("");
-
-  const [fireflyTest, setFireflyTest] = useState<ConnectionTestResponse | null>(null);
-  const [testingFf, setTestingFf] = useState(false);
+  const [appSettings, setAppSettings] = useState<AppSettingsResponse | null>(null);
+  const [fireflyProbe, setFireflyProbe] = useState<ConnectionTestResponse | null>(null);
   const [providers, setProviders] = useState<LLMProviderResponse[]>([]);
   const [modelRoles, setModelRoles] = useState<ModelRolesResponse | null>(null);
+  const [discordStatus, setDiscordStatus] = useState<DiscordStatusResponse | null>(null);
+  const [googleStatus, setGoogleStatus] = useState<GoogleStatusResponse | null>(null);
   const [hubRefreshKey, setHubRefreshKey] = useState(0);
 
   const loadModelHub = useCallback(async () => {
@@ -53,12 +57,7 @@ export const SettingsPage: React.FC = () => {
     try {
       const res = await settingsApi.getSettings();
       syncFeatureToggles(res);
-      setUserName(res.user_name);
-      setBotName(res.bot_name);
-      setTimezone(res.timezone);
-      setCurrency(res.currency);
-      setFireflyUrl(res.firefly_base_url);
-      setFireflyToken(res.firefly_api_token);
+      setAppSettings(res);
     } catch (e) {
       console.error(e);
     } finally {
@@ -66,109 +65,153 @@ export const SettingsPage: React.FC = () => {
     }
   }, [syncFeatureToggles]);
 
+  const loadExternalSummaries = useCallback(async () => {
+    const [dc, gg] = await Promise.all([
+      discordApi.getStatus().catch(() => null),
+      googleApi.getStatus().catch(() => null),
+    ]);
+    if (dc) setDiscordStatus(dc);
+    if (gg) setGoogleStatus(gg);
+  }, []);
+
   const handleModelHubChanged = useCallback(async () => {
     await Promise.all([loadModelHub(), loadSettings()]);
     setHubRefreshKey((k) => k + 1);
   }, [loadModelHub, loadSettings]);
 
   useEffect(() => {
-    void Promise.all([loadSettings(), loadModelHub()]);
-  }, [loadSettings, loadModelHub]);
+    void Promise.all([loadSettings(), loadModelHub(), loadExternalSummaries()]);
+  }, [loadSettings, loadModelHub, loadExternalSummaries]);
 
-  const handleSaveGeneral = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setSaveMsg(null);
-    try {
-      const res = await settingsApi.updateSettings({
-        user_name: userName,
-        bot_name: botName,
-        timezone,
-        currency,
-        firefly_base_url: fireflyUrl,
-        firefly_api_token: fireflyToken,
-      });
-      setFireflyToken(res.firefly_api_token);
-      setSaveMsg({ text: "一般設定與 Firefly 連線設定已成功儲存！", isErr: false });
-    } catch (err) {
-      setSaveMsg({
-        text: `儲存失敗: ${err instanceof Error ? err.message : String(err)}`,
-        isErr: true,
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
+  if (loading || !appSettings) {
+    return <div className="p-8 text-center text-xs text-slate-400">載入設定中...</div>;
+  }
 
-  const runFireflyProbe = async () => {
-    setTestingFf(true);
-    setFireflyTest(
-      await settingsApi
-        .testFirefly()
-        .catch((e) => ({ ok: false, provider: "firefly", message: String(e) }))
-    );
-    setTestingFf(false);
-  };
+  const activeProvider = providers.find((p) => p.is_active) ?? providers[0] ?? null;
+  const providerBadge = activeProvider
+    ? `${activeProvider.name} · ${activeProvider.cached_models.length || 1} 個模型`
+    : "未設定";
 
-  if (loading) return <div className="p-8 text-center text-xs text-slate-400">載入設定中...</div>;
+  const fireflyBadge = fireflyProbe
+    ? `${appSettings.timezone} · ${fireflyProbe.ok ? "已連線" : "連線異常"}`
+    : `${appSettings.timezone} · ${appSettings.firefly_api_token.trim() ? "已設定" : "未設定"}`;
+
+  const discordBadge = discordStatus?.running
+    ? "運行中"
+    : discordStatus?.config.enabled
+    ? "已啟用"
+    : "未啟用";
+
+  const googleBadge = googleStatus?.connected
+    ? googleStatus.account_email || "已連結"
+    : "未連結";
+
+  const hasGoogleOAuthCallback = new URLSearchParams(window.location.search).has("google_auth");
 
   return (
     <div className="max-w-[1440px] mx-auto space-y-5">
       <header className="px-1">
         <h1 className="text-xl md:text-2xl font-bold flex items-center gap-2 tracking-tight text-[var(--wasat-text)]">
           <Settings className="w-5 h-5 text-[#D97757] dark:text-[#E88D6D]" />
-          系統環境與供應商設定
+          系統設定
         </h1>
-        <p className="text-xs text-[var(--wasat-text-muted)] mt-0.5">
-          管理命名 LLM 供應商、/v1/models 探測、LiteLLM YAML 匯入、時區及 Firefly III
-        </p>
       </header>
 
-      <SettingsAppearanceBar />
-      <AvatarPreviewPanel />
-
-      <FeatureModulesPanel onUpdated={loadSettings} />
-      <LlmProviderPanel providers={providers} onProvidersChanged={handleModelHubChanged} />
-      <ModelRoleAssignmentCard providers={providers} roles={modelRoles} onSaved={handleModelHubChanged} />
-      <DecisionGatePanel refreshKey={hubRefreshKey} />
-      <SemanticMemoryPanel embeddingRole={modelRoles?.embedding ?? null} refreshKey={hubRefreshKey} />
-      <ProactiveCompanionPanel workerRole={modelRoles?.worker ?? null} />
-      <BreakPresencePanel />
-      <DiscordChannelPanel />
-      <GoogleSyncPanel />
-
-      {saveMsg && (
-        <div
-          className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-            saveMsg.isErr
-              ? "bg-rose-50 text-rose-600 border border-rose-200"
-              : "bg-emerald-50 text-emerald-600 border border-emerald-200"
-          }`}
-        >
-          {saveMsg.isErr ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
-          <span>{saveMsg.text}</span>
+      {/* 大分類 1：外觀與外部設定 */}
+      <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-3.5">
+        <div className="flex items-center gap-2">
+          <Palette className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+          <h2 className="text-sm font-extrabold text-[var(--wasat-text)]">🎨 外觀與外部設定</h2>
         </div>
-      )}
 
-      <GeneralFireflySettingsForm
-        userName={userName}
-        botName={botName}
-        timezone={timezone}
-        currency={currency}
-        fireflyUrl={fireflyUrl}
-        fireflyToken={fireflyToken}
-        fireflyTest={fireflyTest}
-        testingFf={testingFf}
-        saving={saving}
-        onChangeUserName={setUserName}
-        onChangeBotName={setBotName}
-        onChangeTimezone={setTimezone}
-        onChangeCurrency={setCurrency}
-        onChangeFireflyUrl={setFireflyUrl}
-        onChangeFireflyToken={setFireflyToken}
-        onTestFirefly={runFireflyProbe}
-        onSubmit={handleSaveGeneral}
-      />
+        <SettingsAppearanceBar embedded />
+
+        <div className="space-y-2.5">
+          <SettingsAccordionItem
+            title="夥伴頭像與表情"
+            icon={<Sparkles className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />}
+            badge={activePack ? activePack.name : "暖光徽章"}
+            badgeTone={activePack ? "accent" : "muted"}
+          >
+            <AvatarPreviewPanel embedded />
+          </SettingsAccordionItem>
+
+          <SettingsAccordionItem
+            title="Firefly III 記帳與時區設定"
+            icon={<Flame className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />}
+            badge={fireflyBadge}
+            badgeTone={
+              fireflyProbe
+                ? fireflyProbe.ok
+                  ? "success"
+                  : "warning"
+                : appSettings.firefly_api_token.trim()
+                ? "success"
+                : "muted"
+            }
+          >
+            <GeneralFireflyPanel
+              initial={appSettings}
+              onUpdated={(updated) => {
+                setAppSettings(updated);
+                syncFeatureToggles(updated);
+              }}
+              onProbeResult={setFireflyProbe}
+            />
+          </SettingsAccordionItem>
+
+          <SettingsAccordionItem
+            title="Discord 機器人"
+            icon={<MessageSquare className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />}
+            badge={discordBadge}
+            badgeTone={
+              discordStatus?.running
+                ? "success"
+                : discordStatus?.config.enabled
+                ? "warning"
+                : "muted"
+            }
+          >
+            <DiscordChannelPanel embedded onStatusChange={setDiscordStatus} />
+          </SettingsAccordionItem>
+
+          <SettingsAccordionItem
+            title="Google 日曆與待辦"
+            icon={<CalendarCheck className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />}
+            badge={googleBadge}
+            badgeTone={googleStatus?.connected ? "success" : "muted"}
+            defaultOpen={hasGoogleOAuthCallback}
+          >
+            <GoogleSyncPanel embedded onStatusChange={setGoogleStatus} />
+          </SettingsAccordionItem>
+        </div>
+      </WarmInteractiveCard>
+
+      {/* 大分類 2：AI 供應商連線設定 */}
+      <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-4">
+        <div className="flex items-center gap-2">
+          <Bot className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+          <h2 className="text-sm font-extrabold text-[var(--wasat-text)]">🤖 AI 供應商連線設定</h2>
+        </div>
+
+        <SettingsAccordionItem
+          title="供應商連線與 API 金鑰管理"
+          icon={<KeyRound className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />}
+          badge={providerBadge}
+          badgeTone={activeProvider ? "success" : "muted"}
+        >
+          <LlmProviderPanel embedded providers={providers} onProvidersChanged={handleModelHubChanged} />
+        </SettingsAccordionItem>
+
+        <ModelRoleAssignmentCard
+          embedded
+          providers={providers}
+          roles={modelRoles}
+          refreshKey={hubRefreshKey}
+          onSaved={handleModelHubChanged}
+          onFeatureTogglesUpdated={() => void loadSettings()}
+        />
+      </WarmInteractiveCard>
 
       <div id="cubic-simulator">
         <CubicSimulatorCard />

@@ -90,7 +90,7 @@ export const GoogleSyncConfigFields: React.FC<Props> = ({
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-            OAuth Client Secret（Fernet 加密儲存，留空保留原值）
+            OAuth Client Secret（安全加密儲存，留空保留原值）
           </label>
           <input
             type="password"

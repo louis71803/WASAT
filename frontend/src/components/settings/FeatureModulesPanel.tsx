@@ -5,10 +5,11 @@ import { useAppStore } from "@/stores/useAppStore";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 
 interface Props {
+  embedded?: boolean;
   onUpdated?: () => void;
 }
 
-export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
+export const FeatureModulesPanel: React.FC<Props> = ({ embedded = false, onUpdated }) => {
   const {
     featureHabitsEnabled,
     featureProactiveEnabled,
@@ -38,12 +39,12 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
     }
   };
 
-  return (
-    <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-4">
+  const content = (
+    <div className="space-y-4">
       <div>
         <h2 className="text-sm font-extrabold flex items-center gap-2">
           <Blocks className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-          選配功能模組開關 (Feature Modules)
+          功能模組開關
         </h2>
         <p className="text-[11px] text-slate-500 mt-0.5">
           自由啟用或隱藏生活擴充模組。關閉模組僅隱藏導覽頁籤與暫停背景排程，絕不刪除既有歷史資料。
@@ -87,7 +88,7 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
             />
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            啟用依人設語氣生成的定時喝水、排程關懷與 Web / Cubic 跨端主動推播。
+            啟用依夥伴語氣生成的定期關懷，並自動推送至網頁通知中心與 HoloCubic。
           </p>
         </div>
 
@@ -127,7 +128,7 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
             />
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            在 Agent 頁面左側開啟「日記」分頁，支援 Markdown 編輯、搜尋與月度心情回顧。
+            在夥伴對話頁面左側開啟「日記」分頁，支援自由編輯、搜尋與月度心情回顧。
           </p>
         </div>
 
@@ -147,10 +148,18 @@ export const FeatureModulesPanel: React.FC<Props> = ({ onUpdated }) => {
             />
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            讓助理以真人簡訊節奏將日常對話分成多顆短氣泡發送（表格與程式碼塊維持完整不切散）。
+            讓夥伴以自然傳訊節奏將日常對話分成多顆短氣泡發送（表格與程式碼維持完整不切散）。
           </p>
         </div>
       </div>
+    </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <WarmInteractiveCard glowTone="terracotta" padding="md">
+      {content}
     </WarmInteractiveCard>
   );
 };

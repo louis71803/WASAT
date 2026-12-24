@@ -7,20 +7,11 @@ import {
 import { LiteLLMYamlImporter } from "./LiteLLMYamlImporter";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { WarmSelect } from "@/components/common/WarmSelect";
-import {
-  CheckCircle,
-  Cpu,
-  Download,
-  FileCode2,
-  Plus,
-  RotateCw,
-  Save,
-  Trash2,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle, Cpu, Download, FileCode2, Plus, RotateCw, Save, Trash2, XCircle } from "lucide-react";
 
 interface Props {
   providers: LLMProviderResponse[];
+  embedded?: boolean;
   onProvidersChanged: () => Promise<void>;
 }
 
@@ -30,7 +21,7 @@ const PRESETS = {
   openai: { name: "OpenAI Official", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
 } as const;
 
-export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChanged }) => {
+export const LlmProviderPanel: React.FC<Props> = ({ providers, embedded = false, onProvidersChanged }) => {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [name, setName] = useState("Local Ollama");
   const [mode, setMode] = useState<"openai_compatible" | "litellm">("openai_compatible");
@@ -149,15 +140,15 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChange
     }
   };
 
-  return (
-    <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-4">
+  const content = (
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-extrabold flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-emerald-500" /> AI 供應商連線池 & /v1/models 探測
+            <Cpu className="w-4 h-4 text-emerald-500" /> AI 供應商連線與模型清單管理
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            一般用戶只需填 1 組供應商即可於下方分配全部角色；若要跨廠商混搭（如 DeepSeek 聊天 ＋ Ollama Embedding）可在此新增第 2 組。本機端點免填 API Key。
+            一般用戶只需填 1 組供應商即可於下方分配全部角色；若要跨廠商混搭可在此新增多組。本機服務免填 API Key。
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -283,7 +274,7 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChange
 
       <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
         <button type="button" onClick={handleFetchModels} disabled={fetchingModels} className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5">
-          <Download className={`w-3.5 h-3.5 ${fetchingModels ? "animate-bounce" : ""}`} /> 拉取 /v1/models 清單
+          <Download className={`w-3.5 h-3.5 ${fetchingModels ? "animate-bounce" : ""}`} /> 拉取可用模型清單
         </button>
         <button type="button" onClick={handleInlineTest} disabled={testing} className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5">
           <RotateCw className={`w-3.5 h-3.5 ${testing ? "animate-spin" : ""}`} /> 直接測試連線
@@ -292,6 +283,8 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, onProvidersChange
           <Save className="w-3.5 h-3.5" /> {savingProv ? "儲存中..." : "儲存供應商"}
         </button>
       </div>
-    </WarmInteractiveCard>
+    </div>
   );
+
+  return embedded ? content : <WarmInteractiveCard glowTone="sage" padding="md">{content}</WarmInteractiveCard>;
 };

@@ -6,7 +6,12 @@ import { DismissibleNoticeBanner } from "@/components/settings/DismissibleNotice
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { CalendarCheck, CheckCircle2, XCircle, Info } from "lucide-react";
 
-export const GoogleSyncPanel: React.FC = () => {
+interface Props {
+  embedded?: boolean;
+  onStatusChange?: (status: GoogleStatusResponse) => void;
+}
+
+export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusChange }) => {
   const [status, setStatus] = useState<GoogleStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -33,6 +38,7 @@ export const GoogleSyncPanel: React.FC = () => {
     setSyncTasks(res.sync_tasks);
     setCalendarId(res.calendar_id || "primary");
     setTasklistId(res.tasklist_id || "@default");
+    onStatusChange?.(res);
   };
 
   const loadStatus = useCallback(async () => {
@@ -170,23 +176,20 @@ export const GoogleSyncPanel: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <WarmInteractiveCard glowTone="neutral" padding="md" className="text-xs text-[var(--wasat-text-muted)]">
-        載入 Google 日曆與 Tasks 同步設定中...
-      </WarmInteractiveCard>
-    );
+    const msg = <div className="text-xs text-[var(--wasat-text-muted)]">載入 Google 日曆與待辦同步設定中...</div>;
+    return embedded ? msg : <WarmInteractiveCard glowTone="neutral" padding="md">{msg}</WarmInteractiveCard>;
   }
 
   const connected = status?.connected ?? false;
 
-  return (
-    <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-4">
+  const content = (
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-extrabold flex items-center gap-2">
               <CalendarCheck className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
-              Google 日曆 & Tasks 雙向同步 (Google Calendar & Tasks)
+              Google 日曆與待辦雙向同步
             </h2>
             {connected ? (
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
@@ -199,19 +202,13 @@ export const GoogleSyncPanel: React.FC = () => {
             )}
           </div>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            行程 (Schedule) 雙向同步 Google 日曆；待辦、提醒與帶截止日習慣雙向同步 Google Tasks
+            行程雙向同步至 Google 日曆；待辦、提醒與帶截止日習慣雙向同步至 Google Tasks
           </p>
         </div>
 
         <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={saving}
-            onChange={(e) => handleToggle("enabled", e.target.checked)}
-            className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
-          />
-          <span>啟用 Google 同步總開關</span>
+          <input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => handleToggle("enabled", e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
+          <span>啟用 Google 同步</span>
         </label>
       </div>
 
@@ -239,24 +236,12 @@ export const GoogleSyncPanel: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
         <label className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between cursor-pointer">
-          <span className="font-bold">同步行程（Schedule）至 Google 日曆</span>
-          <input
-            type="checkbox"
-            checked={syncCalendar}
-            disabled={saving}
-            onChange={(e) => handleToggle("sync_calendar", e.target.checked)}
-            className="w-4 h-4 rounded text-indigo-600"
-          />
+          <span className="font-bold">同步行程至 Google 日曆</span>
+          <input type="checkbox" checked={syncCalendar} disabled={saving} onChange={(e) => handleToggle("sync_calendar", e.target.checked)} className="w-4 h-4 rounded text-indigo-600" />
         </label>
         <label className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between cursor-pointer">
           <span className="font-bold">同步待辦、提醒與帶截止日習慣至 Google Tasks</span>
-          <input
-            type="checkbox"
-            checked={syncTasks}
-            disabled={saving}
-            onChange={(e) => handleToggle("sync_tasks", e.target.checked)}
-            className="w-4 h-4 rounded text-indigo-600"
-          />
+          <input type="checkbox" checked={syncTasks} disabled={saving} onChange={(e) => handleToggle("sync_tasks", e.target.checked)} className="w-4 h-4 rounded text-indigo-600" />
         </label>
       </div>
 
@@ -292,6 +277,8 @@ export const GoogleSyncPanel: React.FC = () => {
           onDisconnect={handleDisconnect}
         />
       </form>
-    </WarmInteractiveCard>
+    </div>
   );
+
+  return embedded ? content : <WarmInteractiveCard glowTone="sage" padding="md">{content}</WarmInteractiveCard>;
 };

@@ -138,7 +138,7 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
     <div
       ref={containerRef}
       style={{ width: size, height: size }}
-      className={`relative rounded-full overflow-hidden shrink-0 select-none ${
+      className={`relative isolate rounded-full overflow-hidden shrink-0 select-none ${
         showFallback ? "" : getBackdropToneClass(effectiveMood)
       } ${className}`}
     >

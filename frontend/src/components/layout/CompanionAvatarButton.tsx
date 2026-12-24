@@ -101,7 +101,7 @@ export const CompanionAvatarButton: React.FC<Props> = ({
                 ? `開啟通知中心，有 ${unreadCount} 則待處理通知`
                 : "開啟通知中心"
             }
-            className={`absolute -top-1.5 -right-1.5 z-20 flex items-center justify-center rounded-full border-2 border-[var(--wasat-canvas)] transition-all duration-200 focus:outline-none ${
+            className={`absolute -top-1.5 -right-1.5 z-40 flex items-center justify-center rounded-full border-2 border-[var(--wasat-canvas)] transition-all duration-200 focus:outline-none ${
               unreadCount > 0
                 ? "h-6 min-w-[24px] px-1 gap-0.5 bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white shadow-md hover:scale-105"
                 : "w-5 h-5 bg-[var(--wasat-surface)]/90 text-[var(--wasat-text-muted)] opacity-55 group-hover/companion:opacity-100 hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:scale-110 shadow-sm"

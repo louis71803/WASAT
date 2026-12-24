@@ -12,6 +12,7 @@ from app.notifications.schemas import (
     NotificationStatsResponse,
     SourceTypeStats,
 )
+from app.notifications.sync_hooks import bind_notification_schedule_sync
 
 
 def _utc_now(now_utc: datetime | None = None) -> datetime:
@@ -152,7 +153,15 @@ async def acknowledge_notification(
     if not row:
         return None
     item = _row_to_item(row)
-    await event_bus.publish(NotificationAckedEvent(notification_id=item.id, status=status, channel=channel))
+    await event_bus.publish(
+        NotificationAckedEvent(
+            notification_id=item.id,
+            status=status,
+            channel=channel,
+            source_type=item.source_type,
+            source_id=item.source_id,
+        )
+    )
     return item
 
 
@@ -239,3 +248,15 @@ async def get_notification_stats(
         completion_rate=_compute_rate(totals["done"], totals["dismissed"], totals["expired"]),
         by_source_type=by_source,
     )
+
+
+__all__ = [
+    "acknowledge_matching_notification",
+    "acknowledge_notification",
+    "bind_notification_schedule_sync",
+    "create_notification",
+    "expire_stale_notifications",
+    "get_notification_stats",
+    "list_notifications",
+    "list_recent_pending_notifications",
+]

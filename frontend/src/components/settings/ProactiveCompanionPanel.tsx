@@ -9,13 +9,14 @@ import {
 import type { RoleAssignmentState } from "@/api/modelRoles";
 import { useAppStore } from "@/stores/useAppStore";
 import { DOW_OPTIONS, ProactiveRuleForm } from "@/components/settings/ProactiveRuleForm";
-import { AlertTriangle, ArrowUp, Sparkles, Plus, Trash2, Zap, Moon, Cpu, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, Sparkles, Plus, Trash2, Zap, Moon, Cpu, CheckCircle2 } from "lucide-react";
 
 interface Props {
   workerRole: RoleAssignmentState | null;
+  embedded?: boolean;
 }
 
-export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
+export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole, embedded = false }) => {
   const { appEnv } = useAppStore();
   const isDev = appEnv === "development";
 
@@ -103,16 +104,16 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
     return `Cron: ${r.cron_expr}`;
   };
 
-  return (
-    <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-4">
+  const content = (
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-extrabold flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500" />
-            人設對話式主動陪伴與定期回顧 (Proactive Companion)
+            主動陪伴與定期回顧
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            定時結合啟用人設、L1 畫像、今日習慣與排程生成溫暖問候，自動寫入主對話串並推播至 Cubic
+            定時結合夥伴個性、個人偏好、今日習慣與排程送上溫暖問候，並同步推送至 HoloCubic
           </p>
         </div>
         <button
@@ -129,7 +130,7 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
         <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
           <div className="min-w-0">
-            <div className="font-bold">最近一次主動陪伴背景模型（Worker）呼叫失敗，已降級為純通知：</div>
+            <div className="font-bold">最近一次主動陪伴背景模型呼叫失敗，已改為純通知提醒：</div>
             <div className="font-mono text-[11px] break-all opacity-90 mt-0.5">{config.last_llm_error}</div>
           </div>
         </div>
@@ -165,7 +166,7 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
             <div className="flex items-center gap-1.5 min-w-0">
               <Cpu className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-              <span className="font-bold text-slate-600 dark:text-slate-300">背景模型：</span>
+              <span className="font-bold text-slate-600 dark:text-slate-300">目前背景模型：</span>
               <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-300 truncate">
                 {workerRole?.effective_model || "跟隨主對話"}
               </span>
@@ -173,14 +174,6 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
                 <span className="text-[10px] text-slate-400 shrink-0">(跟隨主對話)</span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => document.getElementById("model-role-hub")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5 shrink-0"
-            >
-              <span>前往角色中心調整</span>
-              <ArrowUp className="w-3 h-3" />
-            </button>
           </div>
 
           <div className="md:col-span-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
@@ -202,7 +195,7 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
               </button>
             </div>
             <p className="text-[10px] text-slate-500">
-              勾選「僅桌前空檔提醒」的規則在進行中行程命中白名單時仍會提醒，其餘外出／會議行程自動靜默；亦可直接跟夥伴說記進 L1 規則（例：「行程寫圖書館我也算在電腦前」或「行程寫羽球不要提醒喝水」）。
+              勾選「僅桌前空檔提醒」的規則在進行中行程符合關鍵字時仍會提醒，其餘外出／會議行程自動靜默；也可以直接跟夥伴說記成個人規則（例：「行程寫圖書館我也算在電腦前」或「行程寫羽球不要打擾」）。
             </p>
           </div>
         </div>
@@ -275,6 +268,14 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole }) => {
           </div>
         ))}
       </div>
+    </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <WarmInteractiveCard glowTone="terracotta" padding="md">
+      {content}
     </WarmInteractiveCard>
   );
 };

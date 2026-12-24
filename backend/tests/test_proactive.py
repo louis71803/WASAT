@@ -45,13 +45,14 @@ class CapturingMockLLM:
 
 
 def test_default_rules_seeded_disabled_and_feature_toggles(isolated_test_env: Path) -> None:
-    """Verify 4 template rules are seeded disabled (enabled=0) and feature toggles persist."""
+    """Verify 3 non-duplicate template rules are seeded disabled (enabled=0) and feature toggles persist."""
     with TestClient(app) as client:
         rules = client.get("/api/v1/proactive/rules").json()
-        assert len(rules) == 4
+        assert len(rules) == 3
         assert all(r["enabled"] is False for r in rules)
         names = {r["name"] for r in rules}
-        assert "喝水與伸展提醒" in names
+        assert "喝水與伸展提醒" not in names
+        assert "午後近況與排程關懷" in names
         assert "每週生活與習慣回顧" in names
 
         # Default feature toggles are all True
@@ -119,7 +120,7 @@ async def test_proactive_scheduler_registers_daily_weekly_monthly_jobs(isolated_
         )
         await db.commit()
         count = await sync_proactive_jobs(db)
-        assert count == 5
+        assert count == 4
         job_ids = {j.id for j in scheduler_engine.scheduler.get_jobs()}
         assert any(jid.startswith("proactive_rule_") for jid in job_ids)
 
@@ -148,23 +149,23 @@ async def test_proactive_trigger_context_quiet_skip_and_toggle_skip(isolated_tes
         # 1. Trigger during quiet hours (force=False) -> skipped
         # 2026-12-12 16:00 UTC = 2026-12-13 00:00 Asia/Taipei (inside 23:00-08:00)
         quiet_utc = datetime(2026, 12, 12, 16, 0, tzinfo=UTC)
-        skip_quiet = await trigger_proactive_rule(db, 2, force=False, now_utc=quiet_utc)
+        skip_quiet = await trigger_proactive_rule(db, 1, force=False, now_utc=quiet_utc)
         assert skip_quiet is not None
         assert skip_quiet.status == "skipped"
         assert "quiet hours" in skip_quiet.reason.lower()
 
-        # 2. Disable feature_reviews_enabled and try rule #3 (finance_review) -> skipped
+        # 2. Disable feature_reviews_enabled and try rule #2 (finance_review) -> skipped
         await db.execute(
             "INSERT INTO app_settings (key, value, is_secret) VALUES ('feature_reviews_enabled', 'false', 0)"
         )
         await db.commit()
         day_utc = datetime(2026, 12, 12, 7, 0, tzinfo=UTC)  # 15:00 Asia/Taipei
-        skip_review = await trigger_proactive_rule(db, 3, force=False, now_utc=day_utc)
+        skip_review = await trigger_proactive_rule(db, 2, force=False, now_utc=day_utc)
         assert skip_review is not None
         assert skip_review.status == "skipped"
 
-        # 3. Trigger rule #2 during daytime -> writes standalone notification AND today's shared daily main thread
-        ok_res = await trigger_proactive_rule(db, 2, force=False, now_utc=day_utc)
+        # 3. Trigger rule #1 (checkin) during daytime -> writes standalone notification AND today's shared daily main thread
+        ok_res = await trigger_proactive_rule(db, 1, force=False, now_utc=day_utc)
         assert ok_res is not None
         assert ok_res.status == "triggered"
         assert ok_res.notification_id is not None
@@ -238,7 +239,7 @@ def test_proactive_event_triggers_cubic_and_persona_crud(isolated_test_env: Path
         # 2. Proactive trigger pushes AGENT_NOTIFY over /ws/cubic
         with client.websocket_connect("/ws/cubic") as ws:
             _ = ws.receive_json()  # initial snapshot
-            trig = client.post("/api/v1/proactive/rules/2/trigger?force=true")
+            trig = client.post("/api/v1/proactive/rules/1/trigger?force=true")
             assert trig.status_code == 200
             assert trig.json()["status"] == "triggered"
 

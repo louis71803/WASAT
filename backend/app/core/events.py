@@ -74,6 +74,7 @@ class ScheduleChangedEvent:
 
     item_id: int
     kind: str
+    status: str = ""
     timestamp: int = field(default_factory=_utc_timestamp)
 
 
@@ -149,6 +150,8 @@ class NotificationAckedEvent:
     notification_id: int
     status: str
     channel: str
+    source_type: str = ""
+    source_id: int | None = None
     timestamp: int = field(default_factory=_utc_timestamp)
 
 

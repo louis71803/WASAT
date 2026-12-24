@@ -45,6 +45,8 @@
   - Dual warm theme tokens, `AmbientDotWave.tsx` (watercolor wash + click ripples), collapsible `Sidebar.tsx` + `WarmInteractiveCard.tsx` + portal `WarmSelect.tsx`; `finance/series.py` `daily_series` + 8/4 Bento Dashboard w/ `TransactionEditModal`/`TodoEditModal` & `warmChartTheme.ts`; unified all pages & settings panels.
 - [x] **Milestone 15C-1 / 15C-1.1 — Multi-Character Avatar Packs, 3-Layer Eye Tracking, 19-Mood State Machine & Zero-Flicker Hotfix (`v0.15.0`–`v0.15.1`)**
   - **Pure Frontend & Infra (Zero `backend/app/` Diff):** `official/` (tracked) & `custom/` (`.gitignore`-isolated, Docker-included w/ bidirectional guard in `test_repo_ignore_rules.py`) + Vite auto-scan (`vite-plugins/avatarCatalog.ts` w/ resolved `publicDir`) + Nginx `no-cache` for `catalog.json`/`manifest.json`; `avatarAssets.ts` strong-ref `decodedImageCache` + full-pack `img.decode()`; `useAvatarStore.ts` 19-mood priority & poke easter egg; 60fps `CompanionAvatar.tsx` (DOM-resident 3-layer + `z-30` instant same-frame blink, `decoding="sync"`, zero flicker); `CompanionAvatarButton`, `App`/`Agent`/`Habits`/`QuickExpense` & `AvatarPreviewPanel.tsx`.
+- [x] **Milestone 15B-3 — UX Polish, EventBus Reminder-Schedule Sync, Hydration Cleanup, Settings Overhaul & Win Launchers (`v0.15.2`)**
+  - Isolated `CompanionAvatar` blink stacking context (`isolate`) + `z-40` bell badge; pure-EventBus bidirectional sync (`notifications/sync_hooks.py` ↔ `scheduler/sync_hooks.py`, zero cross-imports); removed duplicate 90m `hydration` default rule + one-time DB migration; overhauled `SettingsPage` into 2-category warm accordions & plain-language copy; added `start-wasat.bat`, `stop-wasat.bat` & `tools/setup-presence-autostart.bat`.
 
 ## Key Decisions & Reminders
 

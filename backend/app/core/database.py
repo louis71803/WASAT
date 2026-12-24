@@ -134,7 +134,7 @@ async def init_db(db_path: Path | None = None) -> None:
             (DEFAULT_DESK_WHITELIST_KEYWORDS,),
         )
 
-        # Seed 4 default disabled template rules when proactive_rules is empty
+        # Seed 3 default disabled template rules when proactive_rules is empty
         cnt_cur = await conn.execute("SELECT COUNT(*) AS cnt FROM proactive_rules")
         cnt_row = await cnt_cur.fetchone()
         if cnt_row and int(cnt_row["cnt"]) == 0:
@@ -148,6 +148,26 @@ async def init_db(db_path: Path | None = None) -> None:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'), datetime('now'))
                 """,
                 DEFAULT_PROACTIVE_RULES,
+            )
+
+        # M15B-3: Idempotent one-time cleanup of the duplicate default 90m hydration rule
+        mig_cur = await conn.execute(
+            "SELECT value FROM app_settings WHERE key = 'migration_removed_default_hydration_rule'"
+        )
+        if await mig_cur.fetchone() is None:
+            await conn.execute(
+                """
+                DELETE FROM proactive_rules
+                WHERE rule_type = 'hydration'
+                  AND interval_minutes = 90
+                  AND name = '喝水與伸展提醒'
+                """
+            )
+            await conn.execute(
+                """
+                INSERT INTO app_settings (key, value, is_secret, updated_at)
+                VALUES ('migration_removed_default_hydration_rule', '1', 0, datetime('now'))
+                """
             )
 
         # M12/M11B/M13A/M13B-1: Ensure indexes exist on migrated databases

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ArrowUp, Brain, CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle, Brain, CheckCircle2, XCircle } from "lucide-react";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import type { RoleAssignmentState } from "@/api/modelRoles";
 import {
@@ -12,9 +12,14 @@ import { SemanticMemoryActionsBar } from "./SemanticMemoryActionsBar";
 interface Props {
   embeddingRole: RoleAssignmentState | null;
   refreshKey: number;
+  embedded?: boolean;
 }
 
-export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey }) => {
+export const SemanticMemoryPanel: React.FC<Props> = ({
+  embeddingRole,
+  refreshKey,
+  embedded = false,
+}) => {
   const [status, setStatus] = useState<SemanticMemoryStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -50,10 +55,6 @@ export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey
   useEffect(() => {
     loadStatus();
   }, [loadStatus, refreshKey]);
-
-  const scrollToModelHub = () => {
-    document.getElementById("model-role-hub")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
 
   const handleToggleEnabled = async (nextVal: boolean) => {
     setEnabled(nextVal);
@@ -135,57 +136,47 @@ export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey
   };
 
   if (loading) {
+    if (embedded) {
+      return <div className="text-xs text-[var(--wasat-text-muted)] py-2">載入長期語意記憶設定中...</div>;
+    }
     return (
       <WarmInteractiveCard glowTone="neutral" padding="md" className="text-xs text-[var(--wasat-text-muted)]">
-        載入語意向量記憶設定中...
+        載入長期語意記憶設定中...
       </WarmInteractiveCard>
     );
   }
 
   const routeLabel = embeddingRole?.configured
     ? `${embeddingRole.effective_provider_name} · ${embeddingRole.effective_model}`
-    : "尚未指派 Embedding 模型";
+    : "尚未指派語意模型";
 
-  return (
-    <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-4">
+  const content = (
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-extrabold flex items-center gap-2">
               <Brain className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-              語意向量記憶（L2 Hybrid Search）
+              長期語意記憶
             </h2>
             {status?.sqlite_vec_available ? (
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">
-                ⚡ sqlite-vec C 加速
+                ⚡ 高速向量引擎
               </span>
             ) : (
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 font-bold">
-                🪶 內建輕量向量引擎
+                🪶 內建向量引擎
               </span>
             )}
           </div>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            整合 FTS5 關鍵字與 OpenAI 相容 Embedding 餘弦檢索（RRF 混合排序），支援對話與日記跨語意召回
+            結合關鍵字與語意搜尋，讓夥伴能跨對話與日記想起過去聊過的內容（目前模型：{routeLabel}）
           </p>
         </div>
         <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
           <input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => handleToggleEnabled(e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
-          <span>啟用語意向量記憶</span>
+          <span>啟用長期語意記憶</span>
         </label>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--wasat-accent-soft)] border border-[#D97757]/25 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-[var(--wasat-text-muted)]">目前 Embedding 路由：</span>
-          <span className={`font-mono font-semibold ${embeddingRole?.configured ? "text-[#C46344] dark:text-[#E88D6D]" : "text-amber-600 dark:text-amber-400"}`}>
-            {routeLabel}
-          </span>
-        </div>
-        <button type="button" onClick={scrollToModelHub} className="text-[11px] font-bold text-[#D97757] dark:text-[#E88D6D] hover:underline flex items-center gap-1">
-          <span>前往上方模型角色中心調整</span>
-          <ArrowUp className="w-3 h-3" />
-        </button>
       </div>
 
       {status && status.mismatched_count > 0 && (
@@ -220,21 +211,21 @@ export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-bold text-slate-800 dark:text-slate-200">對話時自動語意召回（預設關閉）</div>
-              <div className="text-[10px] text-slate-500">開啟後每次提問自動檢索 Top-K 相關歷史記憶注入 System Prompt（自動排除本對話近 40 筆）</div>
+              <div className="font-bold text-slate-800 dark:text-slate-200">對話時自動聯想過去記憶（預設關閉）</div>
+              <div className="text-[10px] text-slate-500">開啟後每次提問會自動從過往對話與日記中找出最相關的片段提供夥伴參考</div>
             </div>
             <label className="flex items-center gap-2 font-bold cursor-pointer">
               <input type="checkbox" checked={autoRecallEnabled} onChange={(e) => setAutoRecallEnabled(e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
-              <span>啟用自動召回</span>
+              <span>啟用自動聯想</span>
             </label>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">召回筆數 Top-K（1 – 5，預設 3）</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">每次參考記憶筆數（1 – 5，預設 3）</label>
               <input type="number" min={1} max={5} value={autoRecallTopK} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setAutoRecallTopK(Math.max(1, Math.min(5, n))); }} className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">相似度門檻（0.30 – 0.90，預設 0.55）</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">相關程度門檻（0.30 – 0.90，預設 0.55）</label>
               <input type="number" min={0.3} max={0.9} step={0.05} value={autoRecallMinScore} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setAutoRecallMinScore(Math.max(0.3, Math.min(0.9, n))); }} className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
             </div>
           </div>
@@ -253,6 +244,14 @@ export const SemanticMemoryPanel: React.FC<Props> = ({ embeddingRole, refreshKey
           onClear={handleClear}
         />
       </form>
+    </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <WarmInteractiveCard glowTone="sage" padding="md">
+      {content}
     </WarmInteractiveCard>
   );
 };

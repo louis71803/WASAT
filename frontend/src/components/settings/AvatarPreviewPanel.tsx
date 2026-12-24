@@ -29,7 +29,11 @@ const MOOD_LABELS: Record<string, string> = {
 
 const labelForMood = (id: string): string => MOOD_LABELS[id] ?? id;
 
-export const AvatarPreviewPanel: React.FC = () => {
+interface Props {
+  embedded?: boolean;
+}
+
+export const AvatarPreviewPanel: React.FC<Props> = ({ embedded = false }) => {
   const catalog = useAvatarStore((s) => s.catalog);
   const selectedPackId = useAvatarStore((s) => s.selectedPackId);
   const activePack = useAvatarStore((s) => s.activePack);
@@ -83,16 +87,16 @@ export const AvatarPreviewPanel: React.FC = () => {
     [activeManifest]
   );
 
-  return (
-    <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-4">
+  const content = (
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">
             <Sparkles className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-            夥伴頭像角色與表情中心
+            夥伴頭像與表情預覽
           </h2>
           <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
-            即時測試 3 層滑鼠眼動、自然眨眼與全部表情狀態，側邊欄頭像會同步預覽
+            即時測試滑鼠眼動、自然眨眼與全部表情狀態，側邊欄頭像會同步預覽
           </p>
         </div>
         <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[var(--wasat-surface-muted)] border border-[var(--wasat-border)] text-[var(--wasat-text-muted)]">
@@ -200,11 +204,19 @@ export const AvatarPreviewPanel: React.FC = () => {
               <code className="font-mono text-[10px] px-1 py-0.5 rounded bg-[var(--wasat-surface-muted)] border border-[var(--wasat-border)]">
                 frontend/public/assets/avatar/custom/&lt;名稱&gt;/
               </code>{" "}
-              即可自動偵測（不提交至 Git）
+              即可自動偵測
             </span>
           </p>
         </div>
       </div>
+    </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <WarmInteractiveCard glowTone="terracotta" padding="md">
+      {content}
     </WarmInteractiveCard>
   );
 };
