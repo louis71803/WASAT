@@ -40,13 +40,15 @@ export const FeatureModulesPanel: React.FC<Props> = ({ embedded = false, onUpdat
   };
 
   const content = (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <div>
-        <h2 className="text-sm font-extrabold flex items-center gap-2">
-          <Blocks className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-          功能模組開關
-        </h2>
-        <p className="text-[11px] text-slate-500 mt-0.5">
+        {!embedded && (
+          <h2 className="text-sm font-extrabold flex items-center gap-2">
+            <Blocks className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+            功能模組開關
+          </h2>
+        )}
+        <p className="text-[11px] text-[var(--wasat-text-muted)]">
           自由啟用或隱藏生活擴充模組。關閉模組僅隱藏導覽頁籤與暫停背景排程，絕不刪除既有歷史資料。
         </p>
       </div>

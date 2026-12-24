@@ -10,7 +10,8 @@ RUN corepack enable && corepack prepare pnpm@10.13.1 --activate
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
-# Copy frontend source and build production bundle
+# Copy zh-TW guide docs and frontend source, then build production bundle
+COPY docs/guides /docs/guides
 COPY frontend/ ./
 RUN pnpm build
 

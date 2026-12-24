@@ -25,17 +25,19 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJum
   };
 
   const barContent = (
-    <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       {/* Appearance Mode Segmented Switch */}
       <div className="flex flex-wrap items-center gap-3">
-        <div>
-          <span className="text-xs font-extrabold text-[var(--wasat-text)] block">
-            外觀與終端狀態
-          </span>
-          <span className="text-[11px] text-[var(--wasat-text-muted)]">
-            切換淺色／深色暖系主題，並即時檢視 HoloCubic 連線狀態
-          </span>
-        </div>
+        {!embedded && (
+          <div>
+            <span className="text-xs font-extrabold text-[var(--wasat-text)] block">
+              外觀與終端狀態
+            </span>
+            <span className="text-[11px] text-[var(--wasat-text-muted)]">
+              切換淺色／深色暖系主題，並即時檢視 HoloCubic 連線狀態
+            </span>
+          </div>
+        )}
 
         <div
           role="group"
@@ -111,13 +113,7 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJum
     </div>
   );
 
-  if (embedded) {
-    return (
-      <div className="p-3.5 rounded-xl bg-[var(--wasat-surface-muted)]/55 border border-[var(--wasat-border)]">
-        {barContent}
-      </div>
-    );
-  }
+  if (embedded) return barContent;
 
   return (
     <WarmInteractiveCard glowTone="neutral" padding="md">

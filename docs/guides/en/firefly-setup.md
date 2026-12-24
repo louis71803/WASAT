@@ -66,7 +66,7 @@ docker compose -f infra/docker-compose.dev.yml up -d
 3. Under **Personal Access Tokens**, click **Create New Token**.
 4. Give it a recognizable name (for example, `WASAT`), click **Create**, and copy the generated token immediately.
 
-<!-- Screenshot: ![Firefly III Personal Access Token](../images/firefly-pat.png) -->
+![Firefly III Personal Access Token](../images/firefly-pat.png)
 
 5. Configure the token in W.A.S.A.T. using **either** method:
    - **Web UI (Recommended):** Open W.A.S.A.T. → **Settings → Firefly III**, enter the Base URL and Personal Access Token (encrypted with Fernet in SQLite and always masked on reload), then click **Test Connection**.
@@ -80,13 +80,13 @@ docker compose -f infra/docker-compose.dev.yml up -d
 
 W.A.S.A.T. is designed around strict accounting accuracy and user control:
 
-- **Strict Multi-Currency Isolation:** Summaries, dashboard donut charts, `/summary` Discord embeds, and monthly reports group transactions strictly by currency code (e.g., `TWD`, `USD`, `EUR`). Totals are **never** blindly added across currencies.
+- **Strict Multi-Currency Isolation:** Summaries, the monthly finance overview (supporting daily line chart, cumulative budget curve, and horizontal category bar chart views), `/summary` Discord embeds, and monthly reports group transactions strictly by currency code (e.g., `TWD`, `USD`, `EUR`). Totals are **never** blindly added across currencies.
 - **Native Account Currency Inheritance & Suffix Normalization:** When proposing a transaction, if you omit the currency, W.A.S.A.T. automatically inherits the selected asset account's native currency. If an LLM appends a currency suffix to an account name (e.g., `Cash Wallet (TWD)`), the backend automatically normalizes it to match your real Firefly account.
 - **Human-in-the-Loop (HITL) Two-Step Confirmation & Post-Entry Editing:**
   1. When you mention spending, income, or a transfer in Web Chat or Discord (or upload a receipt photo), the Agent calls `propose_transaction` to create an editable **pending draft card** (supporting withdrawals, deposits, transfers, categories, and tags).
   2. Nothing is written to Firefly III until you review or edit the fields and click **Confirm** (either on the Web draft card or on the Discord `#notify` confirmation card).
   3. **Edit Already-Posted Transactions:** Need to add a tag or adjust a category/description after posting? Ask the Agent in chat (`list_recent_transactions` / `update_transaction`) or call `PATCH /api/v1/finance/transactions/{tx_id}` to safely merge updates without duplicating entries.
-  4. **One-Click Delete:** Made a mistake? Recent transactions on the Dashboard include a **one-click delete** action (`DELETE /api/v1/transactions/{id}`).
+  4. **Click to Edit or Delete Entries:** Click any item in the Dashboard's recent transactions list to edit its details (description, amount, category, account, tags, etc.) or delete the mistaken entry directly in the popup modal (`DELETE /api/v1/transactions/{id}`).
 
 <!-- Screenshot: ![W.A.S.A.T. HITL Accounting Draft Card](../images/firefly-hitl-card.png) -->
 

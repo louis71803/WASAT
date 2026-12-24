@@ -116,11 +116,13 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0, embedded = 
     <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-extrabold flex items-center gap-2">
-            <GitBranch className="w-4 h-4 text-violet-500" />
-            <span>🎯 智慧分流與安全確認</span>
-          </h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          {!embedded && (
+            <h2 className="text-sm font-extrabold flex items-center gap-2">
+              <GitBranch className="w-4 h-4 text-violet-500" />
+              <span>智慧分流與安全確認</span>
+            </h2>
+          )}
+          <p className="text-[11px] text-[var(--wasat-text-muted)]">
             未指派模型或連線逾時（4 秒）時自動退回完整模式，確保對話零中斷
           </p>
         </div>

@@ -3,6 +3,7 @@ import { googleApi, type GoogleStatusResponse } from "@/api/google";
 import { GoogleSyncActions } from "@/components/settings/GoogleSyncActions";
 import { GoogleSyncConfigFields } from "@/components/settings/GoogleSyncConfigFields";
 import { DismissibleNoticeBanner } from "@/components/settings/DismissibleNoticeBanner";
+import { GuideDocModal } from "@/components/settings/GuideDocModal";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { CalendarCheck, CheckCircle2, XCircle, Info } from "lucide-react";
 
@@ -28,6 +29,7 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
   const [clientSecret, setClientSecret] = useState("");
   const [calendarId, setCalendarId] = useState("primary");
   const [tasklistId, setTasklistId] = useState("@default");
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const syncFromResponse = (res: GoogleStatusResponse) => {
     setStatus(res);
@@ -183,25 +185,27 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
   const connected = status?.connected ?? false;
 
   const content = (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-extrabold flex items-center gap-2">
-              <CalendarCheck className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
-              Google 日曆與待辦雙向同步
-            </h2>
-            {connected ? (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
-                🟢 已連結 {status?.account_email ? `(${status.account_email})` : ""}
-              </span>
-            ) : (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-bold">
-                ⚪ 未連結
-              </span>
-            )}
-          </div>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          {!embedded && (
+            <div className="flex flex-wrap items-center gap-2 mb-0.5">
+              <h2 className="text-sm font-extrabold flex items-center gap-2">
+                <CalendarCheck className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
+                Google 日曆與待辦
+              </h2>
+              {connected ? (
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
+                  🟢 已連結 {status?.account_email ? `(${status.account_email})` : ""}
+                </span>
+              ) : (
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-bold">
+                  ⚪ 未連結
+                </span>
+              )}
+            </div>
+          )}
+          <p className="text-[11px] text-[var(--wasat-text-muted)]">
             行程雙向同步至 Google 日曆；待辦、提醒與帶截止日習慣雙向同步至 Google Tasks
           </p>
         </div>
@@ -214,10 +218,11 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
 
       <DismissibleNoticeBanner
         storageKey="google_testing_mode_notice"
-        title="提示："
-        description="開發測試模式（Testing）下 Google Refresh Token 有效期限為 7 天，逾期需重新連結授權；正式長期自用請於 GCP OAuth Consent Screen 切換為 Production。"
+        title="Google OAuth 快速提示"
+        description="請先在 Google Cloud 啟用 Calendar 與 Tasks API 並貼入下方憑證；測試模式授權每 7 天需重新連結，正式自用建議改為 Production。"
         icon={<Info className="w-4 h-4 shrink-0 mt-0.5 text-sky-600 dark:text-sky-400" />}
         bannerClassName="p-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-sky-800 dark:text-sky-200 text-[11px] flex flex-col sm:flex-row sm:items-start justify-between gap-3 leading-relaxed"
+        guideButton={{ label: "📖 查看完整設定教學", onOpen: () => setGuideOpen(true) }}
       />
 
       {status?.last_error && (
@@ -277,6 +282,12 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
           onDisconnect={handleDisconnect}
         />
       </form>
+      <GuideDocModal
+        open={guideOpen}
+        slug="google-oauth-setup"
+        title="Google 日曆與待辦完整設定教學"
+        onClose={() => setGuideOpen(false)}
+      />
     </div>
   );
 

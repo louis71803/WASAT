@@ -151,14 +151,16 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
     : "尚未指派語意模型";
 
   const content = (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-extrabold flex items-center gap-2">
-              <Brain className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-              長期語意記憶
-            </h2>
+            {!embedded && (
+              <h2 className="text-sm font-extrabold flex items-center gap-2">
+                <Brain className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+                長期語意記憶
+              </h2>
+            )}
             {status?.sqlite_vec_available ? (
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">
                 ⚡ 高速向量引擎
@@ -169,7 +171,7 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
               </span>
             )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
             結合關鍵字與語意搜尋，讓夥伴能跨對話與日記想起過去聊過的內容（目前模型：{routeLabel}）
           </p>
         </div>

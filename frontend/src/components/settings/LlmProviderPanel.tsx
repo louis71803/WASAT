@@ -144,11 +144,13 @@ export const LlmProviderPanel: React.FC<Props> = ({ providers, embedded = false,
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-extrabold flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-emerald-500" /> AI 供應商連線與模型清單管理
-          </h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            一般用戶只需填 1 組供應商即可於下方分配全部角色；若要跨廠商混搭可在此新增多組。本機服務免填 API Key。
+          {!embedded && (
+            <h2 className="text-sm font-extrabold flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-emerald-500" /> AI 供應商連線與模型清單管理
+            </h2>
+          )}
+          <p className="text-[11px] text-[var(--wasat-text-muted)]">
+            一般用戶只需填 1 組供應商即可於下方分配全部角色；若要跨廠商混搭可在此新增多組，本機服務免填 API Key。
           </p>
         </div>
         <div className="flex items-center gap-1.5">

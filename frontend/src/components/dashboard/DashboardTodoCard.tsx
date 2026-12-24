@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Calendar, CalendarCheck2, CheckCircle2, Pencil, Trash2 } from "lucide-react";
-import { schedulerApi, type ScheduleItemResponse } from "@/api/scheduler";
+import { Calendar, CalendarCheck2, CheckCircle2 } from "lucide-react";
+import type { ScheduleItemResponse } from "@/api/scheduler";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { TodoEditModal } from "@/components/dashboard/TodoEditModal";
 
@@ -59,19 +59,6 @@ export const DashboardTodoCard: React.FC<Props> = ({
   onChanged,
 }) => {
   const [editingItem, setEditingItem] = useState<ScheduleItemResponse | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-
-  const handleDelete = async (id: number) => {
-    setDeletingId(id);
-    try {
-      await schedulerApi.deleteItem(id);
-      setConfirmDeleteId(null);
-      await onChanged();
-    } finally {
-      setDeletingId(null);
-    }
-  };
 
   return (
     <>
@@ -100,64 +87,36 @@ export const DashboardTodoCard: React.FC<Props> = ({
                 return (
                   <div
                     key={item.id}
-                    className="p-2.5 rounded-xl bg-[var(--wasat-surface-muted)]/85 border border-[var(--wasat-border)] transition-colors hover:border-[#4F8A6E]/45 space-y-1"
+                    role="button"
+                    tabIndex={0}
+                    title="點擊編輯或刪除此項待辦"
+                    aria-label={`編輯或刪除待辦「${item.title}」`}
+                    onClick={() => setEditingItem(item)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setEditingItem(item);
+                      }
+                    }}
+                    className="p-2.5 rounded-xl bg-[var(--wasat-surface-muted)]/85 border border-[var(--wasat-border)] cursor-pointer transition-colors hover:border-[#4F8A6E]/45 hover:bg-[#4F8A6E]/[0.04] focus:outline-none focus:ring-2 focus:ring-[#4F8A6E]/30 space-y-1"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-start gap-2 min-w-0 flex-1">
-                        <button
-                          type="button"
-                          onClick={() => void onToggleDone(item.id)}
-                          className="mt-0.5 text-[var(--wasat-text-muted)] hover:text-[#4F8A6E] dark:hover:text-[#6EB08F] transition-colors shrink-0"
-                          title="標記為已完成"
-                          aria-label={`標記「${item.title}」為已完成`}
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                        </button>
-                        <span className="text-xs font-semibold leading-snug text-[var(--wasat-text)] line-clamp-2 min-w-0 flex-1">
-                          {item.title}
-                        </span>
-                      </div>
-
-                      {confirmDeleteId === item.id ? (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            disabled={deletingId === item.id}
-                            onClick={() => void handleDelete(item.id)}
-                            className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold"
-                          >
-                            確認
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="px-1.5 py-0.5 rounded-lg bg-[var(--wasat-surface)] border border-[var(--wasat-border)] text-[10px]"
-                          >
-                            取消
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setEditingItem(item)}
-                            title="編輯項目"
-                            aria-label={`編輯「${item.title}」`}
-                            className="p-1 text-[#756B61]/70 dark:text-[#A3988C]/70 hover:text-[#D97757] dark:hover:text-[#E88D6D] transition-colors"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(item.id)}
-                            title="刪除項目"
-                            aria-label={`刪除「${item.title}」`}
-                            className="p-1 text-[#756B61]/70 dark:text-[#A3988C]/70 hover:text-rose-500 transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
+                    <div className="flex items-start gap-2 min-w-0">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onToggleDone(item.id);
+                        }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        className="mt-0.5 text-[var(--wasat-text-muted)] hover:text-[#4F8A6E] dark:hover:text-[#6EB08F] transition-colors shrink-0"
+                        title="標記為已完成"
+                        aria-label={`標記「${item.title}」為已完成`}
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                      </button>
+                      <span className="text-xs font-semibold leading-snug text-[var(--wasat-text)] line-clamp-2 min-w-0 flex-1">
+                        {item.title}
+                      </span>
                     </div>
 
                     <div className="pl-6 flex items-center justify-between gap-2 flex-wrap">

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { agentApi } from "@/api/agent";
 import { discordApi, type DiscordStatusResponse } from "@/api/discord";
 import { googleApi, type GoogleStatusResponse } from "@/api/google";
 import { modelRolesApi, type ModelRolesResponse } from "@/api/modelRoles";
@@ -11,10 +12,11 @@ import {
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { AvatarPreviewPanel } from "@/components/settings/AvatarPreviewPanel";
 import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
-import { GeneralFireflyPanel } from "@/components/settings/GeneralFireflyPanel";
+import { FireflySettingsPanel } from "@/components/settings/FireflySettingsPanel";
 import { GoogleSyncPanel } from "@/components/settings/GoogleSyncPanel";
 import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
 import { ModelRoleAssignmentCard } from "@/components/settings/ModelRoleAssignmentCard";
+import { PersonalProfileBar } from "@/components/settings/PersonalProfileBar";
 import { SettingsAccordionItem } from "@/components/settings/SettingsAccordionItem";
 import { SettingsAppearanceBar } from "@/components/settings/SettingsAppearanceBar";
 import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCard";
@@ -37,6 +39,7 @@ export const SettingsPage: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [appSettings, setAppSettings] = useState<AppSettingsResponse | null>(null);
+  const [activePersonaName, setActivePersonaName] = useState("");
   const [fireflyProbe, setFireflyProbe] = useState<ConnectionTestResponse | null>(null);
   const [providers, setProviders] = useState<LLMProviderResponse[]>([]);
   const [modelRoles, setModelRoles] = useState<ModelRolesResponse | null>(null);
@@ -66,12 +69,15 @@ export const SettingsPage: React.FC = () => {
   }, [syncFeatureToggles]);
 
   const loadExternalSummaries = useCallback(async () => {
-    const [dc, gg] = await Promise.all([
+    const [dc, gg, personas] = await Promise.all([
       discordApi.getStatus().catch(() => null),
       googleApi.getStatus().catch(() => null),
+      agentApi.getPersonas().catch(() => []),
     ]);
     if (dc) setDiscordStatus(dc);
     if (gg) setGoogleStatus(gg);
+    const activePersona = personas.find((p) => p.is_active) ?? personas[0];
+    if (activePersona?.name) setActivePersonaName(activePersona.name);
   }, []);
 
   const handleModelHubChanged = useCallback(async () => {
@@ -87,14 +93,22 @@ export const SettingsPage: React.FC = () => {
     return <div className="p-8 text-center text-xs text-slate-400">載入設定中...</div>;
   }
 
+  const effectiveBotName =
+    appSettings.bot_name.trim() || activePersonaName.trim() || "W.A.S.A.T.";
+  const personalBadge = `${effectiveBotName} · ${activePack ? activePack.name : "暖光徽章"}`;
+
   const activeProvider = providers.find((p) => p.is_active) ?? providers[0] ?? null;
   const providerBadge = activeProvider
     ? `${activeProvider.name} · ${activeProvider.cached_models.length || 1} 個模型`
     : "未設定";
 
   const fireflyBadge = fireflyProbe
-    ? `${appSettings.timezone} · ${fireflyProbe.ok ? "已連線" : "連線異常"}`
-    : `${appSettings.timezone} · ${appSettings.firefly_api_token.trim() ? "已設定" : "未設定"}`;
+    ? fireflyProbe.ok
+      ? "已連線"
+      : "連線異常"
+    : appSettings.firefly_api_token.trim()
+    ? "已設定"
+    : "未設定";
 
   const discordBadge = discordStatus?.running
     ? "運行中"
@@ -108,36 +122,46 @@ export const SettingsPage: React.FC = () => {
 
   const hasGoogleOAuthCallback = new URLSearchParams(window.location.search).has("google_auth");
 
+  const handleSettingsUpdated = (updated: AppSettingsResponse) => {
+    setAppSettings(updated);
+    syncFeatureToggles(updated);
+  };
+
   return (
     <div className="max-w-[1440px] mx-auto space-y-5">
       <header className="px-1">
         <h1 className="text-xl md:text-2xl font-bold flex items-center gap-2 tracking-tight text-[var(--wasat-text)]">
           <Settings className="w-5 h-5 text-[#D97757] dark:text-[#E88D6D]" />
-          系統設定
+          <span>系統設定</span>
         </h1>
       </header>
 
       {/* 大分類 1：外觀與外部設定 */}
-      <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-3.5">
+      <WarmInteractiveCard glowTone="sage" padding="md" contentClassName="space-y-4">
         <div className="flex items-center gap-2">
           <Palette className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-          <h2 className="text-sm font-extrabold text-[var(--wasat-text)]">🎨 外觀與外部設定</h2>
+          <h2 className="text-sm font-extrabold text-[var(--wasat-text)]">外觀與外部設定</h2>
         </div>
 
         <SettingsAppearanceBar embedded />
 
         <div className="space-y-2.5">
           <SettingsAccordionItem
-            title="夥伴頭像與表情"
+            title="個人與夥伴設定"
             icon={<Sparkles className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />}
-            badge={activePack ? activePack.name : "暖光徽章"}
+            badge={personalBadge}
             badgeTone={activePack ? "accent" : "muted"}
           >
-            <AvatarPreviewPanel embedded />
+            <div className="space-y-4">
+              <PersonalProfileBar initial={appSettings} onUpdated={handleSettingsUpdated} />
+              <div className="border-t border-dashed border-[var(--wasat-border)] pt-4">
+                <AvatarPreviewPanel embedded assistantName={effectiveBotName} />
+              </div>
+            </div>
           </SettingsAccordionItem>
 
           <SettingsAccordionItem
-            title="Firefly III 記帳與時區設定"
+            title="Firefly III 記帳連線"
             icon={<Flame className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />}
             badge={fireflyBadge}
             badgeTone={
@@ -150,12 +174,9 @@ export const SettingsPage: React.FC = () => {
                 : "muted"
             }
           >
-            <GeneralFireflyPanel
+            <FireflySettingsPanel
               initial={appSettings}
-              onUpdated={(updated) => {
-                setAppSettings(updated);
-                syncFeatureToggles(updated);
-              }}
+              onUpdated={handleSettingsUpdated}
               onProbeResult={setFireflyProbe}
             />
           </SettingsAccordionItem>
@@ -191,7 +212,7 @@ export const SettingsPage: React.FC = () => {
       <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-4">
         <div className="flex items-center gap-2">
           <Bot className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-          <h2 className="text-sm font-extrabold text-[var(--wasat-text)]">🤖 AI 供應商連線設定</h2>
+          <h2 className="text-sm font-extrabold text-[var(--wasat-text)]">AI 供應商連線設定</h2>
         </div>
 
         <SettingsAccordionItem
