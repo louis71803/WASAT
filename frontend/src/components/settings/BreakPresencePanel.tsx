@@ -214,7 +214,7 @@ export const BreakPresencePanel: React.FC<Props> = ({ embedded = false }) => {
         storageKey="wasat_presence_privacy_notice"
         title="隱私保障與快速啟動方式"
         description="在席偵測僅讀取作業系統「距上次滑鼠／鍵盤輸入秒數」與「是否全螢幕」，絕不側錄按鍵文字、滑鼠座標、視窗標題或螢幕畫面，所有心跳僅送往本機 (http://127.0.0.1:3000)。Windows 使用者直接雙擊專案資料夾內的 start-wasat.bat 即可一鍵啟動系統與背景在席偵測，或雙擊 tools/setup-presence-autostart.bat 設定開機自動啟動。"
-        reopenLabel="📖 隱私與啟動指引"
+        reopenLabel="隱私與啟動指引"
         dismissLabel="我已了解隱私範圍與啟動方式（隱藏提示）"
         icon={<ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-teal-600 dark:text-teal-400" />}
         bannerClassName="p-3 rounded-xl bg-teal-50/80 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-800/70 text-teal-900 dark:text-teal-100 text-xs flex flex-col sm:flex-row sm:items-start justify-between gap-3"

@@ -2,7 +2,11 @@ import React, { useState, useEffect, useCallback } from "react";
 import { googleApi, type GoogleStatusResponse } from "@/api/google";
 import { GoogleSyncActions } from "@/components/settings/GoogleSyncActions";
 import { GoogleSyncConfigFields } from "@/components/settings/GoogleSyncConfigFields";
-import { DismissibleNoticeBanner } from "@/components/settings/DismissibleNoticeBanner";
+import {
+  DismissibleNoticeBanner,
+  NoticeFooterTriggers,
+  useDismissibleNotice,
+} from "@/components/settings/DismissibleNoticeBanner";
 import { GuideDocModal } from "@/components/settings/GuideDocModal";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { CalendarCheck, CheckCircle2, XCircle, Info } from "lucide-react";
@@ -30,6 +34,7 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
   const [calendarId, setCalendarId] = useState("primary");
   const [tasklistId, setTasklistId] = useState("@default");
   const [guideOpen, setGuideOpen] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useDismissibleNotice("google_testing_mode_notice");
 
   const syncFromResponse = (res: GoogleStatusResponse) => {
     setStatus(res);
@@ -168,10 +173,7 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
         });
       }
     } catch (err) {
-      setFeedback({
-        text: `立即雙向同步失敗：${err instanceof Error ? err.message : String(err)}`,
-        isErr: true,
-      });
+      setFeedback({ text: `立即雙向同步失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
       setSyncing(false);
     }
@@ -186,43 +188,32 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
 
   const content = (
     <div className="space-y-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          {!embedded && (
-            <div className="flex flex-wrap items-center gap-2 mb-0.5">
-              <h2 className="text-sm font-extrabold flex items-center gap-2">
-                <CalendarCheck className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
-                Google 日曆與待辦
-              </h2>
-              {connected ? (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
-                  🟢 已連結 {status?.account_email ? `(${status.account_email})` : ""}
-                </span>
-              ) : (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-bold">
-                  ⚪ 未連結
-                </span>
-              )}
-            </div>
+      {!embedded && (
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-extrabold flex items-center gap-2">
+            <CalendarCheck className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
+            Google 日曆與待辦
+          </h2>
+          {connected ? (
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
+              🟢 已連結 {status?.account_email ? `(${status.account_email})` : ""}
+            </span>
+          ) : (
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-bold">⚪ 未連結</span>
           )}
-          <p className="text-[11px] text-[var(--wasat-text-muted)]">
-            行程雙向同步至 Google 日曆；待辦、提醒與帶截止日習慣雙向同步至 Google Tasks
-          </p>
         </div>
-
-        <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-          <input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => handleToggle("enabled", e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
-          <span>啟用 Google 同步</span>
-        </label>
-      </div>
+      )}
 
       <DismissibleNoticeBanner
         storageKey="google_testing_mode_notice"
-        title="Google OAuth 快速提示"
-        description="請先在 Google Cloud 啟用 Calendar 與 Tasks API 並貼入下方憑證；測試模式授權每 7 天需重新連結，正式自用建議改為 Production。"
+        title="快速連線指引"
+        description="於 Google Cloud 啟用 Calendar 與 Tasks API 並建立 OAuth 憑證後，貼入下方儲存即可授權同步。"
         icon={<Info className="w-4 h-4 shrink-0 mt-0.5 text-sky-600 dark:text-sky-400" />}
         bannerClassName="p-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-sky-800 dark:text-sky-200 text-[11px] flex flex-col sm:flex-row sm:items-start justify-between gap-3 leading-relaxed"
-        guideButton={{ label: "📖 查看完整設定教學", onOpen: () => setGuideOpen(true) }}
+        dismissed={noticeDismissed}
+        onDismissedChange={setNoticeDismissed}
+        hideWhenDismissed
+        guideButton={{ label: "查看完整設定教學", onOpen: () => setGuideOpen(true) }}
       />
 
       {status?.last_error && (
@@ -277,17 +268,21 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
           syncing={syncing}
           connected={connected}
           enabled={enabled}
+          leftSlot={
+            <>
+              <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+                <input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => handleToggle("enabled", e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
+                <span>啟用 Google 同步</span>
+              </label>
+              {noticeDismissed && <NoticeFooterTriggers onOpenGuide={() => setGuideOpen(true)} onReopenNotice={() => setNoticeDismissed(false)} />}
+            </>
+          }
           onConnect={handleConnectGoogle}
           onSyncNow={handleSyncNow}
           onDisconnect={handleDisconnect}
         />
       </form>
-      <GuideDocModal
-        open={guideOpen}
-        slug="google-oauth-setup"
-        title="Google 日曆與待辦完整設定教學"
-        onClose={() => setGuideOpen(false)}
-      />
+      <GuideDocModal open={guideOpen} slug="google-oauth-setup" title="Google 日曆與待辦完整設定教學" onClose={() => setGuideOpen(false)} />
     </div>
   );
 

@@ -17,9 +17,18 @@ const TIMEZONES = [
 interface Props {
   initial: AppSettingsResponse;
   onUpdated: (updated: AppSettingsResponse) => void;
+  formId?: string;
+  hideSubmitButton?: boolean;
+  onSavingChange?: (saving: boolean) => void;
 }
 
-export const PersonalProfileBar: React.FC<Props> = ({ initial, onUpdated }) => {
+export const PersonalProfileBar: React.FC<Props> = ({
+  initial,
+  onUpdated,
+  formId,
+  hideSubmitButton = false,
+  onSavingChange,
+}) => {
   const { syncFeatureToggles } = useAppStore();
   const [userName, setUserName] = useState(initial.user_name);
   const [botName, setBotName] = useState(initial.bot_name);
@@ -36,6 +45,7 @@ export const PersonalProfileBar: React.FC<Props> = ({ initial, onUpdated }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    onSavingChange?.(true);
     setMsg(null);
     try {
       const updated = await settingsApi.updateSettings({
@@ -53,11 +63,12 @@ export const PersonalProfileBar: React.FC<Props> = ({ initial, onUpdated }) => {
       });
     } finally {
       setSaving(false);
+      onSavingChange?.(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form id={formId} onSubmit={handleSubmit} className="space-y-3">
       {msg && (
         <div
           className={`p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 ${
@@ -109,16 +120,18 @@ export const PersonalProfileBar: React.FC<Props> = ({ initial, onUpdated }) => {
         </div>
       </div>
 
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={saving}
-          className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
-        >
-          <Save className="w-3.5 h-3.5" />
-          <span>{saving ? "儲存中..." : "儲存個人與夥伴設定"}</span>
-        </button>
-      </div>
+      {!hideSubmitButton && (
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{saving ? "儲存中..." : "儲存個人與夥伴設定"}</span>
+          </button>
+        </div>
+      )}
     </form>
   );
 };

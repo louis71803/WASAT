@@ -11,25 +11,45 @@ Connect W.A.S.A.T. to a private Discord server so you can chat with your compani
 ## 1. Create a Discord Application & Bot
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and click **New Application**.
-2. Name your application (e.g., `WASAT Companion`) and navigate to the **Bot** tab in the left sidebar.
-3. Click **Reset Token** (or **Add Bot**) and copy your **Bot Token** (`<your-bot-token>`). Keep it private.
-4. **Security & Permission Checklist (Critical):**
-   - **Disable `Public Bot`** so nobody else can invite your personal assistant to other servers.
-   - Scroll down to **Privileged Gateway Intents** and **ENABLE `Message Content Intent`**.
 
-> ⚠️ **Mandatory Intent:** Without **`Message Content Intent`** enabled, the Bot can connect but **cannot read text messages** in channels or DMs.
+![Discord Developer Portal](../images/discord-Developer-Portal.png)
 
-<!-- Screenshot: ![Discord Message Content Intent and Public Bot Toggle](../images/discord-intents.png) -->
+2. Name your application (e.g., `WASAT Companion`), accept the terms, and click **Create**.
+3. **Disable Default Install Link First (Required for Private Bots):**
+   - In the left sidebar, open **Installation**.
+   - Change **Install Link** from `Discord Provided Link` to **`None`** and click **Save Changes**.
+   - *(If you skip this step, Discord will block you from disabling `Public Bot` in the next step with a validation error.)*
+![Discord Installation Tab - Set Install Link to None](../images/discord-install-link.png)
+
+4. **Configure Bot Token & Intents:**
+   - Navigate to the **Bot** tab in the left sidebar.
+   - *(Optional)* Set your Bot's display **Username** and **Icon** here (changing the name under *General Information* does not update the Bot's server username).
+   - Click **Reset Token** (you may be prompted for your password or 2FA), then copy your **Bot Token** (`<your-bot-token>`) and store it safely. Never commit it to Git.
+   - **Disable `Public Bot`** under **Authorization Flow** so nobody else can invite your personal assistant to other servers.
+   - Scroll down to **Privileged Gateway Intents**, **ENABLE `Message Content Intent`**, and click **Save Changes**.
+
+> ⚠️ **Mandatory Intent:** Without **`Message Content Intent`** enabled, the Bot can connect and appear online, but **cannot read text messages** in channels or DMs.
+
+![Discord Message Content Intent and Public Bot Toggle](../images/discord-intents.png)
 
 ---
 
 ## 2. Invite the Bot to a Private Server
 
-1. Create a private Discord server for yourself (recommended channels: `#chat` and `#notify`).
-2. In the Developer Portal, open **OAuth2 → URL Generator**:
+1. In Discord, click **`+` (Add a Server)** in the left sidebar to create a private server for yourself (recommended text channels: `#chat` and `#notify`).
+   - *Why a server?* Discord does not allow bots to initiate DMs with users who do not share a server. Once the Bot joins your private server, you can use `#chat` / `#notify` or DM the Bot directly.
+
+![Discord Create Channels](../images/create-channels.png)
+
+2. Back in the Developer Portal, open **OAuth2 → URL Generator**:
    - **Scopes:** check `bot` and `applications.commands`.
+   - **Integration Type:** select **`Guild Install`** (required so the Bot can join your server and send proactive alerts).
    - **Bot Permissions:** check `View Channels`, `Send Messages`, `Embed Links`, `Read Message History`, and `Add Reactions`.
-3. Copy the generated invite URL, open it in your browser, and add the Bot to your private server.
+
+![Discord OAuth2 URL Generator - Scopes, Guild Install, and Permissions](../images/discord-oauth-url.png)
+
+3. Copy the **Generated URL** at the bottom, open it in your browser, select your private server, and click **Authorize**.
+   - Your Bot will now appear in the server's member list. Showing as **Offline** is completely normal until W.A.S.A.T. connects in Step 4.
 
 ---
 
@@ -37,10 +57,14 @@ Connect W.A.S.A.T. to a private Discord server so you can chat with your compani
 
 W.A.S.A.T. enforces a **mandatory user allowlist**—every chat message, slash command, and interactive button checks the sender against `Allowed User ID`.
 
-1. In Discord, open **User Settings → Advanced** and turn on **Developer Mode**.
+1. In Discord, open **User Settings (gear icon) → Advanced** and turn on **Developer Mode**.
 2. Right-click your own username/avatar and click **Copy User ID** → `<your-discord-user-id>`.
-3. Right-click your `#notify` channel → **Copy Channel ID** → `<your-notify-channel-id>`.
-4. Right-click your `#chat` channel → **Copy Channel ID** → `<your-chat-channel-id>`.
+3. Right-click your **`#notify` channel name** in the channel list → **Copy Channel ID** → `<your-notify-channel-id>`.
+4. Right-click your **`#chat` channel name** in the channel list → **Copy Channel ID** → `<your-chat-channel-id>`.
+
+> 💡 **Tip:** Make sure you right-click the **channel name** (`#notify` / `#chat`), not the circular server icon on the far left (which copies the Server ID instead).
+
+![Discord Developer Mode and Copy Channel ID](../images/discord-copy-ids.png)
 
 ---
 

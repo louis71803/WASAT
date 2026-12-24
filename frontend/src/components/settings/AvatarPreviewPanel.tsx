@@ -33,11 +33,13 @@ const labelForMood = (id: string): string => MOOD_LABELS[id] ?? id;
 interface Props {
   embedded?: boolean;
   assistantName?: string;
+  footerRightSlot?: React.ReactNode;
 }
 
 export const AvatarPreviewPanel: React.FC<Props> = ({
   embedded = false,
   assistantName,
+  footerRightSlot,
 }) => {
   const storeBotName = useAppStore((s) => s.botName);
   const catalog = useAvatarStore((s) => s.catalog);
@@ -234,16 +236,19 @@ export const AvatarPreviewPanel: React.FC<Props> = ({
             </div>
           )}
 
-          <p className="text-[11px] text-[var(--wasat-text-muted)] flex items-center gap-1.5 pt-0.5">
-            <FolderOpen className="w-3.5 h-3.5 shrink-0 text-[#D97757] dark:text-[#E88D6D]" />
-            <span>
-              將自定義角色包放入{" "}
-              <code className="font-mono text-[10px] px-1 py-0.5 rounded bg-[var(--wasat-surface)] border border-[var(--wasat-border)]">
-                frontend/public/assets/avatar/custom/&lt;名稱&gt;/
-              </code>{" "}
-              即可自動偵測
-            </span>
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <p className="text-[11px] text-[var(--wasat-text-muted)] flex items-center gap-1.5">
+              <FolderOpen className="w-3.5 h-3.5 shrink-0 text-[#D97757] dark:text-[#E88D6D]" />
+              <span>
+                將自定義角色包放入{" "}
+                <code className="font-mono text-[10px] px-1 py-0.5 rounded bg-[var(--wasat-surface)] border border-[var(--wasat-border)]">
+                  frontend/public/assets/avatar/custom/&lt;名稱&gt;/
+                </code>{" "}
+                即可自動偵測
+              </span>
+            </p>
+            {footerRightSlot}
+          </div>
         </div>
       </div>
     </div>

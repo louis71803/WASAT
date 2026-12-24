@@ -3,6 +3,7 @@ import {
   MarkdownImage,
   renderInlineMarkdown,
   resolveMarkdownImageSrc,
+  type InlineMarkdownOptions,
 } from "@/components/common/markdownInline";
 
 export { renderInlineMarkdown };
@@ -21,16 +22,115 @@ export function stripMarkdownPreview(text: string): string {
     .trim();
 }
 
-function parseTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split("|")
-    .map((cell) => cell.trim());
+export function parseTableRow(line: string): string[] {
+  let trimmed = line.trim();
+  if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  const cells: string[] = [];
+  let current = "";
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (ch === "\\" && i + 1 < trimmed.length && trimmed[i + 1] === "|") {
+      current += "|";
+      i += 1;
+      continue;
+    }
+    if (ch === "|") {
+      cells.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+interface ListEntry {
+  indent: number;
+  ordered: boolean;
+  startNum?: number;
+  content: string;
+}
+
+interface ListNode extends ListEntry {
+  children: ListNode[];
+}
+
+function buildListTree(entries: ListEntry[]): ListNode[] {
+  const roots: ListNode[] = [];
+  const stack: ListNode[] = [];
+  for (const entry of entries) {
+    const node: ListNode = { ...entry, children: [] };
+    while (stack.length > 0 && stack[stack.length - 1].indent >= entry.indent) {
+      stack.pop();
+    }
+    if (stack.length === 0) {
+      roots.push(node);
+    } else {
+      stack[stack.length - 1].children.push(node);
+    }
+    stack.push(node);
+  }
+  return roots;
+}
+
+function renderListNodes(
+  nodes: ListNode[],
+  inlineOpts: InlineMarkdownOptions,
+  keyPrefix: string,
+  depth = 0
+): React.ReactNode[] {
+  const groups: React.ReactNode[] = [];
+  let i = 0;
+  while (i < nodes.length) {
+    const isOrdered = nodes[i].ordered;
+    const groupNodes: ListNode[] = [];
+    while (i < nodes.length && nodes[i].ordered === isOrdered) {
+      groupNodes.push(nodes[i]);
+      i += 1;
+    }
+    const items = groupNodes.map((node, idx) => (
+      <li
+        key={`${keyPrefix}-li-${i}-${idx}`}
+        value={isOrdered && node.startNum !== undefined ? node.startNum : undefined}
+        className="leading-relaxed"
+      >
+        {renderInlineMarkdown(node.content, inlineOpts, `${keyPrefix}-${i}-${idx}`)}
+        {node.children.length > 0 && (
+          <div className="mt-1 space-y-1">
+            {renderListNodes(node.children, inlineOpts, `${keyPrefix}-sub-${i}-${idx}`, depth + 1)}
+          </div>
+        )}
+      </li>
+    ));
+    const spacingCls = depth === 0 ? "my-1.5 space-y-1.5" : "space-y-1";
+    groups.push(
+      isOrdered ? (
+        <ol
+          key={`${keyPrefix}-ol-${i}`}
+          start={groupNodes[0].startNum}
+          className={`list-decimal pl-5 ${spacingCls}`}
+        >
+          {items}
+        </ol>
+      ) : (
+        <ul
+          key={`${keyPrefix}-ul-${i}`}
+          className={`${depth > 0 ? "list-[circle]" : "list-disc"} pl-5 ${spacingCls}`}
+        >
+          {items}
+        </ul>
+      )
+    );
+  }
+  return groups;
 }
 
 const STANDALONE_IMG_RE = /^!\[([^\]]*)\]\(([^)]+)\)$/;
+const LIST_ITEM_RE = /^(\s*)(?:([-*+])|(\d+)\.)\s+(.+)$/;
 
 export const SimpleMarkdown: React.FC<{
   content: string;
@@ -39,24 +139,19 @@ export const SimpleMarkdown: React.FC<{
 }> = ({ content, className = "space-y-1.5 text-xs", imageBasePath }) => {
   const sanitized = content.replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, "");
   const lines = sanitized.split("\n");
-  const inlineOpts = { imageBasePath };
+  const inlineOpts: InlineMarkdownOptions = { imageBasePath };
 
   const elements: React.ReactNode[] = [];
-  let listItems: string[] = [];
+  let listEntries: ListEntry[] = [];
   let tableLines: string[] = [];
   let inCodeBlock = false;
   let codeLines: string[] = [];
 
   const flushList = (keyBase: number) => {
-    if (listItems.length === 0) return;
-    elements.push(
-      <ul key={`ul-${keyBase}`} className="list-disc pl-4 space-y-1 my-1">
-        {listItems.map((item, i) => (
-          <li key={i}>{renderInlineMarkdown(item, inlineOpts, `li-${keyBase}-${i}`)}</li>
-        ))}
-      </ul>
-    );
-    listItems = [];
+    if (listEntries.length === 0) return;
+    const tree = buildListTree(listEntries);
+    elements.push(...renderListNodes(tree, inlineOpts, `lst-${keyBase}`));
+    listEntries = [];
   };
 
   const flushTable = (keyBase: number) => {
@@ -147,10 +242,16 @@ export const SimpleMarkdown: React.FC<{
       return;
     }
 
-    const bulletMatch = /^[-*]\s+(.+)$/.exec(trimmed);
-    const numMatch = /^\d+\.\s+(.+)$/.exec(trimmed);
-    if (bulletMatch || numMatch) {
-      listItems.push((bulletMatch?.[1] || numMatch?.[1]) ?? "");
+    const listMatch = LIST_ITEM_RE.exec(rawLine);
+    if (listMatch) {
+      const indent = listMatch[1].replace(/\t/g, "  ").length;
+      const ordered = listMatch[3] !== undefined;
+      listEntries.push({
+        indent,
+        ordered,
+        startNum: ordered ? Number(listMatch[3]) : undefined,
+        content: listMatch[4],
+      });
       return;
     }
 

@@ -10,26 +10,47 @@
 
 ## 1. 在 Discord Developer Portal 建立應用程式與 Bot
 
-1. 前往 [Discord Developer Portal](https://discord.com/developers/applications) 並點擊 **New Application**。
-2. 命名您的應用程式（例如 `WASAT Companion`），並切換至左側 **Bot** 分頁。
-3. 點擊 **Reset Token**（或 **Add Bot**），複製產生的 **Bot Token**（`<your-bot-token>`）並妥善保管。
-4. **安全與權限檢查清單（必做）：**
-   - **務必關閉 `Public Bot`**：避免其他人將您的私人助理邀請至外部伺服器。
-   - 向下捲動至 **Privileged Gateway Intents**，**務必開啟 `Message Content Intent`**。
+1. 前往 [Discord Developer Portal](https://discord.com/developers/applications) 並點擊右上角 **New Application**。
+
+![Discord Developer Portal](../images/discord-Developer-Portal.png)
+
+2. 命名您的應用程式（例如 `WASAT Companion`），勾選條款後按 **Create**。
+3. **先關閉預設安裝連結（私人機器人必做步驟）：**
+   - 點選左側選單的 **安裝（Installation）**。
+   - 將 **安裝連結（Install Link）** 從預設的 `Discord 提供的連結` 改為 **`無（None）`**，並點擊底部的 **儲存變更（Save Changes）**。
+   - *（若跳過此步驟，下一步在「機器人」分頁關閉 `公開機器人` 時會觸發驗證錯誤而被擋下。）*
+
+![Discord 安裝分頁將安裝連結設為無](../images/discord-install-link.png)
+
+4. **取得 Bot Token 與設定權限意圖：**
+   - 切換至左側選單的 **機器人（Bot）** 分頁。
+   - *（選配）* 若要修改 Bot 在伺服器顯示的名稱或頭像，請在此頁面的 **使用者名稱（Username）** 修改（更改「一般資訊」的應用程式名稱不會同步修改伺服器內的機器人名稱）。
+   - 點擊 **重設 Token（Reset Token）**（可能需要輸入密碼或 2FA 驗證碼），立刻複製產出的 **Bot Token**（`<your-bot-token>`）並妥善保管，切勿提交進 Git。
+   - 在 **授權流程（Authorization Flow）** 區塊**關閉 `公開機器人（Public Bot）`**，避免其他人將您的私人助理邀請至外部伺服器。
+   - 向下捲動至 **Privileged Gateway Intents**，**務必開啟 `Message Content Intent（訊息內容意圖）`**，最後點擊底部的 **儲存變更（Save Changes）**。
 
 > ⚠️ **關鍵權限提醒：** 若未開啟 **`Message Content Intent`**，Bot 雖然能顯示上線，但**無法讀取頻道與私訊中的文字內容**。
 
-<!-- Screenshot: ![Discord 開啟 Message Content Intent 與關閉 Public Bot](../images/discord-intents.png) -->
+![Discord 開啟 Message Content Intent 與關閉 Public Bot](../images/discord-intents.png)
 
 ---
 
 ## 2. 邀請 Bot 加入私人伺服器
 
-1. 建立一個僅供自己使用的私人 Discord 伺服器（建議建立 `#chat` 與 `#notify` 兩個文字頻道）。
-2. 在 Developer Portal 打開 **OAuth2 → URL Generator**：
-   - **Scopes：** 勾選 `bot` 與 `applications.commands`。
-   - **Bot Permissions：** 勾選 `View Channels`、`Send Messages`、`Embed Links`、`Read Message History` 與 `Add Reactions`。
-3. 複製產生的邀請連結，於瀏覽器開啟並將 Bot 加入您的私人伺服器。
+1. 在 Discord 最左側欄點擊 **`+`（新增伺服器）** 建立一個僅供自己使用的私人伺服器（建議手動建立 `#chat` 與 `#notify` 兩個文字頻道）。
+   - *為什麼需要伺服器？* Discord 規定 Bot 不能對「沒有共同伺服器」的帳號主動發起私訊（DM）；加入私人伺服器後，您除了能用頻道分流管理，也能直接點 Bot 頭像開啟一對一私訊對話。
+
+![Discord Create Channels](../images/create-channels.png)
+
+2. 回到 Developer Portal，打開左側 **OAuth2 → URL 產生器（URL Generator）**：
+   - **範圍（Scopes）：** 勾選 `bot` 與 `applications.commands`。
+   - **整合類型（Integration Type）：** 選擇 **`伺服器安裝（Guild Install）`**（必選，才能讓 Bot 加入伺服器並主動推播提醒）。
+   - **機器人權限（Bot Permissions）：** 勾選 `檢視頻道（View Channels）`、`傳送訊息（Send Messages）`、`嵌入連結（Embed Links）`、`讀取訊息歷史記錄（Read Message History）` 與 `新增反應（Add Reactions）`。
+
+![Discord OAuth2 URL 產生器設定範圍、伺服器安裝與權限](../images/discord-oauth-url.png)
+
+3. 複製頁面最下方的 **產生的 URL（Generated URL）**，於瀏覽器開啟並選擇您的私人伺服器按下 **授權**。
+   - 完成後即可在伺服器右側成員列表看到 Bot（此時顯示**離線**為正常現象，待步驟 4 於 W.A.S.A.T. 啟用連線後即會亮綠燈）。
 
 ---
 
@@ -37,10 +58,14 @@
 
 W.A.S.A.T. 強制執行**使用者白名單守衛**——所有對話、斜線指令與互動確認按鈕皆會比對發送者是否位於 `Allowed User ID` 內。
 
-1. 打開 Discord **使用者設定 → 進階（Advanced）**，開啟 **開發者模式（Developer Mode）**。
+1. 打開 Discord 左下角齒輪 **使用者設定 → 進階（Advanced）**，開啟 **開發者模式（Developer Mode）**。
 2. 對自己的頭像／名稱點右鍵 → **複製使用者 ID（Copy User ID）** → 取得 `<your-discord-user-id>`。
-3. 對 `#notify` 頻道點右鍵 → **複製頻道 ID** → 取得 `<your-notify-channel-id>`。
-4. 對 `#chat` 頻道點右鍵 → **複製頻道 ID** → 取得 `<your-chat-channel-id>`。
+3. 對左側頻道列表的 **`#notify` 頻道名稱**點右鍵 → **複製頻道 ID（Copy Channel ID）** → 取得 `<your-notify-channel-id>`。
+4. 對左側頻道列表的 **`#chat` 頻道名稱**點右鍵 → **複製頻道 ID（Copy Channel ID）** → 取得 `<your-chat-channel-id>`。
+
+> 💡 **小提醒：** 請務必對左側的**文字頻道名稱**（`#notify`、`#chat`）按右鍵，而非最左邊的圓形伺服器圖示（點到伺服器圖示會複製成伺服器 ID）。
+
+![Discord 開啟開發者模式與複製頻道 ID](../images/discord-copy-ids.png)
 
 ---
 

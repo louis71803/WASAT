@@ -5,7 +5,11 @@ import {
   type ConnectionTestResponse,
 } from "@/api/settings";
 import { WarmSelect } from "@/components/common/WarmSelect";
-import { DismissibleNoticeBanner } from "@/components/settings/DismissibleNoticeBanner";
+import {
+  DismissibleNoticeBanner,
+  NoticeFooterTriggers,
+  useDismissibleNotice,
+} from "@/components/settings/DismissibleNoticeBanner";
 import { GuideDocModal } from "@/components/settings/GuideDocModal";
 import { CheckCircle, Flame, RotateCw, Save, XCircle } from "lucide-react";
 
@@ -34,6 +38,7 @@ export const FireflySettingsPanel: React.FC<Props> = ({
   const [fireflyTest, setFireflyTest] = useState<ConnectionTestResponse | null>(null);
   const [saveMsg, setSaveMsg] = useState<{ text: string; isErr: boolean } | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useDismissibleNotice("firefly_setup_notice");
 
   useEffect(() => {
     setFireflyUrl(initial.firefly_base_url);
@@ -78,10 +83,13 @@ export const FireflySettingsPanel: React.FC<Props> = ({
     <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
       <DismissibleNoticeBanner
         storageKey="firefly_setup_notice"
-        title="Firefly III 快速連線提示"
+        title="快速連線指引"
         description="請到 Firefly III 個人設定 → OAuth 建立 Personal Access Token 貼入下方；若以 Docker 部署且連接宿主機實例，Base URL 請改用 http://host.docker.internal:<埠號>。"
         icon={<Flame className="w-4 h-4 shrink-0 mt-0.5 text-[#D97757] dark:text-[#E88D6D]" />}
-        guideButton={{ label: "📖 查看完整設定教學", onOpen: () => setGuideOpen(true) }}
+        dismissed={noticeDismissed}
+        onDismissedChange={setNoticeDismissed}
+        hideWhenDismissed
+        guideButton={{ label: "查看完整設定教學", onOpen: () => setGuideOpen(true) }}
       />
 
       {fireflyTest && (
@@ -150,24 +158,34 @@ export const FireflySettingsPanel: React.FC<Props> = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-        <button
-          type="button"
-          onClick={() => void handleTestFirefly()}
-          disabled={testingFf}
-          className="px-3.5 py-2 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
-        >
-          <RotateCw className={`w-3.5 h-3.5 ${testingFf ? "animate-spin" : ""}`} />
-          <span>{testingFf ? "測試中..." : "測試連線"}</span>
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
-        >
-          <Save className="w-3.5 h-3.5" />
-          <span>{saving ? "儲存中..." : "儲存 Firefly III 設定"}</span>
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {noticeDismissed && (
+            <NoticeFooterTriggers
+              onOpenGuide={() => setGuideOpen(true)}
+              onReopenNotice={() => setNoticeDismissed(false)}
+            />
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void handleTestFirefly()}
+            disabled={testingFf}
+            className="px-3.5 py-2 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <RotateCw className={`w-3.5 h-3.5 ${testingFf ? "animate-spin" : ""}`} />
+            <span>{testingFf ? "測試中..." : "測試連線"}</span>
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{saving ? "儲存中..." : "儲存 Firefly III 設定"}</span>
+          </button>
+        </div>
       </div>
 
       <GuideDocModal

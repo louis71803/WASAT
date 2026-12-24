@@ -29,9 +29,12 @@ import {
   KeyRound,
   MessageSquare,
   Palette,
+  Save,
   Settings,
   Sparkles,
 } from "lucide-react";
+
+const PERSONAL_FORM_ID = "wasat-personal-profile-form";
 
 export const SettingsPage: React.FC = () => {
   const { syncFeatureToggles } = useAppStore();
@@ -45,6 +48,7 @@ export const SettingsPage: React.FC = () => {
   const [modelRoles, setModelRoles] = useState<ModelRolesResponse | null>(null);
   const [discordStatus, setDiscordStatus] = useState<DiscordStatusResponse | null>(null);
   const [googleStatus, setGoogleStatus] = useState<GoogleStatusResponse | null>(null);
+  const [personalSaving, setPersonalSaving] = useState(false);
   const [hubRefreshKey, setHubRefreshKey] = useState(0);
 
   const loadModelHub = useCallback(async () => {
@@ -153,9 +157,29 @@ export const SettingsPage: React.FC = () => {
             badgeTone={activePack ? "accent" : "muted"}
           >
             <div className="space-y-4">
-              <PersonalProfileBar initial={appSettings} onUpdated={handleSettingsUpdated} />
+              <PersonalProfileBar
+                initial={appSettings}
+                formId={PERSONAL_FORM_ID}
+                hideSubmitButton
+                onSavingChange={setPersonalSaving}
+                onUpdated={handleSettingsUpdated}
+              />
               <div className="border-t border-dashed border-[var(--wasat-border)] pt-4">
-                <AvatarPreviewPanel embedded assistantName={effectiveBotName} />
+                <AvatarPreviewPanel
+                  embedded
+                  assistantName={effectiveBotName}
+                  footerRightSlot={
+                    <button
+                      type="submit"
+                      form={PERSONAL_FORM_ID}
+                      disabled={personalSaving}
+                      className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors shrink-0"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{personalSaving ? "儲存中..." : "儲存個人與夥伴設定"}</span>
+                    </button>
+                  }
+                />
               </div>
             </div>
           </SettingsAccordionItem>

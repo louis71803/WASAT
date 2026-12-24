@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { discordApi, type DiscordStatusResponse } from "@/api/discord";
-import { DismissibleNoticeBanner } from "@/components/settings/DismissibleNoticeBanner";
+import {
+  DismissibleNoticeBanner,
+  NoticeFooterTriggers,
+  useDismissibleNotice,
+} from "@/components/settings/DismissibleNoticeBanner";
 import { GuideDocModal } from "@/components/settings/GuideDocModal";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { MessageSquare, ShieldAlert, CheckCircle2, XCircle, Save, Send, RefreshCw } from "lucide-react";
@@ -23,6 +27,7 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
   const [notifyChannelId, setNotifyChannelId] = useState("");
   const [chatChannelId, setChatChannelId] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useDismissibleNotice("discord_intent_notice");
 
   const syncFromResponse = (res: DiscordStatusResponse) => {
     setStatus(res);
@@ -126,74 +131,37 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
 
   const content = (
     <div className="space-y-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          {!embedded && (
-            <div className="flex flex-wrap items-center gap-2 mb-0.5">
-              <h2 className="text-sm font-extrabold flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-                Discord 機器人
-              </h2>
-              {!installed ? (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">
-                  ⚠️ 尚未安裝 Discord 套件
-                </span>
-              ) : running ? (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
-                  🟢 運行中 {status?.bot_user ? `(${status.bot_user})` : ""}
-                </span>
-              ) : (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-bold">
-                  ⚪ 已停用 / 未連線
-                </span>
-              )}
-            </div>
+      {!embedded && (
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-extrabold flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+            Discord 機器人
+          </h2>
+          {!installed ? (
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">
+              ⚠️ 尚未安裝 Discord 套件
+            </span>
+          ) : running ? (
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-bold">
+              🟢 運行中 {status?.bot_user ? `(${status.bot_user})` : ""}
+            </span>
+          ) : (
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-bold">
+              ⚪ 已停用 / 未連線
+            </span>
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[11px] text-[var(--wasat-text-muted)]">
-              手機隨時私訊記帳（附兩步驟確認按鈕）、快捷指令與主動關懷推播
-            </p>
-            {embedded && !installed && (
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">
-                ⚠️ 尚未安裝 Discord 套件
-              </span>
-            )}
-            {embedded && running && status?.bot_user && (
-              <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
-                ({status.bot_user})
-              </span>
-            )}
-          </div>
         </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={loadStatus}
-            className="p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757]"
-            title="重新整理連線狀態"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
-          <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-            <input
-              type="checkbox"
-              checked={enabled}
-              disabled={!installed || saving}
-              onChange={(e) => handleToggleEnabled(e.target.checked)}
-              className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
-            />
-            <span>啟用 Discord 機器人</span>
-          </label>
-        </div>
-      </div>
+      )}
 
       <DismissibleNoticeBanner
         storageKey="discord_intent_notice"
-        title="Discord 權限與白名單提示"
-        description="請務必在 Discord Developer Portal 開啟「Message Content Intent」權限，並於下方填入個人 Allowed User ID 保護帳號安全。"
+        title="快速連線指引"
+        description="請於 Discord Developer Portal 開啟 Message Content Intent 並關閉 Public Bot，再貼入 Bot Token 與您的 User ID 即可啟用。"
         icon={<ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />}
-        guideButton={{ label: "📖 查看完整設定教學", onOpen: () => setGuideOpen(true) }}
+        dismissed={noticeDismissed}
+        onDismissedChange={setNoticeDismissed}
+        hideWhenDismissed
+        guideButton={{ label: "查看完整設定教學", onOpen: () => setGuideOpen(true) }}
       />
 
       {status?.last_error && (
@@ -236,15 +204,54 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-          <button type="button" onClick={handleTestNotify} disabled={!running || testing} className="px-3.5 py-2 rounded-xl border border-[#D97757]/35 text-[#C46344] dark:text-[#E88D6D] font-bold flex items-center gap-1.5 disabled:opacity-40">
-            <Send className="w-3.5 h-3.5" />
-            <span>{testing ? "發送中..." : "發送測試推播"}</span>
-          </button>
-          <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
-            <Save className="w-3.5 h-3.5" />
-            <span>{saving ? "套用中..." : "儲存並套用"}</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enabled}
+                disabled={!installed || saving}
+                onChange={(e) => handleToggleEnabled(e.target.checked)}
+                className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+              />
+              <span>啟用 Discord 機器人</span>
+            </label>
+            <button
+              type="button"
+              onClick={loadStatus}
+              className="p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757]"
+              title="重新整理連線狀態"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+            {embedded && !installed && (
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">
+                ⚠️ 尚未安裝 Discord 套件
+              </span>
+            )}
+            {embedded && running && status?.bot_user && (
+              <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
+                ({status.bot_user})
+              </span>
+            )}
+            {noticeDismissed && (
+              <NoticeFooterTriggers
+                onOpenGuide={() => setGuideOpen(true)}
+                onReopenNotice={() => setNoticeDismissed(false)}
+              />
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button type="button" onClick={handleTestNotify} disabled={!running || testing} className="px-3.5 py-2 rounded-xl border border-[#D97757]/35 text-[#C46344] dark:text-[#E88D6D] font-bold flex items-center gap-1.5 disabled:opacity-40">
+              <Send className="w-3.5 h-3.5" />
+              <span>{testing ? "發送中..." : "發送測試推播"}</span>
+            </button>
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? "套用中..." : "儲存並套用"}</span>
+            </button>
+          </div>
         </div>
       </form>
       <GuideDocModal
