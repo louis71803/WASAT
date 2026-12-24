@@ -21,6 +21,7 @@ import { usePendingAttachments } from "@/components/agent/usePendingAttachments"
 import { AgentDiarySection } from "@/components/diary/AgentDiarySection";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
+import { useAvatarStore } from "@/stores/useAvatarStore";
 
 export const AgentPage: React.FC = () => {
   const { appEnv, featureDiaryEnabled } = useAppStore();
@@ -113,6 +114,11 @@ export const AgentPage: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeConv?.messages, streamingDelta, liveTools, optimisticUserMsg]);
 
+  useEffect(() => {
+    useAvatarStore.getState().setAgentThinking(isStreaming);
+    return () => useAvatarStore.getState().setAgentThinking(false);
+  }, [isStreaming]);
+
   const handleToggleArchive = async (e: React.MouseEvent, c: ConversationSummary) => {
     e.stopPropagation();
     await agentApi.updateConversation(c.id, { is_archived: !c.is_archived });
@@ -132,6 +138,7 @@ export const AgentPage: React.FC = () => {
 
   const handleConfirmDraft = async (id: number, overrides?: TransactionDraftConfirmRequest) => {
     await financeApi.confirmDraft(id, overrides);
+    useAvatarStore.getState().triggerTransientMood("happy", 3600);
     await loadDraftsAndOptions();
   };
 

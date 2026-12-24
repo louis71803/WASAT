@@ -14,6 +14,7 @@ import { presenceApi } from "./api/presence";
 import { settingsApi } from "./api/settings";
 import { useCubicStore } from "./stores/useCubicStore";
 import { useAppStore } from "./stores/useAppStore";
+import { useAvatarStore } from "./stores/useAvatarStore";
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
@@ -26,7 +27,12 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { setUpdate, setConnected, setUnreadCount, tickTtl } = useCubicStore();
   const { featureHabitsEnabled, setAppEnv, syncFeatureToggles } = useAppStore();
+  const initAvatarPacks = useAvatarStore((s) => s.initAvatarPacks);
   const lastActivityRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    void initAvatarPacks();
+  }, [initAvatarPacks]);
 
   useEffect(() => {
     settingsApi
@@ -71,10 +77,20 @@ export function App() {
   useEffect(() => {
     const touch = () => {
       lastActivityRef.current = Date.now();
+      useAvatarStore.getState().setIdleStage("awake");
     };
-    window.addEventListener("mousemove", touch, { passive: true });
+    window.addEventListener("pointermove", touch, { passive: true });
     window.addEventListener("keydown", touch, { passive: true });
     window.addEventListener("click", touch, { passive: true });
+
+    const checkIdleSleep = () => {
+      const idleMin = (Date.now() - lastActivityRef.current) / 60000;
+      const setIdle = useAvatarStore.getState().setIdleStage;
+      if (idleMin >= 15) setIdle("sleepy_doze");
+      else if (idleMin >= 10) setIdle("sleepy_yawn");
+      else if (idleMin >= 5) setIdle("sleepy");
+      else setIdle("awake");
+    };
 
     const pingBrowserPresence = async () => {
       try {
@@ -93,12 +109,14 @@ export function App() {
       }
     };
 
+    const sleepTimer = window.setInterval(checkIdleSleep, 15000);
     const hbTimer = window.setInterval(() => {
       void pingBrowserPresence();
     }, 30000);
     return () => {
+      clearInterval(sleepTimer);
       clearInterval(hbTimer);
-      window.removeEventListener("mousemove", touch);
+      window.removeEventListener("pointermove", touch);
       window.removeEventListener("keydown", touch);
       window.removeEventListener("click", touch);
     };

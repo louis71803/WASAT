@@ -1,9 +1,10 @@
 import path from "path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { avatarCatalogPlugin } from "./vite-plugins/avatarCatalog.ts";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), avatarCatalogPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

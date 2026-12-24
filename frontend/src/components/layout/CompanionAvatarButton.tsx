@@ -1,6 +1,8 @@
 import React, { useRef, useState } from "react";
-import { Bell, Sparkles } from "lucide-react";
+import { Bell } from "lucide-react";
+import { CompanionAvatar } from "@/components/common/CompanionAvatar";
 import { SidebarTooltip } from "@/components/layout/SidebarTooltip";
+import { useAvatarStore } from "@/stores/useAvatarStore";
 
 interface Props {
   collapsed: boolean;
@@ -19,14 +21,23 @@ export const CompanionAvatarButton: React.FC<Props> = ({
   onOpenAgent,
   onOpenNotifications,
 }) => {
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
+  const triggerTransientMood = useAvatarStore((s) => s.triggerTransientMood);
+  const recordPoke = useAvatarStore((s) => s.recordPoke);
   const [hoverTarget, setHoverTarget] = useState<"avatar" | "bell" | null>(null);
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const displayName = botName.trim() || "生活助理";
   const badgeText = unreadCount > 9 ? "9+" : String(unreadCount);
+
+  const handleAvatarClick = () => {
+    if (isActive) {
+      recordPoke();
+      return;
+    }
+    triggerTransientMood("happy_smile", 2800);
+    onOpenAgent();
+  };
 
   const showTooltip = (target: "avatar" | "bell", el: HTMLElement | null) => {
     if (!collapsed && target === "avatar") return;
@@ -35,9 +46,7 @@ export const CompanionAvatarButton: React.FC<Props> = ({
     setHoverTarget(target);
   };
 
-  const hideTooltip = () => {
-    setHoverTarget(null);
-  };
+  const hideTooltip = () => setHoverTarget(null);
 
   return (
     <div
@@ -57,45 +66,24 @@ export const CompanionAvatarButton: React.FC<Props> = ({
               }`
         }`}
       >
-        {/* Avatar slot (prepped for M15C 3-layer eye-tracking WebP stack) */}
         <div className="relative shrink-0">
           <button
             type="button"
-            onClick={onOpenAgent}
+            onClick={handleAvatarClick}
             onMouseEnter={(e) => showTooltip("avatar", e.currentTarget)}
             onMouseLeave={hideTooltip}
             onFocus={(e) => showTooltip("avatar", e.currentTarget)}
             onBlur={hideTooltip}
-            aria-label={`進入${displayName}對話`}
-            className={`relative w-11 h-11 rounded-full overflow-hidden flex items-center justify-center transition-all duration-200 focus:outline-none ${
+            aria-label={isActive ? `輕戳${displayName}互動` : `進入${displayName}對話`}
+            className={`relative w-[46px] h-[46px] rounded-full overflow-hidden flex items-center justify-center transition-all duration-200 focus:outline-none ${
               isActive
                 ? "ring-2 ring-[#D97757] dark:ring-[#E88D6D] ring-offset-2 ring-offset-[var(--wasat-canvas)] shadow-md"
                 : "ring-1 ring-[var(--wasat-border)] hover:ring-[#D97757]/70 dark:hover:ring-[#E88D6D]/70 hover:scale-[1.03] shadow-sm"
             }`}
           >
-            {/* Elegant warm gradient badge fallback (zero hand-drawn SVG face) */}
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#EDA284] via-[#D97757] to-[#B95D3E] dark:from-[#E88D6D] dark:via-[#D06E4E] dark:to-[#964930] flex items-center justify-center"
-            >
-              <span className="absolute inset-1 rounded-full border border-white/25 animate-pulse" />
-              <Sparkles className="w-5 h-5 text-white/95 drop-shadow-sm" strokeWidth={1.9} />
-            </span>
-
-            {!imgFailed && (
-              <img
-                src="/assets/avatar/default.webp"
-                alt={displayName}
-                onLoad={() => setImgLoaded(true)}
-                onError={() => setImgFailed(true)}
-                className={`relative z-10 w-full h-full object-cover transition-opacity duration-300 ${
-                  imgLoaded ? "opacity-100" : "opacity-0"
-                }`}
-              />
-            )}
+            <CompanionAvatar size={46} alt={displayName} />
           </button>
 
-          {/* Top-right independent notification bell badge */}
           <button
             type="button"
             onClick={(e) => {
@@ -133,18 +121,21 @@ export const CompanionAvatarButton: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Expanded label */}
         {!collapsed && (
           <button
             type="button"
-            onClick={onOpenAgent}
+            onClick={handleAvatarClick}
             className="min-w-0 flex-1 text-left focus:outline-none"
           >
             <div className="text-xs font-extrabold text-[var(--wasat-text)] truncate">
               {displayName}
             </div>
             <div className="text-[11px] text-[var(--wasat-text-muted)] truncate">
-              {unreadCount > 0 ? `${unreadCount} 則待處理提醒` : "點擊聊天與日記"}
+              {unreadCount > 0
+                ? `${unreadCount} 則待處理提醒`
+                : isActive
+                ? "輕點頭像互動"
+                : "點擊聊天與日記"}
             </div>
           </button>
         )}
@@ -157,6 +148,8 @@ export const CompanionAvatarButton: React.FC<Props> = ({
             ? unreadCount > 0
               ? `${unreadCount} 則待處理`
               : "歷史紀錄"
+            : isActive
+            ? "輕戳互動"
             : "夥伴對話"
         }
         anchorRect={anchorRect}

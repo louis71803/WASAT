@@ -58,6 +58,11 @@ frontend/.vite/
 /DREAMS.md
 /memory/
 
+# --- Personal / Custom Avatar & Pet Packs (official/ remains tracked by Git) ---
+frontend/public/assets/avatar/custom/*
+!frontend/public/assets/avatar/custom/.gitkeep
+!frontend/public/assets/avatar/custom/README.md
+
 # --- OS & Editors ---
 .DS_Store
 Thumbs.db

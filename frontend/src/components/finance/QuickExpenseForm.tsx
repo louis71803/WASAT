@@ -9,6 +9,7 @@ import {
 import { TagSelector } from "@/components/finance/TagSelector";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { WarmSelect } from "@/components/common/WarmSelect";
+import { useAvatarStore } from "@/stores/useAvatarStore";
 
 interface Props {
   currency: string;
@@ -81,6 +82,7 @@ export const QuickExpenseForm: React.FC<Props> = ({
         tags: selectedTags,
       };
       await financeApi.createTransaction(req);
+      useAvatarStore.getState().triggerTransientMood("happy", 3600);
       setTitle("");
       setAmount("");
       setSelectedTags([]);

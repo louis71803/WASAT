@@ -9,6 +9,7 @@ import { HabitHeatmap } from "@/components/habits/HabitHeatmap";
 import { HabitFormModal } from "@/components/habits/HabitFormModal";
 import { HabitCard } from "@/components/habits/HabitCard";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import { useAvatarStore } from "@/stores/useAvatarStore";
 import { Plus, RefreshCw, Sparkles } from "lucide-react";
 
 export const HabitsPage: React.FC = () => {
@@ -62,6 +63,7 @@ export const HabitsPage: React.FC = () => {
   const handleQuickLog = async (habitId: number) => {
     try {
       await habitsApi.logCheckin(habitId, { count: 1 });
+      useAvatarStore.getState().triggerTransientMood("happy", 3600);
       await loadData();
     } catch {
       // Ignore
