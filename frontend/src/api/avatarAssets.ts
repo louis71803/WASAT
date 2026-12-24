@@ -45,9 +45,10 @@ export type ResolvedMoodLayers =
   | { mode: "flat"; moodId: string; imageUrl: string };
 
 const EMPTY_CATALOG: AvatarCatalog = { version: 1, packs: [] };
+const MAX_DECODED_CACHE = 120;
 const manifestCache = new Map<string, AvatarManifest>();
 const inflightManifests = new Map<string, Promise<AvatarManifest | null>>();
-const preloadedUrls = new Set<string>();
+const decodedImageCache = new Map<string, HTMLImageElement>();
 
 const MOOD_FALLBACKS: Record<string, readonly string[]> = {
   thinking_chin: ["thinking_chin", "thinking", "focused", "default"],
@@ -70,10 +71,6 @@ const MOOD_FALLBACKS: Record<string, readonly string[]> = {
   blink: ["blink", "default"],
 };
 
-const CORE_PRELOAD = [
-  "default", "blink", "happy", "happy_smile", "thinking", "thinking_chin", "focused", "caring",
-] as const;
-
 const joinUrl = (base: string, rel: string): string =>
   `${base.replace(/\/+$/, "")}/${rel.replace(/^\/+/, "")}`;
 
@@ -95,7 +92,7 @@ const isValidManifest = (v: unknown): v is AvatarManifest =>
 
 export async function loadAvatarCatalog(): Promise<AvatarCatalog> {
   try {
-    const res = await fetch("/assets/avatar/catalog.json", { cache: "no-store" });
+    const res = await fetch("/assets/avatar/catalog.json", { cache: "no-cache" });
     if (!res.ok) return EMPTY_CATALOG;
     const raw: unknown = await res.json();
     if (!isRecord(raw) || !Array.isArray(raw.packs)) return EMPTY_CATALOG;
@@ -112,7 +109,7 @@ export async function loadAvatarPackManifest(pack: AvatarPackSummary): Promise<A
   if (pending) return pending;
   const task = (async (): Promise<AvatarManifest | null> => {
     try {
-      const res = await fetch(pack.manifestUrl);
+      const res = await fetch(pack.manifestUrl, { cache: "no-cache" });
       if (!res.ok) return null;
       const raw: unknown = await res.json();
       if (!isValidManifest(raw)) return null;
@@ -146,19 +143,30 @@ export function resolveMoodVisual(manifest: AvatarManifest, baseUrl: string, moo
   };
 }
 
+function cacheAndDecodeImage(url: string): void {
+  if (decodedImageCache.has(url)) return;
+  if (decodedImageCache.size >= MAX_DECODED_CACHE) {
+    const oldest = decodedImageCache.keys().next().value;
+    if (oldest) decodedImageCache.delete(oldest);
+  }
+  const img = new Image();
+  img.decoding = "sync";
+  img.src = url;
+  decodedImageCache.set(url, img);
+  if (typeof img.decode === "function") {
+    void img.decode().catch(() => undefined);
+  }
+}
+
 export function preloadAvatarPack(manifest: AvatarManifest, baseUrl: string): void {
   if (typeof window === "undefined" || typeof Image === "undefined") return;
-  for (const moodId of CORE_PRELOAD) {
-    if (!manifest.moods[moodId]) continue;
+  for (const moodId of Object.keys(manifest.moods)) {
     const v = resolveMoodVisual(manifest, baseUrl, moodId);
     if (!v) continue;
-    const urls = v.mode === "flat" ? [v.imageUrl] : [v.baseUrl, v.pupilsUrl, v.overlayUrl].filter((u): u is string => Boolean(u));
-    for (const url of urls) {
-      if (preloadedUrls.has(url)) continue;
-      preloadedUrls.add(url);
-      const img = new Image();
-      img.decoding = "async";
-      img.src = url;
-    }
+    const urls =
+      v.mode === "flat"
+        ? [v.imageUrl]
+        : [v.baseUrl, v.pupilsUrl, v.overlayUrl].filter((u): u is string => Boolean(u));
+    for (const url of urls) cacheAndDecodeImage(url);
   }
 }

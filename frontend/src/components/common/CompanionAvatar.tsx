@@ -99,32 +99,29 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
   );
 
   const blinkMoodId = activeManifest?.eyeTracking?.blinkMood || "blink";
+  const blinkUrl = useMemo(() => {
+    if (!activeManifest || !activePack || !activeManifest.moods[blinkMoodId]) return null;
+    const resolved = resolveMoodVisual(activeManifest, activePack.baseUrl, blinkMoodId);
+    return resolved?.mode === "flat" ? resolved.imageUrl : null;
+  }, [activeManifest, activePack, blinkMoodId]);
+
   const canBlink = Boolean(
     baseVisual?.mode === "layered" &&
-      activeManifest &&
-      activePack &&
+      blinkUrl &&
       enableBlink &&
       storeBlink &&
-      !reducedMotion &&
-      activeManifest.moods[blinkMoodId]
+      !reducedMotion
   );
 
   const isBlinking = useNaturalBlink(canBlink, activeManifest);
-
-  const displayedVisual = useMemo(() => {
-    if (isBlinking && canBlink && activeManifest && activePack) {
-      return resolveMoodVisual(activeManifest, activePack.baseUrl, blinkMoodId) ?? baseVisual;
-    }
-    return baseVisual;
-  }, [isBlinking, canBlink, activeManifest, activePack, blinkMoodId, baseVisual]);
 
   useEffect(() => {
     setImgFailed(false);
   }, [activePack?.id, baseVisual?.moodId]);
 
   const eyeActive = Boolean(
-    displayedVisual?.mode === "layered" &&
-      displayedVisual.pupilsUrl &&
+    baseVisual?.mode === "layered" &&
+      baseVisual.pupilsUrl &&
       enableEyeTracking &&
       storeEyeTracking &&
       !reducedMotion &&
@@ -133,8 +130,9 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
 
   usePupilTracking(eyeActive, activeManifest, size, containerRef, pupilsRef);
 
-  const showFallback = !activePack || !activeManifest || !displayedVisual || imgFailed;
+  const showFallback = !activePack || !activeManifest || !baseVisual || imgFailed;
   const sparklePx = Math.max(14, Math.round(size * 0.42));
+  const hideLayeredForBlink = Boolean(canBlink && isBlinking && blinkUrl);
 
   return (
     <div
@@ -152,24 +150,64 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
           <span className="absolute inset-1 rounded-full border border-white/25 animate-pulse" />
           <Sparkles style={{ width: sparklePx, height: sparklePx }} className="text-white/95 drop-shadow-sm" strokeWidth={1.9} />
         </span>
-      ) : displayedVisual.mode === "layered" ? (
+      ) : baseVisual.mode === "layered" ? (
         <>
-          <img src={displayedVisual.baseUrl} alt={alt} draggable={false} onError={() => setImgFailed(true)} className={`${LAYER_IMG_CLS} z-0`} />
-          {displayedVisual.pupilsUrl && (
-            <img ref={pupilsRef} src={displayedVisual.pupilsUrl} alt="" aria-hidden="true" draggable={false} className={`${LAYER_IMG_CLS} z-10 will-change-transform`} />
-          )}
-          {displayedVisual.overlayUrl && (
-            <img src={displayedVisual.overlayUrl} alt="" aria-hidden="true" draggable={false} className={`${LAYER_IMG_CLS} z-20`} />
+          <div className="absolute inset-0" style={{ opacity: hideLayeredForBlink ? 0 : 1 }}>
+            <img
+              src={baseVisual.baseUrl}
+              alt={alt}
+              draggable={false}
+              decoding="sync"
+              loading="eager"
+              onError={() => setImgFailed(true)}
+              className={`${LAYER_IMG_CLS} z-0`}
+            />
+            {baseVisual.pupilsUrl && (
+              <img
+                ref={pupilsRef}
+                src={baseVisual.pupilsUrl}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                decoding="sync"
+                loading="eager"
+                className={`${LAYER_IMG_CLS} z-10 will-change-transform`}
+              />
+            )}
+            {baseVisual.overlayUrl && (
+              <img
+                src={baseVisual.overlayUrl}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                decoding="sync"
+                loading="eager"
+                className={`${LAYER_IMG_CLS} z-20`}
+              />
+            )}
+          </div>
+          {blinkUrl && (
+            <img
+              src={blinkUrl}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              decoding="sync"
+              loading="eager"
+              style={{ opacity: hideLayeredForBlink ? 1 : 0 }}
+              className={`${LAYER_IMG_CLS} z-30`}
+            />
           )}
         </>
       ) : (
         <img
-          key={displayedVisual.imageUrl}
-          src={displayedVisual.imageUrl}
+          src={baseVisual.imageUrl}
           alt={alt}
           draggable={false}
+          decoding="sync"
+          loading="eager"
           onError={() => setImgFailed(true)}
-          className={`${LAYER_IMG_CLS} z-10 transition-opacity duration-150`}
+          className={`${LAYER_IMG_CLS} z-10`}
         />
       )}
     </div>

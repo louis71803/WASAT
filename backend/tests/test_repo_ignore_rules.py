@@ -147,3 +147,31 @@ def test_anti_secret_and_db_leak_rules() -> None:
             assert ".sqlite" not in name, f"Tracked sqlite file: {path_str}"
             assert not path_str.startswith("data/attachments/"), f"Tracked attachment file: {path_str}"
             assert name != "mykey.py", f"Tracked mykey.py: {path_str}"
+
+
+def test_avatar_pack_ignore_rules() -> None:
+    """Custom avatar packs must be ignored by .gitignore but NEVER ignored by .dockerignore."""
+    gitignore_pats = _read_ignore_patterns(WASAT_ROOT / ".gitignore")
+    dockerignore_pats = _read_ignore_patterns(WASAT_ROOT / ".dockerignore")
+
+    custom_manifest = "frontend/public/assets/avatar/custom/megumin/manifest.json"
+    custom_asset = "frontend/public/assets/avatar/custom/megumin/blink.webp"
+    official_manifest = "frontend/public/assets/avatar/official/demo/manifest.json"
+    custom_readme = "frontend/public/assets/avatar/custom/README.md"
+    custom_gitkeep = "frontend/public/assets/avatar/custom/.gitkeep"
+
+    assert _matches_ignore_rule(custom_manifest, gitignore_pats)
+    assert _matches_ignore_rule(custom_asset, gitignore_pats)
+    assert not _matches_ignore_rule(official_manifest, gitignore_pats)
+    assert not _matches_ignore_rule(custom_readme, gitignore_pats)
+    assert not _matches_ignore_rule(custom_gitkeep, gitignore_pats)
+
+    assert not _matches_ignore_rule(custom_manifest, dockerignore_pats)
+    assert not _matches_ignore_rule(custom_asset, dockerignore_pats)
+    assert not _matches_ignore_rule(official_manifest, dockerignore_pats)
+
+    if (WASAT_ROOT / ".git").exists():
+        chk_custom = _run_git("check-ignore", "--no-index", custom_manifest)
+        assert chk_custom.returncode == 0, ".gitignore failed to ignore custom avatar pack"
+        chk_official = _run_git("check-ignore", "--no-index", official_manifest)
+        assert chk_official.returncode != 0, ".gitignore wrongly ignored official avatar pack"

@@ -73,7 +73,7 @@ export function avatarCatalogPlugin(): Plugin {
   return {
     name: "wasat-avatar-catalog",
     configResolved(config: ResolvedConfig) {
-      publicDir = config.publicDir;
+      publicDir = path.resolve(config.publicDir);
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
