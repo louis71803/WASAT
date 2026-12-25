@@ -52,6 +52,32 @@ def _format_local_time(raw_ts: str, tz_name: str) -> str:
         return cleaned
 
 
+async def _fetch_conversation_persona_names(
+    db: aiosqlite.Connection,
+    conv_ids: set[int],
+) -> dict[int, str]:
+    """Batch-load persona names for a set of conversation IDs in a single SQL query."""
+    valid_ids = [cid for cid in conv_ids if cid > 0]
+    if not valid_ids:
+        return {}
+    ph = ", ".join("?" for _ in valid_ids)
+    try:
+        rows = await (
+            await db.execute(
+                f"""
+                SELECT c.id, p.name
+                FROM conversations c
+                JOIN personas p ON p.id = c.persona_id
+                WHERE c.id IN ({ph})
+                """,
+                valid_ids,
+            )
+        ).fetchall()
+    except aiosqlite.OperationalError:
+        return {}
+    return {int(r["id"]): str(r["name"]).strip() for r in rows if str(r["name"] or "").strip()}
+
+
 async def _keyword_search_messages(db: aiosqlite.Connection, cleaned: str, limit: int) -> list[_Candidate]:
     rows: list[aiosqlite.Row] = []
     if len(cleaned) >= 3:
@@ -70,9 +96,16 @@ async def _keyword_search_messages(db: aiosqlite.Connection, cleaned: str, limit
 
     if not rows:
         cur = await db.execute(
-            "SELECT id, conversation_id, role, content, created_at FROM messages "
-            "WHERE content LIKE ? AND role IN ('user', 'assistant') ORDER BY id DESC LIMIT ?",
-            (f"%{cleaned}%", limit),
+            """
+            SELECT m.id, m.conversation_id, m.role, m.content, m.created_at
+            FROM messages m
+            LEFT JOIN conversations c ON c.id = m.conversation_id
+            LEFT JOIN personas p ON p.id = c.persona_id
+            WHERE (m.content LIKE ? OR p.name LIKE ?)
+              AND m.role IN ('user', 'assistant')
+            ORDER BY m.id DESC LIMIT ?
+            """,
+            (f"%{cleaned}%", f"%{cleaned}%", limit),
         )
         rows = list(await cur.fetchall())
 
@@ -180,6 +213,9 @@ async def hybrid_search_memories(
     ]
     ranked = sorted(safe_candidates, key=_rrf_key, reverse=True)[:safe_limit]
     tz_name = await _resolve_timezone(db)
+    persona_names = await _fetch_conversation_persona_names(
+        db, {c.conversation_id for c in ranked if c.source_type == "message"}
+    )
 
     hits: list[MemorySearchHit] = []
     for c in ranked:
@@ -196,6 +232,7 @@ async def hybrid_search_memories(
                 source_type=c.source_type,
                 match_type=match_type,
                 similarity=c.similarity,
+                persona_name=persona_names.get(c.conversation_id) if c.source_type == "message" else None,
             )
         )
     return hits
@@ -240,8 +277,20 @@ async def build_auto_recall_block(
         return ""
 
     tz_name = await _resolve_timezone(db)
-    lines = [
-        f"- [{_format_local_time(h.created_at, tz_name)} | {'Diary' if h.source_type == 'diary' else 'Chat'} | {round(h.similarity * 100)}%] {h.content_preview.replace(chr(10), ' ')[:180]}"
-        for h in hits
-    ]
-    return "## Recalled Relevant Memories (Auto-Retrieved)\n" + "\n".join(lines)
+    persona_names = await _fetch_conversation_persona_names(
+        db, {h.conversation_id for h in hits if h.source_type == "message" and h.conversation_id}
+    )
+    lines: list[str] = []
+    for h in hits:
+        if h.source_type == "diary":
+            src_label = "Diary"
+        else:
+            p_name = persona_names.get(h.conversation_id or 0)
+            src_label = f"Chat · 與 {p_name} 的對話" if p_name else "Chat"
+        snippet = h.content_preview.replace("\n", " ")[:180]
+        lines.append(f"- [{_format_local_time(h.created_at, tz_name)} | {src_label} | {round(h.similarity * 100)}%] {snippet}")
+    return (
+        "## Recalled Relevant Memories (Auto-Retrieved)\n"
+        "(Read-only historical facts; if a snippet is from another companion, keep YOUR OWN persona voice and never mimic their catchphrases.)\n"
+        + "\n".join(lines)
+    )

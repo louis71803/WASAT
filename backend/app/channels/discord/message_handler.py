@@ -1,8 +1,7 @@
-"""Discord incoming message handler: #notify silence, shared daily thread, bubbles, and draft routing."""
+"""Discord incoming message handler: #notify silence, per-persona daily thread, bubbles, and drafts."""
 
 import asyncio
 import logging
-from datetime import UTC, datetime
 from typing import Any
 
 import aiosqlite
@@ -22,20 +21,21 @@ from app.channels.discord.config import (
     is_user_allowed,
 )
 from app.channels.discord.notify_dispatch import (
-    _BOT_MESSAGE_CACHE,
-    _NOTIFY_MESSAGE_CACHE,
-    classify_reaction_ack_status,
-    lookup_bot_message,
-    lookup_notify_message,
-    record_bot_message,
-    record_notify_message,
     resolve_discord_channel,
     send_shared_attachments_to_channel,
     split_message_content,
 )
+from app.channels.discord.reactions import (
+    _BOT_MESSAGE_CACHE,
+    _NOTIFY_MESSAGE_CACHE,
+    handle_discord_raw_reaction_add,
+    lookup_bot_message,
+    lookup_notify_message,
+    record_bot_message,
+    record_notify_message,
+)
 from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
 from app.core.database import get_db_connection
-from app.notifications.service import acknowledge_notification
 
 logger = logging.getLogger("channels.discord.messages")
 
@@ -77,6 +77,7 @@ async def _send_bubbles_to_channel(
     *,
     attach_drafts_inline: list[dict[str, Any]] | None = None,
     assistant_msg_id: int | None = None,
+    persona_id: int | None = None,
 ) -> None:
     """Send chat bubbles sequentially with realistic typing delays and record sent message IDs."""
     valid_bubbles = [b.strip() for b in bubbles if b and b.strip()] or ["（無回覆內容）"]
@@ -111,7 +112,7 @@ async def _send_bubbles_to_channel(
 
             sent_id = getattr(sent, "id", None)
             if sent_id is not None:
-                record_bot_message(sent_id, assistant_msg_id, chunk)
+                record_bot_message(sent_id, assistant_msg_id, chunk, persona_id=persona_id)
 
 
 async def _ingest_discord_attachments(
@@ -153,7 +154,7 @@ async def _ingest_discord_attachments(
 
 
 async def handle_discord_message(client: Any, message: Any) -> None:
-    """Route incoming Discord message with #notify silence, shared daily thread, and draft routing."""
+    """Route incoming Discord message with #notify silence, per-persona daily thread, and draft routing."""
     if not client.user or message.author.id == client.user.id:
         return
 
@@ -164,7 +165,6 @@ async def handle_discord_message(client: Any, message: Any) -> None:
         return
 
     current_channel_id = str(getattr(message.channel, "id", ""))
-    # Strict M13A rule: dedicated #notify channel NEVER triggers Agent replies
     if _is_dedicated_notify_channel(current_channel_id, cfg):
         return
 
@@ -202,15 +202,14 @@ async def handle_discord_message(client: Any, message: Any) -> None:
         bubbles = [*att_warnings, *bubbles]
     drafts = chat_resp.transaction_drafts or []
     asst_id = chat_resp.assistant_message_id
-
+    pid = chat_resp.persona_id or daily_conv.persona_id
     shared_attachments = list(chat_resp.attachments or [])
 
     if drafts:
         notify_target = await _resolve_dedicated_notify_channel(client, cfg, current_channel_id)
         if notify_target is not None:
-            # Send natural text bubbles in #chat, move big DraftConfirmView cards to #notify
             await _send_bubbles_to_channel(
-                message, bubbles, attach_drafts_inline=None, assistant_msg_id=asst_id
+                message, bubbles, attach_drafts_inline=None, assistant_msg_id=asst_id, persona_id=pid
             )
             if shared_attachments:
                 await send_shared_attachments_to_channel(message.channel, shared_attachments)
@@ -220,66 +219,8 @@ async def handle_discord_message(client: Any, message: Any) -> None:
                 await notify_target.send(embed=embed, view=view)
             return
 
-    # Fallback: no dedicated #notify channel (or same channel) -> send inline
     await _send_bubbles_to_channel(
-        message, bubbles, attach_drafts_inline=drafts, assistant_msg_id=asst_id
+        message, bubbles, attach_drafts_inline=drafts, assistant_msg_id=asst_id, persona_id=pid
     )
     if shared_attachments:
         await send_shared_attachments_to_channel(message.channel, shared_attachments)
-
-
-async def handle_discord_raw_reaction_add(client: Any, payload: Any) -> bool:
-    """Record allowlisted Discord emoji reactions and auto-ack #notify notifications."""
-    try:
-        if not getattr(client, "user", None):
-            return False
-        user_id = getattr(payload, "user_id", None)
-        if user_id is None or user_id == client.user.id:
-            return False
-
-        msg_id_str = str(getattr(payload, "message_id", "")).strip()
-        if not msg_id_str:
-            return False
-
-        notify_cached = lookup_notify_message(msg_id_str)
-        bot_cached = lookup_bot_message(msg_id_str)
-        author_id = getattr(payload, "message_author_id", None)
-        if notify_cached is None and bot_cached is None and author_id != client.user.id:
-            return False
-
-        emoji_obj = getattr(payload, "emoji", "")
-        emoji_val = str(emoji_obj or "").strip()
-        if not emoji_val:
-            return False
-
-        async with get_db_connection() as db:
-            cfg = await get_discord_runtime_config(db)
-            if not is_user_allowed(user_id, cfg.allowed_user_id):
-                return False
-
-            if notify_cached is not None:
-                notif_id, rule_name = notify_cached
-                ack_status = classify_reaction_ack_status(emoji_obj)
-                if notif_id is not None and ack_status is not None:
-                    await acknowledge_notification(db, notif_id, ack_status, channel="discord")
-                local_msg_id = bot_cached[0] if bot_cached is not None else None
-                snippet = rule_name or (bot_cached[1] if bot_cached is not None else "")
-            else:
-                local_msg_id, snippet = bot_cached if bot_cached is not None else (None, "")
-
-            now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            await db.execute(
-                """
-                INSERT INTO interaction_signals (
-                    signal_type, message_id, discord_message_id,
-                    signal_value, context_snippet, processed, created_at
-                )
-                VALUES ('discord_reaction', ?, ?, ?, ?, 0, ?)
-                """,
-                (local_msg_id, msg_id_str, emoji_val, snippet, now_iso),
-            )
-            await db.commit()
-        return True
-    except (aiosqlite.Error, OSError, ValueError, AttributeError) as exc:
-        logger.warning("Failed to record Discord reaction signal: %s", exc)
-        return False

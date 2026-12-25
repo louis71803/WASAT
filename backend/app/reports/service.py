@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import aiosqlite
 from app.agent.daily_rotation import append_proactive_message_to_daily_conversation
-from app.agent.persona import ensure_default_persona
+from app.agent.persona import ensure_default_persona, resolve_active_persona_id
 from app.core.events import ProactiveMessageEvent, event_bus
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_role
@@ -82,11 +82,18 @@ def _generate_fallback_summary_md(metrics: MonthlyReportMetrics) -> str:
 async def _generate_llm_summary_md(
     db: aiosqlite.Connection,
     metrics: MonthlyReportMetrics,
+    *,
+    persona_id: int | None = None,
 ) -> str:
-    """Prompt the Worker LLM using current persona and L1 profile to write a warm monthly letter."""
+    """Prompt the Worker LLM using locked persona and L1 profile to write a warm monthly letter."""
     await ensure_default_persona(db)
-    p_cur = await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")
-    p_row = await p_cur.fetchone()
+    p_row = (
+        await (await db.execute("SELECT content_md FROM personas WHERE id = ?", (persona_id,))).fetchone()
+        if persona_id is not None
+        else None
+    )
+    if p_row is None:
+        p_row = await (await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")).fetchone()
     persona_md = str(p_row["content_md"]) if p_row else "You are a warm, thoughtful life companion."
 
     sys_prompt = (
@@ -136,8 +143,9 @@ async def generate_monthly_report(
     push: bool = False,
 ) -> MonthlyReportResponse:
     """Generate, persist (UPSERT), and optionally push monthly report."""
+    locked_pid = await resolve_active_persona_id(db)
     metrics = await aggregate_monthly_metrics(db, month_str)
-    summary_md = await _generate_llm_summary_md(db, metrics)
+    summary_md = await _generate_llm_summary_md(db, metrics, persona_id=locked_pid)
     now_iso = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     cur = await db.execute(
@@ -182,7 +190,9 @@ async def generate_monthly_report(
             avatar_mood="happy",
             ttl_hours=24,
         )
-        conv_id, msg_id = await append_proactive_message_to_daily_conversation(db, short_summary)
+        conv_id, msg_id = await append_proactive_message_to_daily_conversation(
+            db, short_summary, persona_id=locked_pid
+        )
         await event_bus.publish(
             ProactiveMessageEvent(
                 rule_id=0,
@@ -192,6 +202,7 @@ async def generate_monthly_report(
                 message_id=msg_id,
                 content=short_summary,
                 avatar_mood="happy",
+                persona_id=locked_pid,
             )
         )
 

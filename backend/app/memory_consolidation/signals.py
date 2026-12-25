@@ -1,4 +1,4 @@
-"""Helpers for reading and consuming implicit interaction signals (e.g. Discord reactions)."""
+"""Helpers for reading and consuming implicit interaction signals (with persona_id attribution)."""
 
 from typing import Any
 
@@ -18,15 +18,18 @@ async def fetch_unprocessed_signals(
     *,
     limit: int = 100,
 ) -> list[dict[str, Any]]:
-    """Load oldest unprocessed interaction_signals for the current consolidation batch."""
+    """Load oldest unprocessed interaction_signals with resolved persona_id attribution."""
     rows = await (
         await db.execute(
             """
-            SELECT id, signal_type, message_id, discord_message_id,
-                   signal_value, context_snippet, created_at
-            FROM interaction_signals
-            WHERE processed = 0
-            ORDER BY id ASC
+            SELECT s.id, s.signal_type, s.message_id, s.discord_message_id,
+                   COALESCE(s.persona_id, c.persona_id) AS persona_id,
+                   s.signal_value, s.context_snippet, s.created_at
+            FROM interaction_signals s
+            LEFT JOIN messages m ON m.id = s.message_id
+            LEFT JOIN conversations c ON c.id = m.conversation_id
+            WHERE s.processed = 0
+            ORDER BY s.id ASC
             LIMIT ?
             """,
             (limit,),

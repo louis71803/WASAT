@@ -150,13 +150,10 @@ async def stream_agent_chat(
         l1_block = await format_l1_profile_markdown(db)
         prev_ctx_block = await build_previous_day_context_block(db, conv_id, current_conv_msg_count)
         sys_prompt = await build_system_prompt(
-            db,
-            l1_profile_block=l1_block,
-            is_first_conversation=is_first_chat,
-            recalled_memory_block=recalled_block,
-            previous_context_block=prev_ctx_block,
-            tone_hint=tone_guidance,
-            include_firefly_context=("finance" in final_domains),
+            db, l1_profile_block=l1_block, is_first_conversation=is_first_chat,
+            recalled_memory_block=recalled_block, previous_context_block=prev_ctx_block,
+            tone_hint=tone_guidance, include_firefly_context=("finance" in final_domains),
+            conversation_id=conv_id,
         )
 
         user_turn: dict[str, Any] = {"role": "user", "content": prepared.augmented_user_text}

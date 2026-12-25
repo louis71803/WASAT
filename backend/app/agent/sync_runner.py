@@ -200,6 +200,8 @@ async def collect_agent_chat_stream(
     reply_text = "".join(reply_parts)
     if not bubbles and reply_text:
         bubbles = [reply_text]
+    conv_row = await (await db.execute("SELECT persona_id FROM conversations WHERE id = ?", (conv_id,))).fetchone()
+    conv_persona_id = int(conv_row["persona_id"]) if conv_row and conv_row["persona_id"] is not None else None
     return ChatResponse(
         conversation_id=conv_id,
         reply=reply_text,
@@ -210,6 +212,7 @@ async def collect_agent_chat_stream(
         transaction_drafts=drafts,
         attachments=shared_attachments,
         avatar_cue=avatar_cue,
+        persona_id=conv_persona_id,
     )
 
 

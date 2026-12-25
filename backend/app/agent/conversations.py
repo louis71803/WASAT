@@ -22,11 +22,22 @@ async def list_conversations(
     """List conversations ordered by most recently updated, optionally including archived."""
     if include_archived:
         cursor = await db.execute(
-            "SELECT * FROM conversations ORDER BY is_archived ASC, updated_at DESC, id DESC"
+            """
+            SELECT c.*, p.name AS persona_name
+            FROM conversations c
+            LEFT JOIN personas p ON p.id = c.persona_id
+            ORDER BY c.is_archived ASC, c.updated_at DESC, c.id DESC
+            """
         )
     else:
         cursor = await db.execute(
-            "SELECT * FROM conversations WHERE is_archived = 0 ORDER BY updated_at DESC, id DESC"
+            """
+            SELECT c.*, p.name AS persona_name
+            FROM conversations c
+            LEFT JOIN personas p ON p.id = c.persona_id
+            WHERE c.is_archived = 0
+            ORDER BY c.updated_at DESC, c.id DESC
+            """
         )
     rows = await cursor.fetchall()
     return [ConversationSummary(**dict(r)) for r in rows]
@@ -37,7 +48,15 @@ async def get_conversation_detail(
     conversation_id: int,
 ) -> ConversationDetailResponse | None:
     """Fetch a conversation and its full message history."""
-    cursor = await db.execute("SELECT * FROM conversations WHERE id = ?", (conversation_id,))
+    cursor = await db.execute(
+        """
+        SELECT c.*, p.name AS persona_name
+        FROM conversations c
+        LEFT JOIN personas p ON p.id = c.persona_id
+        WHERE c.id = ?
+        """,
+        (conversation_id,),
+    )
     conv = await cursor.fetchone()
     if not conv:
         return None
@@ -95,7 +114,15 @@ async def update_conversation(
     )
     await db.commit()
 
-    refreshed = await db.execute("SELECT * FROM conversations WHERE id = ?", (conversation_id,))
+    refreshed = await db.execute(
+        """
+        SELECT c.*, p.name AS persona_name
+        FROM conversations c
+        LEFT JOIN personas p ON p.id = c.persona_id
+        WHERE c.id = ?
+        """,
+        (conversation_id,),
+    )
     row = await refreshed.fetchone()
     return ConversationSummary(**dict(row)) if row else None
 

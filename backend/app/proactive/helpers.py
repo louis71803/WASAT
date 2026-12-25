@@ -91,8 +91,9 @@ async def record_proactive_delivery(
     write_to_chat: bool = True,
     avatar_mood: str = "happy",
     now_utc: datetime | None = None,
+    persona_id: int | None = None,
 ) -> tuple[int, int | None, int | None]:
-    """Persist standalone notification, optionally append to shared daily thread, and stamp rule."""
+    """Persist standalone notification, optionally append to target persona's daily thread, and stamp rule."""
     notif = await create_notification(
         db,
         "proactive",
@@ -107,7 +108,7 @@ async def record_proactive_delivery(
     msg_id: int | None = None
     if write_to_chat:
         conv_id, msg_id = await append_proactive_message_to_daily_conversation(
-            db, content, now_utc=now_utc
+            db, content, now_utc=now_utc, persona_id=persona_id
         )
     await db.execute(
         "UPDATE proactive_rules SET last_triggered_at = ?, updated_at = datetime('now') WHERE id = ?",

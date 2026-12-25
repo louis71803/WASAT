@@ -28,17 +28,26 @@ def parse_bool_setting(raw: str | None, default: bool = True) -> bool:
     return default
 
 
+async def _load_persona_markdown(db: aiosqlite.Connection, persona_id: int | None) -> str:
+    await ensure_default_persona(db)
+    if persona_id is not None:
+        row = await (await db.execute("SELECT content_md FROM personas WHERE id = ?", (persona_id,))).fetchone()
+        if row:
+            return str(row["content_md"])
+    row = await (await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")).fetchone()
+    return str(row["content_md"]) if row else DEFAULT_PERSONA_MD
+
+
 async def assemble_companion_prompt(
     db: aiosqlite.Connection,
     rule: ProactiveRuleResponse,
     now_local: datetime,
     tz_label: str,
+    *,
+    persona_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble life context (Persona, L1 profile, local time, habits, schedule, finance) for Worker LLM."""
-    await ensure_default_persona(db)
-    p_cur = await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")
-    p_row = await p_cur.fetchone()
-    raw_md = str(p_row["content_md"]) if p_row else DEFAULT_PERSONA_MD
+    raw_md = await _load_persona_markdown(db, persona_id)
 
     s_cur = await db.execute(
         "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name', 'feature_habits_enabled')"
@@ -112,12 +121,10 @@ async def assemble_reminder_prompt(
     remind_at: str,
     now_local: datetime,
     tz_label: str,
+    persona_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble persona and L1 context to rewrite a triggered user reminder naturally."""
-    await ensure_default_persona(db)
-    p_cur = await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")
-    p_row = await p_cur.fetchone()
-    raw_md = str(p_row["content_md"]) if p_row else DEFAULT_PERSONA_MD
+    raw_md = await _load_persona_markdown(db, persona_id)
 
     s_cur = await db.execute(
         "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name')"

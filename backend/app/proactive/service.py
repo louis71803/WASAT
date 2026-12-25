@@ -5,7 +5,7 @@ from datetime import datetime, time
 
 import aiosqlite
 
-from app.agent.persona import get_local_now
+from app.agent.persona import get_local_now, resolve_active_persona_id
 from app.core.config import get_settings
 from app.core.events import EventBus, ProactiveMessageEvent, event_bus
 from app.core.schema_ddl_memory import DEFAULT_DESK_WHITELIST_KEYWORDS
@@ -230,12 +230,13 @@ async def trigger_proactive_rule(
                     status="skipped", reason=skip_code, skipped_reason=skip_code, rule_id=rule.id, rule_name=rule.name
                 )
 
+    locked_pid = await resolve_active_persona_id(db)
     llm = (
         await get_llm_client_for_provider(db, cfg.worker_provider_id)
         if get_llm_client_for_provider is not llm_factory.get_llm_client_for_provider
         else await get_llm_client_for_role(db, "worker")
     )
-    messages = await assemble_companion_prompt(db, rule, now_local, resolved_tz)
+    messages = await assemble_companion_prompt(db, rule, now_local, resolved_tz, persona_id=locked_pid)
     degraded = False
     try:
         resp = await llm.chat(messages=messages, tools=None, temperature=0.7)
@@ -257,13 +258,14 @@ async def trigger_proactive_rule(
 
     avatar_mood = await resolve_proactive_avatar_mood(db, rule.name, content)
     notif_id, conv_id, msg_id = await record_proactive_delivery(
-        db, rule, content, now_local, write_to_chat=not degraded, avatar_mood=avatar_mood, now_utc=now_utc
+        db, rule, content, now_local, write_to_chat=not degraded,
+        avatar_mood=avatar_mood, now_utc=now_utc, persona_id=locked_pid,
     )
     await event_bus.publish(
         ProactiveMessageEvent(
             rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id,
             message_id=msg_id, notification_id=notif_id, content=content,
-            avatar_mood=avatar_mood, chat_push=not degraded,
+            avatar_mood=avatar_mood, chat_push=not degraded, persona_id=locked_pid,
         )
     )
     return ProactiveTriggerResponse(

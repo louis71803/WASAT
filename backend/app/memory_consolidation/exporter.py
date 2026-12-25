@@ -1,4 +1,4 @@
-"""Markdown backup exporter for W.A.S.A.T. five-layer memory (strictly excluding forgotten plaintext)."""
+"""Markdown backup exporter for W.A.S.A.T. five-layer memory (grouped cleanly per persona)."""
 
 import aiosqlite
 
@@ -9,7 +9,11 @@ from app.memory_consolidation.overview import load_consolidation_config
 from app.memory_consolidation.schemas import MemoryExportResponse
 
 
-async def export_memory_markdown(db: aiosqlite.Connection) -> MemoryExportResponse:
+async def export_memory_markdown(
+    db: aiosqlite.Connection,
+    *,
+    persona_id: int | None = None,
+) -> MemoryExportResponse:
     """Assemble a clean Markdown memory backup without leaking any forgotten topics."""
     await ensure_default_persona(db)
     cfg = await load_consolidation_config(db)
@@ -17,21 +21,25 @@ async def export_memory_markdown(db: aiosqlite.Connection) -> MemoryExportRespon
     date_str = local_now.date().isoformat()
     filename = f"wasat-memory-{date_str}.md"
 
-    persona_row = await (
-        await db.execute("SELECT name, content_md FROM personas WHERE is_active = 1 LIMIT 1")
-    ).fetchone()
-    persona_name = str(persona_row["name"]) if persona_row else "Default Persona"
-    persona_md = str(persona_row["content_md"]).strip() if persona_row else ""
+    if persona_id is not None:
+        persona_rows = list(
+            await (
+                await db.execute("SELECT id, name, content_md, is_active FROM personas WHERE id = ?", (persona_id,))
+            ).fetchall()
+        )
+    else:
+        persona_rows = list(
+            await (
+                await db.execute("SELECT id, name, content_md, is_active FROM personas ORDER BY is_active DESC, id ASC")
+            ).fetchall()
+        )
 
     facts = await list_profile_facts(db)
     brief_row = await (
         await db.execute("SELECT brief_md, created_at FROM memory_briefs ORDER BY id DESC LIMIT 1")
     ).fetchone()
     people = await list_people(db)
-    policies = await list_policies(db)
-    tomb_row = await (
-        await db.execute("SELECT COUNT(*) AS cnt FROM forgotten_tombstones")
-    ).fetchone()
+    tomb_row = await (await db.execute("SELECT COUNT(*) AS cnt FROM forgotten_tombstones")).fetchone()
     tombstone_count = int(tomb_row["cnt"]) if tomb_row else 0
 
     lines: list[str] = [
@@ -39,14 +47,21 @@ async def export_memory_markdown(db: aiosqlite.Connection) -> MemoryExportRespon
         "",
         f"> Exported at: {local_now.isoformat(timespec='seconds')} ({tz_label})",
         "",
-        f"## SOUL (Active Persona: {persona_name})",
-        "",
-        persona_md or "_(No active persona content)_",
-        "",
-        "## USER & MEMORY (Active L1 Profile)",
+        "## SOUL (Personas)",
         "",
     ]
 
+    if persona_rows:
+        for p in persona_rows:
+            active_tag = " [active]" if bool(p["is_active"]) else ""
+            lines.append(f"### {p['name']}{active_tag}")
+            lines.append("")
+            lines.append(str(p["content_md"] or "").strip() or "_(No persona content)_")
+            lines.append("")
+    else:
+        lines.extend(["_(No matching persona found)_", ""])
+
+    lines.extend(["## USER & MEMORY (Active L1 Profile)", ""])
     if facts:
         for f in facts:
             tag = "manual" if f.source == "user_explicit" else "dreamed"
@@ -73,20 +88,25 @@ async def export_memory_markdown(db: aiosqlite.Connection) -> MemoryExportRespon
     else:
         lines.append("_(No people profiles recorded)_")
 
-    lines.extend(["", "## POLICIES (How to Treat You)", ""])
-    if policies:
-        for pol in policies:
-            state = "active" if pol.active else "paused"
-            tag = "manual" if pol.source == "user_explicit" else "dreamed"
-            lines.append(
-                f"- **[{pol.category}] {pol.policy_key}** ({state}, {tag}): {pol.instruction}"
-            )
+    lines.extend(["", "## POLICIES (How to Treat You — Per Persona)", ""])
+    if persona_rows:
+        for p in persona_rows:
+            pid = int(p["id"])
+            pols = await list_policies(db, persona_id=pid)
+            lines.append(f"### {p['name']}")
+            if pols:
+                for pol in pols:
+                    state = "active" if pol.active else "paused"
+                    tag = "manual" if pol.source == "user_explicit" else "dreamed"
+                    lines.append(f"- **[{pol.category}] {pol.policy_key}** ({state}, {tag}): {pol.instruction}")
+            else:
+                lines.append("_(No relationship policies recorded)_")
+            lines.append("")
     else:
         lines.append("_(No relationship policies recorded)_")
 
     lines.extend(
         [
-            "",
             "## FORGET PROTECTION (Hash Tombstones)",
             "",
             f"- Active irreversible writeback-protection tombstones: **{tombstone_count}**",

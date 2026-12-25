@@ -4,6 +4,7 @@ import json
 
 import aiosqlite
 
+from app.agent.persona import resolve_active_persona_id
 from app.memory_consolidation.schemas import (
     PersonCreateRequest,
     PersonEntityItem,
@@ -36,15 +37,17 @@ def _row_to_person(r: aiosqlite.Row) -> PersonEntityItem:
 
 
 def _row_to_policy(r: aiosqlite.Row) -> RelationshipPolicyItem:
+    d = dict(r)
     return RelationshipPolicyItem(
-        id=int(r["id"]),
-        policy_key=str(r["policy_key"]),
-        category=str(r["category"] or "style"),
-        instruction=str(r["instruction"]),
-        source=str(r["source"] or "auto_inferred"),
-        confidence=float(r["confidence"]) if r["confidence"] is not None else 0.7,
-        active=bool(r["active"]),
-        updated_at=str(r["updated_at"]),
+        id=int(d["id"]),
+        persona_id=int(d["persona_id"]) if d.get("persona_id") is not None else 1,
+        policy_key=str(d["policy_key"]),
+        category=str(d["category"] or "style"),
+        instruction=str(d["instruction"]),
+        source=str(d["source"] or "auto_inferred"),
+        confidence=float(d["confidence"]) if d["confidence"] is not None else 0.7,
+        active=bool(d["active"]),
+        updated_at=str(d["updated_at"]),
     )
 
 
@@ -124,36 +127,46 @@ async def delete_person(db: aiosqlite.Connection, person_id: int) -> bool:
     return (cur.rowcount or 0) > 0
 
 
-async def list_policies(db: aiosqlite.Connection) -> list[RelationshipPolicyItem]:
-    """List all Layer-5 relationship policies (both active and inactive)."""
+async def list_policies(
+    db: aiosqlite.Connection,
+    *,
+    persona_id: int | None = None,
+) -> list[RelationshipPolicyItem]:
+    """List Layer-5 relationship policies for the active (or specified) persona."""
+    target_pid = persona_id if persona_id is not None else await resolve_active_persona_id(db)
     rows = await (
         await db.execute(
             "SELECT * FROM relationship_policies "
+            "WHERE persona_id = ? "
             "ORDER BY active DESC, CASE WHEN source = 'user_explicit' THEN 0 ELSE 1 END, "
-            "confidence DESC, updated_at DESC, id DESC LIMIT 100"
+            "confidence DESC, updated_at DESC, id DESC LIMIT 100",
+            (target_pid,),
         )
     ).fetchall()
     return [_row_to_policy(r) for r in rows]
 
 
 async def create_policy(db: aiosqlite.Connection, payload: PolicyCreateRequest) -> RelationshipPolicyItem:
-    """Manually create a relationship policy (forced source='user_explicit', confidence=1.0)."""
+    """Manually create a persona-scoped relationship policy (forced source='user_explicit', confidence=1.0)."""
     policy_key = payload.policy_key.strip()[:80]
     instruction = payload.instruction.strip()[:300]
     if not policy_key or not instruction:
         raise ValueError("policy_key and instruction must not be empty.")
     category = payload.category if payload.category in VALID_POLICY_CATEGORIES else "style"
+    target_pid = payload.persona_id if payload.persona_id is not None else await resolve_active_persona_id(db)
     try:
         cur = await db.execute(
             """
-            INSERT INTO relationship_policies (policy_key, category, instruction, source, confidence, active, updated_at)
-            VALUES (?, ?, ?, 'user_explicit', 1.0, ?, datetime('now'))
+            INSERT INTO relationship_policies (
+                persona_id, policy_key, category, instruction, source, confidence, active, updated_at
+            )
+            VALUES (?, ?, ?, ?, 'user_explicit', 1.0, ?, datetime('now'))
             """,
-            (policy_key, category, instruction, 1 if payload.active else 0),
+            (target_pid, policy_key, category, instruction, 1 if payload.active else 0),
         )
         await db.commit()
     except aiosqlite.IntegrityError as exc:
-        raise ValueError(f"Policy key '{policy_key}' already exists.") from exc
+        raise ValueError(f"Policy key '{policy_key}' already exists for this persona.") from exc
     row = await (await db.execute("SELECT * FROM relationship_policies WHERE id = ?", (cur.lastrowid,))).fetchone()
     assert row is not None
     return _row_to_policy(row)

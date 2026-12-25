@@ -5,6 +5,7 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.persona import resolve_active_persona_id
 from app.core.config import get_settings
 from app.memory_consolidation.schemas import (
     MemoryBriefItem,
@@ -105,8 +106,18 @@ async def save_consolidation_checkpoint(
     await db.commit()
 
 
-async def get_memory_overview(db: aiosqlite.Connection) -> MemoryOverviewResponse:
-    """Load latest Layer-3 brief, Layer-4 people, and Layer-5 active policies."""
+async def get_memory_overview(
+    db: aiosqlite.Connection,
+    *,
+    persona_id: int | None = None,
+) -> MemoryOverviewResponse:
+    """Load latest Layer-3 brief, Layer-4 people, and persona-scoped Layer-5 active policies."""
+    target_pid = persona_id if persona_id is not None else await resolve_active_persona_id(db)
+    p_name_row = await (
+        await db.execute("SELECT name FROM personas WHERE id = ?", (target_pid,))
+    ).fetchone()
+    persona_name = str(p_name_row["name"]) if p_name_row else None
+
     b_row = await (await db.execute("SELECT * FROM memory_briefs ORDER BY id DESC LIMIT 1")).fetchone()
     latest_brief = (
         MemoryBriefItem(
@@ -148,16 +159,18 @@ async def get_memory_overview(db: aiosqlite.Connection) -> MemoryOverviewRespons
         await db.execute(
             """
             SELECT * FROM relationship_policies
-            WHERE active = 1
+            WHERE active = 1 AND persona_id = ?
             ORDER BY CASE WHEN source = 'user_explicit' THEN 0 ELSE 1 END,
                      confidence DESC, updated_at DESC
             LIMIT 20
-            """
+            """,
+            (target_pid,),
         )
     ).fetchall()
     policies = [
         RelationshipPolicyItem(
             id=int(r["id"]),
+            persona_id=int(r["persona_id"]) if r["persona_id"] is not None else target_pid,
             policy_key=str(r["policy_key"]),
             category=str(r["category"] or "style"),
             instruction=str(r["instruction"]),
@@ -168,4 +181,10 @@ async def get_memory_overview(db: aiosqlite.Connection) -> MemoryOverviewRespons
         )
         for r in pol_rows
     ]
-    return MemoryOverviewResponse(latest_brief=latest_brief, people=people, policies=policies)
+    return MemoryOverviewResponse(
+        latest_brief=latest_brief,
+        people=people,
+        policies=policies,
+        persona_id=target_pid,
+        persona_name=persona_name,
+    )

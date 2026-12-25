@@ -68,16 +68,26 @@ async def _collect_day_materials(
     msg_rows = await (
         await db.execute(
             """
-            SELECT role, content FROM messages
-            WHERE role IN ('user', 'assistant')
-              AND created_at >= ? AND created_at < ?
-            ORDER BY id ASC
+            SELECT m.role, m.content, p.name AS persona_name
+            FROM messages m
+            LEFT JOIN conversations c ON c.id = m.conversation_id
+            LEFT JOIN personas p ON p.id = c.persona_id
+            WHERE m.role IN ('user', 'assistant')
+              AND m.created_at >= ? AND m.created_at < ?
+            ORDER BY m.id ASC
             LIMIT 40
             """,
             (sql_start, sql_end),
         )
     ).fetchall()
-    msgs = [f"{r['role']}: {str(r['content']).strip()[:180]}" for r in msg_rows if str(r["content"]).strip()]
+    msgs: list[str] = []
+    for r in msg_rows:
+        body = str(r["content"] or "").strip()[:180]
+        if not body:
+            continue
+        p_name = str(r["persona_name"] or "").strip()
+        role_lbl = f"assistant({p_name})" if (str(r["role"]) == "assistant" and p_name) else str(r["role"])
+        msgs.append(f"{role_lbl}: {body}")
 
     sched_rows = await (
         await db.execute(

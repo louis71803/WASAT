@@ -151,10 +151,11 @@ async def execute_pomo_command(
 
 
 async def execute_new_conversation_command(db: aiosqlite.Connection) -> str:
-    """Archive active main/discord conversations and open a shared daily main thread preserving L1."""
+    """Archive active main/discord conversations for the active persona and open a fresh thread."""
     rotated = await rotate_daily_conversation(db)
+    persona_tag = f"「{rotated.persona_name}」" if rotated.persona_name else ""
     return (
-        f"✨ 已封存舊對話並開啟全新 Web/Discord 共享主對話（`#{rotated.id}` · {rotated.title}），"
+        f"✨ 已封存{persona_tag}舊對話並開啟全新 Web/Discord 主對話（`#{rotated.id}` · {rotated.title}），"
         "L1 長期用戶畫像記憶已 100% 保留！"
     )
 

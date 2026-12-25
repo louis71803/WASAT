@@ -140,6 +140,7 @@ class ProactiveMessageEvent:
     avatar_mood: str = "happy"
     notification_id: int | None = None
     chat_push: bool = True
+    persona_id: int | None = None
     timestamp: int = field(default_factory=_utc_timestamp)
 
 

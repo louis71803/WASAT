@@ -6,7 +6,7 @@ import sqlite3
 import aiosqlite
 
 from app.agent.daily_rotation import append_proactive_message_to_daily_conversation
-from app.agent.persona import get_local_now
+from app.agent.persona import get_local_now, resolve_active_persona_id
 from app.core.config import get_settings
 from app.core.database import get_db_connection
 from app.core.events import (
@@ -41,11 +41,12 @@ async def handle_reminder_triggered(
     """Personify due reminders via Worker LLM, save to standalone notifications, and emit event."""
     desc = (event.description or event.message or "").strip()
 
-    async def _process(conn: aiosqlite.Connection) -> tuple[int, int, int, str]:
+    async def _process(conn: aiosqlite.Connection) -> tuple[int, int, int, str, int]:
         tz_cur = await conn.execute("SELECT value FROM app_settings WHERE key = 'timezone'")
         tz_row = await tz_cur.fetchone()
         tz_name = (str(tz_row["value"]).strip() if tz_row else "") or get_settings().wasat_timezone
         now_local, resolved_tz = get_local_now(tz_name)
+        locked_pid = await resolve_active_persona_id(conn)
 
         content = ""
         try:
@@ -58,6 +59,7 @@ async def handle_reminder_triggered(
                 remind_at=event.remind_at,
                 now_local=now_local,
                 tz_label=resolved_tz,
+                persona_id=locked_pid,
             )
             resp = await llm.chat(messages=messages, tools=None, temperature=0.7)
             content = resp.content.strip()
@@ -77,15 +79,17 @@ async def handle_reminder_triggered(
             avatar_mood="happy",
             ttl_hours=6,
         )
-        conv_id, msg_id = await append_proactive_message_to_daily_conversation(conn, content)
-        return notif.id, conv_id, msg_id, content
+        conv_id, msg_id = await append_proactive_message_to_daily_conversation(
+            conn, content, persona_id=locked_pid
+        )
+        return notif.id, conv_id, msg_id, content, locked_pid
 
     if db is not None:
-        notif_id, conv_id, msg_id, content = await _process(db)
+        notif_id, conv_id, msg_id, content, locked_pid = await _process(db)
     else:
         try:
             async with get_db_connection() as conn:
-                notif_id, conv_id, msg_id, content = await _process(conn)
+                notif_id, conv_id, msg_id, content, locked_pid = await _process(conn)
         except (sqlite3.Error, OSError) as exc:
             logger.error("Failed persisting reminder %s: %s", event.item_id, exc)
             return 0, ""
@@ -99,6 +103,7 @@ async def handle_reminder_triggered(
             message_id=msg_id,
             content=content,
             avatar_mood="happy",
+            persona_id=locked_pid,
         )
     )
     return notif_id, content

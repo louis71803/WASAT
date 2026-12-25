@@ -150,20 +150,30 @@ async def build_relationship_policies_block(
     db: aiosqlite.Connection,
     *,
     limit: int = 8,
+    persona_id: int | None = None,
 ) -> str:
-    """Load active Layer-5 relationship policies ('how to treat the user', up to 8)."""
+    """Load active Layer-5 relationship policies for the target persona (up to 8)."""
+    target_pid = persona_id
+    if target_pid is None:
+        try:
+            p_row = await (
+                await db.execute("SELECT id FROM personas WHERE is_active = 1 ORDER BY id ASC LIMIT 1")
+            ).fetchone()
+            target_pid = int(p_row["id"]) if p_row else 1
+        except aiosqlite.OperationalError:
+            target_pid = 1
     try:
         cur = await db.execute(
             """
             SELECT category, policy_key, instruction
             FROM relationship_policies
-            WHERE active = 1
+            WHERE active = 1 AND persona_id = ?
             ORDER BY CASE WHEN source = 'user_explicit' THEN 0 ELSE 1 END,
                      confidence DESC,
                      updated_at DESC
             LIMIT ?
             """,
-            (limit,),
+            (target_pid, limit),
         )
         rows = await cur.fetchall()
     except aiosqlite.OperationalError:
@@ -223,12 +233,16 @@ async def build_people_entities_block(
     return "## Layer 4 Known People & Relationships\n" + "\n".join(lines)
 
 
-async def build_five_layer_memory_sections(db: aiosqlite.Connection) -> list[str]:
+async def build_five_layer_memory_sections(
+    db: aiosqlite.Connection,
+    *,
+    persona_id: int | None = None,
+) -> list[str]:
     """Return non-empty Layer 3/4/5 memory prompt blocks via read-only SQLite queries."""
     sections: list[str] = []
     for block in (
         await build_memory_brief_block(db),
-        await build_relationship_policies_block(db, limit=8),
+        await build_relationship_policies_block(db, limit=8, persona_id=persona_id),
         await build_people_entities_block(db, limit=10),
     ):
         if block:

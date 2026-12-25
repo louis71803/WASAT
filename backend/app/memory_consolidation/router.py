@@ -75,8 +75,11 @@ async def save_consolidation_config(
 async def cleanup_redundant_memory(
     payload: ConsolidationCleanupRequest,
     db: DbConn,
+    persona_id: Annotated[int | None, Query()] = None,
 ) -> ConsolidationCleanupResponse:
-    """One-click safe cleanup of paused/duplicate auto_inferred memory (zero impact on user_explicit)."""
+    """One-click safe cleanup of paused/duplicate auto_inferred memory scoped to target persona."""
+    if persona_id is not None and payload.persona_id is None:
+        payload = payload.model_copy(update={"persona_id": persona_id})
     return await run_safe_memory_cleanup(db, payload)
 
 
@@ -90,9 +93,12 @@ async def trigger_consolidation_run(
 
 
 @router.get("/overview", response_model=MemoryOverviewResponse)
-async def read_memory_overview(db: DbConn) -> MemoryOverviewResponse:
-    """Return latest Layer-3 life brief, Layer-4 people entities, and Layer-5 relationship policies."""
-    return await get_memory_overview(db)
+async def read_memory_overview(
+    db: DbConn,
+    persona_id: Annotated[int | None, Query()] = None,
+) -> MemoryOverviewResponse:
+    """Return latest Layer-3 life brief, Layer-4 people, and persona-scoped Layer-5 policies."""
+    return await get_memory_overview(db, persona_id=persona_id)
 
 
 @router.get("/people", response_model=list[PersonEntityItem])
@@ -134,16 +140,23 @@ async def api_delete_person(person_id: int, db: DbConn) -> dict[str, bool]:
 
 
 @router.get("/policies", response_model=list[RelationshipPolicyItem])
-async def api_list_policies(db: DbConn) -> list[RelationshipPolicyItem]:
-    """List all Layer-5 relationship policies (active and paused)."""
-    return await list_policies(db)
+async def api_list_policies(
+    db: DbConn,
+    persona_id: Annotated[int | None, Query()] = None,
+) -> list[RelationshipPolicyItem]:
+    """List Layer-5 relationship policies for the active (or specified) persona."""
+    return await list_policies(db, persona_id=persona_id)
 
 
 @router.post("/policies", response_model=RelationshipPolicyItem, status_code=status.HTTP_201_CREATED)
 async def api_create_policy(
-    payload: PolicyCreateRequest, db: DbConn
+    payload: PolicyCreateRequest,
+    db: DbConn,
+    persona_id: Annotated[int | None, Query()] = None,
 ) -> RelationshipPolicyItem:
-    """Create a manual Layer-5 relationship policy (marked user_explicit)."""
+    """Create a manual Layer-5 relationship policy for the active (or specified) persona."""
+    if persona_id is not None and payload.persona_id is None:
+        payload = payload.model_copy(update={"persona_id": persona_id})
     try:
         return await create_policy(db, payload)
     except ValueError as exc:
@@ -174,9 +187,12 @@ async def api_delete_policy(policy_id: int, db: DbConn) -> dict[str, bool]:
 
 
 @router.get("/export", response_model=MemoryExportResponse)
-async def api_export_memory(db: DbConn) -> MemoryExportResponse:
-    """Export active persona, L1 profile, brief, people, policies, and tombstone count as Markdown."""
-    return await export_memory_markdown(db)
+async def api_export_memory(
+    db: DbConn,
+    persona_id: Annotated[int | None, Query()] = None,
+) -> MemoryExportResponse:
+    """Export personas, L1 profile, brief, people, per-persona policies, and tombstone count."""
+    return await export_memory_markdown(db, persona_id=persona_id)
 
 
 @router.post("/forget/plan", response_model=ForgetPlanResponse)

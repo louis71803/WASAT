@@ -1,10 +1,9 @@
-"""Discord proactive #notify single-line dispatch, #chat bubble push, and reaction ack caches."""
+"""Discord proactive #notify single-line dispatch, #chat bubble push, and shared file delivery."""
 
 import asyncio
 import importlib
 import logging
-from collections import OrderedDict
-from typing import Any, Literal
+from typing import Any
 
 import aiosqlite
 
@@ -16,81 +15,35 @@ from app.channels.discord.config import (
     get_discord_runtime_config,
     parse_allowed_user_ids,
 )
+from app.channels.discord.reactions import (
+    _BOT_MESSAGE_CACHE,
+    _NOTIFY_MESSAGE_CACHE,
+    classify_reaction_ack_status,
+    lookup_bot_message,
+    lookup_notify_message,
+    record_bot_message,
+    record_notify_message,
+)
 from app.core.events import ProactiveMessageEvent
 
 logger = logging.getLogger("channels.discord.notify")
+MAX_DISCORD_UPLOAD_BYTES = 8 * 1024 * 1024
 
-_CACHE_MAX = 500
-_BOT_MESSAGE_CACHE: OrderedDict[str, tuple[int | None, str]] = OrderedDict()
-_NOTIFY_MESSAGE_CACHE: OrderedDict[str, tuple[int | None, str]] = OrderedDict()
-
-_POSITIVE_EMOJIS = {
-    "👍", "✅", "☑️", "☑", "✔️", "✔", "👌",
-    "❤️", "❤", "🧡", "💛", "💚", "💙", "💜",
-    "🎉", "💪", "🙏", "✨", "🔥",
-}
-_POSITIVE_NAME_TOKENS = ("thumbsup", "check", "done", "ok")
-_NEGATIVE_EMOJIS = {"❌", "✖️", "✖", "👎", "🚫", "⏭️", "⏭", "💤"}
-
-
-def record_bot_message(
-    discord_message_id: str | int,
-    assistant_msg_id: int | None,
-    bubble_text: str,
-) -> None:
-    """Cache mapping from Discord sent message ID -> (local assistant message_id, snippet[:120])."""
-    key = str(discord_message_id).strip()
-    if not key:
-        return
-    _BOT_MESSAGE_CACHE[key] = (assistant_msg_id, (bubble_text or "").strip()[:120])
-    _BOT_MESSAGE_CACHE.move_to_end(key)
-    while len(_BOT_MESSAGE_CACHE) > _CACHE_MAX:
-        _BOT_MESSAGE_CACHE.popitem(last=False)
-
-
-def lookup_bot_message(discord_message_id: str | int) -> tuple[int | None, str] | None:
-    """Look up cached local message metadata for a Discord message ID."""
-    return _BOT_MESSAGE_CACHE.get(str(discord_message_id).strip())
-
-
-def record_notify_message(
-    discord_message_id: str | int,
-    notification_id: int | None,
-    rule_name: str,
-) -> None:
-    """Cache mapping from #notify Discord message ID -> (notification_id, rule_name[:120])."""
-    key = str(discord_message_id).strip()
-    if not key:
-        return
-    _NOTIFY_MESSAGE_CACHE[key] = (notification_id, (rule_name or "").strip()[:120])
-    _NOTIFY_MESSAGE_CACHE.move_to_end(key)
-    while len(_NOTIFY_MESSAGE_CACHE) > _CACHE_MAX:
-        _NOTIFY_MESSAGE_CACHE.popitem(last=False)
-
-
-def lookup_notify_message(discord_message_id: str | int) -> tuple[int | None, str] | None:
-    """Look up cached notification metadata for a Discord #notify message ID."""
-    return _NOTIFY_MESSAGE_CACHE.get(str(discord_message_id).strip())
-
-
-def classify_reaction_ack_status(emoji: Any) -> Literal["done", "dismissed"] | None:
-    """Classify a Discord emoji reaction into notification ack status ('done'/'dismissed') or None."""
-    raw_str = str(emoji or "").strip()
-    if not raw_str:
-        return None
-    stripped = raw_str.replace("\ufe0f", "")
-    if raw_str in _POSITIVE_EMOJIS or stripped in _POSITIVE_EMOJIS:
-        return "done"
-    if raw_str in _NEGATIVE_EMOJIS or stripped in _NEGATIVE_EMOJIS:
-        return "dismissed"
-    name = str(getattr(emoji, "name", "") or raw_str).strip().lower()
-    if name in _POSITIVE_EMOJIS or name.replace("\ufe0f", "") in _POSITIVE_EMOJIS:
-        return "done"
-    if name in _NEGATIVE_EMOJIS or name.replace("\ufe0f", "") in _NEGATIVE_EMOJIS:
-        return "dismissed"
-    if any(tok in name for tok in _POSITIVE_NAME_TOKENS):
-        return "done"
-    return None
+__all__ = [
+    "MAX_DISCORD_UPLOAD_BYTES",
+    "_BOT_MESSAGE_CACHE",
+    "_NOTIFY_MESSAGE_CACHE",
+    "classify_reaction_ack_status",
+    "dispatch_proactive_to_discord",
+    "lookup_bot_message",
+    "lookup_notify_message",
+    "record_bot_message",
+    "record_notify_message",
+    "resolve_discord_channel",
+    "resolve_fallback_dm",
+    "send_shared_attachments_to_channel",
+    "split_message_content",
+]
 
 
 def split_message_content(text: str, limit: int = 1950) -> list[str]:
@@ -178,6 +131,7 @@ async def _send_chat_bubbles(
     *,
     bubble_enabled: bool,
     assistant_msg_id: int | None,
+    persona_id: int | None = None,
 ) -> None:
     """Send persona proactive dialogue as chat bubbles to #chat and cache message IDs."""
     bubbles = split_into_bubbles(content, enabled=bubble_enabled) or [content.strip()]
@@ -195,7 +149,7 @@ async def _send_chat_bubbles(
             sent = await _safe_send(chat_ch, chunk)
             sent_id = getattr(sent, "id", None) if sent is not None else None
             if sent_id is not None:
-                record_bot_message(sent_id, assistant_msg_id, chunk)
+                record_bot_message(sent_id, assistant_msg_id, chunk, persona_id=persona_id)
 
 
 async def dispatch_proactive_to_discord(
@@ -210,6 +164,7 @@ async def dispatch_proactive_to_discord(
     has_dedicated_notify = bool(notify_id and notify_id.isdigit() and notify_id != chat_id)
     single_line = f"✨ **{event.rule_name.strip() or '提醒'}**"
     allow_chat_push = bool(getattr(event, "chat_push", True))
+    ev_pid = getattr(event, "persona_id", None)
 
     if has_dedicated_notify:
         notify_ch = await resolve_discord_channel(client, notify_id)
@@ -217,20 +172,23 @@ async def dispatch_proactive_to_discord(
             sent_notify = await _safe_send(notify_ch, single_line)
             sent_nid = getattr(sent_notify, "id", None) if sent_notify is not None else None
             if sent_nid is not None:
-                record_notify_message(sent_nid, event.notification_id, event.rule_name)
+                record_notify_message(sent_nid, event.notification_id, event.rule_name, persona_id=ev_pid)
 
         if allow_chat_push and chat_id and chat_id.isdigit() and chat_id != notify_id and event.content.strip():
             chat_ch = await resolve_discord_channel(client, chat_id)
             if chat_ch is not None:
                 bubble_on = await _is_bubble_split_enabled(db)
                 await _send_chat_bubbles(
-                    chat_ch, event.content, bubble_enabled=bubble_on, assistant_msg_id=event.message_id
+                    chat_ch,
+                    event.content,
+                    bubble_enabled=bubble_on,
+                    assistant_msg_id=event.message_id,
+                    persona_id=ev_pid,
                 )
         if notify_ch is not None:
             return True, str(getattr(notify_ch, "name", getattr(notify_ch, "id", notify_id)))
         return False, "無法取得指定的 Discord 通知頻道。"
 
-    # Fallback: single-channel mode (notify == chat) or DM-only mode
     target = (
         await resolve_discord_channel(client, notify_id or chat_id)
         if (notify_id or chat_id)
@@ -245,12 +203,9 @@ async def dispatch_proactive_to_discord(
         sent_id = getattr(sent, "id", None) if sent is not None else None
         if sent_id is not None:
             if idx == 0:
-                record_notify_message(sent_id, event.notification_id, event.rule_name)
-            record_bot_message(sent_id, event.message_id, chunk)
+                record_notify_message(sent_id, event.notification_id, event.rule_name, persona_id=ev_pid)
+            record_bot_message(sent_id, event.message_id, chunk, persona_id=ev_pid)
     return True, str(getattr(target, "name", getattr(target, "id", "DM")))
-
-
-MAX_DISCORD_UPLOAD_BYTES = 8 * 1024 * 1024
 
 
 async def send_shared_attachments_to_channel(

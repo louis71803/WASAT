@@ -1,7 +1,8 @@
-"""Database schema and migrations DDL for SQLite state core."""
+"""Core business database schema DDL for SQLite state core."""
 
 from app.core.schema_ddl_memory import (
     ATTACHMENTS_SCHEMA_SQL,
+    COMPANION_SCHEMA_SQL,
     DEFAULT_DESK_WHITELIST_KEYWORDS,
     MEMORY_SCHEMA_SQL,
 )
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS personas (
     name TEXT NOT NULL,
     content_md TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 0,
+    avatar_pack_id TEXT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -39,6 +41,7 @@ CREATE TABLE IF NOT EXISTS conversations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
     channel TEXT NOT NULL DEFAULT 'web',
+    persona_id INTEGER NULL,
     is_archived INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -196,52 +199,6 @@ CREATE TABLE IF NOT EXISTS external_sync_links (
 CREATE INDEX IF NOT EXISTS idx_ext_sync_provider_ext_id
 ON external_sync_links(provider, external_id);
 
-CREATE TABLE IF NOT EXISTS diary_entries (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    entry_date TEXT NOT NULL,
-    title TEXT NOT NULL DEFAULT '',
-    mood TEXT NOT NULL DEFAULT 'neutral',
-    content TEXT NOT NULL,
-    tags_json TEXT NOT NULL DEFAULT '[]',
-    source TEXT NOT NULL DEFAULT 'manual',
-    agent_feedback TEXT NULL,
-    feedback_updated_at TEXT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE VIRTUAL TABLE IF NOT EXISTS diary_fts USING fts5(
-    content,
-    title,
-    content='diary_entries',
-    content_rowid='id',
-    tokenize='trigram'
-);
-
-CREATE TRIGGER IF NOT EXISTS diary_ai AFTER INSERT ON diary_entries BEGIN
-    INSERT INTO diary_fts(rowid, content, title) VALUES (new.id, new.content, new.title);
-END;
-
-CREATE TRIGGER IF NOT EXISTS diary_ad AFTER DELETE ON diary_entries BEGIN
-    INSERT INTO diary_fts(diary_fts, rowid, content, title)
-    VALUES ('delete', old.id, old.content, old.title);
-END;
-
-CREATE TRIGGER IF NOT EXISTS diary_au AFTER UPDATE ON diary_entries BEGIN
-    INSERT INTO diary_fts(diary_fts, rowid, content, title)
-    VALUES ('delete', old.id, old.content, old.title);
-    INSERT INTO diary_fts(rowid, content, title) VALUES (new.id, new.content, new.title);
-END;
-
-CREATE TABLE IF NOT EXISTS monthly_reports (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    report_month TEXT NOT NULL UNIQUE,
-    metrics_json TEXT NOT NULL DEFAULT '{}',
-    summary_md TEXT NOT NULL DEFAULT '',
-    generated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    pushed_at TEXT
-);
-
 CREATE TABLE IF NOT EXISTS memory_embeddings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_type TEXT NOT NULL,
@@ -260,26 +217,15 @@ ON memory_embeddings(model_name, dimensions);
 
 CREATE INDEX IF NOT EXISTS idx_mem_emb_conv
 ON memory_embeddings(conversation_id);
-
-CREATE TABLE IF NOT EXISTS notifications (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_type TEXT NOT NULL,
-    source_id INTEGER NULL,
-    title TEXT NOT NULL,
-    message TEXT NOT NULL,
-    avatar_mood TEXT NOT NULL DEFAULT 'happy',
-    status TEXT NOT NULL DEFAULT 'pending',
-    ack_channel TEXT NULL,
-    created_at TEXT NOT NULL,
-    expires_at TEXT NULL,
-    responded_at TEXT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_notifications_status_created
-ON notifications(status, created_at);
 """
 
-SCHEMA_SQL = _BASE_SCHEMA_SQL + "\n" + MEMORY_SCHEMA_SQL + "\n" + ATTACHMENTS_SCHEMA_SQL
+ALL_SCHEMA_STATEMENTS = (
+    _BASE_SCHEMA_SQL,
+    COMPANION_SCHEMA_SQL,
+    MEMORY_SCHEMA_SQL,
+    ATTACHMENTS_SCHEMA_SQL,
+)
+SCHEMA_SQL = "\n".join(ALL_SCHEMA_STATEMENTS)
 
 DEFAULT_PROACTIVE_RULES: tuple[
     tuple[str, str, str, int | None, str | None, str | None, int | None, str, int],
@@ -290,4 +236,12 @@ DEFAULT_PROACTIVE_RULES: tuple[
     ("每週生活與習慣回顧", "weekly_review", "weekly", None, "20:30", "sun", None, "溫和總結本週習慣達成與生活亮點。", 0),
 )
 
-__all__ = ["ATTACHMENTS_SCHEMA_SQL", "DEFAULT_DESK_WHITELIST_KEYWORDS", "DEFAULT_PROACTIVE_RULES", "MEMORY_SCHEMA_SQL", "SCHEMA_SQL"]
+__all__ = [
+    "ALL_SCHEMA_STATEMENTS",
+    "ATTACHMENTS_SCHEMA_SQL",
+    "COMPANION_SCHEMA_SQL",
+    "DEFAULT_DESK_WHITELIST_KEYWORDS",
+    "DEFAULT_PROACTIVE_RULES",
+    "MEMORY_SCHEMA_SQL",
+    "SCHEMA_SQL",
+]

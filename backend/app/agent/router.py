@@ -104,15 +104,21 @@ async def read_conversations(
 
 
 @router.get("/conversations/daily", response_model=ConversationSummary | None)
-async def read_daily_conversation(db: DbConn) -> ConversationSummary | None:
-    """Return today's active shared Web/Discord main conversation (or null if none yet)."""
-    return await get_active_daily_conversation(db, create_if_missing=False)
+async def read_daily_conversation(
+    db: DbConn,
+    persona_id: Annotated[int | None, Query()] = None,
+) -> ConversationSummary | None:
+    """Return today's active main conversation for the active (or specified) persona."""
+    return await get_active_daily_conversation(db, create_if_missing=False, persona_id=persona_id)
 
 
 @router.post("/conversations/daily/rotate", response_model=ConversationSummary)
-async def rotate_daily_conversation_endpoint(db: DbConn) -> ConversationSummary:
-    """Archive active main/discord conversations and open a fresh shared daily thread."""
-    return await rotate_daily_conversation(db)
+async def rotate_daily_conversation_endpoint(
+    db: DbConn,
+    persona_id: Annotated[int | None, Query()] = None,
+) -> ConversationSummary:
+    """Archive active main/discord threads for the active (or specified) persona and open a fresh one."""
+    return await rotate_daily_conversation(db, persona_id=persona_id)
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetailResponse)

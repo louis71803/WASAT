@@ -10,7 +10,12 @@ import aiosqlite
 
 from app.agent.daily_rotation import append_proactive_message_to_daily_conversation
 from app.agent.memory import format_l1_profile_markdown
-from app.agent.persona import DEFAULT_PERSONA_MD, ensure_default_persona, get_local_now
+from app.agent.persona import (
+    DEFAULT_PERSONA_MD,
+    ensure_default_persona,
+    get_local_now,
+    resolve_active_persona_id,
+)
 from app.core.config import get_settings
 from app.core.database import get_db_connection
 from app.core.events import (
@@ -30,10 +35,18 @@ async def _assemble_break_prompt(
     db: aiosqlite.Connection,
     event: BreakTriggeredEvent,
     settings_map: dict[str, str],
+    *,
+    persona_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Build a short persona-driven prompt turning a wellness break into 1-2 casual spoken lines."""
     await ensure_default_persona(db)
-    p_row = await (await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")).fetchone()
+    p_row = (
+        await (await db.execute("SELECT content_md FROM personas WHERE id = ?", (persona_id,))).fetchone()
+        if persona_id is not None
+        else None
+    )
+    if p_row is None:
+        p_row = await (await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")).fetchone()
     raw_md = str(p_row["content_md"]) if p_row else DEFAULT_PERSONA_MD
     user_name = settings_map.get("user_name") or "Master"
     bot_name = settings_map.get("bot_name") or "W.A.S.A.T."
@@ -74,7 +87,7 @@ async def handle_break_triggered(
     """Personify BreakTriggeredEvent via Worker LLM when enabled, persist to daily thread, and publish event."""
     target_bus = bus or event_bus
 
-    async def _process(conn: aiosqlite.Connection) -> tuple[int, int, str] | None:
+    async def _process(conn: aiosqlite.Connection) -> tuple[int, int, str, int] | None:
         cur = await conn.execute(
             """
             SELECT key, value FROM app_settings
@@ -85,10 +98,11 @@ async def handle_break_triggered(
         if not parse_bool_setting(s_map.get("break_notify_discord"), default=False):
             return None
 
+        locked_pid = await resolve_active_persona_id(conn)
         persona_text = ""
         try:
             llm = await get_llm_client_for_role(conn, "worker")
-            messages = await _assemble_break_prompt(conn, event, s_map)
+            messages = await _assemble_break_prompt(conn, event, s_map, persona_id=locked_pid)
             resp = await llm.chat(messages=messages, tools=None, temperature=0.75)
             persona_text = resp.content.strip()
         except (LLMConfigurationError, OSError, RuntimeError, ValueError) as exc:
@@ -98,10 +112,12 @@ async def handle_break_triggered(
         if not persona_text:
             persona_text = event.suggestion.strip() or f"起來休息一下吧！{event.title}"
 
-        conv_id, msg_id = await append_proactive_message_to_daily_conversation(conn, persona_text)
-        return conv_id, msg_id, persona_text
+        conv_id, msg_id = await append_proactive_message_to_daily_conversation(
+            conn, persona_text, persona_id=locked_pid
+        )
+        return conv_id, msg_id, persona_text, locked_pid
 
-    result: tuple[int, int, str] | None = None
+    result: tuple[int, int, str, int] | None = None
     if db is not None:
         result = await _process(db)
     else:
@@ -115,7 +131,7 @@ async def handle_break_triggered(
     if result is None:
         return None
 
-    conv_id, msg_id, persona_text = result
+    conv_id, msg_id, persona_text, locked_pid = result
     await target_bus.publish(
         ProactiveMessageEvent(
             rule_id=0,
@@ -125,6 +141,7 @@ async def handle_break_triggered(
             content=persona_text,
             avatar_mood="happy",
             notification_id=event.notification_id,
+            persona_id=locked_pid,
         )
     )
     return conv_id, msg_id, persona_text

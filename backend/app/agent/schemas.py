@@ -84,6 +84,7 @@ class ChatResponse(BaseModel):
     transaction_drafts: list[dict[str, Any]] = Field(default_factory=list)
     attachments: list[AttachmentSummary] = Field(default_factory=list)
     avatar_cue: dict[str, Any] | None = None
+    persona_id: int | None = None
 
 
 class MessageItem(BaseModel):
@@ -104,6 +105,8 @@ class ConversationSummary(BaseModel):
     id: int
     title: str
     channel: str
+    persona_id: int | None = None
+    persona_name: str | None = None
     is_archived: bool = False
     created_at: str
     updated_at: str
@@ -129,6 +132,7 @@ class PersonaResponse(BaseModel):
     name: str
     content_md: str
     is_active: bool
+    avatar_pack_id: str | None = None
     updated_at: str
 
 
@@ -138,6 +142,7 @@ class PersonaCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     content_md: str = Field(..., min_length=1)
     is_active: bool = True
+    avatar_pack_id: str | None = Field(default=None, max_length=120)
 
 
 class PersonaUpdateRequest(BaseModel):
@@ -146,6 +151,7 @@ class PersonaUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     content_md: str | None = Field(default=None, min_length=1)
     is_active: bool | None = None
+    avatar_pack_id: str | None = Field(default=None, max_length=120)
 
 
 class ProfileFactResponse(BaseModel):
@@ -193,3 +199,4 @@ class MemorySearchHit(BaseModel):
     source_type: Literal["message", "diary"] = "message"
     match_type: Literal["keyword", "semantic", "hybrid"] = "keyword"
     similarity: float | None = None
+    persona_name: str | None = None

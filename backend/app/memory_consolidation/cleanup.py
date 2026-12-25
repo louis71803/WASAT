@@ -5,6 +5,7 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent.persona import resolve_active_persona_id
 from app.core.events import MemoryDeleteRequestedEvent, event_bus
 from app.core.locks import CONSOLIDATION_LOCK
 from app.llm import factory as llm_factory
@@ -41,9 +42,12 @@ RULES:
 
 async def _run_semantic_dedupe(
     db: aiosqlite.Connection,
+    persona_id: int,
 ) -> tuple[int, int, bool, str]:
-    """Ask Worker LLM to identify duplicate auto_inferred facts/policies, then verify source in SQL."""
-    p_row = await (await db.execute("SELECT name, content_md FROM personas WHERE is_active = 1 LIMIT 1")).fetchone()
+    """Ask Worker LLM to identify duplicate auto_inferred facts and target persona's policies."""
+    p_row = await (
+        await db.execute("SELECT name, content_md FROM personas WHERE id = ?", (persona_id,))
+    ).fetchone()
     soul_text = f"[{p_row['name']}]\n{safe_truncate(str(p_row['content_md'] or ''), 500)}" if p_row else "None"
 
     all_facts = await (
@@ -55,7 +59,8 @@ async def _run_semantic_dedupe(
     all_policies = await (
         await db.execute(
             "SELECT id, category, policy_key, instruction, source, active, updated_at FROM relationship_policies "
-            "WHERE active = 1 ORDER BY id ASC"
+            "WHERE persona_id = ? AND active = 1 ORDER BY id ASC",
+            (persona_id,),
         )
     ).fetchall()
 
@@ -123,8 +128,8 @@ async def _run_semantic_dedupe(
     if target_pids:
         ph = ",".join("?" for _ in target_pids)
         cur = await db.execute(
-            f"DELETE FROM relationship_policies WHERE id IN ({ph}) AND source = 'auto_inferred'",
-            target_pids,
+            f"DELETE FROM relationship_policies WHERE id IN ({ph}) AND persona_id = ? AND source = 'auto_inferred'",
+            [*target_pids, persona_id],
         )
         deduped_pol_cnt = int(cur.rowcount or 0)
 
@@ -136,12 +141,17 @@ async def run_safe_memory_cleanup(
     db: aiosqlite.Connection,
     payload: ConsolidationCleanupRequest,
 ) -> ConsolidationCleanupResponse:
-    """Execute one-click safe cleanup without ever mutating user_explicit rows or manual diaries."""
+    """Execute one-click safe cleanup scoped to target persona's policies without touching user_explicit."""
     async with CONSOLIDATION_LOCK:
+        target_pid = (
+            payload.persona_id if payload.persona_id is not None else await resolve_active_persona_id(db)
+        )
         paused_deleted = 0
         if payload.remove_paused_auto_policies:
             cur = await db.execute(
-                "DELETE FROM relationship_policies WHERE active = 0 AND source = 'auto_inferred'"
+                "DELETE FROM relationship_policies "
+                "WHERE persona_id = ? AND active = 0 AND source = 'auto_inferred'",
+                (target_pid,),
             )
             paused_deleted = int(cur.rowcount or 0)
 
@@ -170,7 +180,7 @@ async def run_safe_memory_cleanup(
         llm_used = False
         note = "已完成確定性清理（未變更任何手動鎖定記憶與手寫日記）。"
         if payload.semantic_dedupe_with_llm:
-            facts_superseded, policies_deduped, llm_used, note = await _run_semantic_dedupe(db)
+            facts_superseded, policies_deduped, llm_used, note = await _run_semantic_dedupe(db, target_pid)
 
         return ConsolidationCleanupResponse(
             paused_policies_deleted=paused_deleted,

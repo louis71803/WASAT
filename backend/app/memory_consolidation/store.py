@@ -1,4 +1,4 @@
-"""Persistence and overview queries for L4 consolidation (strictly protecting user_explicit rows)."""
+"""Layer-A persistence (facts, people, brief) and re-exports for L4 memory consolidation."""
 
 import json
 import logging
@@ -14,10 +14,16 @@ from app.memory_consolidation.overview import (
     save_consolidation_checkpoint,
     update_consolidation_config,
 )
+from app.memory_consolidation.policy_store import (
+    VALID_POLICY_CATEGORIES,
+    apply_inferred_policies,
+)
 
 logger = logging.getLogger("memory_consolidation.store")
 
 __all__ = [
+    "VALID_FACT_TYPES",
+    "VALID_POLICY_CATEGORIES",
     "apply_inferred_facts",
     "apply_inferred_people",
     "apply_inferred_policies",
@@ -29,7 +35,6 @@ __all__ = [
 ]
 
 VALID_FACT_TYPES = {"fact", "preference", "commitment", "boundary"}
-VALID_POLICY_CATEGORIES = {"banter", "warmth", "style", "boundary"}
 
 
 async def _resolve_tombstones(
@@ -163,83 +168,6 @@ async def apply_inferred_people(
                 (name, aliases_json, relationship, summary, notes),
             )
         count += 1
-    await db.commit()
-    return count
-
-
-async def apply_inferred_policies(
-    db: aiosqlite.Connection,
-    policies: list[dict[str, Any]],
-    *,
-    max_active: int = 8,
-    max_paused_auto: int = 5,
-    tombstones: set[str] | None = None,
-) -> int:
-    """Upsert auto-inferred policies (protecting user_explicit, capping active <= 8 and paused auto <= 5)."""
-    hashes = await _resolve_tombstones(db, tombstones)
-    count = 0
-    for item in policies:
-        if not isinstance(item, dict):
-            continue
-        policy_key = str(item.get("policy_key") or "").strip()[:80]
-        instruction = safe_truncate(str(item.get("instruction") or ""), 300)
-        if not policy_key or not instruction:
-            continue
-        if is_text_blocked_by_hashes([policy_key, instruction], hashes):
-            continue
-        category = str(item.get("category") or "style").strip().lower()
-        if category not in VALID_POLICY_CATEGORIES:
-            category = "style"
-        try:
-            confidence = max(0.0, min(1.0, float(item.get("confidence", 0.7))))
-        except (TypeError, ValueError):
-            confidence = 0.7
-
-        existing = await (
-            await db.execute(
-                "SELECT id, source FROM relationship_policies WHERE policy_key = ?",
-                (policy_key,),
-            )
-        ).fetchone()
-        if existing:
-            if str(existing["source"] or "") == "user_explicit":
-                continue
-            await db.execute(
-                "UPDATE relationship_policies SET category = ?, instruction = ?, source = 'auto_inferred', "
-                "confidence = ?, active = 1, updated_at = datetime('now') WHERE id = ?",
-                (category, instruction, confidence, existing["id"]),
-            )
-        else:
-            await db.execute(
-                "INSERT INTO relationship_policies (policy_key, category, instruction, source, confidence, active, updated_at) "
-                "VALUES (?, ?, ?, 'auto_inferred', ?, 1, datetime('now'))",
-                (policy_key, category, instruction, confidence),
-            )
-        count += 1
-
-    active_rows = await (
-        await db.execute(
-            "SELECT id, source FROM relationship_policies WHERE active = 1 "
-            "ORDER BY CASE WHEN source = 'user_explicit' THEN 0 ELSE 1 END, confidence DESC, updated_at DESC, id DESC"
-        )
-    ).fetchall()
-    if len(active_rows) > max_active:
-        overflow_ids = [int(r["id"]) for r in active_rows[max_active:] if str(r["source"] or "") != "user_explicit"]
-        if overflow_ids:
-            ph = ",".join("?" for _ in overflow_ids)
-            await db.execute(f"UPDATE relationship_policies SET active = 0, updated_at = datetime('now') WHERE id IN ({ph})", overflow_ids)
-
-    paused_auto = await (
-        await db.execute(
-            "SELECT id FROM relationship_policies WHERE active = 0 AND source = 'auto_inferred' "
-            "ORDER BY updated_at DESC, id DESC"
-        )
-    ).fetchall()
-    if len(paused_auto) > max_paused_auto:
-        prune_ids = [int(r["id"]) for r in paused_auto[max_paused_auto:]]
-        ph = ",".join("?" for _ in prune_ids)
-        await db.execute(f"DELETE FROM relationship_policies WHERE id IN ({ph})", prune_ids)
-
     await db.commit()
     return count
 

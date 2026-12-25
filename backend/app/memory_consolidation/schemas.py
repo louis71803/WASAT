@@ -33,6 +33,7 @@ class ConsolidationCleanupRequest(BaseModel):
     remove_paused_auto_policies: bool = True
     remove_auto_digests: bool = False
     semantic_dedupe_with_llm: bool = True
+    persona_id: int | None = None
 
 
 class ConsolidationCleanupResponse(BaseModel):
@@ -104,9 +105,10 @@ class PersonUpdateRequest(BaseModel):
 
 
 class RelationshipPolicyItem(BaseModel):
-    """Layer-5 companion interaction policy ('how to treat the user')."""
+    """Layer-5 companion interaction policy ('how to treat the user'), scoped per persona."""
 
     id: int
+    persona_id: int = 1
     policy_key: str
     category: str = "style"
     instruction: str
@@ -123,6 +125,7 @@ class PolicyCreateRequest(BaseModel):
     category: Literal["banter", "warmth", "style", "boundary"] = "style"
     instruction: str = Field(min_length=1, max_length=300)
     active: bool = True
+    persona_id: int | None = None
 
 
 class PolicyUpdateRequest(BaseModel):
@@ -134,11 +137,13 @@ class PolicyUpdateRequest(BaseModel):
 
 
 class MemoryOverviewResponse(BaseModel):
-    """Combined Layer-3 brief, Layer-4 people, and Layer-5 policies overview."""
+    """Combined Layer-3 brief, Layer-4 people, and persona-scoped Layer-5 policies overview."""
 
     latest_brief: MemoryBriefItem | None = None
     people: list[PersonEntityItem] = Field(default_factory=list)
     policies: list[RelationshipPolicyItem] = Field(default_factory=list)
+    persona_id: int | None = None
+    persona_name: str | None = None
 
 
 class MemoryExportResponse(BaseModel):

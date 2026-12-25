@@ -1,6 +1,71 @@
-"""M13B five-layer memory and implicit feedback SQLite DDL."""
+"""Five-layer memory, diary, monthly reports, notifications, and attachments SQLite DDL."""
 
 DEFAULT_DESK_WHITELIST_KEYWORDS = "寫程式,讀書,辦公,自習,coding,study,work,focus"
+
+COMPANION_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS diary_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry_date TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    mood TEXT NOT NULL DEFAULT 'neutral',
+    content TEXT NOT NULL,
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    source TEXT NOT NULL DEFAULT 'manual',
+    agent_feedback TEXT NULL,
+    feedback_updated_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS diary_fts USING fts5(
+    content,
+    title,
+    content='diary_entries',
+    content_rowid='id',
+    tokenize='trigram'
+);
+
+CREATE TRIGGER IF NOT EXISTS diary_ai AFTER INSERT ON diary_entries BEGIN
+    INSERT INTO diary_fts(rowid, content, title) VALUES (new.id, new.content, new.title);
+END;
+
+CREATE TRIGGER IF NOT EXISTS diary_ad AFTER DELETE ON diary_entries BEGIN
+    INSERT INTO diary_fts(diary_fts, rowid, content, title)
+    VALUES ('delete', old.id, old.content, old.title);
+END;
+
+CREATE TRIGGER IF NOT EXISTS diary_au AFTER UPDATE ON diary_entries BEGIN
+    INSERT INTO diary_fts(diary_fts, rowid, content, title)
+    VALUES ('delete', old.id, old.content, old.title);
+    INSERT INTO diary_fts(rowid, content, title) VALUES (new.id, new.content, new.title);
+END;
+
+CREATE TABLE IF NOT EXISTS monthly_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_month TEXT NOT NULL UNIQUE,
+    metrics_json TEXT NOT NULL DEFAULT '{}',
+    summary_md TEXT NOT NULL DEFAULT '',
+    generated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    pushed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_type TEXT NOT NULL,
+    source_id INTEGER NULL,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    avatar_mood TEXT NOT NULL DEFAULT 'happy',
+    status TEXT NOT NULL DEFAULT 'pending',
+    ack_channel TEXT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NULL,
+    responded_at TEXT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_status_created
+ON notifications(status, created_at);
+"""
 
 MEMORY_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS memory_briefs (
@@ -24,13 +89,15 @@ CREATE TABLE IF NOT EXISTS people_entities (
 
 CREATE TABLE IF NOT EXISTS relationship_policies (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    policy_key TEXT NOT NULL UNIQUE,
+    persona_id INTEGER NOT NULL DEFAULT 1,
+    policy_key TEXT NOT NULL,
     category TEXT NOT NULL DEFAULT 'style',
     instruction TEXT NOT NULL,
     source TEXT NOT NULL DEFAULT 'auto_inferred',
     confidence REAL NOT NULL DEFAULT 0.7,
     active INTEGER NOT NULL DEFAULT 1,
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(persona_id, policy_key)
 );
 
 CREATE TABLE IF NOT EXISTS interaction_signals (
@@ -38,6 +105,7 @@ CREATE TABLE IF NOT EXISTS interaction_signals (
     signal_type TEXT NOT NULL,
     message_id INTEGER NULL,
     discord_message_id TEXT NULL,
+    persona_id INTEGER NULL,
     signal_value TEXT NOT NULL,
     context_snippet TEXT NOT NULL DEFAULT '',
     processed INTEGER NOT NULL DEFAULT 0,

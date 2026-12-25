@@ -1,4 +1,4 @@
-"""L4 nightly 'dreaming' consolidation engine with asyncio.Lock, cooldown, diaries, and fast-path events."""
+"""L4 dual-track 'dreaming' consolidation engine (Layer A shared + Layer B per-persona)."""
 
 import asyncio
 import logging
@@ -19,6 +19,7 @@ from app.memory_consolidation.context_loader import (
     fetch_new_manual_diaries,
 )
 from app.memory_consolidation.digest import generate_daily_auto_digest
+from app.memory_consolidation.dreamer_policies import run_layer_b_policy_consolidation
 from app.memory_consolidation.prompts import (
     DREAMER_SYSTEM_PROMPT,
     build_dream_input_prompt,
@@ -36,14 +37,12 @@ from app.memory_consolidation.signals import (
 from app.memory_consolidation.store import (
     apply_inferred_facts,
     apply_inferred_people,
-    apply_inferred_policies,
     load_consolidation_config,
     save_consolidation_checkpoint,
     save_memory_brief,
 )
 
 logger = logging.getLogger("memory_consolidation.dreamer")
-
 consolidation_lock = CONSOLIDATION_LOCK
 
 
@@ -69,23 +68,17 @@ async def get_consolidation_status(db: aiosqlite.Connection) -> ConsolidationSta
     cfg = await load_consolidation_config(db)
     watermark = int(cfg["watermark_message_id"])
     msg_row = await (
-        await db.execute(
-            "SELECT COUNT(*) AS cnt FROM messages WHERE role = 'user' AND id > ?",
-            (watermark,),
-        )
+        await db.execute("SELECT COUNT(*) AS cnt FROM messages WHERE role = 'user' AND id > ?", (watermark,))
     ).fetchone()
-    pending_msgs = int(msg_row["cnt"]) if msg_row else 0
-    pending_sigs = await count_unprocessed_signals(db)
-    pending_diaries = await count_pending_manual_diaries(db, str(cfg["diary_updated_at"]))
     return ConsolidationStatusResponse(
         enabled=bool(cfg["enabled"]),
         auto_digest_enabled=bool(cfg["auto_digest_enabled"]),
         running=consolidation_lock.locked(),
         last_run_at=cfg["last_run_at"],
         watermark_message_id=watermark,
-        pending_messages=pending_msgs,
-        pending_signals=pending_sigs,
-        pending_diaries=pending_diaries,
+        pending_messages=int(msg_row["cnt"]) if msg_row else 0,
+        pending_signals=await count_unprocessed_signals(db),
+        pending_diaries=await count_pending_manual_diaries(db, str(cfg["diary_updated_at"])),
         cooldown_hours=int(cfg["cooldown_hours"]),
         min_new_messages=int(cfg["min_new_messages"]),
     )
@@ -97,7 +90,7 @@ async def run_consolidation(
     force: bool = False,
     now_utc: datetime | None = None,
 ) -> ConsolidationRunResponse:
-    """Execute L4 dreaming: optional auto-digest, chats/diaries/signals extraction, watermark advance."""
+    """Execute dual-track L4 dreaming: Track A (objective shared) + Track B (per-persona policies)."""
     ref_utc = _utc_now(now_utc)
     cfg = await load_consolidation_config(db)
     watermark = int(cfg["watermark_message_id"])
@@ -113,18 +106,17 @@ async def run_consolidation(
     async with consolidation_lock:
         now_local, _ = get_local_now(str(cfg["timezone"]), now_utc=ref_utc)
         yesterday_str = (now_local - timedelta(days=1)).date().isoformat()
-        digest_created = (
-            await generate_daily_auto_digest(db, yesterday_str)
-            if bool(cfg["auto_digest_enabled"])
-            else False
-        )
+        digest_created = await generate_daily_auto_digest(db, yesterday_str) if bool(cfg["auto_digest_enabled"]) else False
 
         msg_rows = await (
             await db.execute(
                 """
-                SELECT id, role, content FROM messages
-                WHERE role IN ('user', 'assistant') AND id > ?
-                ORDER BY id ASC LIMIT 120
+                SELECT m.id, m.conversation_id, m.role, m.content, c.persona_id, p.name AS persona_name
+                FROM messages m
+                LEFT JOIN conversations c ON c.id = m.conversation_id
+                LEFT JOIN personas p ON p.id = c.persona_id
+                WHERE m.role IN ('user', 'assistant') AND m.id > ?
+                ORDER BY m.id ASC LIMIT 120
                 """,
                 (watermark,),
             )
@@ -142,13 +134,9 @@ async def run_consolidation(
                 return ConsolidationRunResponse(
                     status="completed", reason="auto_digest_only", digest_created=True, new_watermark_message_id=watermark
                 )
-            return ConsolidationRunResponse(
-                status="skipped", reason="no_new_activity", new_watermark_message_id=watermark
-            )
+            return ConsolidationRunResponse(status="skipped", reason="no_new_activity", new_watermark_message_id=watermark)
 
-        user_prompt = await build_dream_input_prompt(
-            db, new_messages, signals, ref_utc, new_diaries=new_diaries
-        )
+        user_prompt = await build_dream_input_prompt(db, new_messages, signals, ref_utc, new_diaries=new_diaries)
         try:
             llm = (
                 await get_llm_client_for_provider(db, cfg["worker_provider_id"])
@@ -156,12 +144,8 @@ async def run_consolidation(
                 else await get_llm_client_for_role(db, "worker")
             )
             resp = await llm.chat(
-                messages=[
-                    {"role": "system", "content": DREAMER_SYSTEM_PROMPT},
-                    {"role": "user", "content": user_prompt},
-                ],
-                tools=None,
-                temperature=0.3,
+                messages=[{"role": "system", "content": DREAMER_SYSTEM_PROMPT}, {"role": "user", "content": user_prompt}],
+                tools=None, temperature=0.3,
             )
         except (LLMConfigurationError, OSError, RuntimeError, ValueError, TimeoutError) as exc:
             logger.warning("L4 consolidation Worker LLM error: %s", exc)
@@ -183,33 +167,34 @@ async def run_consolidation(
             db, parsed.get("facts") or [], supersede_keys=supersede_keys, tombstones=tombstones
         )
         people_cnt = await apply_inferred_people(db, parsed.get("people") or [], tombstones=tombstones)
-        policies_cnt = await apply_inferred_policies(
-            db, parsed.get("policies") or [], max_active=8, max_paused_auto=5, tombstones=tombstones
-        )
         sig_ids = [int(s["id"]) for s in signals]
         brief_ok = await save_memory_brief(
-            db,
-            brief_md=str(parsed.get("brief_md") or ""),
-            watermark_msg_id=new_watermark,
-            signals_processed=len(sig_ids),
-            now_iso=now_iso,
-            tombstones=tombstones,
+            db, brief_md=str(parsed.get("brief_md") or ""), watermark_msg_id=new_watermark,
+            signals_processed=len(sig_ids), now_iso=now_iso, tombstones=tombstones,
         )
+
+        policies_cnt, track_b_err = await run_layer_b_policy_consolidation(
+            db, llm, new_messages, signals, ref_utc, tombstones=tombstones
+        )
+        if track_b_err is not None:
+            return ConsolidationRunResponse(
+                status="error", reason=track_b_err, digest_created=digest_created, facts_upserted=facts_cnt,
+                people_upserted=people_cnt, policies_upserted=policies_cnt, brief_updated=brief_ok,
+                new_watermark_message_id=watermark,
+            )
+
         processed_cnt = await mark_signals_processed(db, sig_ids)
         await save_consolidation_checkpoint(
             db, watermark_msg_id=new_watermark, last_run_at_iso=now_iso, diary_updated_at=new_diary_wm
         )
-
         return ConsolidationRunResponse(
-            status="completed",
-            digest_created=digest_created,
-            facts_upserted=facts_cnt,
-            people_upserted=people_cnt,
-            policies_upserted=policies_cnt,
-            brief_updated=brief_ok,
-            signals_processed=processed_cnt,
-            new_watermark_message_id=new_watermark,
+            status="completed", digest_created=digest_created, facts_upserted=facts_cnt,
+            people_upserted=people_cnt, policies_upserted=policies_cnt, brief_updated=brief_ok,
+            signals_processed=processed_cnt, new_watermark_message_id=new_watermark,
         )
+
+
+run_memory_consolidation = run_consolidation
 
 
 async def _maybe_run_fast_consolidation() -> None:

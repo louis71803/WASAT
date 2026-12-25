@@ -1,4 +1,4 @@
-"""Context loaders and bracket-safe truncation for L4 dreaming prompt alignment."""
+"""Context loaders and bracket-safe truncation for dual-track L4 dreaming alignment."""
 
 import json
 from typing import Any
@@ -17,7 +17,6 @@ def safe_truncate(text: str, limit: int = 600) -> str:
         return cleaned
     chunk = cleaned[: max(1, limit - 1)]
 
-    # Drop any trailing unclosed bracket segment so we never leave dangling '（...'
     stack: list[tuple[str, int]] = []
     for idx, ch in enumerate(chunk):
         if ch in _BRACKET_PAIRS:
@@ -29,7 +28,6 @@ def safe_truncate(text: str, limit: int = 600) -> str:
         if open_idx >= max(8, limit // 4):
             chunk = chunk[:open_idx].rstrip(" 、,，:：-—")
 
-    # Prefer ending at a natural sentence boundary within the trailing 35% window
     min_cut = int(len(chunk) * 0.65)
     best_cut = -1
     for sep in _SENTENCE_BREAKS:
@@ -94,24 +92,13 @@ async def count_pending_manual_diaries(
         ).fetchone()
     else:
         row = await (
-            await db.execute(
-                "SELECT COUNT(*) AS cnt FROM diary_entries WHERE source != 'auto_digest'"
-            )
+            await db.execute("SELECT COUNT(*) AS cnt FROM diary_entries WHERE source != 'auto_digest'")
         ).fetchone()
     return int(row["cnt"]) if row else 0
 
 
 async def load_existing_memory_snapshot(db: aiosqlite.Connection) -> dict[str, str]:
-    """Load compact SOUL, L1 facts, active policies, and people snapshots to prevent dream duplication."""
-    p_row = await (
-        await db.execute("SELECT name, content_md FROM personas WHERE is_active = 1 LIMIT 1")
-    ).fetchone()
-    soul_summary = (
-        f"[{p_row['name']}]\n{safe_truncate(str(p_row['content_md'] or ''), 500)}"
-        if p_row
-        else "None"
-    )
-
+    """Load persona-neutral Layer-A snapshots (L1 facts + people; intentionally excludes SOUL & policies)."""
     fact_rows = await (
         await db.execute(
             """
@@ -131,26 +118,6 @@ async def load_existing_memory_snapshot(db: aiosqlite.Connection) -> dict[str, s
         or "None"
     )
 
-    pol_rows = await (
-        await db.execute(
-            """
-            SELECT category, policy_key, instruction, source
-            FROM relationship_policies
-            WHERE active = 1
-            ORDER BY CASE WHEN source = 'user_explicit' THEN 0 ELSE 1 END,
-                     confidence DESC, updated_at DESC, id DESC
-            LIMIT 12
-            """
-        )
-    ).fetchall()
-    policies_text = (
-        "\n".join(
-            f"- [{r['category']}] {r['policy_key']} ({r['source']}): {safe_truncate(str(r['instruction']), 160)}"
-            for r in pol_rows
-        )
-        or "None"
-    )
-
     ppl_rows = await (
         await db.execute(
             """
@@ -165,7 +132,11 @@ async def load_existing_memory_snapshot(db: aiosqlite.Connection) -> dict[str, s
     for r in ppl_rows:
         try:
             aliases = json.loads(str(r["aliases_json"] or "[]"))
-            alias_str = f" (aliases: {', '.join(str(a) for a in aliases[:4])})" if isinstance(aliases, list) and aliases else ""
+            alias_str = (
+                f" (aliases: {', '.join(str(a) for a in aliases[:4])})"
+                if isinstance(aliases, list) and aliases
+                else ""
+            )
         except (json.JSONDecodeError, TypeError):
             alias_str = ""
         rel = str(r["relationship"] or "").strip()
@@ -174,8 +145,44 @@ async def load_existing_memory_snapshot(db: aiosqlite.Connection) -> dict[str, s
     people_text = "\n".join(ppl_lines) or "None"
 
     return {
-        "soul_summary": soul_summary,
         "facts_text": facts_text,
-        "policies_text": policies_text,
         "people_text": people_text,
     }
+
+
+async def load_persona_policy_snapshot(
+    db: aiosqlite.Connection,
+    persona_id: int,
+) -> tuple[str, str, str]:
+    """Load isolated Layer-B snapshot (persona_name, SOUL summary, existing policies) for one persona_id."""
+    p_row = await (
+        await db.execute("SELECT name, content_md FROM personas WHERE id = ?", (persona_id,))
+    ).fetchone()
+    if p_row:
+        persona_name = str(p_row["name"] or f"Persona #{persona_id}").strip()
+        soul_summary = f"[{persona_name}]\n{safe_truncate(str(p_row['content_md'] or ''), 500)}"
+    else:
+        persona_name = f"Persona #{persona_id}"
+        soul_summary = "None"
+
+    pol_rows = await (
+        await db.execute(
+            """
+            SELECT category, policy_key, instruction, source
+            FROM relationship_policies
+            WHERE persona_id = ? AND active = 1
+            ORDER BY CASE WHEN source = 'user_explicit' THEN 0 ELSE 1 END,
+                     confidence DESC, updated_at DESC, id DESC
+            LIMIT 12
+            """,
+            (persona_id,),
+        )
+    ).fetchall()
+    policies_text = (
+        "\n".join(
+            f"- [{r['category']}] {r['policy_key']} ({r['source']}): {safe_truncate(str(r['instruction']), 160)}"
+            for r in pol_rows
+        )
+        or "None"
+    )
+    return persona_name, soul_summary, policies_text

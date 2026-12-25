@@ -7,13 +7,16 @@ from typing import Any
 import aiosqlite
 
 from app.agent.bubbles import restore_bubble_separators_for_history
-from app.agent.persona import get_local_now
+from app.agent.history_sanitize import sanitize_tool_call_sequence
+from app.agent.persona import get_local_now, resolve_active_persona_id
 from app.core.config import get_settings
 
 HISTORY_MESSAGE_WINDOW = 40
 MAX_TOOL_RESULT_PERSIST_LENGTH = 2500
 KEEP_BUBBLE_FORMAT_RECENT_ASSISTANT = 3
 ATTACHMENT_HISTORY_SNIPPET_CHARS = 160
+
+_sanitize_tool_call_sequence = sanitize_tool_call_sequence
 
 
 async def _load_attachment_tags_by_message(
@@ -89,23 +92,22 @@ async def ensure_conversation(
     conversation_id: int | None,
     first_message: str,
     channel: str = "web",
+    persona_id: int | None = None,
 ) -> int:
-    """Find existing conversation or create a new thread with title from first message."""
+    """Find existing conversation or create a new thread tagged with the target persona_id."""
     if conversation_id is not None:
-        cursor = await db.execute(
-            "SELECT id FROM conversations WHERE id = ?",
-            (conversation_id,),
-        )
+        cursor = await db.execute("SELECT id FROM conversations WHERE id = ?", (conversation_id,))
         if await cursor.fetchone():
             return conversation_id
 
+    target_pid = persona_id if persona_id is not None else await resolve_active_persona_id(db)
     title = first_message.strip()[:40] or "New Conversation"
     ins = await db.execute(
         """
-        INSERT INTO conversations (title, channel, created_at, updated_at)
-        VALUES (?, ?, datetime('now'), datetime('now'))
+        INSERT INTO conversations (title, channel, persona_id, created_at, updated_at)
+        VALUES (?, ?, ?, datetime('now'), datetime('now'))
         """,
-        (title, channel),
+        (title, channel, target_pid),
     )
     await db.commit()
     return ins.lastrowid or 1
@@ -186,52 +188,9 @@ async def load_history_messages(
             asst_content = (
                 content if idx in preserve_bubble_indices else restore_bubble_separators_for_history(content)
             )
-            raw_history.append({
-                "role": "assistant",
-                "content": asst_content,
-            })
+            raw_history.append({"role": "assistant", "content": asst_content})
 
-    return _sanitize_tool_call_sequence(raw_history)
-
-
-def _sanitize_tool_call_sequence(raw_history: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Ensure every assistant tool_calls turn has complete matching tool responses and no orphan tools."""
-    sanitized: list[dict[str, Any]] = []
-    idx = 0
-    total = len(raw_history)
-    while idx < total:
-        msg = raw_history[idx]
-        role = msg.get("role")
-        if role == "tool":
-            idx += 1
-            continue
-        if role == "assistant" and msg.get("tool_calls"):
-            raw_tcs = msg["tool_calls"]
-            expected_ids = [
-                str(tc.get("id")) for tc in raw_tcs if isinstance(tc, dict) and tc.get("id")
-            ]
-            j = idx + 1
-            matched_tools: list[dict[str, Any]] = []
-            seen_ids: set[str] = set()
-            while j < total and raw_history[j].get("role") == "tool":
-                t_msg = raw_history[j]
-                tc_id = str(t_msg.get("tool_call_id") or "")
-                if tc_id in expected_ids and tc_id not in seen_ids:
-                    matched_tools.append(t_msg)
-                    seen_ids.add(tc_id)
-                j += 1
-            if expected_ids and all(eid in seen_ids for eid in expected_ids):
-                sanitized.append(msg)
-                sanitized.extend(matched_tools)
-            else:
-                fallback_text = str(msg.get("content") or "").strip()
-                if fallback_text:
-                    sanitized.append({"role": "assistant", "content": fallback_text})
-            idx = j
-            continue
-        sanitized.append(msg)
-        idx += 1
-    return sanitized
+    return sanitize_tool_call_sequence(raw_history)
 
 
 async def persist_tool_call_message(
@@ -242,10 +201,7 @@ async def persist_tool_call_message(
 ) -> None:
     """Save the assistant message that initiated tool calls into SQLite messages."""
     await db.execute(
-        """
-        INSERT INTO messages (conversation_id, role, content, tool_calls_json)
-        VALUES (?, 'assistant', ?, ?)
-        """,
+        "INSERT INTO messages (conversation_id, role, content, tool_calls_json) VALUES (?, 'assistant', ?, ?)",
         (conversation_id, content, json.dumps(tool_calls_payload, ensure_ascii=False)),
     )
     await db.commit()
@@ -260,17 +216,14 @@ async def persist_tool_result_message(
 ) -> None:
     """Save the tool execution outcome into SQLite messages, truncating large bodies <= 2500 chars."""
     serialized = json.dumps(result_data, ensure_ascii=False)
-    if len(serialized) > MAX_TOOL_RESULT_PERSIST_LENGTH:
-        truncated_text = serialized[:MAX_TOOL_RESULT_PERSIST_LENGTH] + '... [truncated]"}'
-    else:
-        truncated_text = serialized
-
+    truncated_text = (
+        serialized[:MAX_TOOL_RESULT_PERSIST_LENGTH] + '... [truncated]"}'
+        if len(serialized) > MAX_TOOL_RESULT_PERSIST_LENGTH
+        else serialized
+    )
     meta_json = json.dumps({"tool_call_id": tool_call_id, "name": tool_name}, ensure_ascii=False)
     await db.execute(
-        """
-        INSERT INTO messages (conversation_id, role, content, tool_calls_json)
-        VALUES (?, 'tool', ?, ?)
-        """,
+        "INSERT INTO messages (conversation_id, role, content, tool_calls_json) VALUES (?, 'tool', ?, ?)",
         (conversation_id, truncated_text, meta_json),
     )
     await db.commit()
@@ -279,8 +232,10 @@ async def persist_tool_result_message(
 __all__ = [
     "HISTORY_MESSAGE_WINDOW",
     "MAX_TOOL_RESULT_PERSIST_LENGTH",
+    "_sanitize_tool_call_sequence",
     "ensure_conversation",
     "load_history_messages",
     "persist_tool_call_message",
     "persist_tool_result_message",
+    "sanitize_tool_call_sequence",
 ]

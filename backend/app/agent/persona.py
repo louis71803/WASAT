@@ -1,6 +1,7 @@
 """Markdown persona CRUD, timezone formatting, and System Prompt assembly."""
 
 from datetime import UTC, datetime, timedelta, timezone
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiosqlite
@@ -26,9 +27,14 @@ from app.finance.service import get_finance_options
 __all__ = [
     "DEFAULT_PERSONA_MD", "DEFAULT_PERSONA_NAME", "FALLBACK_TZ_OFFSETS",
     "build_system_prompt", "create_persona", "delete_persona", "ensure_default_persona",
-    "format_temporal_context", "get_finance_options", "get_local_now",
-    "list_personas", "update_persona",
+    "format_temporal_context", "get_active_persona_row", "get_finance_options",
+    "get_local_now", "list_personas", "resolve_active_persona_id", "update_persona",
 ]
+
+
+def _normalize_avatar_pack_id(raw: str | None) -> str | None:
+    cleaned = (raw or "").strip()
+    return cleaned or None
 
 
 def get_local_now(tz_name: str, now_utc: datetime | None = None) -> tuple[datetime, str]:
@@ -69,13 +75,37 @@ async def ensure_default_persona(db: aiosqlite.Connection) -> None:
     await db.commit()
 
 
+async def get_active_persona_row(db: aiosqlite.Connection) -> dict[str, Any] | None:
+    """Return the active persona row as a dict (id, name, content_md, avatar_pack_id), or None if unseeded."""
+    row = await (
+        await db.execute(
+            "SELECT id, name, content_md, avatar_pack_id FROM personas WHERE is_active = 1 ORDER BY id ASC LIMIT 1"
+        )
+    ).fetchone()
+    if not row:
+        row = await (
+            await db.execute(
+                "SELECT id, name, content_md, avatar_pack_id FROM personas ORDER BY id ASC LIMIT 1"
+            )
+        ).fetchone()
+    return dict(row) if row else None
+
+
+async def resolve_active_persona_id(db: aiosqlite.Connection) -> int:
+    """Return active persona ID (or oldest persona ID, or fallback 1 when table is empty)."""
+    row = await get_active_persona_row(db)
+    return int(row["id"]) if row else 1
+
+
 def _row_to_persona(row: aiosqlite.Row) -> PersonaResponse:
+    d = dict(row)
     return PersonaResponse(
-        id=row["id"],
-        name=row["name"],
-        content_md=row["content_md"],
-        is_active=bool(row["is_active"]),
-        updated_at=row["updated_at"],
+        id=int(d["id"]),
+        name=str(d["name"]),
+        content_md=str(d["content_md"]),
+        is_active=bool(d["is_active"]),
+        avatar_pack_id=d.get("avatar_pack_id"),
+        updated_at=str(d["updated_at"]),
     )
 
 
@@ -92,8 +122,14 @@ async def create_persona(db: aiosqlite.Connection, payload: PersonaCreateRequest
     if payload.is_active:
         await db.execute("UPDATE personas SET is_active = 0")
     ins = await db.execute(
-        "INSERT INTO personas (name, content_md, is_active, updated_at) VALUES (?, ?, ?, datetime('now'))",
-        (payload.name.strip(), payload.content_md, 1 if payload.is_active else 0),
+        "INSERT INTO personas (name, content_md, is_active, avatar_pack_id, updated_at) "
+        "VALUES (?, ?, ?, ?, datetime('now'))",
+        (
+            payload.name.strip(),
+            payload.content_md,
+            1 if payload.is_active else 0,
+            _normalize_avatar_pack_id(payload.avatar_pack_id),
+        ),
     )
     await db.commit()
     row = await (await db.execute("SELECT * FROM personas WHERE id = ?", (ins.lastrowid or 1,))).fetchone()
@@ -111,14 +147,21 @@ async def update_persona(
     existing = await (await db.execute("SELECT * FROM personas WHERE id = ?", (persona_id,))).fetchone()
     if not existing:
         return None
-    new_name = payload.name.strip() if payload.name is not None else existing["name"]
-    new_md = payload.content_md if payload.content_md is not None else existing["content_md"]
-    new_active = int(payload.is_active) if payload.is_active is not None else existing["is_active"]
+    ex = dict(existing)
+    new_name = payload.name.strip() if payload.name is not None else ex["name"]
+    new_md = payload.content_md if payload.content_md is not None else ex["content_md"]
+    new_active = int(payload.is_active) if payload.is_active is not None else ex["is_active"]
+    new_avatar = (
+        _normalize_avatar_pack_id(payload.avatar_pack_id)
+        if "avatar_pack_id" in payload.model_fields_set
+        else ex.get("avatar_pack_id")
+    )
     if payload.is_active is True:
         await db.execute("UPDATE personas SET is_active = 0")
     await db.execute(
-        "UPDATE personas SET name = ?, content_md = ?, is_active = ?, updated_at = datetime('now') WHERE id = ?",
-        (new_name, new_md, new_active, persona_id),
+        "UPDATE personas SET name = ?, content_md = ?, is_active = ?, avatar_pack_id = ?, "
+        "updated_at = datetime('now') WHERE id = ?",
+        (new_name, new_md, new_active, new_avatar, persona_id),
     )
     await db.commit()
     updated = await (await db.execute("SELECT * FROM personas WHERE id = ?", (persona_id,))).fetchone()
@@ -126,7 +169,7 @@ async def update_persona(
 
 
 async def delete_persona(db: aiosqlite.Connection, persona_id: int) -> bool:
-    """Delete a persona; raises ValueError if attempting to delete the last remaining persona."""
+    """Delete a persona, clean its policies/signals, archive its active threads, and promote fallback."""
     await ensure_default_persona(db)
     cnt_row = await (await db.execute("SELECT COUNT(*) AS cnt FROM personas")).fetchone()
     target = await (await db.execute("SELECT id, is_active FROM personas WHERE id = ?", (persona_id,))).fetchone()
@@ -134,6 +177,14 @@ async def delete_persona(db: aiosqlite.Connection, persona_id: int) -> bool:
         return False
     if (int(cnt_row["cnt"]) if cnt_row else 0) <= 1:
         raise ValueError("Cannot delete the last remaining persona.")
+
+    await db.execute("DELETE FROM relationship_policies WHERE persona_id = ?", (persona_id,))
+    await db.execute("UPDATE interaction_signals SET persona_id = NULL WHERE persona_id = ?", (persona_id,))
+    await db.execute(
+        "UPDATE conversations SET is_archived = 1 WHERE persona_id = ? AND is_archived = 0",
+        (persona_id,),
+    )
+    await db.execute("UPDATE conversations SET persona_id = NULL WHERE persona_id = ?", (persona_id,))
     await db.execute("DELETE FROM personas WHERE id = ?", (persona_id,))
     if bool(target["is_active"]):
         next_row = await (await db.execute("SELECT id FROM personas ORDER BY id ASC LIMIT 1")).fetchone()
@@ -146,6 +197,32 @@ async def delete_persona(db: aiosqlite.Connection, persona_id: int) -> bool:
     return True
 
 
+async def _resolve_prompt_persona(
+    db: aiosqlite.Connection,
+    persona_id: int | None,
+    conversation_id: int | None,
+) -> tuple[int, str]:
+    """Resolve effective (persona_id, content_md), locking onto conversation's persona when continuing old threads."""
+    await ensure_default_persona(db)
+    candidate_pid = persona_id
+    if candidate_pid is None and conversation_id is not None:
+        c_row = await (
+            await db.execute("SELECT persona_id FROM conversations WHERE id = ?", (conversation_id,))
+        ).fetchone()
+        if c_row and c_row["persona_id"] is not None:
+            candidate_pid = int(c_row["persona_id"])
+    if candidate_pid is not None:
+        p_row = await (
+            await db.execute("SELECT id, content_md FROM personas WHERE id = ?", (candidate_pid,))
+        ).fetchone()
+        if p_row:
+            return int(p_row["id"]), str(p_row["content_md"])
+    active = await get_active_persona_row(db)
+    if active:
+        return int(active["id"]), str(active["content_md"])
+    return 1, DEFAULT_PERSONA_MD
+
+
 async def build_system_prompt(
     db: aiosqlite.Connection,
     l1_profile_block: str = "",
@@ -156,11 +233,11 @@ async def build_system_prompt(
     *,
     tone_hint: str = "",
     include_firefly_context: bool = True,
+    persona_id: int | None = None,
+    conversation_id: int | None = None,
 ) -> str:
     """Assemble full System Prompt with persona, timezone, Firefly, 5-layer memory, and live status."""
-    await ensure_default_persona(db)
-    persona_row = await (await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")).fetchone()
-    raw_md = str(persona_row["content_md"]) if persona_row else DEFAULT_PERSONA_MD
+    effective_pid, raw_md = await _resolve_prompt_persona(db, persona_id, conversation_id)
 
     cfg_rows = await (
         await db.execute(
@@ -189,7 +266,7 @@ async def build_system_prompt(
             sections.append(f"## Active Firefly Accounts & Currencies\n{firefly_line}")
     if l1_profile_block.strip():
         sections.append(f"## L1 Verified User Profile\n{l1_profile_block.strip()}")
-    sections.extend(await build_five_layer_memory_sections(db))
+    sections.extend(await build_five_layer_memory_sections(db, persona_id=effective_pid))
     if previous_context_block.strip():
         sections.append(previous_context_block.strip())
     if recalled_memory_block.strip():
