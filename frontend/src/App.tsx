@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { AmbientDotWave } from "./components/layout/AmbientDotWave";
+import { FloatingCompanionStage } from "./components/layout/FloatingCompanionStage";
 import { Sidebar, type NavTab } from "./components/layout/Sidebar";
 import { NotificationDrawer } from "./components/layout/NotificationDrawer";
 import { ProactiveToast } from "./components/layout/ProactiveToast";
@@ -25,14 +26,27 @@ export function App() {
     return "dashboard";
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { setUpdate, setConnected, setUnreadCount, tickTtl } = useCubicStore();
+  const { state: cubicState, breakPayload, setUpdate, setConnected, setUnreadCount, tickTtl } =
+    useCubicStore();
   const { featureHabitsEnabled, setAppEnv, syncFeatureToggles } = useAppStore();
   const initAvatarPacks = useAvatarStore((s) => s.initAvatarPacks);
   const lastActivityRef = useRef<number>(Date.now());
+  const prevCubicStateRef = useRef(cubicState);
 
   useEffect(() => {
     void initAvatarPacks();
   }, [initAvatarPacks]);
+
+  useEffect(() => {
+    if (cubicState === "BREAK_COMPANION" && prevCubicStateRef.current !== "BREAK_COMPANION") {
+      const motion =
+        breakPayload.avatar_action === "drink_water" || breakPayload.avatar_action === "stretch"
+          ? "Nod"
+          : "Tilt";
+      useAvatarStore.getState().triggerMotion(motion);
+    }
+    prevCubicStateRef.current = cubicState;
+  }, [cubicState, breakPayload.avatar_action]);
 
   useEffect(() => {
     settingsApi
@@ -138,6 +152,7 @@ export function App() {
           {activeTab === "habits" && featureHabitsEnabled && <HabitsPage />}
           {activeTab === "settings" && <SettingsPage />}
         </main>
+        <FloatingCompanionStage activeTab={activeTab} />
       </div>
       <NotificationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <ProactiveToast />

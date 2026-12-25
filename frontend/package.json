@@ -7,9 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "upgrade:iki": "pnpm add --save-exact @ikijs/engine@latest @ikijs/format@latest"
   },
   "dependencies": {
+    "@ikijs/engine": "0.17.0",
+    "@ikijs/format": "0.16.0",
     "lucide-react": "^1.89.0",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.1",

@@ -79,7 +79,7 @@ export const Sidebar: React.FC<Props> = ({
   return (
     <aside
       aria-label="主導覽側邊欄"
-      className={`h-screen sticky top-0 shrink-0 z-30 flex flex-col justify-between py-4 px-3 select-none bg-transparent transition-[width] duration-200 ease-out ${
+      className={`h-screen sticky top-0 shrink-0 flex flex-col justify-between py-4 px-3 select-none bg-transparent transition-[width] duration-200 ease-out ${
         collapsed ? "w-[72px]" : "w-[216px]"
       }`}
     >

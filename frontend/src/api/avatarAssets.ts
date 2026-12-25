@@ -1,94 +1,136 @@
 export type AvatarPackSource = "official" | "custom";
 
-export interface AvatarPackSummary {
+export type AvatarFxOverrides = Record<string, number>;
+
+export type OuterParticleType = "none" | "zzz" | "music" | "sparkle" | "heart";
+
+export interface AvatarCustomSemantics {
+  expressions?: Record<string, { label?: string; prompt?: string; outerParticle?: string }>;
+  motions?: Record<string, string>;
+  loops?: Record<string, string>;
+  fx?: Record<string, string>;
+  customFx?: string[];
+  displayName?: string;
+}
+
+export interface IkiAvatarPackSummary {
   id: string;
   slug: string;
   source: AvatarPackSource;
   name: string;
-  baseUrl: string;
-  manifestUrl: string;
-  moodCount: number;
+  ikiUrl: string;
+  expressions: string[];
+  motions: string[];
+  loops: string[];
+  fxParams: string[];
+  customSemantics?: AvatarCustomSemantics;
 }
 
 export interface AvatarCatalog {
   version: number;
-  packs: AvatarPackSummary[];
+  packs: IkiAvatarPackSummary[];
 }
 
-export interface AvatarEyeTrackingConfig {
-  enabled: boolean;
-  maxShiftPx: number;
-  smoothing: number;
-  blinkMood: string;
-  blinkIntervalMs: [number, number];
-  blinkDurationMs: number;
-}
-
-export type AvatarMoodEntry =
-  | { mode: "layered"; base: string; pupils?: string; overlay?: string; inheritEyesFrom?: string }
-  | { mode: "flat"; image: string };
-
-export interface AvatarManifest {
-  version: number;
-  name?: string;
-  displayName?: string;
-  characterName?: string;
-  characterId?: string;
-  canvasSize: number;
-  defaultMood: string;
-  eyeTracking?: Partial<AvatarEyeTrackingConfig>;
-  moods: Record<string, AvatarMoodEntry>;
-}
-
-export type ResolvedMoodLayers =
-  | { mode: "layered"; moodId: string; baseUrl: string; pupilsUrl: string | null; overlayUrl: string | null }
-  | { mode: "flat"; moodId: string; imageUrl: string };
-
-const EMPTY_CATALOG: AvatarCatalog = { version: 1, packs: [] };
-const MAX_DECODED_CACHE = 120;
-const manifestCache = new Map<string, AvatarManifest>();
-const inflightManifests = new Map<string, Promise<AvatarManifest | null>>();
-const decodedImageCache = new Map<string, HTMLImageElement>();
-
-const MOOD_FALLBACKS: Record<string, readonly string[]> = {
-  thinking_chin: ["thinking_chin", "thinking", "focused", "default"],
-  thinking: ["thinking", "thinking_chin", "focused", "default"],
-  sleepy_doze: ["sleepy_doze", "sleepy", "default"],
-  sleepy_yawn: ["sleepy_yawn", "sleepy", "default"],
-  sleepy: ["sleepy", "default"],
-  happy_smile: ["happy_smile", "happy", "default"],
-  happy: ["happy", "happy_smile", "default"],
-  break_water: ["break_water", "caring", "default"],
-  break_look_far: ["break_look_far", "caring", "default"],
-  break_stretch: ["break_stretch", "caring", "default"],
-  break_breathe: ["break_breathe", "caring", "default"],
-  playful: ["playful", "happy_smile", "happy", "default"],
-  shy: ["shy", "happy_smile", "default"],
-  surprised: ["surprised", "default"],
-  disgusted: ["disgusted", "surprised", "default"],
-  focused: ["focused", "default"],
-  caring: ["caring", "happy_smile", "default"],
-  blink: ["blink", "default"],
+export const DEFAULT_EXPRESSION_LABELS: Record<string, string> = {
+  smile: "微笑",
+  laugh: "開心大笑",
+  wink: "眨眼",
+  angry: "生氣",
+  sad: "失落",
+  surprised: "驚訝",
+  shy: "害羞",
+  nervous: "緊張",
+  relieved: "安心",
+  smug: "得意壞笑",
+  unimpressed: "無語",
+  squeeze: "緊閉擠眼",
+  disgusted: "嫌棄驚駭",
+  panic: "爆笑慌張",
+  tsundere: "傲嬌嘟嘴",
+  playful: "得意貓嘴",
 };
 
-const joinUrl = (base: string, rel: string): string =>
-  `${base.replace(/\/+$/, "")}/${rel.replace(/^\/+/, "")}`;
+export const DEFAULT_MOTION_LABELS: Record<string, string> = {
+  Nod: "點頭",
+  Shake: "搖頭",
+  Tilt: "歪頭",
+  Flinch: "嚇一跳",
+  Bounce: "雀躍彈跳",
+  Droop: "垂頭失落",
+  Wink: "單眼俏皮",
+  Giggle: "輕笑",
+  Bow: "鞠躬",
+  TurnAway: "傲嬌別頭",
+};
+
+export const DEFAULT_LOOP_LABELS: Record<string, string> = {
+  Idle: "自然待機",
+  Listening: "專注聆聽",
+  Thinking: "思考中",
+  Swaying: "輕快搖曳",
+};
+
+export const DEFAULT_FX_LABELS: Record<string, string> = {
+  ParamFxGloomMid: "陰影(輕)",
+  ParamFxGloomHeavy: "陰影(重)",
+  ParamFxSweatSingle: "冷汗(單)",
+  ParamFxSweatDouble: "冷汗(雙)",
+  ParamFxAngerVein: "額角青筋",
+};
+
+const EMPTY_CATALOG: AvatarCatalog = { version: 2, packs: [] };
+const ikiJsonCache = new Map<string, Promise<string>>();
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   Boolean(v) && typeof v === "object" && !Array.isArray(v);
 
-const isValidPack = (v: unknown): v is AvatarPackSummary =>
+const isStringArray = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((item) => typeof item === "string");
+
+const isValidPack = (v: unknown): v is IkiAvatarPackSummary =>
   isRecord(v) &&
   typeof v.id === "string" &&
   typeof v.slug === "string" &&
   (v.source === "official" || v.source === "custom") &&
   typeof v.name === "string" &&
-  typeof v.baseUrl === "string" &&
-  typeof v.manifestUrl === "string" &&
-  typeof v.moodCount === "number";
+  typeof v.ikiUrl === "string" &&
+  isStringArray(v.expressions) &&
+  isStringArray(v.motions) &&
+  isStringArray(v.loops) &&
+  isStringArray(v.fxParams);
 
-const isValidManifest = (v: unknown): v is AvatarManifest =>
-  isRecord(v) && typeof v.defaultMood === "string" && isRecord(v.moods) && Object.keys(v.moods).length > 0;
+function lookupCaseInsensitive(map: Record<string, string>, id: string): string | null {
+  if (map[id]) return map[id];
+  const lower = id.toLowerCase();
+  for (const [k, v] of Object.entries(map)) {
+    if (k.toLowerCase() === lower) return v;
+  }
+  return null;
+}
+
+export function getExpressionLabel(id: string, pack?: IkiAvatarPackSummary | null): string {
+  const custom = pack?.customSemantics?.expressions?.[id]?.label;
+  if (custom && custom.trim()) return custom.trim();
+  return lookupCaseInsensitive(DEFAULT_EXPRESSION_LABELS, id) ?? id;
+}
+
+export function getMotionLabel(id: string, pack?: IkiAvatarPackSummary | null): string {
+  const custom = pack?.customSemantics?.motions?.[id];
+  if (custom && custom.trim()) return custom.trim();
+  return lookupCaseInsensitive(DEFAULT_MOTION_LABELS, id) ?? id;
+}
+
+export function getLoopLabel(id: string, pack?: IkiAvatarPackSummary | null): string {
+  const custom = pack?.customSemantics?.loops?.[id];
+  if (custom && custom.trim()) return custom.trim();
+  return lookupCaseInsensitive(DEFAULT_LOOP_LABELS, id) ?? id;
+}
+
+export function getFxLabel(id: string, pack?: IkiAvatarPackSummary | null): string {
+  const custom = pack?.customSemantics?.fx?.[id];
+  if (custom && custom.trim()) return custom.trim();
+  return lookupCaseInsensitive(DEFAULT_FX_LABELS, id) ?? id.replace(/^ParamFx/, "");
+}
 
 export async function loadAvatarCatalog(): Promise<AvatarCatalog> {
   try {
@@ -96,77 +138,27 @@ export async function loadAvatarCatalog(): Promise<AvatarCatalog> {
     if (!res.ok) return EMPTY_CATALOG;
     const raw: unknown = await res.json();
     if (!isRecord(raw) || !Array.isArray(raw.packs)) return EMPTY_CATALOG;
-    return { version: typeof raw.version === "number" ? raw.version : 1, packs: raw.packs.filter(isValidPack) };
+    return {
+      version: typeof raw.version === "number" ? raw.version : 2,
+      packs: raw.packs.filter(isValidPack),
+    };
   } catch {
     return EMPTY_CATALOG;
   }
 }
 
-export async function loadAvatarPackManifest(pack: AvatarPackSummary): Promise<AvatarManifest | null> {
-  const cached = manifestCache.get(pack.id);
-  if (cached) return cached;
-  const pending = inflightManifests.get(pack.id);
-  if (pending) return pending;
-  const task = (async (): Promise<AvatarManifest | null> => {
-    try {
-      const res = await fetch(pack.manifestUrl, { cache: "no-cache" });
-      if (!res.ok) return null;
-      const raw: unknown = await res.json();
-      if (!isValidManifest(raw)) return null;
-      manifestCache.set(pack.id, raw);
-      return raw;
-    } catch {
-      return null;
-    } finally {
-      inflightManifests.delete(pack.id);
-    }
-  })();
-  inflightManifests.set(pack.id, task);
+export function loadIkiModelJsonText(ikiUrl: string): Promise<string> {
+  const existing = ikiJsonCache.get(ikiUrl);
+  if (existing) return existing;
+  const task = fetch(ikiUrl, { cache: "no-cache" })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    })
+    .catch((err: unknown) => {
+      ikiJsonCache.delete(ikiUrl);
+      throw err;
+    });
+  ikiJsonCache.set(ikiUrl, task);
   return task;
-}
-
-export function resolveMoodVisual(manifest: AvatarManifest, baseUrl: string, moodId: string): ResolvedMoodLayers | null {
-  const candidates = [...(MOOD_FALLBACKS[moodId] ?? [moodId]), manifest.defaultMood, "default"];
-  const key = candidates.find((k) => k && manifest.moods[k]) ?? Object.keys(manifest.moods)[0] ?? null;
-  if (!key) return null;
-  const entry = manifest.moods[key];
-  if (entry.mode === "flat") return { mode: "flat", moodId: key, imageUrl: joinUrl(baseUrl, entry.image) };
-  const src = entry.inheritEyesFrom ? manifest.moods[entry.inheritEyesFrom] : undefined;
-  const pupils = entry.pupils ?? (src?.mode === "layered" ? src.pupils : undefined);
-  const overlay = entry.overlay ?? (src?.mode === "layered" ? src.overlay : undefined);
-  return {
-    mode: "layered",
-    moodId: key,
-    baseUrl: joinUrl(baseUrl, entry.base),
-    pupilsUrl: pupils ? joinUrl(baseUrl, pupils) : null,
-    overlayUrl: overlay ? joinUrl(baseUrl, overlay) : null,
-  };
-}
-
-function cacheAndDecodeImage(url: string): void {
-  if (decodedImageCache.has(url)) return;
-  if (decodedImageCache.size >= MAX_DECODED_CACHE) {
-    const oldest = decodedImageCache.keys().next().value;
-    if (oldest) decodedImageCache.delete(oldest);
-  }
-  const img = new Image();
-  img.decoding = "sync";
-  img.src = url;
-  decodedImageCache.set(url, img);
-  if (typeof img.decode === "function") {
-    void img.decode().catch(() => undefined);
-  }
-}
-
-export function preloadAvatarPack(manifest: AvatarManifest, baseUrl: string): void {
-  if (typeof window === "undefined" || typeof Image === "undefined") return;
-  for (const moodId of Object.keys(manifest.moods)) {
-    const v = resolveMoodVisual(manifest, baseUrl, moodId);
-    if (!v) continue;
-    const urls =
-      v.mode === "flat"
-        ? [v.imageUrl]
-        : [v.baseUrl, v.pupilsUrl, v.overlayUrl].filter((u): u is string => Boolean(u));
-    for (const url of urls) cacheAndDecodeImage(url);
-  }
 }

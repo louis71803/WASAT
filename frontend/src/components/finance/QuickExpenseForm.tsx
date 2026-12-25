@@ -82,7 +82,7 @@ export const QuickExpenseForm: React.FC<Props> = ({
         tags: selectedTags,
       };
       await financeApi.createTransaction(req);
-      useAvatarStore.getState().triggerTransientMood("happy", 3600);
+      useAvatarStore.getState().triggerCelebration();
       setTitle("");
       setAmount("");
       setSelectedTags([]);

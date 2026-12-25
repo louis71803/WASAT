@@ -1,5 +1,5 @@
 import React from "react";
-import { Bot, FileText, Pin, User, Wrench } from "lucide-react";
+import { FileText, Pin, User, Wrench } from "lucide-react";
 import type { ToolExecutionCard } from "@/api/agent";
 import { attachmentsApi, type AttachmentSummary } from "@/api/attachments";
 import { SimpleMarkdown } from "@/components/common/SimpleMarkdown";
@@ -134,19 +134,12 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
   return (
     <div className="space-y-1.5">
       {bubbles.map((bubbleText, idx) => (
-        <div key={idx} className="flex gap-3 justify-start">
-          {idx === 0 ? (
-            <div
-              className={`w-7 h-7 rounded-xl bg-[#D97757] dark:bg-[#E88D6D] text-white flex items-center justify-center shrink-0 ${
-                isStreaming ? "animate-pulse" : ""
-              }`}
-            >
-              <Bot className="w-4 h-4" />
-            </div>
-          ) : (
-            <div className="w-7 shrink-0" />
-          )}
-          <div className="max-w-[80%] rounded-2xl p-3.5 text-xs space-y-1 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-bl-none border border-slate-200 dark:border-slate-700/60">
+        <div key={idx} className="flex justify-start">
+          <div
+            className={`max-w-[85%] rounded-2xl p-3.5 text-xs space-y-1 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-bl-none border border-slate-200 dark:border-slate-700/60 ${
+              isStreaming && idx === bubbles.length - 1 ? "ring-1 ring-[#D97757]/25" : ""
+            }`}
+          >
             <SimpleMarkdown content={bubbleText} />
           </div>
         </div>

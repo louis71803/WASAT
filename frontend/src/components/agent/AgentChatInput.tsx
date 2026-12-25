@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Send } from "lucide-react";
 import type { AttachmentSummary } from "@/api/attachments";
 import { AttachmentTray } from "@/components/agent/AttachmentTray";
+import { useAvatarStore } from "@/stores/useAvatarStore";
 
 interface Props {
   inputMsg: string;
@@ -36,13 +37,24 @@ export const AgentChatInput: React.FC<Props> = ({
   onPaste,
   onDrop,
 }) => {
-  const canSend = !isStreaming && !isUploading && (Boolean(inputMsg.trim()) || pendingAttachments.length > 0);
+  const setUserTyping = useAvatarStore((s) => s.setUserTyping);
+  const canSend =
+    !isStreaming &&
+    !isUploading &&
+    (Boolean(inputMsg.trim()) || pendingAttachments.length > 0);
+
+  useEffect(() => () => setUserTyping(false), [setUserTyping]);
+
+  useEffect(() => {
+    if (isStreaming) setUserTyping(false);
+  }, [isStreaming, setUserTyping]);
 
   return (
     <div
+      data-chat-input="true"
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
-      className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-col gap-1.5"
+      className="p-3 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-col gap-1.5"
     >
       <AttachmentTray
         pending={pendingAttachments}
@@ -58,7 +70,12 @@ export const AgentChatInput: React.FC<Props> = ({
           rows={1}
           placeholder="請指示記帳、習慣打卡或排程，或直接貼上/拖曳發票與 PDF..."
           value={inputMsg}
-          onChange={(e) => onChange(e.target.value)}
+          onFocus={() => setUserTyping(true)}
+          onBlur={() => setUserTyping(false)}
+          onChange={(e) => {
+            setUserTyping(true);
+            onChange(e.target.value);
+          }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           disabled={isStreaming}

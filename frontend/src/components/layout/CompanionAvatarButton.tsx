@@ -1,6 +1,5 @@
 import React, { useRef, useState } from "react";
 import { Bell } from "lucide-react";
-import { CompanionAvatar } from "@/components/common/CompanionAvatar";
 import { SidebarTooltip } from "@/components/layout/SidebarTooltip";
 import { useAvatarStore } from "@/stores/useAvatarStore";
 
@@ -21,21 +20,28 @@ export const CompanionAvatarButton: React.FC<Props> = ({
   onOpenAgent,
   onOpenNotifications,
 }) => {
-  const triggerTransientMood = useAvatarStore((s) => s.triggerTransientMood);
-  const recordPoke = useAvatarStore((s) => s.recordPoke);
+  const stageDockedAt = useAvatarStore((s) => s.stageDockedAt);
+  const setChatStageExpanded = useAvatarStore((s) => s.setChatStageExpanded);
+  const applyPerformanceCue = useAvatarStore((s) => s.applyPerformanceCue);
+  const pokeAvatar = useAvatarStore((s) => s.pokeAvatar);
   const [hoverTarget, setHoverTarget] = useState<"avatar" | "bell" | null>(null);
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const displayName = botName.trim() || "生活助理";
   const badgeText = unreadCount > 9 ? "9+" : String(unreadCount);
+  const inChatStage = stageDockedAt === "chat";
 
-  const handleAvatarClick = () => {
-    if (isActive) {
-      recordPoke();
+  const handleDockClick = () => {
+    if (inChatStage) {
+      onOpenNotifications();
       return;
     }
-    triggerTransientMood("happy_smile", 2800);
+    if (isActive) {
+      pokeAvatar();
+      return;
+    }
+    applyPerformanceCue({ expression: "smile", motion: "Nod", holdMs: 2600 });
     onOpenAgent();
   };
 
@@ -69,82 +75,120 @@ export const CompanionAvatarButton: React.FC<Props> = ({
         <div className="relative shrink-0">
           <button
             type="button"
-            onClick={handleAvatarClick}
+            data-avatar-anchor="sidebar-dock"
+            onClick={handleDockClick}
             onMouseEnter={(e) => showTooltip("avatar", e.currentTarget)}
             onMouseLeave={hideTooltip}
             onFocus={(e) => showTooltip("avatar", e.currentTarget)}
             onBlur={hideTooltip}
-            aria-label={isActive ? `輕戳${displayName}互動` : `進入${displayName}對話`}
-            className={`relative w-[46px] h-[46px] rounded-full overflow-hidden flex items-center justify-center transition-all duration-200 focus:outline-none ${
-              isActive
+            aria-label={
+              inChatStage
+                ? "開啟通知中心"
+                : isActive
+                ? `輕戳${displayName}互動`
+                : `進入${displayName}對話`
+            }
+            className={`relative w-[46px] h-[46px] rounded-full flex items-center justify-center transition-all duration-200 focus:outline-none ${
+              inChatStage
+                ? "border-2 border-dashed border-[#D97757]/40 dark:border-[#E88D6D]/35 bg-[var(--wasat-accent-soft)]/55 text-[#D97757] dark:text-[#E88D6D] hover:border-[#D97757]/75"
+                : isActive
                 ? "ring-2 ring-[#D97757] dark:ring-[#E88D6D] ring-offset-2 ring-offset-[var(--wasat-canvas)] shadow-md"
                 : "ring-1 ring-[var(--wasat-border)] hover:ring-[#D97757]/70 dark:hover:ring-[#E88D6D]/70 hover:scale-[1.03] shadow-sm"
             }`}
           >
-            <CompanionAvatar size={46} alt={displayName} />
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              hideTooltip();
-              onOpenNotifications();
-            }}
-            onMouseEnter={(e) => {
-              e.stopPropagation();
-              showTooltip("bell", e.currentTarget);
-            }}
-            onMouseLeave={hideTooltip}
-            aria-label={
-              unreadCount > 0
-                ? `開啟通知中心，有 ${unreadCount} 則待處理通知`
-                : "開啟通知中心"
-            }
-            className={`absolute -top-1.5 -right-1.5 z-40 flex items-center justify-center rounded-full border-2 border-[var(--wasat-canvas)] transition-all duration-200 focus:outline-none ${
-              unreadCount > 0
-                ? "h-6 min-w-[24px] px-1 gap-0.5 bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white shadow-md hover:scale-105"
-                : "w-5 h-5 bg-[var(--wasat-surface)]/90 text-[var(--wasat-text-muted)] opacity-55 group-hover/companion:opacity-100 hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:scale-110 shadow-sm"
-            }`}
-          >
-            <Bell
-              className={`shrink-0 ${
-                unreadCount > 0 ? "w-3 h-3 wasat-bell-wiggle" : "w-2.5 h-2.5"
-              }`}
-              strokeWidth={2.2}
-            />
-            {unreadCount > 0 && (
-              <span className="text-[9px] font-extrabold leading-none tracking-tight">
-                {badgeText}
-              </span>
+            {inChatStage && (
+              <Bell
+                className={`w-4 h-4 ${unreadCount > 0 ? "wasat-bell-wiggle" : "opacity-75"}`}
+                strokeWidth={2}
+              />
             )}
           </button>
+
+          {inChatStage ? (
+            unreadCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-1 -right-1 z-40 h-5 min-w-[20px] px-1 rounded-full border-2 border-[var(--wasat-canvas)] bg-[#D97757] dark:bg-[#E88D6D] text-white text-[9px] font-extrabold leading-none flex items-center justify-center shadow-sm"
+              >
+                {badgeText}
+              </span>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                hideTooltip();
+                onOpenNotifications();
+              }}
+              onMouseEnter={(e) => {
+                e.stopPropagation();
+                showTooltip("bell", e.currentTarget);
+              }}
+              onMouseLeave={hideTooltip}
+              aria-label={
+                unreadCount > 0
+                  ? `開啟通知中心，有 ${unreadCount} 則待處理通知`
+                  : "開啟通知中心"
+              }
+              className={`absolute -top-1.5 -right-1.5 z-40 flex items-center justify-center rounded-full border-2 border-[var(--wasat-canvas)] transition-all duration-200 focus:outline-none ${
+                unreadCount > 0
+                  ? "h-6 min-w-[24px] px-1 gap-0.5 bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white shadow-md hover:scale-105"
+                  : "w-5 h-5 bg-[var(--wasat-surface)]/90 text-[var(--wasat-text-muted)] opacity-55 group-hover/companion:opacity-100 hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:scale-110 shadow-sm"
+              }`}
+            >
+              <Bell
+                className={`shrink-0 ${
+                  unreadCount > 0 ? "w-3 h-3 wasat-bell-wiggle" : "w-2.5 h-2.5"
+                }`}
+                strokeWidth={2.2}
+              />
+              {unreadCount > 0 && (
+                <span className="text-[9px] font-extrabold leading-none tracking-tight">
+                  {badgeText}
+                </span>
+              )}
+            </button>
+          )}
         </div>
 
         {!collapsed && (
-          <button
-            type="button"
-            onClick={handleAvatarClick}
-            className="min-w-0 flex-1 text-left focus:outline-none"
-          >
-            <div className="text-xs font-extrabold text-[var(--wasat-text)] truncate">
-              {displayName}
-            </div>
-            <div className="text-[11px] text-[var(--wasat-text-muted)] truncate">
-              {unreadCount > 0
-                ? `${unreadCount} 則待處理提醒`
-                : isActive
-                ? "輕點頭像互動"
-                : "點擊聊天與日記"}
-            </div>
-          </button>
+          <div className="min-w-0 flex-1 text-left">
+            <button
+              type="button"
+              onClick={handleDockClick}
+              className="w-full text-left focus:outline-none"
+            >
+              <div className="text-xs font-extrabold text-[var(--wasat-text)] truncate">
+                {displayName}
+              </div>
+              <div className="text-[11px] text-[var(--wasat-text-muted)] truncate">
+                {unreadCount > 0
+                  ? `${unreadCount} 則待處理提醒`
+                  : inChatStage
+                  ? "已在對話舞台陪伴中"
+                  : isActive
+                  ? "輕點頭像互動"
+                  : "點擊聊天與日記"}
+              </div>
+            </button>
+            {inChatStage && (
+              <button
+                type="button"
+                onClick={() => setChatStageExpanded(false)}
+                className="mt-0.5 text-[10px] font-bold text-[#D97757] dark:text-[#E88D6D] hover:underline focus:outline-none"
+              >
+                喚回側欄
+              </button>
+            )}
+          </div>
         )}
       </div>
 
       <SidebarTooltip
-        label={hoverTarget === "bell" ? "通知中心" : displayName}
+        label={hoverTarget === "bell" ? "通知中心" : inChatStage ? "通知中心" : displayName}
         sublabel={
-          hoverTarget === "bell"
+          hoverTarget === "bell" || inChatStage
             ? unreadCount > 0
               ? `${unreadCount} 則待處理`
               : "歷史紀錄"

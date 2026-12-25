@@ -262,11 +262,28 @@ input[type="checkbox"], input[type="radio"] {
   animation: wasat-card-ripple 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes wasat-fx-float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.92); opacity: 0.72; }
+  50% { transform: translate3d(2px, -6px, 0) scale(1.06); opacity: 1; }
+}
+
+@keyframes wasat-fx-twinkle {
+  0%, 100% { transform: scale(0.82) rotate(0deg); opacity: 0.65; }
+  50% { transform: scale(1.16) rotate(14deg); opacity: 1; }
+}
+
+.wasat-fx-float-a { animation: wasat-fx-float 2.4s ease-in-out infinite; }
+.wasat-fx-float-b { animation: wasat-fx-float 2.9s ease-in-out 0.6s infinite; }
+.wasat-fx-twinkle { animation: wasat-fx-twinkle 1.8s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   .wasat-bell-wiggle,
   .wasat-tooltip-in,
   .wasat-select-in,
-  .wasat-card-ripple-wave {
+  .wasat-card-ripple-wave,
+  .wasat-fx-float-a,
+  .wasat-fx-float-b,
+  .wasat-fx-twinkle {
     animation: none;
   }
   .wasat-interactive-card:hover {

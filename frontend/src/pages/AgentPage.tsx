@@ -138,7 +138,7 @@ export const AgentPage: React.FC = () => {
 
   const handleConfirmDraft = async (id: number, overrides?: TransactionDraftConfirmRequest) => {
     await financeApi.confirmDraft(id, overrides);
-    useAvatarStore.getState().triggerTransientMood("happy", 3600);
+    useAvatarStore.getState().triggerCelebration();
     await loadDraftsAndOptions();
   };
 

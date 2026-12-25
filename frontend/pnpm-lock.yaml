@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      '@ikijs/engine':
+        specifier: 0.17.0
+        version: 0.17.0
+      '@ikijs/format':
+        specifier: 0.16.0
+        version: 0.16.0
       lucide-react:
         specifier: ^1.89.0
         version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
@@ -63,6 +69,12 @@ packages:
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
+
+  '@ikijs/engine@0.17.0':
+    resolution: {integrity: sha512-SJJl6Ah2YFSMicMa0kN96CkiH7nM5fv13R2+v+gH0u8XiwuADgX7/boxCpdPNaIqzjWkfPfQ7VxajJ+7yklkWw==}
+
+  '@ikijs/format@0.16.0':
+    resolution: {integrity: sha512-hA4iFS2XO0VuWb0+dJZO2n4HzSwg6Wi3efKjz8M5TRfbU9mAK8mIqYBEyTqObHp4AV86zF6GlHzhYN74HOmw5Q==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1123,6 +1135,12 @@ packages:
 snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
+
+  '@ikijs/engine@0.17.0':
+    dependencies:
+      '@ikijs/format': 0.16.0
+
+  '@ikijs/format@0.16.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

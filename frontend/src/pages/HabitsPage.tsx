@@ -63,7 +63,7 @@ export const HabitsPage: React.FC = () => {
   const handleQuickLog = async (habitId: number) => {
     try {
       await habitsApi.logCheckin(habitId, { count: 1 });
-      useAvatarStore.getState().triggerTransientMood("happy", 3600);
+      useAvatarStore.getState().triggerCelebration();
       await loadData();
     } catch {
       // Ignore

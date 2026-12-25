@@ -1,209 +1,234 @@
 import { create } from "zustand";
 import {
   loadAvatarCatalog,
-  loadAvatarPackManifest,
-  preloadAvatarPack,
-  type AvatarManifest,
-  type AvatarPackSummary,
+  type AvatarFxOverrides,
+  type IkiAvatarPackSummary,
+  type OuterParticleType,
 } from "@/api/avatarAssets";
-import type { BreakCompanionPayload, CubicState } from "@/api/cubicWs";
+import {
+  getStableIkiVersion,
+  readStoredIkiChannel,
+  resetIkiRuntimeCache,
+  saveStoredIkiChannel,
+  type IkiRuntimeChannel,
+} from "@/api/ikiRuntime";
+import {
+  HEAVY_POKE_CUES,
+  LIGHT_POKE_CUES,
+  resolveEffectivePerformance,
+  type EffectivePerformance,
+  type EffectivePerformanceInput,
+  type IdleSleepStage,
+  type PerformanceCue,
+} from "@/stores/avatarPerformance";
 
-export type IdleSleepStage = "awake" | "sleepy" | "sleepy_yawn" | "sleepy_doze";
+export {
+  resolveEffectivePerformance,
+  type EffectivePerformance,
+  type EffectivePerformanceInput,
+  type IdleSleepStage,
+  type PerformanceCue,
+};
 
 interface StoredPrefs {
   selectedPackId: string;
   eyeTrackingEnabled: boolean;
-  blinkEnabled: boolean;
-}
-
-export interface EffectiveMoodInput {
-  manualPreviewMood: string | null;
-  isAgentThinking: boolean;
-  thinkingVariant: "thinking_chin" | "thinking";
-  transientMood: string | null;
-  idleStage: IdleSleepStage;
-  cubicState: CubicState;
-  pomodoroStatus: string;
-  breakAction: BreakCompanionPayload["avatar_action"];
-  notifyMood: string;
-  now?: Date;
+  chatStageExpanded: boolean;
 }
 
 interface AvatarStore {
-  catalog: AvatarPackSummary[];
+  catalog: IkiAvatarPackSummary[];
   catalogLoaded: boolean;
   selectedPackId: string;
-  activePack: AvatarPackSummary | null;
-  activeManifest: AvatarManifest | null;
+  activePack: IkiAvatarPackSummary | null;
+  runtimeChannel: IkiRuntimeChannel;
+  activeRuntimeChannel: IkiRuntimeChannel;
+  runtimeVersionLabel: string;
+  runtimeFallbackReason: string | null;
   eyeTrackingEnabled: boolean;
-  blinkEnabled: boolean;
-  manualPreviewMood: string | null;
+  chatStageExpanded: boolean;
+  stageDockedAt: "sidebar" | "chat";
+  activeExpression: string | null;
+  activeLoop: string;
+  motionQueue: { id: string; seq: number } | null;
+  fxOverrides: AvatarFxOverrides;
+  mouthOpenOverride: number;
+  outerParticle: OuterParticleType;
+  studioOverrideActive: boolean;
+  cueActive: boolean;
+  isUserTyping: boolean;
   isAgentThinking: boolean;
-  thinkingVariant: "thinking_chin" | "thinking";
-  transientMood: string | null;
   idleStage: IdleSleepStage;
   initAvatarPacks: () => Promise<void>;
-  selectPack: (packId: string) => Promise<void>;
+  selectPack: (packId: string) => void;
+  setRuntimeChannel: (channel: IkiRuntimeChannel) => void;
+  setRuntimeStatus: (s: { activeChannel: IkiRuntimeChannel; versionLabel: string; fallbackReason: string | null }) => void;
   setEyeTrackingEnabled: (enabled: boolean) => void;
-  setBlinkEnabled: (enabled: boolean) => void;
-  setManualPreviewMood: (mood: string | null) => void;
+  setChatStageExpanded: (expanded: boolean) => void;
+  setStageDockedAt: (target: "sidebar" | "chat") => void;
+  setUserTyping: (typing: boolean) => void;
   setAgentThinking: (thinking: boolean) => void;
-  triggerTransientMood: (mood: string, durationMs?: number) => void;
-  recordPoke: () => void;
   setIdleStage: (stage: IdleSleepStage) => void;
+  setStudioExpression: (expression: string | null) => void;
+  setStudioLoop: (loop: string) => void;
+  triggerMotion: (motionId: string) => void;
+  setFxOverride: (paramId: string, value: number) => void;
+  setMouthOpenOverride: (value: number) => void;
+  resetStudioOverrides: () => void;
+  applyPerformanceCue: (cue: PerformanceCue) => void;
+  triggerCelebration: () => void;
+  pokeAvatar: () => void;
 }
 
-const PREFS_KEY = "wasat_avatar_prefs_v1";
-const LIGHT_POKE_MOODS = ["happy_smile", "playful", "shy"] as const;
-const BREAK_MOOD_MAP: Record<BreakCompanionPayload["avatar_action"], string> = {
-  drink_water: "break_water",
-  look_far: "break_look_far",
-  stretch: "break_stretch",
-  breathe: "break_breathe",
-};
-
-let transientTimer: number | null = null;
+const PREFS_KEY = "wasat_avatar_prefs_v2";
+let cueTimer: number | null = null;
+let motionSeq = 0;
 let pokeTimestamps: number[] = [];
 let lightPokeIdx = 0;
+let heavyPokeIdx = 0;
 
 function readPrefs(): StoredPrefs {
-  const d: StoredPrefs = { selectedPackId: "auto", eyeTrackingEnabled: true, blinkEnabled: true };
+  const def: StoredPrefs = { selectedPackId: "auto", eyeTrackingEnabled: true, chatStageExpanded: true };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return d;
+    if (!raw) return def;
     const obj = JSON.parse(raw) as Record<string, unknown>;
     return {
       selectedPackId: typeof obj.selectedPackId === "string" ? obj.selectedPackId : "auto",
       eyeTrackingEnabled: typeof obj.eyeTrackingEnabled === "boolean" ? obj.eyeTrackingEnabled : true,
-      blinkEnabled: typeof obj.blinkEnabled === "boolean" ? obj.blinkEnabled : true,
+      chatStageExpanded: typeof obj.chatStageExpanded === "boolean" ? obj.chatStageExpanded : true,
     };
   } catch {
-    return d;
+    return def;
   }
 }
 
-function savePrefs(prefs: StoredPrefs): void {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    // ignore storage errors
-  }
-}
+const savePrefs = (prefs: StoredPrefs): void => {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
+};
 
-function pickPack(catalog: AvatarPackSummary[], id: string): { pack: AvatarPackSummary | null; resolvedId: string } {
+function pickPack(catalog: IkiAvatarPackSummary[], id: string): { pack: IkiAvatarPackSummary | null; resolvedId: string } {
   if (id === "none") return { pack: null, resolvedId: "none" };
   if (id === "auto") return { pack: catalog[0] ?? null, resolvedId: "auto" };
   const exact = catalog.find((p) => p.id === id);
   return exact ? { pack: exact, resolvedId: id } : { pack: catalog[0] ?? null, resolvedId: "auto" };
 }
 
-export function resolveEffectiveMood(i: EffectiveMoodInput): string {
-  if (i.manualPreviewMood) return i.manualPreviewMood;
-  if (i.cubicState === "BREAK_COMPANION") return BREAK_MOOD_MAP[i.breakAction] ?? "caring";
-  if (i.isAgentThinking) return i.thinkingVariant;
-  if (i.transientMood) return i.transientMood;
-  if (i.cubicState === "POMODORO" && i.pomodoroStatus === "running") return "focused";
-  if (i.cubicState === "AGENT_NOTIFY") return i.notifyMood.trim() || "caring";
-  if (i.cubicState === "FINANCE_POPUP") return "happy_smile";
-  if (i.idleStage !== "awake") return i.idleStage;
-  const now = i.now ?? new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  return mins >= 23 * 60 + 30 || mins < 5 * 60 + 30 ? "sleepy" : "default";
-}
-
-const init = readPrefs();
+const initPrefs = readPrefs();
 
 export const useAvatarStore = create<AvatarStore>((set, get) => ({
   catalog: [],
   catalogLoaded: false,
-  selectedPackId: init.selectedPackId,
+  selectedPackId: initPrefs.selectedPackId,
   activePack: null,
-  activeManifest: null,
-  eyeTrackingEnabled: init.eyeTrackingEnabled,
-  blinkEnabled: init.blinkEnabled,
-  manualPreviewMood: null,
+  runtimeChannel: readStoredIkiChannel(),
+  activeRuntimeChannel: "stable",
+  runtimeVersionLabel: `v${getStableIkiVersion()} (穩定版)`,
+  runtimeFallbackReason: null,
+  eyeTrackingEnabled: initPrefs.eyeTrackingEnabled,
+  chatStageExpanded: initPrefs.chatStageExpanded,
+  stageDockedAt: "sidebar",
+  activeExpression: null,
+  activeLoop: "Idle",
+  motionQueue: null,
+  fxOverrides: {},
+  mouthOpenOverride: 0,
+  outerParticle: "none",
+  studioOverrideActive: false,
+  cueActive: false,
+  isUserTyping: false,
   isAgentThinking: false,
-  thinkingVariant: "thinking_chin",
-  transientMood: null,
   idleStage: "awake",
 
   initAvatarPacks: async () => {
     const doc = await loadAvatarCatalog();
-    const { selectedPackId, eyeTrackingEnabled, blinkEnabled } = get();
+    const { selectedPackId, eyeTrackingEnabled, chatStageExpanded } = get();
     const { pack, resolvedId } = pickPack(doc.packs, selectedPackId);
-    if (resolvedId !== selectedPackId) savePrefs({ selectedPackId: resolvedId, eyeTrackingEnabled, blinkEnabled });
-    if (!pack) {
-      set({ catalog: doc.packs, catalogLoaded: true, selectedPackId: resolvedId, activePack: null, activeManifest: null });
-      return;
-    }
-    const manifest = await loadAvatarPackManifest(pack);
-    if (manifest) preloadAvatarPack(manifest, pack.baseUrl);
-    set({ catalog: doc.packs, catalogLoaded: true, selectedPackId: resolvedId, activePack: manifest ? pack : null, activeManifest: manifest });
+    if (resolvedId !== selectedPackId) savePrefs({ selectedPackId: resolvedId, eyeTrackingEnabled, chatStageExpanded });
+    set({ catalog: doc.packs, catalogLoaded: true, selectedPackId: resolvedId, activePack: pack });
   },
 
-  selectPack: async (packId) => {
-    const { catalog, eyeTrackingEnabled, blinkEnabled } = get();
+  selectPack: (packId) => {
+    const { catalog, eyeTrackingEnabled, chatStageExpanded } = get();
     const { pack, resolvedId } = pickPack(catalog, packId);
-    savePrefs({ selectedPackId: resolvedId, eyeTrackingEnabled, blinkEnabled });
-    set({ selectedPackId: resolvedId, manualPreviewMood: null });
-    if (!pack) {
-      set({ activePack: null, activeManifest: null });
-      return;
-    }
-    const manifest = await loadAvatarPackManifest(pack);
-    if (manifest) preloadAvatarPack(manifest, pack.baseUrl);
-    set({ activePack: manifest ? pack : null, activeManifest: manifest });
+    savePrefs({ selectedPackId: resolvedId, eyeTrackingEnabled, chatStageExpanded });
+    set({ selectedPackId: resolvedId, activePack: pack, studioOverrideActive: false, activeExpression: null, activeLoop: "Idle", fxOverrides: {}, mouthOpenOverride: 0, outerParticle: "none" });
   },
+
+  setRuntimeChannel: (channel) => {
+    saveStoredIkiChannel(channel);
+    resetIkiRuntimeCache();
+    set({ runtimeChannel: channel, runtimeFallbackReason: null });
+  },
+
+  setRuntimeStatus: ({ activeChannel, versionLabel, fallbackReason }) =>
+    set({ activeRuntimeChannel: activeChannel, runtimeVersionLabel: versionLabel, runtimeFallbackReason: fallbackReason }),
 
   setEyeTrackingEnabled: (enabled) => {
-    const { selectedPackId, blinkEnabled } = get();
-    savePrefs({ selectedPackId, eyeTrackingEnabled: enabled, blinkEnabled });
+    const { selectedPackId, chatStageExpanded } = get();
+    savePrefs({ selectedPackId, eyeTrackingEnabled: enabled, chatStageExpanded });
     set({ eyeTrackingEnabled: enabled });
   },
 
-  setBlinkEnabled: (enabled) => {
+  setChatStageExpanded: (expanded) => {
     const { selectedPackId, eyeTrackingEnabled } = get();
-    savePrefs({ selectedPackId, eyeTrackingEnabled, blinkEnabled: enabled });
-    set({ blinkEnabled: enabled });
+    savePrefs({ selectedPackId, eyeTrackingEnabled, chatStageExpanded: expanded });
+    set({ chatStageExpanded: expanded });
   },
 
-  setManualPreviewMood: (mood) => set({ manualPreviewMood: mood }),
+  setStageDockedAt: (target) => { if (get().stageDockedAt !== target) set({ stageDockedAt: target }); },
+  setUserTyping: (typing) => { if (get().isUserTyping !== typing) set({ isUserTyping: typing }); },
+  setAgentThinking: (thinking) => { if (get().isAgentThinking !== thinking) set({ isAgentThinking: thinking }); },
+  setIdleStage: (stage) => { if (get().idleStage !== stage) set({ idleStage: stage }); },
 
-  setAgentThinking: (thinking) =>
+  setStudioExpression: (expression) => {
+    if (cueTimer !== null) { window.clearTimeout(cueTimer); cueTimer = null; }
+    set({ activeExpression: expression, studioOverrideActive: true, cueActive: false });
+  },
+  setStudioLoop: (loop) => set({ activeLoop: loop, studioOverrideActive: true }),
+  triggerMotion: (motionId) => set({ motionQueue: { id: motionId, seq: ++motionSeq } }),
+  setFxOverride: (paramId, value) =>
+    set((prev) => ({ fxOverrides: { ...prev.fxOverrides, [paramId]: Math.max(0, Math.min(1, value)) } })),
+  setMouthOpenOverride: (value) => set({ mouthOpenOverride: Math.max(0, Math.min(1, value)) }),
+  resetStudioOverrides: () => {
+    if (cueTimer !== null) { window.clearTimeout(cueTimer); cueTimer = null; }
+    set({ studioOverrideActive: false, cueActive: false, activeExpression: null, activeLoop: "Idle", fxOverrides: {}, mouthOpenOverride: 0, outerParticle: "none" });
+  },
+
+  applyPerformanceCue: (cue) => {
+    if (cueTimer !== null) { window.clearTimeout(cueTimer); cueTimer = null; }
+    const holdMs = cue.holdMs ?? 4000;
     set((prev) => ({
-      isAgentThinking: thinking,
-      thinkingVariant:
-        thinking && !prev.isAgentThinking
-          ? prev.thinkingVariant === "thinking_chin" ? "thinking" : "thinking_chin"
-          : prev.thinkingVariant,
-    })),
-
-  triggerTransientMood: (mood, durationMs = 3200) => {
-    if (transientTimer !== null) window.clearTimeout(transientTimer);
-    set({ transientMood: mood });
-    transientTimer = window.setTimeout(() => {
-      transientTimer = null;
-      set({ transientMood: null });
-    }, durationMs);
+      studioOverrideActive: false,
+      cueActive: holdMs > 0,
+      activeExpression: cue.expression !== undefined ? cue.expression : prev.activeExpression,
+      activeLoop: cue.loop ?? prev.activeLoop,
+      motionQueue: cue.motion ? { id: cue.motion, seq: ++motionSeq } : prev.motionQueue,
+      fxOverrides: cue.fx ? { ...cue.fx } : prev.fxOverrides,
+      outerParticle: cue.outerParticle ?? "none",
+    }));
+    if (holdMs > 0) {
+      cueTimer = window.setTimeout(() => {
+        cueTimer = null;
+        set({ cueActive: false, activeExpression: null, activeLoop: "Idle", fxOverrides: {}, outerParticle: "none" });
+      }, holdMs);
+    }
   },
 
-  recordPoke: () => {
+  triggerCelebration: () =>
+    get().applyPerformanceCue({ expression: "laugh", motion: "Bounce", outerParticle: "sparkle", holdMs: 4000 }),
+
+  pokeAvatar: () => {
     const now = Date.now();
     pokeTimestamps = pokeTimestamps.filter((ts) => now - ts <= 3000);
     pokeTimestamps.push(now);
     if (pokeTimestamps.length >= 6) {
       pokeTimestamps = [];
-      get().triggerTransientMood("disgusted", 4000);
-      return;
+      get().applyPerformanceCue(HEAVY_POKE_CUES[heavyPokeIdx++ % HEAVY_POKE_CUES.length]);
+    } else if (pokeTimestamps.length >= 4) {
+      get().applyPerformanceCue({ expression: "surprised", motion: "Flinch", holdMs: 3200 });
+    } else {
+      get().applyPerformanceCue(LIGHT_POKE_CUES[lightPokeIdx++ % LIGHT_POKE_CUES.length]);
     }
-    if (pokeTimestamps.length >= 4) {
-      get().triggerTransientMood("surprised", 3000);
-      return;
-    }
-    get().triggerTransientMood(LIGHT_POKE_MOODS[lightPokeIdx++ % LIGHT_POKE_MOODS.length], 2800);
-  },
-
-  setIdleStage: (stage) => {
-    if (get().idleStage !== stage) set({ idleStage: stage });
   },
 }));
