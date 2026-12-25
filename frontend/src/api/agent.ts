@@ -16,6 +16,7 @@ export interface ChatResponse {
   steps_used: number;
   tool_cards: ToolExecutionCard[];
   transaction_drafts: TransactionDraftResponse[];
+  attachments?: AttachmentSummary[];
   avatar_cue?: AvatarCuePayload | null;
 }
 
@@ -82,8 +83,15 @@ export interface SseEventMap {
   tool_call?: { id: string; tool_name: string; arguments: Record<string, unknown> };
   tool_result?: { id: string; tool_name: string; result: unknown };
   transaction_draft?: TransactionDraftResponse;
+  assistant_attachments?: { attachments: AttachmentSummary[] };
   avatar_cue?: AvatarCuePayload;
-  done?: { conversation_id: number; steps_used: number; bubbles?: string[]; avatar_cue?: AvatarCuePayload | null };
+  done?: {
+    conversation_id: number;
+    steps_used: number;
+    bubbles?: string[];
+    attachments?: AttachmentSummary[];
+    avatar_cue?: AvatarCuePayload | null;
+  };
 }
 
 export const agentApi = {
@@ -170,13 +178,21 @@ export const agentApi = {
       onToolCall?: (data: { id: string; tool_name: string; arguments: Record<string, unknown> }) => void;
       onToolResult?: (data: { id: string; tool_name: string; result: unknown }) => void;
       onDraft?: (draft: TransactionDraftResponse) => void;
+      onAssistantAttachments?: (attachments: AttachmentSummary[]) => void;
       onAvatarCue?: (cue: AvatarCuePayload) => void;
-      onDone?: (data: { conversation_id: number; steps_used: number; bubbles?: string[]; avatar_cue?: AvatarCuePayload | null }) => void;
+      onDone?: (data: {
+        conversation_id: number;
+        steps_used: number;
+        bubbles?: string[];
+        attachments?: AttachmentSummary[];
+        avatar_cue?: AvatarCuePayload | null;
+      }) => void;
       onError?: (err: Error) => void;
     }
   ): Promise<void> => {
     try {
       let avatarCueDelivered = false;
+      let attachmentsDelivered = false;
       const res = await fetch("/api/v1/agent/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -223,10 +239,19 @@ export const agentApi = {
             else if (eventType === "tool_call") callbacks.onToolCall?.(parsed);
             else if (eventType === "tool_result") callbacks.onToolResult?.(parsed);
             else if (eventType === "transaction_draft") callbacks.onDraft?.(parsed);
-            else if (eventType === "avatar_cue") {
+            else if (eventType === "assistant_attachments") {
+              if (Array.isArray(parsed.attachments) && parsed.attachments.length > 0) {
+                attachmentsDelivered = true;
+                callbacks.onAssistantAttachments?.(parsed.attachments as AttachmentSummary[]);
+              }
+            } else if (eventType === "avatar_cue") {
               avatarCueDelivered = true;
               callbacks.onAvatarCue?.(parsed as AvatarCuePayload);
             } else if (eventType === "done") {
+              if (!attachmentsDelivered && Array.isArray(parsed.attachments) && parsed.attachments.length > 0) {
+                attachmentsDelivered = true;
+                callbacks.onAssistantAttachments?.(parsed.attachments as AttachmentSummary[]);
+              }
               if (!avatarCueDelivered && parsed.avatar_cue) {
                 avatarCueDelivered = true;
                 callbacks.onAvatarCue?.(parsed.avatar_cue as AvatarCuePayload);

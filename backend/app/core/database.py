@@ -198,5 +198,8 @@ async def init_db(db_path: Path | None = None) -> None:
         await conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_attachments_batch ON message_attachments(batch_group_id)"
         )
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_msg_att_refs_msg ON message_attachment_refs(message_id)"
+        )
 
         await conn.commit()

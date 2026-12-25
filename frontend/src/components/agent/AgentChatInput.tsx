@@ -54,7 +54,7 @@ export const AgentChatInput: React.FC<Props> = ({
       data-chat-input="true"
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
-      className="p-3 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-col gap-1.5"
+      className="p-3 rounded-b-2xl border-t border-[#E6DCCE] dark:border-[#342F2A] bg-[#FAF6F0]/90 dark:bg-[#1B1815]/95 flex flex-col gap-1.5"
     >
       <AttachmentTray
         pending={pendingAttachments}
@@ -91,7 +91,7 @@ export const AgentChatInput: React.FC<Props> = ({
           <span>發送</span>
         </button>
       </div>
-      <div className="text-[10px] text-slate-400 px-1 font-medium">
+      <div className="text-[10px] text-[var(--wasat-text-muted)] px-1 font-medium">
         Enter 換行 · Ctrl + Enter 發送 · 支援 Ctrl+V 貼圖與拖曳 PDF
       </div>
     </div>

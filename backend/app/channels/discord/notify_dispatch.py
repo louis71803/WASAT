@@ -8,7 +8,9 @@ from typing import Any, Literal
 
 import aiosqlite
 
+from app.agent.attachments import resolve_attachment_disk_path
 from app.agent.bubbles import split_into_bubbles
+from app.agent.schemas import AttachmentSummary
 from app.channels.discord.config import (
     DiscordRuntimeConfig,
     get_discord_runtime_config,
@@ -246,3 +248,37 @@ async def dispatch_proactive_to_discord(
                 record_notify_message(sent_id, event.notification_id, event.rule_name)
             record_bot_message(sent_id, event.message_id, chunk)
     return True, str(getattr(target, "name", getattr(target, "id", "DM")))
+
+
+MAX_DISCORD_UPLOAD_BYTES = 8 * 1024 * 1024
+
+
+async def send_shared_attachments_to_channel(
+    channel: Any,
+    attachments: list[AttachmentSummary],
+) -> int:
+    """Send assistant-shared local attachments (<= 8 MB, inside data/attachments/) via discord.File."""
+    if not attachments:
+        return 0
+    try:
+        discord = importlib.import_module("discord")
+    except ImportError:
+        logger.warning("discord.py unavailable; skipping shared attachment delivery.")
+        return 0
+
+    sent_count = 0
+    for att in attachments:
+        try:
+            if att.file_deleted_at or not att.storage_path:
+                continue
+            abs_path = resolve_attachment_disk_path(att.storage_path)
+            if not abs_path.exists() or not abs_path.is_file():
+                continue
+            if abs_path.stat().st_size > MAX_DISCORD_UPLOAD_BYTES:
+                logger.warning("Skipped Discord attachment %s: exceeds 8 MB limit.", att.filename)
+                continue
+            await channel.send(file=discord.File(str(abs_path), filename=att.filename))
+            sent_count += 1
+        except Exception as exc:  # noqa: BLE001 — isolate single-file Discord send errors
+            logger.warning("Failed sending shared attachment %s to Discord: %s", att.filename, exc)
+    return sent_count

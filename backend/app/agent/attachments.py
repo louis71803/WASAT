@@ -34,26 +34,18 @@ from app.agent.attachment_media import (
     guess_initial_category,
     process_image_bytes,
 )
+from app.agent.attachment_refs import (
+    attach_shared_refs_to_message,
+    get_attachments_by_message_ids,
+)
+from app.agent.attachment_refs import (
+    row_to_attachment_summary as _row_to_summary,
+)
 from app.agent.schemas import AttachmentSummary
 
 MAX_STANDALONE_ATTACHMENTS = 4
 MAX_BATCH_PDF_CHUNKS = 10
 DEFAULT_RETENTION_DAYS = 30
-
-
-def _row_to_summary(row: aiosqlite.Row) -> AttachmentSummary:
-    att_id = int(row["id"])
-    return AttachmentSummary(
-        id=att_id, conversation_id=row["conversation_id"], message_id=row["message_id"],
-        filename=str(row["filename"]), mime_type=str(row["mime_type"]), kind=str(row["kind"]),
-        file_category=str(row["file_category"] or "other"), file_size=int(row["file_size"] or 0),
-        storage_path=str(row["storage_path"]), batch_group_id=row["batch_group_id"],
-        chunk_index=row["chunk_index"], chunk_total=row["chunk_total"], page_range=row["page_range"],
-        extracted_text=row["extracted_text"], is_pinned=bool(row["is_pinned"]),
-        pin_reason=row["pin_reason"], expires_at=str(row["expires_at"]),
-        file_deleted_at=row["file_deleted_at"], created_at=str(row["created_at"]),
-        file_url=f"/api/v1/agent/attachments/{att_id}/file",
-    )
 
 
 async def _get_retention_days(db: aiosqlite.Connection) -> int:
@@ -169,17 +161,9 @@ async def list_attachments(
 
 
 async def get_attachments_for_conversation(db: aiosqlite.Connection, conversation_id: int) -> dict[int, list[AttachmentSummary]]:
-    """Return attachments grouped by message_id for a conversation thread."""
-    rows = await (await db.execute(
-        "SELECT * FROM message_attachments WHERE conversation_id = ? AND message_id IS NOT NULL ORDER BY id ASC",
-        (conversation_id,),
-    )).fetchall()
-    grouped: dict[int, list[AttachmentSummary]] = {}
-    for r in rows:
-        item = _row_to_summary(r)
-        if item.message_id is not None:
-            grouped.setdefault(item.message_id, []).append(item)
-    return grouped
+    """Return uploaded and shared attachments grouped by message_id for a conversation thread."""
+    msg_rows = await (await db.execute("SELECT id FROM messages WHERE conversation_id = ?", (conversation_id,))).fetchall()
+    return await get_attachments_by_message_ids(db, [int(r["id"]) for r in msg_rows])
 
 
 async def bind_attachments_to_message(
@@ -246,9 +230,10 @@ async def update_attachment_metadata(
 __all__ = [
     "FILE_CATEGORIES", "FILE_CATEGORY_SET", "MAX_BATCH_PDF_CHUNKS", "MAX_IMAGE_RAW_BYTES",
     "MAX_PDF_RAW_BYTES", "MAX_STANDALONE_ATTACHMENTS", "PdfExtractedPayload",
+    "attach_shared_refs_to_message",
     "bind_attachments_to_message", "delete_attachment_by_id", "delete_attachments_for_conversation",
     "detect_attachment_kind", "encode_image_file_as_data_uri", "extract_pdf_payload",
-    "get_attachment_by_id", "get_attachments_for_conversation", "get_attachments_root",
+    "get_attachment_by_id", "get_attachments_by_message_ids", "get_attachments_for_conversation", "get_attachments_root",
     "get_monthly_attachments_summary", "is_auto_cleanup_enabled", "list_attachments",
     "process_image_bytes", "purge_expired_attachments", "register_attachment_cleanup_scheduler",
     "resolve_attachment_disk_path", "run_scheduled_attachment_cleanup", "save_uploaded_attachment",

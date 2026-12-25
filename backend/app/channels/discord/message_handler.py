@@ -30,6 +30,7 @@ from app.channels.discord.notify_dispatch import (
     record_bot_message,
     record_notify_message,
     resolve_discord_channel,
+    send_shared_attachments_to_channel,
     split_message_content,
 )
 from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
@@ -202,6 +203,8 @@ async def handle_discord_message(client: Any, message: Any) -> None:
     drafts = chat_resp.transaction_drafts or []
     asst_id = chat_resp.assistant_message_id
 
+    shared_attachments = list(chat_resp.attachments or [])
+
     if drafts:
         notify_target = await _resolve_dedicated_notify_channel(client, cfg, current_channel_id)
         if notify_target is not None:
@@ -209,6 +212,8 @@ async def handle_discord_message(client: Any, message: Any) -> None:
             await _send_bubbles_to_channel(
                 message, bubbles, attach_drafts_inline=None, assistant_msg_id=asst_id
             )
+            if shared_attachments:
+                await send_shared_attachments_to_channel(message.channel, shared_attachments)
             for draft in drafts:
                 embed = build_draft_embed(draft)
                 view = create_draft_confirm_view(draft)
@@ -219,6 +224,8 @@ async def handle_discord_message(client: Any, message: Any) -> None:
     await _send_bubbles_to_channel(
         message, bubbles, attach_drafts_inline=drafts, assistant_msg_id=asst_id
     )
+    if shared_attachments:
+        await send_shared_attachments_to_channel(message.channel, shared_attachments)
 
 
 async def handle_discord_raw_reaction_add(client: Any, payload: Any) -> bool:

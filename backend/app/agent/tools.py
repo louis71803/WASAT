@@ -5,7 +5,11 @@ from typing import Any
 
 import aiosqlite
 
-from app.agent.attachment_tools import execute_list_attachments, execute_pin_attachment
+from app.agent.attachment_tools import (
+    execute_list_attachments,
+    execute_pin_attachment,
+    execute_send_attachment,
+)
 from app.agent.diary_tools import execute_search_diary, execute_write_diary
 from app.agent.finance_tools import (
     execute_cancel_transaction_draft,
@@ -201,6 +205,8 @@ async def dispatch_agent_tool(
                 pinned_only=bool(args.get("pinned_only", False)),
                 limit=int(args.get("limit", 10) or 10),
             ))
+        if tool_name == "send_attachment":
+            return StepOutcome(data=await execute_send_attachment(db, args))
 
         return StepOutcome(data={"error": f"Unknown tool: {tool_name}"})
     except (FireflyNotFoundError, FireflyUnavailableError, FireflyValidationError, ValueError, KeyError) as exc:

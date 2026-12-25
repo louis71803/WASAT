@@ -17,6 +17,7 @@ import { attachmentsApi, type AttachmentSummary } from "@/api/attachments";
 import { AgentMemoryPanel } from "@/components/agent/AgentMemoryPanel";
 import { ConversationSidebar } from "@/components/agent/ConversationSidebar";
 import { AgentChatArea } from "@/components/agent/AgentChatArea";
+import { useAgentPaneLayout } from "@/components/agent/useAgentPaneLayout";
 import { usePendingAttachments } from "@/components/agent/usePendingAttachments";
 import { AgentDiarySection } from "@/components/diary/AgentDiarySection";
 import { useAppStore } from "@/stores/useAppStore";
@@ -35,8 +36,10 @@ export const AgentPage: React.FC = () => {
   const [inputMsg, setInputMsg] = useState("");
   const [optimisticUserMsg, setOptimisticUserMsg] = useState<string | null>(null);
   const [streamingDelta, setStreamingDelta] = useState("");
+  const [streamingAttachments, setStreamingAttachments] = useState<AttachmentSummary[]>([]);
   const [liveTools, setLiveTools] = useState<ToolExecutionCard[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
+  const { leftOpen, rightOpen, toggleLeft, toggleRight } = useAgentPaneLayout();
 
   const [pendingDrafts, setPendingDrafts] = useState<TransactionDraftResponse[]>([]);
   const [financeOpts, setFinanceOpts] = useState<FinanceOptionsResponse | null>(null);
@@ -112,7 +115,7 @@ export const AgentPage: React.FC = () => {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [activeConv?.messages, streamingDelta, liveTools, optimisticUserMsg]);
+  }, [activeConv?.messages, streamingDelta, streamingAttachments, liveTools, optimisticUserMsg]);
 
   useEffect(() => {
     useAvatarStore.getState().setAgentThinking(isStreaming);
@@ -133,6 +136,18 @@ export const AgentPage: React.FC = () => {
       setActiveConvId(null);
       setActiveConv(null);
     }
+    await loadConversations();
+  };
+
+  const handleNewChat = async () => {
+    initializedRef.current = true;
+    const rotated = await agentApi.rotateDailyConversation().catch(() => null);
+    setPendingDrafts([]);
+    setLiveTools([]);
+    setOptimisticUserMsg(null);
+    setActiveTab("chat");
+    setActiveConvId(rotated ? rotated.id : null);
+    setActiveConv(rotated ? await agentApi.getConversationDetail(rotated.id).catch(() => null) : null);
     await loadConversations();
   };
 
@@ -163,6 +178,7 @@ export const AgentPage: React.FC = () => {
     attState.clearPending();
     setOptimisticUserMsg(userText || `已傳送 ${attIds.length} 個附件…`);
     setStreamingDelta("");
+    setStreamingAttachments([]);
     setLiveTools([]);
     setIsStreaming(true);
 
@@ -181,22 +197,25 @@ export const AgentPage: React.FC = () => {
         onToolCall: (tc) => setLiveTools((prev) => [...prev, { tool_name: tc.tool_name, arguments: tc.arguments, result: null }]),
         onToolResult: (res) => setLiveTools((prev) => prev.map((t) => (t.tool_name === res.tool_name ? { ...t, result: res.result } : t))),
         onDraft: () => loadDraftsAndOptions(resolvedConvId),
+        onAssistantAttachments: (atts) => setStreamingAttachments(atts),
         onAvatarCue: (cue) => useAvatarStore.getState().applyServerAvatarCue(cue),
         onDone: async (doneData) => {
-          setOptimisticUserMsg(null);
-          setStreamingDelta("");
-          setIsStreaming(false);
           const targetId = doneData.conversation_id || resolvedConvId;
           if (targetId) {
             setActiveConvId(targetId);
             setActiveConv(await agentApi.getConversationDetail(targetId));
           }
+          setOptimisticUserMsg(null);
+          setStreamingDelta("");
+          setStreamingAttachments([]);
+          setIsStreaming(false);
           loadDraftsAndOptions(targetId);
           loadConversations();
           loadSideData();
         },
         onError: (err) => {
           setOptimisticUserMsg(null);
+          setStreamingAttachments([]);
           setIsStreaming(false);
           setStreamingDelta(`[通訊異常: ${err.message}]`);
         },
@@ -212,82 +231,49 @@ export const AgentPage: React.FC = () => {
     }
   };
 
+  const isDiaryView = activeTab === "diary" && featureDiaryEnabled;
+  const showLeftSidebar = leftOpen || isDiaryView;
+
   return (
     <div className="max-w-7xl mx-auto h-[calc(100vh-2rem)] md:h-[calc(100vh-3rem)] flex gap-4">
-      <ConversationSidebar
-        conversations={conversations}
-        activeConvId={activeConvId}
-        showArchived={showArchived}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        showDiaryTab={featureDiaryEnabled}
-        onNewChat={async () => {
-          initializedRef.current = true;
-          const rotated = await agentApi.rotateDailyConversation().catch(() => null);
-          setPendingDrafts([]);
-          setLiveTools([]);
-          setOptimisticUserMsg(null);
-          setActiveTab("chat");
-          if (rotated) {
-            setActiveConvId(rotated.id);
-            const detail = await agentApi.getConversationDetail(rotated.id).catch(() => null);
-            setActiveConv(detail);
-          } else {
-            setActiveConvId(null);
-            setActiveConv(null);
-          }
-          await loadConversations();
-        }}
-        onSelectConv={(id) => {
-          setActiveConvId(id);
-          setActiveTab("chat");
-        }}
-        onToggleShowArchived={() => {
-          const next = !showArchived;
-          setShowArchived(next);
-          loadConversations(next);
-        }}
-        onToggleArchive={handleToggleArchive}
-        onDeleteConv={handleDeleteConversation}
-      />
-
-      {activeTab === "diary" && featureDiaryEnabled ? (
-        <AgentDiarySection />
-      ) : (
-        <AgentChatArea
-          activeConv={activeConv}
-          optimisticUserMsg={optimisticUserMsg}
-          streamingDelta={streamingDelta}
-          isStreaming={isStreaming}
-          appEnv={appEnv}
-          liveTools={liveTools}
-          pendingDrafts={pendingDrafts}
-          financeOpts={financeOpts}
-          inputMsg={inputMsg}
-          textareaRef={textareaRef}
-          messagesEndRef={messagesEndRef}
-          onChangeInput={setInputMsg}
-          onKeyDown={handleKeyDown}
-          onSend={executeSend}
-          onConfirmDraft={handleConfirmDraft}
-          onCancelDraft={handleCancelDraft}
-          pendingAttachments={attState.pendingAttachments}
-          uploadProgress={attState.uploadProgress}
-          uploadError={attState.uploadError}
-          isUploading={attState.isUploading}
-          onSelectFiles={attState.addFiles}
-          onRemovePending={attState.removePending}
-          onPaste={attState.handlePaste}
-          onDrop={attState.handleDrop}
-          onTogglePinAttachment={handleTogglePinAttachment}
+      {showLeftSidebar && (
+        <ConversationSidebar
+          conversations={conversations}
+          activeConvId={activeConvId}
+          showArchived={showArchived}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          showDiaryTab={featureDiaryEnabled}
+          onNewChat={handleNewChat}
+          onSelectConv={(id) => { setActiveConvId(id); setActiveTab("chat"); }}
+          onToggleShowArchived={() => { const next = !showArchived; setShowArchived(next); loadConversations(next); }}
+          onToggleArchive={handleToggleArchive}
+          onDeleteConv={handleDeleteConversation}
         />
       )}
 
-      <AgentMemoryPanel
-        profileFacts={profileFacts}
-        personas={personas}
-        onRefresh={loadSideData}
-      />
+      {isDiaryView ? (
+        <AgentDiarySection />
+      ) : (
+        <AgentChatArea
+          activeConv={activeConv} optimisticUserMsg={optimisticUserMsg}
+          streamingDelta={streamingDelta} streamingAttachments={streamingAttachments}
+          isStreaming={isStreaming} appEnv={appEnv} liveTools={liveTools}
+          pendingDrafts={pendingDrafts} financeOpts={financeOpts}
+          inputMsg={inputMsg} textareaRef={textareaRef} messagesEndRef={messagesEndRef}
+          onChangeInput={setInputMsg} onKeyDown={handleKeyDown} onSend={executeSend}
+          onConfirmDraft={handleConfirmDraft} onCancelDraft={handleCancelDraft}
+          pendingAttachments={attState.pendingAttachments} uploadProgress={attState.uploadProgress}
+          uploadError={attState.uploadError} isUploading={attState.isUploading}
+          onSelectFiles={attState.addFiles} onRemovePending={attState.removePending}
+          onPaste={attState.handlePaste} onDrop={attState.handleDrop}
+          onTogglePinAttachment={handleTogglePinAttachment}
+          leftSidebarOpen={leftOpen} rightSidebarOpen={rightOpen}
+          onToggleLeftSidebar={toggleLeft} onToggleRightSidebar={toggleRight}
+        />
+      )}
+
+      {rightOpen && <AgentMemoryPanel profileFacts={profileFacts} personas={personas} onRefresh={loadSideData} />}
     </div>
   );
 };

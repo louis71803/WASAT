@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { SidebarTooltip } from "@/components/layout/SidebarTooltip";
+import { formatPomodoroClock, useActivePomodoro } from "@/hooks/useActivePomodoro";
 import { useAvatarStore } from "@/stores/useAvatarStore";
 
 interface Props {
@@ -24,6 +25,7 @@ export const CompanionAvatarButton: React.FC<Props> = ({
   const setChatStageExpanded = useAvatarStore((s) => s.setChatStageExpanded);
   const applyPerformanceCue = useAvatarStore((s) => s.applyPerformanceCue);
   const pokeAvatar = useAvatarStore((s) => s.pokeAvatar);
+  const pomodoro = useActivePomodoro();
   const [hoverTarget, setHoverTarget] = useState<"avatar" | "bell" | null>(null);
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -46,7 +48,7 @@ export const CompanionAvatarButton: React.FC<Props> = ({
   };
 
   const showTooltip = (target: "avatar" | "bell", el: HTMLElement | null) => {
-    if (!collapsed && target === "avatar") return;
+    if (!collapsed && target === "avatar" && !(pomodoro.active && !inChatStage)) return;
     if (!el) return;
     setAnchorRect(el.getBoundingClientRect());
     setHoverTarget(target);
@@ -186,12 +188,24 @@ export const CompanionAvatarButton: React.FC<Props> = ({
       </div>
 
       <SidebarTooltip
-        label={hoverTarget === "bell" ? "通知中心" : inChatStage ? "通知中心" : displayName}
+        label={
+          hoverTarget === "bell"
+            ? "通知中心"
+            : inChatStage
+            ? "通知中心"
+            : pomodoro.active
+            ? pomodoro.status === "paused"
+              ? `⏸ ${formatPomodoroClock(pomodoro.remainingSec)} · 已暫停`
+              : `🍅 ${formatPomodoroClock(pomodoro.remainingSec)}`
+            : displayName
+        }
         sublabel={
           hoverTarget === "bell" || inChatStage
             ? unreadCount > 0
               ? `${unreadCount} 則待處理`
               : "歷史紀錄"
+            : pomodoro.active
+            ? pomodoro.taskTitle || displayName
             : isActive
             ? "輕戳互動"
             : "夥伴對話"

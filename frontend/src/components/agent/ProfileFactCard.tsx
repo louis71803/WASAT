@@ -32,9 +32,9 @@ export const ProfileFactCard: React.FC<Props> = ({ fact, onUpdate, onDelete }) =
   );
 
   return (
-    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 group">
-      <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1 gap-1">
-        <span className="font-bold text-indigo-600 dark:text-indigo-400 uppercase truncate">
+    <div className="p-2.5 rounded-xl bg-[#FAF6F0] dark:bg-[#26221F] border border-[#E6DCCE] dark:border-[#342F2A] group">
+      <div className="flex items-center justify-between text-[10px] text-[var(--wasat-text-muted)] mb-1 gap-1">
+        <span className="font-bold text-[#D97757] dark:text-[#E88D6D] uppercase truncate">
           {fact.category}
         </span>
         <div className="flex items-center gap-1 shrink-0">
@@ -46,7 +46,7 @@ export const ProfileFactCard: React.FC<Props> = ({ fact, onUpdate, onDelete }) =
               type="button"
               title="編輯此記憶"
               onClick={() => setEditing(true)}
-              className="p-0.5 rounded text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+              className="p-0.5 rounded text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D]"
             >
               <Pencil className="w-3 h-3" />
             </button>
@@ -54,7 +54,7 @@ export const ProfileFactCard: React.FC<Props> = ({ fact, onUpdate, onDelete }) =
               type="button"
               title="刪除此記憶"
               onClick={() => onDelete(fact.id, fact.fact_key)}
-              className="p-0.5 rounded text-slate-400 hover:text-rose-500"
+              className="p-0.5 rounded text-[var(--wasat-text-muted)] hover:text-rose-500"
             >
               <Trash2 className="w-3 h-3" />
             </button>
@@ -62,11 +62,11 @@ export const ProfileFactCard: React.FC<Props> = ({ fact, onUpdate, onDelete }) =
         </div>
       </div>
 
-      <div className="font-semibold text-slate-800 dark:text-slate-200 text-xs break-words whitespace-pre-wrap">
+      <div className="font-semibold text-[var(--wasat-text)] text-xs break-words whitespace-pre-wrap">
         {fact.fact_value}
       </div>
       {fact.previous_value && (
-        <div className="text-[10px] text-slate-400 mt-1 line-through break-words">
+        <div className="text-[10px] text-[var(--wasat-text-muted)] mt-1 line-through break-words">
           舊值: {fact.previous_value}
         </div>
       )}

@@ -21,6 +21,7 @@ from app.agent.history import load_history_messages
 from app.agent.loop import run_agent_chat_sync
 from app.agent.memory import upsert_profile_fact
 from app.agent.schemas import ProfileFactUpsertRequest
+from app.agent.tool_definitions import AGENT_TOOLS_SCHEMA
 from app.agent.tools import dispatch_agent_tool
 from app.core.database import get_db_connection, init_db
 from app.finance.schemas import (
@@ -119,7 +120,7 @@ async def test_1_zero_regression_global_override_never_hijacks_decision(isolated
         resp = await run_agent_chat_sync(db, user_message="今天好累喔", channel="main")
         assert resp.reply == "嗨，我在喔！"
         assert len(mock_chat.calls) == 1
-        assert len(mock_chat.calls[0]["tools"] or []) == 27
+        assert len(mock_chat.calls[0]["tools"] or []) == len(AGENT_TOOLS_SCHEMA)
 
 
 @pytest.mark.asyncio
@@ -214,7 +215,7 @@ async def test_2_gate1_casual_compound_toggles_failopen_and_rest_api(isolated_te
             with timeout_patch:
                 fb_resp = await run_agent_chat_sync(db, user_message="隨便聊個天", channel="web")
             assert fb_resp.reply == "備援正常回覆"
-            assert len(chat_fb.calls[0]["tools"] or []) == 27
+            assert len(chat_fb.calls[0]["tools"] or []) == len(AGENT_TOOLS_SCHEMA)
 
     # 5) REST API /api/v1/decision/{config,recent}
     with TestClient(app) as client:

@@ -5,6 +5,7 @@ from typing import Any
 from app.agent.attachment_tools import (
     LIST_ATTACHMENTS_SCHEMA,
     PIN_ATTACHMENT_SCHEMA,
+    SEND_ATTACHMENT_SCHEMA,
 )
 from app.agent.diary_tools import (
     SEARCH_DIARY_SCHEMA,
@@ -82,6 +83,7 @@ TOOLS_BY_DOMAIN: dict[str, list[dict[str, Any]]] = {
     "attachment": [
         PIN_ATTACHMENT_SCHEMA,
         LIST_ATTACHMENTS_SCHEMA,
+        SEND_ATTACHMENT_SCHEMA,
     ],
     "forget": [
         PLAN_FORGET_MEMORY_SCHEMA,
@@ -109,7 +111,7 @@ TOOL_NAME_TO_DOMAIN: dict[str, str] = {
     for schema in schemas
 }
 
-# Full 27-tool schema list preserved for backward compatibility
+# Full 28-tool schema list preserved for backward compatibility
 AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     *FINANCE_TOOLS_SCHEMAS,
     CREATE_SCHEDULE_SCHEMA,
@@ -132,6 +134,7 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     EXECUTE_FORGET_PLAN_SCHEMA,
     PIN_ATTACHMENT_SCHEMA,
     LIST_ATTACHMENTS_SCHEMA,
+    SEND_ATTACHMENT_SCHEMA,
 ]
 
 __all__ = [

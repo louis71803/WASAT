@@ -4,7 +4,7 @@ import aiosqlite
 
 from app.agent.attachments import (
     delete_attachments_for_conversation,
-    get_attachments_for_conversation,
+    get_attachments_by_message_ids,
 )
 from app.agent.schemas import (
     ConversationDetailResponse,
@@ -50,7 +50,7 @@ async def get_conversation_detail(
         (conversation_id,),
     )
     raw_msgs = [dict(r) for r in await msg_cursor.fetchall()]
-    att_by_msg = await get_attachments_for_conversation(db, conversation_id)
+    att_by_msg = await get_attachments_by_message_ids(db, [int(m["id"]) for m in raw_msgs])
 
     # Filter out internal tool result records (role == 'tool') and empty intermediate assistant messages
     filtered_msgs: list[MessageItem] = []

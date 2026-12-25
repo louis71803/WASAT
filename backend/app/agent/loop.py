@@ -1,13 +1,13 @@
 """Controlled Agent conversation loop (max_steps=6) with Gate 1/2, bubbles, and HITL drafts."""
 
 import json
-import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
 import aiosqlite
 
 from app.agent.attachments import (
+    attach_shared_refs_to_message,
     bind_attachments_to_message,
     validate_attachment_ids_for_turn,
 )
@@ -29,6 +29,8 @@ from app.agent.sync_runner import (
     build_decision_user_input,
     format_sse_event,
     is_bubble_split_enabled,
+    record_shared_attachment_id,
+    resolve_avatar_cue_dict,
     resolve_conversation_id,
     run_agent_chat_sync,
 )
@@ -53,13 +55,11 @@ from app.core.events import (
     event_bus,
 )
 from app.core.locks import get_conversation_lock
-from app.decision.avatar_director import decide_avatar_cue
 from app.decision.service import decide_turn_routing
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import create_llm_client
 
 MAX_AGENT_STEPS = 6
-logger = logging.getLogger("agent.loop")
 
 # Compatibility aliases for tests and external callers
 _ensure_conversation = ensure_conversation
@@ -168,6 +168,7 @@ async def stream_agent_chat(
         final_reply = ""
         planned_forget_in_this_turn = False
         used_tool_names: list[str] = []
+        shared_attachment_ids: list[int] = []
         had_llm_error = False
 
         while step < max_steps:
@@ -236,6 +237,7 @@ async def stream_agent_chat(
                         planned_forget_in_this_turn = True
 
                 yield format_sse_event("tool_result", {"id": tc.id, "tool_name": tc.name, "result": outcome.data})
+                record_shared_attachment_id(shared_attachment_ids, tc.name, outcome.data)
                 if outcome.draft_card is not None:
                     yield format_sse_event("transaction_draft", outcome.draft_card)
 
@@ -262,23 +264,23 @@ async def stream_agent_chat(
             await event_bus.publish(
                 MemoryIndexRequestedEvent(source_type="message", source_id=int(asst_msg_id), conversation_id=conv_id)
             )
+        shared_attachments: list[dict[str, Any]] = []
+        if asst_msg_id and shared_attachment_ids:
+            shared_attachments = await attach_shared_refs_to_message(db, int(asst_msg_id), shared_attachment_ids)
+            if shared_attachments:
+                yield format_sse_event("assistant_attachments", {"attachments": shared_attachments})
         if asst_msg_id:
             await event_bus.publish(ConversationTurnCompletedEvent(conversation_id=conv_id, message_id=int(asst_msg_id)))
-        avatar_cue_dict: dict[str, Any] | None = None
-        try:
-            mood_energy = "neutral" if turn_decision.used_fallback else turn_decision.user_mood_energy
-            cue = await decide_avatar_cue(
-                db, user_text=user_message, assistant_reply=final_reply,
-                tool_names_used=used_tool_names, user_mood_energy=mood_energy, had_error=had_llm_error,
-            )
-            if cue is not None:
-                avatar_cue_dict = cue.model_dump()
-                yield format_sse_event("avatar_cue", avatar_cue_dict)
-        except Exception as exc:  # noqa: BLE001 — Gate 4 never blocks done event
-            logger.debug("Gate 4 avatar cue skipped due to error: %s", exc)
+        mood_energy = "neutral" if turn_decision.used_fallback else turn_decision.user_mood_energy
+        avatar_cue_dict = await resolve_avatar_cue_dict(
+            db, user_text=user_message, assistant_reply=final_reply,
+            tool_names_used=used_tool_names, mood_energy=mood_energy, had_error=had_llm_error,
+        )
+        if avatar_cue_dict is not None:
+            yield format_sse_event("avatar_cue", avatar_cue_dict)
         done_payload: dict[str, Any] = {
             "conversation_id": conv_id, "message_id": int(asst_msg_id) if asst_msg_id else None,
-            "steps_used": step, "bubbles": bubbles,
+            "steps_used": step, "bubbles": bubbles, "attachments": shared_attachments,
         }
         if avatar_cue_dict is not None:
             done_payload["avatar_cue"] = avatar_cue_dict

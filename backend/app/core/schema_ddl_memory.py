@@ -105,4 +105,15 @@ ON message_attachments(file_category, is_pinned, expires_at);
 
 CREATE INDEX IF NOT EXISTS idx_attachments_batch
 ON message_attachments(batch_group_id);
+
+CREATE TABLE IF NOT EXISTS message_attachment_refs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id INTEGER NOT NULL,
+    attachment_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(message_id, attachment_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_msg_att_refs_msg
+ON message_attachment_refs(message_id);
 """

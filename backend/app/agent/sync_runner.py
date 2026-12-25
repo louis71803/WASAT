@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
@@ -11,6 +12,48 @@ import aiosqlite
 from app.agent.daily_rotation import get_active_daily_conversation
 from app.agent.history import ensure_conversation
 from app.agent.schemas import AttachmentSummary, ChatResponse, ToolExecutionCard
+from app.decision.avatar_director import decide_avatar_cue
+
+logger = logging.getLogger("agent.sync_runner")
+
+
+def record_shared_attachment_id(
+    shared_ids: list[int],
+    tool_name: str,
+    outcome_data: dict[str, Any],
+    limit: int = 4,
+) -> None:
+    """Append deduplicated shared_attachment_id from send_attachment tool results (up to limit)."""
+    if tool_name != "send_attachment" or outcome_data.get("ok") is not True:
+        return
+    raw_id = outcome_data.get("shared_attachment_id")
+    if isinstance(raw_id, int) and raw_id not in shared_ids and len(shared_ids) < limit:
+        shared_ids.append(raw_id)
+
+
+async def resolve_avatar_cue_dict(
+    db: aiosqlite.Connection,
+    *,
+    user_text: str,
+    assistant_reply: str,
+    tool_names_used: list[str],
+    mood_energy: str,
+    had_error: bool,
+) -> dict[str, Any] | None:
+    """Safely evaluate Gate 4 avatar cue without blocking the SSE done event."""
+    try:
+        cue = await decide_avatar_cue(
+            db,
+            user_text=user_text,
+            assistant_reply=assistant_reply,
+            tool_names_used=tool_names_used,
+            user_mood_energy=mood_energy,
+            had_error=had_error,
+        )
+        return cue.model_dump() if cue is not None else None
+    except Exception as exc:  # noqa: BLE001 — Gate 4 never blocks done event
+        logger.debug("Gate 4 avatar cue skipped due to error: %s", exc)
+        return None
 
 
 def format_sse_event(event_type: str, data: dict[str, Any]) -> str:
@@ -69,6 +112,7 @@ async def collect_agent_chat_stream(
     tool_cards: list[ToolExecutionCard] = []
     pending_tools: dict[str, ToolExecutionCard] = {}
     drafts: list[dict[str, Any]] = []
+    shared_attachments: list[AttachmentSummary] = []
     bubbles: list[str] = []
     avatar_cue: dict[str, Any] | None = None
     assistant_message_id: int | None = None
@@ -104,6 +148,10 @@ async def collect_agent_chat_stream(
                 card_ref.result = payload.get("result")
         elif ev_type == "transaction_draft":
             drafts.append(payload)
+        elif ev_type == "assistant_attachments":
+            raw_atts = payload.get("attachments")
+            if isinstance(raw_atts, list):
+                shared_attachments = [AttachmentSummary(**a) for a in raw_atts if isinstance(a, dict)]
         elif ev_type == "avatar_cue":
             avatar_cue = payload
         elif ev_type == "done":
@@ -113,6 +161,8 @@ async def collect_agent_chat_stream(
             raw_b = payload.get("bubbles")
             if isinstance(raw_b, list):
                 bubbles = [str(b) for b in raw_b if str(b).strip()]
+            if not shared_attachments and isinstance(payload.get("attachments"), list):
+                shared_attachments = [AttachmentSummary(**a) for a in payload["attachments"] if isinstance(a, dict)]
             if avatar_cue is None and isinstance(payload.get("avatar_cue"), dict):
                 avatar_cue = payload["avatar_cue"]
 
@@ -127,6 +177,7 @@ async def collect_agent_chat_stream(
         steps_used=steps_used,
         tool_cards=tool_cards,
         transaction_drafts=drafts,
+        attachments=shared_attachments,
         avatar_cue=avatar_cue,
     )
 
