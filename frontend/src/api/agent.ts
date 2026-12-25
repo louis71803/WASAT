@@ -1,4 +1,4 @@
-import { request } from "./client";
+import { extractResponseErrorDetail, request } from "./client";
 import type { AttachmentSummary } from "./attachments";
 import type { AvatarCuePayload } from "./decision";
 import type { TransactionDraftResponse } from "./finance";
@@ -200,7 +200,10 @@ export const agentApi = {
       });
 
       if (!res.ok) {
-        throw new Error(`Chat stream failed: HTTP ${res.status}`);
+        const detail = await extractResponseErrorDetail(res);
+        throw new Error(
+          detail ? `無法送出：${detail}` : `Chat stream failed: HTTP ${res.status}`
+        );
       }
 
       const reader = res.body?.getReader();

@@ -12,7 +12,6 @@ import aiosqlite
 from app.agent.attachments import (
     FILE_CATEGORIES,
     FILE_CATEGORY_SET,
-    MAX_STANDALONE_ATTACHMENTS,
     encode_image_file_as_data_uri,
     extract_pdf_payload,
     resolve_attachment_disk_path,
@@ -26,6 +25,9 @@ from app.llm.roles import resolve_role_endpoint
 logger = logging.getLogger("agent.vision_bridge")
 
 VISION_BATCH_SIZE = 4
+MAX_FAST_PATH_IMAGES = 4
+MAX_COMBINED_ATTACHMENT_CHARS = 24_000
+TRUNCATION_NOTICE = "\n[…內容過長已精簡截斷，可指定單份檔案或頁碼追問]"
 _CATEGORY_LINE_RE = re.compile(r"^\s*\[CATEGORY:\s*([a-z_]+)\s*\]\s*", re.IGNORECASE)
 _IMAGE_SECTION_RE = re.compile(r"(?:^|\n)\s*\[IMAGE\s*#(\d+)[^\]]*\]\s*", re.IGNORECASE)
 
@@ -172,6 +174,42 @@ async def _is_same_vision_and_chat_model(db: aiosqlite.Connection) -> bool:
     )
 
 
+def apply_attachment_text_budget(
+    notes: list[str],
+    max_total_chars: int = MAX_COMBINED_ATTACHMENT_CHARS,
+) -> list[str]:
+    """Fairly truncate combined attachment notes when their total length exceeds the safe budget."""
+    if not notes:
+        return []
+    sep_overhead = 2 * max(0, len(notes) - 1)
+    available = max(0, max_total_chars - sep_overhead)
+    if sum(len(n) for n in notes) <= available:
+        return notes
+
+    remaining = set(range(len(notes)))
+    budget_left = available
+    kept: dict[int, str] = {}
+    while remaining:
+        fair_share = budget_left // len(remaining)
+        short_idxs = [i for i in remaining if len(notes[i]) <= fair_share]
+        if not short_idxs:
+            break
+        for i in short_idxs:
+            kept[i] = notes[i]
+            budget_left -= len(notes[i])
+            remaining.remove(i)
+
+    if remaining:
+        quota = budget_left // len(remaining)
+        for i in remaining:
+            if quota > len(TRUNCATION_NOTICE):
+                head_len = quota - len(TRUNCATION_NOTICE)
+                kept[i] = notes[i][:head_len].rstrip() + TRUNCATION_NOTICE
+            else:
+                kept[i] = TRUNCATION_NOTICE.lstrip()[:quota]
+    return [kept[i] for i in range(len(notes))]
+
+
 async def prepare_multimodal_turn(
     db: aiosqlite.Connection,
     user_text: str,
@@ -179,7 +217,7 @@ async def prepare_multimodal_turn(
     *,
     force_two_stage: bool = False,
 ) -> PreparedMultimodalTurn:
-    """Option C golden hybrid bridge: Fast Path for same-model images; two-stage Vision+Chat otherwise."""
+    """Option C golden hybrid bridge: Fast Path for <=4 same-model images; batched two-stage otherwise."""
     effective_user = user_text.strip() or EMPTY_TEXT_INTENT_PROMPT
     if not attachments:
         return PreparedMultimodalTurn(augmented_user_text=user_text)
@@ -191,8 +229,8 @@ async def prepare_multimodal_turn(
     all_images = all(a.kind == "image" for a in ordered)
     same_model = await _is_same_vision_and_chat_model(db)
 
-    # Case B: Fast Path when vision == chat model and only standalone images
-    if not force_two_stage and same_model and all_images and len(ordered) <= MAX_STANDALONE_ATTACHMENTS:
+    # Case B: Fast Path only when vision == chat model, all images, and image count <= 4
+    if not force_two_stage and same_model and all_images and len(ordered) <= MAX_FAST_PATH_IMAGES:
         att_refs = ", ".join(f"[附件 #{a.id}: {a.filename}]" for a in ordered)
         prompt_text = f"{effective_user}\n\n（隨附圖片：{att_refs}；若使用者要求保留或分類可呼叫 `pin_attachment`）"
         parts: list[dict[str, Any]] = [{"type": "text", "text": prompt_text}]
@@ -237,10 +275,11 @@ async def prepare_multimodal_turn(
             for att, _ in chunk:
                 notes.append(f"=== 圖片 {att.filename} [附件 #{att.id}] ===\n[視覺模型錯誤：{exc.message}]")
 
+    budgeted_notes = apply_attachment_text_budget(notes)
     augmented = (
         f"{effective_user}\n\n"
         "## 本輪附件解析與視覺筆記（僅供參考與工具操作，附件 ID 可用於 pin_attachment）\n"
-        + "\n\n".join(notes)
+        + "\n\n".join(budgeted_notes)
     )
     return PreparedMultimodalTurn(
         augmented_user_text=augmented,

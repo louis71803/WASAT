@@ -45,10 +45,13 @@ class AttachmentCleanupResponse(BaseModel):
     freed_bytes: int
 
 
+MAX_USER_MESSAGE_CHARS = 50_000
+
+
 class ChatRequest(BaseModel):
     """Payload for POST /api/v1/agent/chat."""
 
-    message: str = Field(default="", max_length=4000)
+    message: str = Field(default="")
     conversation_id: int | None = None
     channel: Literal["main", "web", "discord", "cubic"] = "web"
     stream: bool = True
@@ -57,7 +60,7 @@ class ChatRequest(BaseModel):
     @model_validator(mode="after")
     def _ensure_message_or_attachments(self) -> "ChatRequest":
         if not self.message.strip() and not self.attachment_ids:
-            raise ValueError("Either message text or attachment_ids must be provided.")
+            raise ValueError("請輸入訊息內容或附加至少一個檔案。")
         return self
 
 

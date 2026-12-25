@@ -71,8 +71,7 @@ def detect_attachment_kind(filename: str, content_type: str | None) -> tuple[str
         return "pdf", "application/pdf"
 
     raise ValueError(
-        f"Unsupported attachment type '{mime or ext or 'unknown'}'. "
-        "Supported formats: JPEG, PNG, WebP, GIF, and PDF."
+        f"不支援的附件格式（{mime or ext or '未知類型'}），目前僅支援 JPEG、PNG、WebP、GIF 與 PDF。"
     )
 
 
@@ -87,9 +86,9 @@ def guess_initial_category(kind: str, filename: str) -> str:
 def process_image_bytes(raw_bytes: bytes) -> tuple[bytes, str, str]:
     """EXIF-transpose, downscale to long edge <= 1600px, and encode as quality-85 JPEG."""
     if not raw_bytes:
-        raise ValueError("Uploaded image is empty.")
+        raise ValueError("上傳的圖片檔案為空，請重新選擇圖片。")
     if len(raw_bytes) > MAX_IMAGE_RAW_BYTES:
-        raise ValueError("Image exceeds the 10 MB upload limit.")
+        raise ValueError("單張圖片超過 10 MB 上限，請壓縮後再上傳。")
 
     try:
         with Image.open(BytesIO(raw_bytes)) as opened:

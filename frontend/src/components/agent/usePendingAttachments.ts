@@ -1,20 +1,42 @@
-import { useState, useCallback } from "react";
-import { attachmentsApi, type AttachmentSummary } from "@/api/attachments";
+import { useState, useCallback, useEffect, useRef } from "react";
+import {
+  attachmentsApi,
+  MAX_TURN_ATTACHMENTS,
+  type AttachmentSummary,
+} from "@/api/attachments";
 import { prepareFilesForUpload } from "@/utils/pdfSplitter";
+
+const ATTACHMENT_LIMIT_NOTICE = `單輪最多可附加 ${MAX_TURN_ATTACHMENTS} 個檔案（含 PDF 分片），請先送出這一批或移除部分附件。`;
 
 export function usePendingAttachments(activeConvId: number | null) {
   const [pendingAttachments, setPendingAttachments] = useState<AttachmentSummary[]>([]);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const pendingCountRef = useRef(0);
+
+  useEffect(() => {
+    pendingCountRef.current = pendingAttachments.length;
+  }, [pendingAttachments]);
 
   const addFiles = useCallback(
     async (files: File[]) => {
       if (files.length === 0) return;
+      if (
+        pendingCountRef.current >= MAX_TURN_ATTACHMENTS ||
+        pendingCountRef.current + files.length > MAX_TURN_ATTACHMENTS
+      ) {
+        setUploadError(ATTACHMENT_LIMIT_NOTICE);
+        return;
+      }
       setUploadError(null);
       setIsUploading(true);
       try {
         const prepared = await prepareFilesForUpload(files, (msg) => setUploadProgress(msg));
+        if (pendingCountRef.current + prepared.length > MAX_TURN_ATTACHMENTS) {
+          setUploadError(ATTACHMENT_LIMIT_NOTICE);
+          return;
+        }
         const uploaded: AttachmentSummary[] = [];
         for (let i = 0; i < prepared.length; i += 1) {
           const item = prepared[i];
@@ -32,6 +54,7 @@ export function usePendingAttachments(activeConvId: number | null) {
           });
           uploaded.push(saved);
         }
+        pendingCountRef.current += uploaded.length;
         setPendingAttachments((prev) => [...prev, ...uploaded]);
       } catch (err) {
         setUploadError(err instanceof Error ? err.message : "附件處理或上傳失敗");
@@ -44,11 +67,17 @@ export function usePendingAttachments(activeConvId: number | null) {
   );
 
   const removePending = useCallback(async (id: number) => {
-    setPendingAttachments((prev) => prev.filter((item) => item.id !== id));
+    setPendingAttachments((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      pendingCountRef.current = next.length;
+      return next;
+    });
+    setUploadError(null);
     await attachmentsApi.remove(id).catch(() => undefined);
   }, []);
 
   const clearPending = useCallback(() => {
+    pendingCountRef.current = 0;
     setPendingAttachments([]);
     setUploadError(null);
   }, []);

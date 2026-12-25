@@ -1,5 +1,7 @@
 import { request } from "./client";
 
+export const MAX_TURN_ATTACHMENTS = 10;
+
 export type AttachmentCategory =
   | "receipt_invoice"
   | "schedule_poster"

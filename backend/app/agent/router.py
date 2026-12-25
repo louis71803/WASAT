@@ -35,6 +35,7 @@ from app.agent.persona import (
     update_persona,
 )
 from app.agent.schemas import (
+    MAX_USER_MESSAGE_CHARS,
     ChatRequest,
     ChatResponse,
     ConversationDetailResponse,
@@ -60,6 +61,14 @@ async def chat_with_agent(
     db: DbConn,
 ) -> StreamingResponse | ChatResponse:
     """Chat with the Agent via SSE stream (default) or JSON response (stream=False)."""
+    if len(payload.message) > MAX_USER_MESSAGE_CHARS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"單則訊息長度上限為 {MAX_USER_MESSAGE_CHARS:,} 字（目前已輸入 {len(payload.message):,} 字），"
+                "請分段傳送或改以檔案附件上傳。"
+            ),
+        )
     if payload.attachment_ids:
         try:
             await validate_attachment_ids_for_turn(db, payload.attachment_ids)

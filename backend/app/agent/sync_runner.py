@@ -13,8 +13,39 @@ from app.agent.daily_rotation import get_active_daily_conversation
 from app.agent.history import ensure_conversation
 from app.agent.schemas import AttachmentSummary, ChatResponse, ToolExecutionCard
 from app.decision.avatar_director import decide_avatar_cue
+from app.llm.base import LLMConfigurationError
 
 logger = logging.getLogger("agent.sync_runner")
+
+_CONTEXT_OVERFLOW_MARKERS = (
+    "context_length_exceeded",
+    "context length",
+    "maximum context",
+    "token limit",
+    "too many tokens",
+    "tokens exceed",
+    "prompt is too long",
+    "input is too long",
+    "request too large",
+    "payload too large",
+    "error code: 400",
+    "status 400",
+    "http 400",
+    "bad request",
+    "error code: 413",
+)
+
+
+def format_llm_error_message(exc: LLMConfigurationError) -> str:
+    """Convert raw upstream LLM HTTP 400 / context overflow errors into friendly Chinese copy."""
+    raw = (exc.message or str(exc)).strip()
+    lowered = raw.lower()
+    if any(marker in lowered for marker in _CONTEXT_OVERFLOW_MARKERS):
+        return (
+            "這輪內容或附件總量超過目前模型的單次上限，"
+            "建議減少同時附加的檔案數量或開啟新對話再試一次。"
+        )
+    return f"LLM 設定錯誤或尚未配置：{raw}"
 
 
 def record_shared_attachment_id(

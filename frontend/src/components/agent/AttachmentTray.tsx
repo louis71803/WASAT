@@ -1,6 +1,10 @@
 import React, { useRef } from "react";
 import { FileText, Loader2, Paperclip, X } from "lucide-react";
-import { attachmentsApi, type AttachmentSummary } from "@/api/attachments";
+import {
+  attachmentsApi,
+  MAX_TURN_ATTACHMENTS,
+  type AttachmentSummary,
+} from "@/api/attachments";
 
 interface Props {
   pending: AttachmentSummary[];
@@ -80,7 +84,7 @@ export const AttachmentTray: React.FC<Props> = ({
         <div className="text-[11px] text-rose-600 dark:text-rose-400">{uploadError}</div>
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           disabled={disabled}
@@ -91,6 +95,18 @@ export const AttachmentTray: React.FC<Props> = ({
           <Paperclip className="w-3.5 h-3.5" />
           <span>附加圖片 / PDF</span>
         </button>
+        {pending.length > 0 && (
+          <span
+            className={`text-[11px] font-medium tabular-nums px-1.5 py-0.5 rounded-md ${
+              pending.length >= MAX_TURN_ATTACHMENTS
+                ? "text-amber-700 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-900/30"
+                : "text-slate-500 dark:text-slate-400"
+            }`}
+            title={`單輪最多可附加 ${MAX_TURN_ATTACHMENTS} 個檔案（含 PDF 分片）`}
+          >
+            {pending.length} / {MAX_TURN_ATTACHMENTS}
+          </span>
+        )}
       </div>
     </div>
   );

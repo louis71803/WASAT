@@ -291,13 +291,13 @@ async def test_batched_large_pdf_chunks_bypass_4_file_limit(isolated_env: Path) 
         assert "第 1-10 頁" in final_user_text
         assert "第 41-50 頁" in final_user_text
 
-        # Standalone limit (>4 unrelated attachments) must still raise ValueError
-        standalone_ids = [
+        # Exceeding unified 10-attachment per-turn limit must raise ValueError with Chinese detail
+        too_many_ids = [
             (await save_uploaded_attachment(db, filename=f"img{i}.jpg", raw_bytes=_make_jpeg_bytes())).id
-            for i in range(5)
+            for i in range(11)
         ]
-        with pytest.raises(ValueError, match="At most 4"):
-            await run_agent_chat_sync(db, user_message="too many", attachment_ids=standalone_ids)
+        with pytest.raises(ValueError, match="最多可附加 10 個檔案"):
+            await run_agent_chat_sync(db, user_message="too many", attachment_ids=too_many_ids)
 
 
 @pytest.mark.asyncio

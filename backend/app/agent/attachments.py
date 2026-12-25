@@ -43,8 +43,9 @@ from app.agent.attachment_refs import (
 )
 from app.agent.schemas import AttachmentSummary
 
-MAX_STANDALONE_ATTACHMENTS = 4
-MAX_BATCH_PDF_CHUNKS = 10
+MAX_TURN_ATTACHMENTS = 10
+MAX_STANDALONE_ATTACHMENTS = MAX_TURN_ATTACHMENTS
+MAX_BATCH_PDF_CHUNKS = MAX_TURN_ATTACHMENTS
 DEFAULT_RETENTION_DAYS = 30
 
 
@@ -54,16 +55,11 @@ async def _get_retention_days(db: aiosqlite.Connection) -> int:
 
 
 def validate_turn_attachments(attachments: list[AttachmentSummary]) -> None:
-    """Enforce max 4 standalone attachments, or max 10 chunks for a single batched PDF."""
-    if not attachments:
-        return
-    group_ids = {a.batch_group_id for a in attachments if a.batch_group_id}
-    if len(group_ids) == 1 and all(a.batch_group_id is not None and a.kind == "pdf" for a in attachments):
-        if len(attachments) > MAX_BATCH_PDF_CHUNKS:
-            raise ValueError(f"Batched PDF exceeds maximum of {MAX_BATCH_PDF_CHUNKS} chunks per turn.")
-        return
-    if len(attachments) > MAX_STANDALONE_ATTACHMENTS:
-        raise ValueError(f"At most {MAX_STANDALONE_ATTACHMENTS} attachments are allowed per turn.")
+    """Enforce unified max 10 attachments per turn (images, PDFs, split chunks, or mixed)."""
+    if len(attachments) > MAX_TURN_ATTACHMENTS:
+        raise ValueError(
+            f"單輪最多可附加 {MAX_TURN_ATTACHMENTS} 個檔案（含大型 PDF 分片），請分批傳送或先移除部分附件。"
+        )
 
 
 async def validate_attachment_ids_for_turn(db: aiosqlite.Connection, attachment_ids: list[int]) -> list[AttachmentSummary]:
@@ -76,7 +72,7 @@ async def validate_attachment_ids_for_turn(db: aiosqlite.Connection, attachment_
     by_id = {int(r["id"]): _row_to_summary(r) for r in rows}
     missing = [aid for aid in unique_ids if aid not in by_id]
     if missing:
-        raise ValueError(f"Attachment IDs not found: {missing}")
+        raise ValueError(f"找不到部分附件（ID: {missing}），可能已移除或失效，請重新上傳。")
     ordered = [by_id[aid] for aid in unique_ids]
     validate_turn_attachments(ordered)
     return ordered
@@ -94,9 +90,9 @@ async def save_uploaded_attachment(
         final_bytes, final_mime, ext = process_image_bytes(raw_bytes)
     else:
         if not raw_bytes:
-            raise ValueError("Uploaded PDF is empty.")
+            raise ValueError("上傳的 PDF 檔案為空，請確認檔案內容後重試。")
         if len(raw_bytes) > MAX_PDF_RAW_BYTES:
-            raise ValueError("PDF exceeds the 15 MB upload limit.")
+            raise ValueError("單份 PDF 檔案超過 15 MB 上限，請拆分或壓縮後再上傳。")
         final_bytes, final_mime, ext = raw_bytes, mime, ".pdf"
 
     now_dt = (now_utc or datetime.now(UTC)).astimezone(UTC)
@@ -229,7 +225,7 @@ async def update_attachment_metadata(
 
 __all__ = [
     "FILE_CATEGORIES", "FILE_CATEGORY_SET", "MAX_BATCH_PDF_CHUNKS", "MAX_IMAGE_RAW_BYTES",
-    "MAX_PDF_RAW_BYTES", "MAX_STANDALONE_ATTACHMENTS", "PdfExtractedPayload",
+    "MAX_PDF_RAW_BYTES", "MAX_STANDALONE_ATTACHMENTS", "MAX_TURN_ATTACHMENTS", "PdfExtractedPayload",
     "attach_shared_refs_to_message",
     "bind_attachments_to_message", "delete_attachment_by_id", "delete_attachments_for_conversation",
     "detect_attachment_kind", "encode_image_file_as_data_uri", "extract_pdf_payload",

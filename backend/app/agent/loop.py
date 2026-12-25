@@ -27,6 +27,7 @@ from app.agent.persona import build_system_prompt
 from app.agent.schemas import AttachmentSummary
 from app.agent.sync_runner import (
     build_decision_user_input,
+    format_llm_error_message,
     format_sse_event,
     is_bubble_split_enabled,
     record_shared_attachment_id,
@@ -183,12 +184,12 @@ async def stream_agent_chat(
                         resp = await llm.chat(messages=messages, tools=active_tools)
                     except LLMConfigurationError as retry_exc:
                         had_llm_error = True
-                        final_reply = f"LLM 設定錯誤或尚未配置：{retry_exc.message}"
+                        final_reply = format_llm_error_message(retry_exc)
                         yield format_sse_event("text_delta", {"delta": final_reply})
                         break
                 else:
                     had_llm_error = True
-                    final_reply = f"LLM 設定錯誤或尚未配置：{exc.message}"
+                    final_reply = format_llm_error_message(exc)
                     yield format_sse_event("text_delta", {"delta": final_reply})
                     break
 
