@@ -11,8 +11,8 @@ interface Props {
 
 const sourceBadge = (source: string) =>
   source === "user_explicit"
-    ? { label: "手動鎖定", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300" }
-    : { label: "做夢演化", cls: "bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300" };
+    ? { label: "手動鎖定", cls: "bg-[#D97757]/15 text-[#B8593B] dark:bg-[#E88D6D]/20 dark:text-[#F0AD93]" }
+    : { label: "做夢演化", cls: "bg-[#4F8A6E]/12 text-[#4F8A6E] dark:bg-[#6EB08F]/18 dark:text-[#6EB08F]" };
 
 export const MemoryPeopleList: React.FC<Props> = ({ people, busy, onRunAction }) => {
   const [modalMode, setModalMode] = useState<"closed" | "add" | "edit">("closed");
@@ -39,10 +39,13 @@ export const MemoryPeopleList: React.FC<Props> = ({ people, busy, onRunAction })
 
   return (
     <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
-          <Users className="w-3.5 h-3.5 text-sky-500" />
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-[11px] font-bold text-[var(--wasat-text)] flex items-center gap-1">
+          <Users className="w-3.5 h-3.5 text-[#4F8A6E] dark:text-[#6EB08F]" />
           人物與關係 ({people.length})
+          <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#4F8A6E]/12 text-[#4F8A6E] dark:text-[#6EB08F]">
+            全夥伴共用
+          </span>
         </span>
         <button
           type="button"
@@ -50,7 +53,7 @@ export const MemoryPeopleList: React.FC<Props> = ({ people, busy, onRunAction })
             setEditingPerson(null);
             setModalMode("add");
           }}
-          className="text-[10px] px-1.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 font-semibold flex items-center gap-0.5"
+          className="text-[10px] px-1.5 py-0.5 rounded-lg bg-[var(--wasat-accent-soft)] text-[#C46344] dark:text-[#E88D6D] font-semibold flex items-center gap-0.5"
         >
           <Plus className="w-3 h-3" /> 新增
         </button>

@@ -1,7 +1,22 @@
-import { extractResponseErrorDetail, request } from "./client";
+import { request } from "./client";
 import type { AttachmentSummary } from "./attachments";
 import type { AvatarCuePayload } from "./decision";
 import type { TransactionDraftResponse } from "./finance";
+import {
+  streamAgentChat,
+  streamChat,
+  type StreamChatCallbacks,
+  type StreamChatDonePayload,
+  type StreamChatPayload,
+} from "./agentStream";
+
+export {
+  streamAgentChat,
+  streamChat,
+  type StreamChatCallbacks,
+  type StreamChatDonePayload,
+  type StreamChatPayload,
+};
 
 export interface ToolExecutionCard {
   tool_name: string;
@@ -18,6 +33,7 @@ export interface ChatResponse {
   transaction_drafts: TransactionDraftResponse[];
   attachments?: AttachmentSummary[];
   avatar_cue?: AvatarCuePayload | null;
+  persona_id?: number | null;
 }
 
 export interface MessageItem {
@@ -34,6 +50,8 @@ export interface ConversationSummary {
   id: number;
   title: string;
   channel: string;
+  persona_id?: number | null;
+  persona_name?: string | null;
   is_archived: boolean;
   created_at: string;
   updated_at: string;
@@ -53,7 +71,22 @@ export interface PersonaResponse {
   name: string;
   content_md: string;
   is_active: boolean;
+  avatar_pack_id?: string | null;
   updated_at: string;
+}
+
+export interface PersonaCreatePayload {
+  name: string;
+  content_md: string;
+  is_active?: boolean;
+  avatar_pack_id?: string | null;
+}
+
+export interface PersonaUpdatePayload {
+  name?: string;
+  content_md?: string;
+  is_active?: boolean;
+  avatar_pack_id?: string | null;
 }
 
 export interface ProfileFactResponse {
@@ -75,6 +108,7 @@ export interface MemorySearchHit {
   source_type?: "message" | "diary";
   match_type?: "keyword" | "semantic" | "hybrid";
   similarity?: number | null;
+  persona_name?: string | null;
 }
 
 export interface SseEventMap {
@@ -85,23 +119,23 @@ export interface SseEventMap {
   transaction_draft?: TransactionDraftResponse;
   assistant_attachments?: { attachments: AttachmentSummary[] };
   avatar_cue?: AvatarCuePayload;
-  done?: {
-    conversation_id: number;
-    steps_used: number;
-    bubbles?: string[];
-    attachments?: AttachmentSummary[];
-    avatar_cue?: AvatarCuePayload | null;
-  };
+  done?: StreamChatDonePayload;
 }
 
-export const agentApi = {
-  getDailyConversation: () =>
-    request<ConversationSummary | null>("/api/v1/agent/conversations/daily"),
+const personaQuery = (personaId?: number | null): string =>
+  typeof personaId === "number" ? `?persona_id=${personaId}` : "";
 
-  rotateDailyConversation: () =>
-    request<ConversationSummary>("/api/v1/agent/conversations/daily/rotate", {
-      method: "POST",
-    }),
+export const agentApi = {
+  getDailyConversation: (personaId?: number | null) =>
+    request<ConversationSummary | null>(
+      `/api/v1/agent/conversations/daily${personaQuery(personaId)}`
+    ),
+
+  rotateDailyConversation: (personaId?: number | null) =>
+    request<ConversationSummary>(
+      `/api/v1/agent/conversations/daily/rotate${personaQuery(personaId)}`,
+      { method: "POST" }
+    ),
 
   getConversations: (includeArchived = false) =>
     request<ConversationSummary[]>(
@@ -125,13 +159,13 @@ export const agentApi = {
   getPersonas: () =>
     request<PersonaResponse[]>("/api/v1/agent/personas"),
 
-  createPersona: (data: { name: string; content_md: string; is_active?: boolean }) =>
+  createPersona: (data: PersonaCreatePayload) =>
     request<PersonaResponse>("/api/v1/agent/personas", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
-  updatePersona: (id: number, data: { name?: string; content_md?: string; is_active?: boolean }) =>
+  updatePersona: (id: number, data: PersonaUpdatePayload) =>
     request<PersonaResponse>(`/api/v1/agent/personas/${id}`, {
       method: "PUT",
       body: JSON.stringify(data),
@@ -165,109 +199,5 @@ export const agentApi = {
   searchMemory: (q: string) =>
     request<MemorySearchHit[]>(`/api/v1/agent/memory/search?q=${encodeURIComponent(q)}`),
 
-  streamChat: async (
-    payload: {
-      message: string;
-      conversation_id?: number;
-      channel?: string;
-      attachment_ids?: number[];
-    },
-    callbacks: {
-      onMeta?: (data: { conversation_id: number }) => void;
-      onDelta?: (delta: string) => void;
-      onToolCall?: (data: { id: string; tool_name: string; arguments: Record<string, unknown> }) => void;
-      onToolResult?: (data: { id: string; tool_name: string; result: unknown }) => void;
-      onDraft?: (draft: TransactionDraftResponse) => void;
-      onAssistantAttachments?: (attachments: AttachmentSummary[]) => void;
-      onAvatarCue?: (cue: AvatarCuePayload) => void;
-      onDone?: (data: {
-        conversation_id: number;
-        steps_used: number;
-        bubbles?: string[];
-        attachments?: AttachmentSummary[];
-        avatar_cue?: AvatarCuePayload | null;
-      }) => void;
-      onError?: (err: Error) => void;
-    }
-  ): Promise<void> => {
-    try {
-      let avatarCueDelivered = false;
-      let attachmentsDelivered = false;
-      const res = await fetch("/api/v1/agent/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, stream: true }),
-      });
-
-      if (!res.ok) {
-        const detail = await extractResponseErrorDetail(res);
-        throw new Error(
-          detail ? `無法送出：${detail}` : `Chat stream failed: HTTP ${res.status}`
-        );
-      }
-
-      const reader = res.body?.getReader();
-      if (!reader) throw new Error("No response body to stream");
-
-      const decoder = new TextDecoder("utf-8");
-      let buffer = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const parts = buffer.split("\n\n");
-        buffer = parts.pop() || "";
-
-        for (const part of parts) {
-          const lines = part.split("\n").map((l) => l.trim()).filter(Boolean);
-          let eventType = "";
-          let dataStr = "";
-
-          for (const line of lines) {
-            if (line.startsWith("event:")) {
-              eventType = line.replace("event:", "").trim();
-            } else if (line.startsWith("data:")) {
-              dataStr = line.replace("data:", "").trim();
-            }
-          }
-
-          if (!eventType || !dataStr) continue;
-
-          try {
-            const parsed = JSON.parse(dataStr);
-            if (eventType === "meta") callbacks.onMeta?.(parsed);
-            else if (eventType === "text_delta") callbacks.onDelta?.(parsed.delta || "");
-            else if (eventType === "tool_call") callbacks.onToolCall?.(parsed);
-            else if (eventType === "tool_result") callbacks.onToolResult?.(parsed);
-            else if (eventType === "transaction_draft") callbacks.onDraft?.(parsed);
-            else if (eventType === "assistant_attachments") {
-              if (Array.isArray(parsed.attachments) && parsed.attachments.length > 0) {
-                attachmentsDelivered = true;
-                callbacks.onAssistantAttachments?.(parsed.attachments as AttachmentSummary[]);
-              }
-            } else if (eventType === "avatar_cue") {
-              avatarCueDelivered = true;
-              callbacks.onAvatarCue?.(parsed as AvatarCuePayload);
-            } else if (eventType === "done") {
-              if (!attachmentsDelivered && Array.isArray(parsed.attachments) && parsed.attachments.length > 0) {
-                attachmentsDelivered = true;
-                callbacks.onAssistantAttachments?.(parsed.attachments as AttachmentSummary[]);
-              }
-              if (!avatarCueDelivered && parsed.avatar_cue) {
-                avatarCueDelivered = true;
-                callbacks.onAvatarCue?.(parsed.avatar_cue as AvatarCuePayload);
-              }
-              callbacks.onDone?.(parsed);
-            }
-          } catch (e) {
-            console.error("Failed to parse SSE JSON:", e, dataStr);
-          }
-        }
-      }
-    } catch (err) {
-      callbacks.onError?.(err instanceof Error ? err : new Error(String(err)));
-    }
-  },
+  streamChat: streamAgentChat,
 };

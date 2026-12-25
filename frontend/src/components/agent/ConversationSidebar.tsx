@@ -6,6 +6,7 @@ interface Props {
   conversations: ConversationSummary[];
   activeConvId: number | null;
   showArchived: boolean;
+  showPersonaBadges?: boolean;
   activeTab?: "chat" | "diary";
   onTabChange?: (tab: "chat" | "diary") => void;
   showDiaryTab?: boolean;
@@ -20,6 +21,7 @@ export const ConversationSidebar: React.FC<Props> = ({
   conversations,
   activeConvId,
   showArchived,
+  showPersonaBadges = false,
   activeTab = "chat",
   onTabChange,
   showDiaryTab = false,
@@ -96,9 +98,14 @@ export const ConversationSidebar: React.FC<Props> = ({
                     : "text-[var(--wasat-text-muted)] hover:bg-[var(--wasat-surface-muted)]"
                 } ${c.is_archived ? "opacity-60" : ""}`}
               >
-                <div className="flex items-center gap-2 truncate flex-1 pr-1">
+                <div className="flex items-center gap-1.5 truncate flex-1 pr-1">
                   <MessageSquare className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{c.title}</span>
+                  {showPersonaBadges && c.persona_name && (
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#D97757]/12 text-[#B8593B] dark:bg-[#E88D6D]/16 dark:text-[#F0AD93] font-bold shrink-0">
+                      {c.persona_name}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">

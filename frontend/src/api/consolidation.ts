@@ -24,6 +24,7 @@ export interface ConsolidationCleanupRequest {
   remove_paused_auto_policies?: boolean;
   remove_auto_digests?: boolean;
   semantic_dedupe_with_llm?: boolean;
+  persona_id?: number | null;
 }
 
 export interface ConsolidationCleanupResponse {
@@ -84,6 +85,7 @@ export interface PersonUpdatePayload {
 
 export interface RelationshipPolicyItem {
   id: number;
+  persona_id?: number | null;
   policy_key: string;
   category: string;
   instruction: string;
@@ -98,6 +100,7 @@ export interface PolicyCreatePayload {
   category: PolicyCategory;
   instruction: string;
   active?: boolean;
+  persona_id?: number | null;
 }
 
 export interface PolicyUpdatePayload {
@@ -110,6 +113,8 @@ export interface MemoryOverviewResponse {
   latest_brief: MemoryBriefItem | null;
   people: PersonEntityItem[];
   policies: RelationshipPolicyItem[];
+  persona_id?: number | null;
+  persona_name?: string | null;
 }
 
 export interface MemoryExportResponse {
@@ -118,6 +123,8 @@ export interface MemoryExportResponse {
 }
 
 const BASE = "/api/v1/memory/consolidation";
+const personaQuery = (personaId?: number | null): string =>
+  typeof personaId === "number" ? `?persona_id=${personaId}` : "";
 
 export const consolidationApi = {
   getStatus: () => request<ConsolidationStatusResponse>(`${BASE}/status`),
@@ -139,7 +146,8 @@ export const consolidationApi = {
       method: "POST",
     }),
 
-  getOverview: () => request<MemoryOverviewResponse>(`${BASE}/overview`),
+  getOverview: (personaId?: number | null) =>
+    request<MemoryOverviewResponse>(`${BASE}/overview${personaQuery(personaId)}`),
 
   listPeople: () => request<PersonEntityItem[]>(`${BASE}/people`),
 
@@ -158,7 +166,8 @@ export const consolidationApi = {
   deletePerson: (personId: number) =>
     request<{ deleted: boolean }>(`${BASE}/people/${personId}`, { method: "DELETE" }),
 
-  listPolicies: () => request<RelationshipPolicyItem[]>(`${BASE}/policies`),
+  listPolicies: (personaId?: number | null) =>
+    request<RelationshipPolicyItem[]>(`${BASE}/policies${personaQuery(personaId)}`),
 
   createPolicy: (payload: PolicyCreatePayload) =>
     request<RelationshipPolicyItem>(`${BASE}/policies`, {
@@ -175,5 +184,6 @@ export const consolidationApi = {
   deletePolicy: (policyId: number) =>
     request<{ deleted: boolean }>(`${BASE}/policies/${policyId}`, { method: "DELETE" }),
 
-  exportMarkdown: () => request<MemoryExportResponse>(`${BASE}/export`),
+  exportMarkdown: (personaId?: number | null) =>
+    request<MemoryExportResponse>(`${BASE}/export${personaQuery(personaId)}`),
 };

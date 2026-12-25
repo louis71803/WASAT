@@ -1,13 +1,6 @@
 import React from "react";
-import {
-  Loader2,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
-  Sparkles,
-} from "lucide-react";
-import type { ConversationDetailResponse, ToolExecutionCard } from "@/api/agent";
+import { Loader2, Sparkles } from "lucide-react";
+import type { ConversationDetailResponse, PersonaResponse, ToolExecutionCard } from "@/api/agent";
 import type { AttachmentSummary } from "@/api/attachments";
 import type {
   TransactionDraftResponse,
@@ -16,6 +9,7 @@ import type {
 } from "@/api/finance";
 import { ChatMessageBubble, DevToolDebugCard } from "@/components/agent/ChatMessageBubble";
 import { DraftConfirmCard } from "@/components/agent/DraftConfirmCard";
+import { AgentChatHeader } from "@/components/agent/AgentChatHeader";
 import { AgentChatInput } from "@/components/agent/AgentChatInput";
 import { useAppStore } from "@/stores/useAppStore";
 import { useAvatarStore } from "@/stores/useAvatarStore";
@@ -51,6 +45,10 @@ interface Props {
   rightSidebarOpen: boolean;
   onToggleLeftSidebar: () => void;
   onToggleRightSidebar: () => void;
+  personas: PersonaResponse[];
+  activePersona: PersonaResponse | null;
+  switchingPersona: boolean;
+  onSelectPersona: (persona: PersonaResponse) => Promise<void>;
 }
 
 export const AgentChatArea: React.FC<Props> = ({
@@ -84,13 +82,17 @@ export const AgentChatArea: React.FC<Props> = ({
   rightSidebarOpen,
   onToggleLeftSidebar,
   onToggleRightSidebar,
+  personas,
+  activePersona,
+  switchingPersona,
+  onSelectPersona,
 }) => {
   const botName = useAppStore((s) => s.botName);
   const activePack = useAvatarStore((s) => s.activePack);
   const chatStageExpanded = useAvatarStore((s) => s.chatStageExpanded);
   const setChatStageExpanded = useAvatarStore((s) => s.setChatStageExpanded);
 
-  const displayName = botName.trim() || "W.A.S.A.T.";
+  const displayName = activePersona?.name.trim() || botName.trim() || "W.A.S.A.T.";
   const showDesktopStage = Boolean(activePack && chatStageExpanded);
   const isPureChatMode = !leftSidebarOpen && !rightSidebarOpen;
   const hasStreamingContent = Boolean(streamingDelta || streamingAttachments.length > 0);
@@ -102,73 +104,22 @@ export const AgentChatArea: React.FC<Props> = ({
         isPureChatMode ? "w-full max-w-3xl mx-auto" : "flex-1"
       }`}
     >
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-dashed border-[var(--wasat-border)] rounded-t-2xl">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={onToggleLeftSidebar}
-            title={leftSidebarOpen ? "收合左側對話欄" : "展開左側對話欄"}
-            aria-label="收合或展開左側對話欄"
-            className="hidden md:inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--wasat-border)] bg-[var(--wasat-surface)]/80 text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:border-[#D97757]/45 transition-colors shrink-0"
-          >
-            {leftSidebarOpen ? (
-              <PanelLeftClose className="w-3.5 h-3.5" />
-            ) : (
-              <PanelLeftOpen className="w-3.5 h-3.5" />
-            )}
-          </button>
-          <div className="min-w-0">
-            <div className="text-xs font-extrabold text-[var(--wasat-text)] truncate">
-              {displayName}
-            </div>
-            <div className="text-[11px] text-[var(--wasat-text-muted)] truncate">
-              {isStreaming
-                ? "思考與回覆中…"
-                : activeConv?.title || "隨時陪伴對話、記帳與排程"}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {activePack && (
-            <button
-              type="button"
-              onClick={() => setChatStageExpanded(!chatStageExpanded)}
-              title={chatStageExpanded ? "收合夥伴舞台回側欄" : "展開夥伴對話舞台"}
-              aria-label={chatStageExpanded ? "收合夥伴舞台回側欄" : "展開夥伴對話舞台"}
-              className={`hidden md:inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-colors ${
-                chatStageExpanded
-                  ? "border-[#D97757]/35 bg-[#D97757]/10 text-[#D97757] dark:text-[#E88D6D]"
-                  : "border-[var(--wasat-border)] bg-[var(--wasat-surface)]/80 text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D]"
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-            </button>
-          )}
-          <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-              isStreaming
-                ? "bg-[#D97757]/12 text-[#D97757] dark:text-[#E88D6D] border-[#D97757]/25"
-                : "bg-[#4F8A6E]/10 text-[#4F8A6E] dark:text-[#6EB08F] border-[#4F8A6E]/25"
-            }`}
-          >
-            {isStreaming ? "思考中" : "陪伴中"}
-          </span>
-          <button
-            type="button"
-            onClick={onToggleRightSidebar}
-            title={rightSidebarOpen ? "收合右側記憶欄" : "展開右側記憶欄"}
-            aria-label="收合或展開右側記憶欄"
-            className="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--wasat-border)] bg-[var(--wasat-surface)]/80 text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:border-[#D97757]/45 transition-colors shrink-0"
-          >
-            {rightSidebarOpen ? (
-              <PanelRightClose className="w-3.5 h-3.5" />
-            ) : (
-              <PanelRightOpen className="w-3.5 h-3.5" />
-            )}
-          </button>
-        </div>
-      </div>
+      <AgentChatHeader
+        displayName={displayName}
+        activeConv={activeConv}
+        isStreaming={isStreaming}
+        hasActivePack={Boolean(activePack)}
+        chatStageExpanded={chatStageExpanded}
+        onToggleChatStage={() => setChatStageExpanded(!chatStageExpanded)}
+        leftSidebarOpen={leftSidebarOpen}
+        rightSidebarOpen={rightSidebarOpen}
+        onToggleLeftSidebar={onToggleLeftSidebar}
+        onToggleRightSidebar={onToggleRightSidebar}
+        personas={personas}
+        activePersona={activePersona}
+        switchingPersona={switchingPersona}
+        onSelectPersona={onSelectPersona}
+      />
 
       <div
         className={`flex-1 min-h-0 overflow-y-auto p-4 pb-7 ${

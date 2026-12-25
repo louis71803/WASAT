@@ -19,6 +19,7 @@ import { ConversationSidebar } from "@/components/agent/ConversationSidebar";
 import { AgentChatArea } from "@/components/agent/AgentChatArea";
 import { useAgentPaneLayout } from "@/components/agent/useAgentPaneLayout";
 import { usePendingAttachments } from "@/components/agent/usePendingAttachments";
+import { usePersonaSwitch } from "@/components/agent/usePersonaSwitch";
 import { AgentDiarySection } from "@/components/diary/AgentDiarySection";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
@@ -27,7 +28,6 @@ import { useAvatarStore } from "@/stores/useAvatarStore";
 export const AgentPage: React.FC = () => {
   const { appEnv, featureDiaryEnabled } = useAppStore();
   const { lastNotifyAt } = useCubicStore();
-
   const [activeTab, setActiveTab] = useState<"chat" | "diary">("chat");
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [showArchived, setShowArchived] = useState(false);
@@ -40,7 +40,6 @@ export const AgentPage: React.FC = () => {
   const [liveTools, setLiveTools] = useState<ToolExecutionCard[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const { leftOpen, rightOpen, toggleLeft, toggleRight } = useAgentPaneLayout();
-
   const [pendingDrafts, setPendingDrafts] = useState<TransactionDraftResponse[]>([]);
   const [financeOpts, setFinanceOpts] = useState<FinanceOptionsResponse | null>(null);
   const [profileFacts, setProfileFacts] = useState<ProfileFactResponse[]>([]);
@@ -50,6 +49,7 @@ export const AgentPage: React.FC = () => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const initializedRef = useRef(false);
   const attState = usePendingAttachments(activeConvId);
+  const activePersona = personas.find((p) => p.is_active) ?? personas[0] ?? null;
 
   const loadConversations = useCallback(
     async (includeArch = showArchived) => {
@@ -60,9 +60,7 @@ export const AgentPage: React.FC = () => {
       setConversations(list);
       if (!initializedRef.current) {
         initializedRef.current = true;
-        if (daily) {
-          setActiveConvId(daily.id);
-        }
+        if (daily) setActiveConvId(daily.id);
       }
     },
     [showArchived]
@@ -96,10 +94,12 @@ export const AgentPage: React.FC = () => {
     setPersonas(personList);
   }, []);
 
-  useEffect(() => {
-    loadConversations();
-    loadSideData();
-  }, [loadConversations, loadSideData]);
+  const { handlePersonaSwitched, switchingPersona } = usePersonaSwitch({
+    activeConvId, setActiveConvId, setActiveConv, setPendingDrafts,
+    setLiveTools, setOptimisticUserMsg, loadConversations, loadSideData,
+  });
+
+  useEffect(() => { loadConversations(); loadSideData(); }, [loadConversations, loadSideData]);
 
   useEffect(() => {
     if (activeConvId !== null) agentApi.getConversationDetail(activeConvId).then(setActiveConv).catch(console.error);
@@ -132,20 +132,14 @@ export const AgentPage: React.FC = () => {
     e.stopPropagation();
     if (!window.confirm(`確定要刪除會話「${c.title}」嗎？此操作無法還原（但會保留 L1 記憶）。`)) return;
     await agentApi.deleteConversation(c.id);
-    if (activeConvId === c.id) {
-      setActiveConvId(null);
-      setActiveConv(null);
-    }
+    if (activeConvId === c.id) { setActiveConvId(null); setActiveConv(null); }
     await loadConversations();
   };
 
   const handleNewChat = async () => {
     initializedRef.current = true;
-    const rotated = await agentApi.rotateDailyConversation().catch(() => null);
-    setPendingDrafts([]);
-    setLiveTools([]);
-    setOptimisticUserMsg(null);
-    setActiveTab("chat");
+    const rotated = await agentApi.rotateDailyConversation(activePersona?.id).catch(() => null);
+    setPendingDrafts([]); setLiveTools([]); setOptimisticUserMsg(null); setActiveTab("chat");
     setActiveConvId(rotated ? rotated.id : null);
     setActiveConv(rotated ? await agentApi.getConversationDetail(rotated.id).catch(() => null) : null);
     await loadConversations();
@@ -174,25 +168,15 @@ export const AgentPage: React.FC = () => {
     const attIds = attState.pendingAttachments.map((a) => a.id);
     if ((!inputMsg.trim() && attIds.length === 0) || isStreaming || attState.isUploading) return;
     const userText = inputMsg.trim();
-    setInputMsg("");
-    attState.clearPending();
+    setInputMsg(""); attState.clearPending();
     setOptimisticUserMsg(userText || `已傳送 ${attIds.length} 個附件…`);
-    setStreamingDelta("");
-    setStreamingAttachments([]);
-    setLiveTools([]);
-    setIsStreaming(true);
+    setStreamingDelta(""); setStreamingAttachments([]); setLiveTools([]); setIsStreaming(true);
 
     let resolvedConvId = activeConvId;
     agentApi.streamChat(
       { message: userText, conversation_id: activeConvId ?? undefined, channel: "main", attachment_ids: attIds.length > 0 ? attIds : undefined },
       {
-        onMeta: (data) => {
-          resolvedConvId = data.conversation_id;
-          if (!activeConvId) {
-            setActiveConvId(data.conversation_id);
-            loadConversations();
-          }
-        },
+        onMeta: (data) => { resolvedConvId = data.conversation_id; if (!activeConvId) { setActiveConvId(data.conversation_id); loadConversations(); } },
         onDelta: (delta) => setStreamingDelta((prev) => prev + delta),
         onToolCall: (tc) => setLiveTools((prev) => [...prev, { tool_name: tc.tool_name, arguments: tc.arguments, result: null }]),
         onToolResult: (res) => setLiveTools((prev) => prev.map((t) => (t.tool_name === res.tool_name ? { ...t, result: res.result } : t))),
@@ -201,22 +185,12 @@ export const AgentPage: React.FC = () => {
         onAvatarCue: (cue) => useAvatarStore.getState().applyServerAvatarCue(cue),
         onDone: async (doneData) => {
           const targetId = doneData.conversation_id || resolvedConvId;
-          if (targetId) {
-            setActiveConvId(targetId);
-            setActiveConv(await agentApi.getConversationDetail(targetId));
-          }
-          setOptimisticUserMsg(null);
-          setStreamingDelta("");
-          setStreamingAttachments([]);
-          setIsStreaming(false);
-          loadDraftsAndOptions(targetId);
-          loadConversations();
-          loadSideData();
+          if (targetId) { setActiveConvId(targetId); setActiveConv(await agentApi.getConversationDetail(targetId)); }
+          setOptimisticUserMsg(null); setStreamingDelta(""); setStreamingAttachments([]); setIsStreaming(false);
+          loadDraftsAndOptions(targetId); loadConversations(); loadSideData();
         },
         onError: (err) => {
-          setOptimisticUserMsg(null);
-          setStreamingAttachments([]);
-          setIsStreaming(false);
+          setOptimisticUserMsg(null); setStreamingAttachments([]); setIsStreaming(false);
           setStreamingDelta(`[通訊異常: ${err.message}]`);
         },
       }
@@ -225,10 +199,7 @@ export const AgentPage: React.FC = () => {
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      executeSend();
-    }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); executeSend(); }
   };
 
   const isDiaryView = activeTab === "diary" && featureDiaryEnabled;
@@ -238,17 +209,12 @@ export const AgentPage: React.FC = () => {
     <div className="max-w-7xl mx-auto h-[calc(100vh-2rem)] md:h-[calc(100vh-3rem)] flex gap-4">
       {showLeftSidebar && (
         <ConversationSidebar
-          conversations={conversations}
-          activeConvId={activeConvId}
-          showArchived={showArchived}
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          showDiaryTab={featureDiaryEnabled}
-          onNewChat={handleNewChat}
+          conversations={conversations} activeConvId={activeConvId} showArchived={showArchived}
+          showPersonaBadges={personas.length >= 2} activeTab={activeTab} onTabChange={setActiveTab}
+          showDiaryTab={featureDiaryEnabled} onNewChat={handleNewChat}
           onSelectConv={(id) => { setActiveConvId(id); setActiveTab("chat"); }}
           onToggleShowArchived={() => { const next = !showArchived; setShowArchived(next); loadConversations(next); }}
-          onToggleArchive={handleToggleArchive}
-          onDeleteConv={handleDeleteConversation}
+          onToggleArchive={handleToggleArchive} onDeleteConv={handleDeleteConversation}
         />
       )}
 
@@ -270,10 +236,17 @@ export const AgentPage: React.FC = () => {
           onTogglePinAttachment={handleTogglePinAttachment}
           leftSidebarOpen={leftOpen} rightSidebarOpen={rightOpen}
           onToggleLeftSidebar={toggleLeft} onToggleRightSidebar={toggleRight}
+          personas={personas} activePersona={activePersona}
+          switchingPersona={switchingPersona} onSelectPersona={handlePersonaSwitched}
         />
       )}
 
-      {rightOpen && <AgentMemoryPanel profileFacts={profileFacts} personas={personas} onRefresh={loadSideData} />}
+      {rightOpen && (
+        <AgentMemoryPanel
+          profileFacts={profileFacts} personas={personas} switchingPersona={switchingPersona}
+          onRefresh={loadSideData} onPersonaSwitched={handlePersonaSwitched}
+        />
+      )}
     </div>
   );
 };
