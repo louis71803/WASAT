@@ -85,21 +85,23 @@ class DecisionConfigResponse(BaseModel):
     turn_router_enabled: bool = True
     forget_gate_enabled: bool = True
     schedule_guard_enabled: bool = True
+    avatar_director_enabled: bool = True
 
 
 class DecisionConfigUpdate(BaseModel):
-    """Partial update payload for toggling individual M14B Decision gates and API protocol."""
+    """Partial update payload for toggling individual M14B/M15C Decision gates and API protocol."""
 
     api_protocol: DecisionApiProtocol | None = None
     turn_router_enabled: bool | None = None
     forget_gate_enabled: bool | None = None
     schedule_guard_enabled: bool | None = None
+    avatar_director_enabled: bool | None = None
 
 
 class DecisionTraceItem(BaseModel):
     """Sanitized in-memory diagnostic trace entry (never stores raw sensitive user chats)."""
 
-    gate: Literal["turn_router", "forget_gate", "schedule_guard"]
+    gate: Literal["turn_router", "forget_gate", "schedule_guard", "avatar_director"]
     latency_ms: int
     summary: str
     fallback: bool

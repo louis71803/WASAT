@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import {
   decisionApi,
+  type AvatarCapabilitiesPayload,
   type DecisionApiProtocol,
   type DecisionConfigResponse,
   type DecisionTraceItem,
@@ -17,6 +18,7 @@ const GATE_LABELS: Record<DecisionTraceItem["gate"], string> = {
   turn_router: "智慧分流",
   forget_gate: "遺忘安全鎖",
   schedule_guard: "行程靜默",
+  avatar_director: "表情導演",
 };
 
 const PROTOCOL_OPTIONS: ReadonlyArray<{
@@ -31,14 +33,19 @@ const PROTOCOL_OPTIONS: ReadonlyArray<{
 
 export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0, embedded = false }) => {
   const [config, setConfig] = useState<DecisionConfigResponse | null>(null);
+  const [avatarCaps, setAvatarCaps] = useState<AvatarCapabilitiesPayload | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [showTraces, setShowTraces] = useState(false);
   const [traces, setTraces] = useState<DecisionTraceItem[]>([]);
   const [loadingTraces, setLoadingTraces] = useState(false);
 
   const loadConfig = useCallback(async () => {
-    const res = await decisionApi.getConfig().catch(() => null);
+    const [res, caps] = await Promise.all([
+      decisionApi.getConfig().catch(() => null),
+      decisionApi.getAvatarCapabilities().catch(() => null),
+    ]);
     if (res) setConfig(res);
+    if (caps) setAvatarCaps(caps);
   }, []);
 
   const loadTraces = useCallback(async () => {
@@ -67,7 +74,7 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0, embedded = 
   };
 
   const toggleGate = async (
-    key: "turn_router_enabled" | "forget_gate_enabled" | "schedule_guard_enabled",
+    key: "turn_router_enabled" | "forget_gate_enabled" | "schedule_guard_enabled" | "avatar_director_enabled",
     nextValue: boolean
   ) => {
     setSavingKey(key);
@@ -87,10 +94,11 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0, embedded = 
       : "通用 OpenAI 格式";
 
   const gates: ReadonlyArray<{
-    key: "turn_router_enabled" | "forget_gate_enabled" | "schedule_guard_enabled";
+    key: "turn_router_enabled" | "forget_gate_enabled" | "schedule_guard_enabled" | "avatar_director_enabled";
     title: string;
     desc: string;
     checked: boolean;
+    extraHint?: string;
   }> = [
     {
       key: "turn_router_enabled",
@@ -109,6 +117,15 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0, embedded = 
       title: "外出行程自動靜默判斷",
       desc: "對未設定關鍵字的進行中行程，自動判斷是否正在外出或開會，避免在不方便時打擾",
       checked: config.schedule_guard_enabled,
+    },
+    {
+      key: "avatar_director_enabled",
+      title: "夥伴表情與動作導演",
+      desc: "對話後自動依語氣演出 2.5D 表情、動作與漫畫特效（未設分流模型時自動使用零成本語意規則）",
+      checked: config.avatar_director_enabled,
+      extraHint: avatarCaps
+        ? `已自動對齊角色能力：${avatarCaps.pack_name || avatarCaps.pack_id}（${avatarCaps.expressions.length} 表情 · ${avatarCaps.motions.length} 動作 · ${avatarCaps.fx_params.length} 特效）`
+        : undefined,
     },
   ];
 
@@ -183,6 +200,11 @@ export const DecisionGatePanel: React.FC<Props> = ({ refreshKey = 0, embedded = 
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-800 dark:text-slate-100">{g.title}</div>
               <div className="text-[11px] text-slate-500">{g.desc}</div>
+              {g.extraHint && (
+                <div className="mt-1 text-[10px] font-mono text-[#4F8A6E] dark:text-[#6EB08F]">
+                  {g.extraHint}
+                </div>
+              )}
             </div>
           </label>
         ))}

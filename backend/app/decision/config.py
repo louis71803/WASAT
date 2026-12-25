@@ -26,6 +26,7 @@ _SETTING_KEYS = (
     "decision_turn_router_enabled",
     "decision_forget_gate_enabled",
     "decision_schedule_guard_enabled",
+    "decision_avatar_director_enabled",
 )
 _RECENT_TRACES: deque[DecisionTraceItem] = deque(maxlen=20)
 
@@ -46,7 +47,7 @@ def _parse_protocol(raw: str | None) -> DecisionApiProtocol:
 
 
 def record_trace(
-    gate: Literal["turn_router", "forget_gate", "schedule_guard"],
+    gate: Literal["turn_router", "forget_gate", "schedule_guard", "avatar_director"],
     latency_ms: int,
     summary: str,
     *,
@@ -108,6 +109,7 @@ async def get_decision_config(db: aiosqlite.Connection) -> DecisionConfigRespons
         turn_router_enabled=_parse_bool(s_map.get("decision_turn_router_enabled"), True),
         forget_gate_enabled=_parse_bool(s_map.get("decision_forget_gate_enabled"), True),
         schedule_guard_enabled=_parse_bool(s_map.get("decision_schedule_guard_enabled"), True),
+        avatar_director_enabled=_parse_bool(s_map.get("decision_avatar_director_enabled"), True),
     )
 
 
@@ -123,6 +125,7 @@ async def update_decision_config(
         ("decision_turn_router_enabled", payload.turn_router_enabled),
         ("decision_forget_gate_enabled", payload.forget_gate_enabled),
         ("decision_schedule_guard_enabled", payload.schedule_guard_enabled),
+        ("decision_avatar_director_enabled", payload.avatar_director_enabled),
     ):
         if val is not None:
             updates.append((key, "true" if val else "false"))

@@ -181,6 +181,7 @@ export const AgentPage: React.FC = () => {
         onToolCall: (tc) => setLiveTools((prev) => [...prev, { tool_name: tc.tool_name, arguments: tc.arguments, result: null }]),
         onToolResult: (res) => setLiveTools((prev) => prev.map((t) => (t.tool_name === res.tool_name ? { ...t, result: res.result } : t))),
         onDraft: () => loadDraftsAndOptions(resolvedConvId),
+        onAvatarCue: (cue) => useAvatarStore.getState().applyServerAvatarCue(cue),
         onDone: async (doneData) => {
           setOptimisticUserMsg(null);
           setStreamingDelta("");

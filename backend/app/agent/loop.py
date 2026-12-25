@@ -1,6 +1,7 @@
 """Controlled Agent conversation loop (max_steps=6) with Gate 1/2, bubbles, and HITL drafts."""
 
 import json
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -52,11 +53,13 @@ from app.core.events import (
     event_bus,
 )
 from app.core.locks import get_conversation_lock
+from app.decision.avatar_director import decide_avatar_cue
 from app.decision.service import decide_turn_routing
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import create_llm_client
 
 MAX_AGENT_STEPS = 6
+logger = logging.getLogger("agent.loop")
 
 # Compatibility aliases for tests and external callers
 _ensure_conversation = ensure_conversation
@@ -164,6 +167,8 @@ async def stream_agent_chat(
         step = 0
         final_reply = ""
         planned_forget_in_this_turn = False
+        used_tool_names: list[str] = []
+        had_llm_error = False
 
         while step < max_steps:
             step += 1
@@ -176,10 +181,12 @@ async def stream_agent_chat(
                     try:
                         resp = await llm.chat(messages=messages, tools=active_tools)
                     except LLMConfigurationError as retry_exc:
+                        had_llm_error = True
                         final_reply = f"LLM 設定錯誤或尚未配置：{retry_exc.message}"
                         yield format_sse_event("text_delta", {"delta": final_reply})
                         break
                 else:
+                    had_llm_error = True
                     final_reply = f"LLM 設定錯誤或尚未配置：{exc.message}"
                     yield format_sse_event("text_delta", {"delta": final_reply})
                     break
@@ -205,6 +212,7 @@ async def stream_agent_chat(
                     parsed_args = {}
 
                 yield format_sse_event("tool_call", {"id": tc.id, "tool_name": tc.name, "arguments": parsed_args})
+                used_tool_names.append(tc.name)
                 if tc.name == "execute_forget_plan" and planned_forget_in_this_turn:
                     outcome = StepOutcome(
                         data={
@@ -256,10 +264,25 @@ async def stream_agent_chat(
             )
         if asst_msg_id:
             await event_bus.publish(ConversationTurnCompletedEvent(conversation_id=conv_id, message_id=int(asst_msg_id)))
-        yield format_sse_event(
-            "done",
-            {"conversation_id": conv_id, "message_id": int(asst_msg_id) if asst_msg_id else None, "steps_used": step, "bubbles": bubbles},
-        )
+        avatar_cue_dict: dict[str, Any] | None = None
+        try:
+            mood_energy = "neutral" if turn_decision.used_fallback else turn_decision.user_mood_energy
+            cue = await decide_avatar_cue(
+                db, user_text=user_message, assistant_reply=final_reply,
+                tool_names_used=used_tool_names, user_mood_energy=mood_energy, had_error=had_llm_error,
+            )
+            if cue is not None:
+                avatar_cue_dict = cue.model_dump()
+                yield format_sse_event("avatar_cue", avatar_cue_dict)
+        except Exception as exc:  # noqa: BLE001 — Gate 4 never blocks done event
+            logger.debug("Gate 4 avatar cue skipped due to error: %s", exc)
+        done_payload: dict[str, Any] = {
+            "conversation_id": conv_id, "message_id": int(asst_msg_id) if asst_msg_id else None,
+            "steps_used": step, "bubbles": bubbles,
+        }
+        if avatar_cue_dict is not None:
+            done_payload["avatar_cue"] = avatar_cue_dict
+        yield format_sse_event("done", done_payload)
 
 
 __all__ = [

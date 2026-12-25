@@ -79,6 +79,7 @@ class ChatResponse(BaseModel):
     steps_used: int
     tool_cards: list[ToolExecutionCard] = Field(default_factory=list)
     transaction_drafts: list[dict[str, Any]] = Field(default_factory=list)
+    avatar_cue: dict[str, Any] | None = None
 
 
 class MessageItem(BaseModel):

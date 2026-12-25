@@ -1,12 +1,16 @@
 """Helper utilities for proactive LLM error diagnostics, row mapping, and notification recording."""
 
+import logging
 from datetime import datetime, time
 
 import aiosqlite
 
 from app.agent.daily_rotation import append_proactive_message_to_daily_conversation
+from app.decision.avatar_director import decide_avatar_cue
 from app.notifications.service import create_notification
 from app.proactive.schemas import ProactiveRuleResponse
+
+logger = logging.getLogger("proactive.helpers")
 
 PROACTIVE_LAST_LLM_ERROR_KEY = "proactive_last_llm_error"
 GENTLE_FALLBACK_MESSAGE = "記得稍微休息一下、照顧好自己喔！"
@@ -59,6 +63,25 @@ async def save_proactive_llm_error(
     await db.commit()
 
 
+async def resolve_proactive_avatar_mood(
+    db: aiosqlite.Connection,
+    rule_name: str,
+    content: str,
+) -> str:
+    """Resolve an expressive avatar mood for a proactive message via Gate 4 (Fail-Open to 'happy')."""
+    try:
+        cue = await decide_avatar_cue(
+            db,
+            user_text=f"主動陪伴規則：{rule_name}",
+            assistant_reply=content,
+        )
+        if cue and cue.expression:
+            return cue.expression
+    except Exception as exc:  # noqa: BLE001 — never fail proactive delivery
+        logger.debug("Proactive avatar mood fallback to happy: %s", exc)
+    return "happy"
+
+
 async def record_proactive_delivery(
     db: aiosqlite.Connection,
     rule: ProactiveRuleResponse,
@@ -66,6 +89,7 @@ async def record_proactive_delivery(
     now_local: datetime,
     *,
     write_to_chat: bool = True,
+    avatar_mood: str = "happy",
     now_utc: datetime | None = None,
 ) -> tuple[int, int | None, int | None]:
     """Persist standalone notification, optionally append to shared daily thread, and stamp rule."""
@@ -75,7 +99,7 @@ async def record_proactive_delivery(
         rule.name,
         content,
         source_id=rule.id,
-        avatar_mood="happy",
+        avatar_mood=avatar_mood,
         ttl_hours=6,
         now_utc=now_utc,
     )

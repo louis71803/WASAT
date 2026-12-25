@@ -1,4 +1,4 @@
-"""FastAPI router for /api/v1/decision/* (gate toggles and sanitized recent traces)."""
+"""FastAPI router for /api/v1/decision/* (gate toggles, traces, and .iki avatar capabilities)."""
 
 from typing import Annotated
 
@@ -6,6 +6,11 @@ import aiosqlite
 from fastapi import APIRouter, Depends
 
 from app.core.database import get_db
+from app.decision.avatar_capabilities import (
+    get_avatar_capabilities,
+    save_avatar_capabilities,
+)
+from app.decision.avatar_schemas import AvatarCapabilitiesPayload
 from app.decision.schemas import (
     DecisionConfigResponse,
     DecisionConfigUpdate,
@@ -32,7 +37,7 @@ async def save_decision_config(
     payload: DecisionConfigUpdate,
     db: DbConn,
 ) -> DecisionConfigResponse:
-    """Update individual M14B Decision gate toggle switches."""
+    """Update individual M14B/M15C Decision gate toggle switches."""
     return await update_decision_config(db, payload)
 
 
@@ -40,3 +45,18 @@ async def save_decision_config(
 async def read_recent_decision_traces() -> list[DecisionTraceItem]:
     """Return up to 20 most recent sanitized Decision diagnostic traces."""
     return get_recent_traces()
+
+
+@router.get("/avatar-capabilities", response_model=AvatarCapabilitiesPayload)
+async def read_avatar_capabilities(db: DbConn) -> AvatarCapabilitiesPayload:
+    """Return the currently registered .iki avatar capabilities for Gate 4."""
+    return await get_avatar_capabilities(db)
+
+
+@router.put("/avatar-capabilities", response_model=AvatarCapabilitiesPayload)
+async def sync_avatar_capabilities(
+    payload: AvatarCapabilitiesPayload,
+    db: DbConn,
+) -> AvatarCapabilitiesPayload:
+    """Register or update the active .iki avatar capabilities from frontend."""
+    return await save_avatar_capabilities(db, payload)

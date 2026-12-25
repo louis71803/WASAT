@@ -26,12 +26,21 @@ export function App() {
     return "dashboard";
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { state: cubicState, breakPayload, setUpdate, setConnected, setUnreadCount, tickTtl } =
-    useCubicStore();
+  const {
+    state: cubicState,
+    breakPayload,
+    notifyPayload,
+    lastNotifyAt,
+    setUpdate,
+    setConnected,
+    setUnreadCount,
+    tickTtl,
+  } = useCubicStore();
   const { featureHabitsEnabled, setAppEnv, syncFeatureToggles } = useAppStore();
   const initAvatarPacks = useAvatarStore((s) => s.initAvatarPacks);
   const lastActivityRef = useRef<number>(Date.now());
   const prevCubicStateRef = useRef(cubicState);
+  const prevNotifyAtRef = useRef(lastNotifyAt);
 
   useEffect(() => {
     void initAvatarPacks();
@@ -47,6 +56,19 @@ export function App() {
     }
     prevCubicStateRef.current = cubicState;
   }, [cubicState, breakPayload.avatar_action]);
+
+  useEffect(() => {
+    if (lastNotifyAt > 0 && lastNotifyAt !== prevNotifyAtRef.current) {
+      prevNotifyAtRef.current = lastNotifyAt;
+      const rawMood = notifyPayload.avatar_mood.trim().toLowerCase();
+      const expr = !rawMood || rawMood === "happy" ? "laugh" : rawMood;
+      useAvatarStore.getState().applyPerformanceCue({
+        expression: expr,
+        motion: "Tilt",
+        holdMs: 5000,
+      });
+    }
+  }, [lastNotifyAt, notifyPayload.avatar_mood]);
 
   useEffect(() => {
     settingsApi

@@ -70,6 +70,7 @@ async def collect_agent_chat_stream(
     pending_tools: dict[str, ToolExecutionCard] = {}
     drafts: list[dict[str, Any]] = []
     bubbles: list[str] = []
+    avatar_cue: dict[str, Any] | None = None
     assistant_message_id: int | None = None
     steps_used = 1
 
@@ -103,6 +104,8 @@ async def collect_agent_chat_stream(
                 card_ref.result = payload.get("result")
         elif ev_type == "transaction_draft":
             drafts.append(payload)
+        elif ev_type == "avatar_cue":
+            avatar_cue = payload
         elif ev_type == "done":
             steps_used = int(payload.get("steps_used", 1))
             if payload.get("message_id") is not None:
@@ -110,6 +113,8 @@ async def collect_agent_chat_stream(
             raw_b = payload.get("bubbles")
             if isinstance(raw_b, list):
                 bubbles = [str(b) for b in raw_b if str(b).strip()]
+            if avatar_cue is None and isinstance(payload.get("avatar_cue"), dict):
+                avatar_cue = payload["avatar_cue"]
 
     reply_text = "".join(reply_parts)
     if not bubbles and reply_text:
@@ -122,6 +127,7 @@ async def collect_agent_chat_stream(
         steps_used=steps_used,
         tool_cards=tool_cards,
         transaction_drafts=drafts,
+        avatar_cue=avatar_cue,
     )
 
 

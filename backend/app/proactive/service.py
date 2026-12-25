@@ -18,6 +18,7 @@ from app.proactive.helpers import (
     PROACTIVE_LAST_LLM_ERROR_KEY,
     parse_hhmm,
     record_proactive_delivery,
+    resolve_proactive_avatar_mood,
     row_to_proactive_rule,
     save_proactive_llm_error,
 )
@@ -254,14 +255,15 @@ async def trigger_proactive_rule(
         await save_proactive_llm_error(db, err_summary)
         content = GENTLE_FALLBACK_MESSAGE
 
+    avatar_mood = await resolve_proactive_avatar_mood(db, rule.name, content)
     notif_id, conv_id, msg_id = await record_proactive_delivery(
-        db, rule, content, now_local, write_to_chat=not degraded, now_utc=now_utc
+        db, rule, content, now_local, write_to_chat=not degraded, avatar_mood=avatar_mood, now_utc=now_utc
     )
     await event_bus.publish(
         ProactiveMessageEvent(
             rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id,
             message_id=msg_id, notification_id=notif_id, content=content,
-            avatar_mood="happy", chat_push=not degraded,
+            avatar_mood=avatar_mood, chat_push=not degraded,
         )
     )
     return ProactiveTriggerResponse(
