@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_RELEASE_TAG = "assets-twins-v1"
-DEFAULT_GITHUB_REPO = "wasat-project/WASAT"
+DEFAULT_GITHUB_REPO = "louis71803/WASAT"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OFFICIAL_AVATAR_DIR = REPO_ROOT / "frontend" / "public" / "assets" / "avatar" / "official"
 
