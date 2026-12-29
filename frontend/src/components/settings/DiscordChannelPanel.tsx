@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { discordApi, type DiscordStatusResponse } from "@/api/discord";
 import {
   DismissibleNoticeBanner,
@@ -28,16 +28,40 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
   const [chatChannelId, setChatChannelId] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useDismissibleNotice("discord_intent_notice");
+  const handshakeTimersRef = useRef<number[]>([]);
 
-  const syncFromResponse = (res: DiscordStatusResponse) => {
-    setStatus(res);
-    setEnabled(res.config.enabled);
-    setBotToken(res.config.bot_token || "");
-    setAllowedUserId(res.config.allowed_user_id);
-    setNotifyChannelId(res.config.notify_channel_id);
-    setChatChannelId(res.config.chat_channel_id);
-    onStatusChange?.(res);
-  };
+  const clearHandshakeTimers = useCallback(() => {
+    for (const id of handshakeTimersRef.current) window.clearTimeout(id);
+    handshakeTimersRef.current = [];
+  }, []);
+
+  useEffect(() => () => clearHandshakeTimers(), [clearHandshakeTimers]);
+
+  const syncFromResponse = useCallback(
+    (res: DiscordStatusResponse, pollIfConnecting = false) => {
+      setStatus(res);
+      setEnabled(res.config.enabled);
+      setBotToken(res.config.bot_token || "");
+      setAllowedUserId(res.config.allowed_user_id);
+      setNotifyChannelId(res.config.notify_channel_id);
+      setChatChannelId(res.config.chat_channel_id);
+      onStatusChange?.(res);
+
+      if (pollIfConnecting && res.config.enabled && !res.running && !res.last_error) {
+        clearHandshakeTimers();
+        for (const delayMs of [2200, 4500]) {
+          const timerId = window.setTimeout(() => {
+            void discordApi
+              .getStatus()
+              .then((next) => syncFromResponse(next, false))
+              .catch(() => null);
+          }, delayMs);
+          handshakeTimersRef.current.push(timerId);
+        }
+      }
+    },
+    [clearHandshakeTimers, onStatusChange]
+  );
 
   const loadStatus = useCallback(async () => {
     try {
@@ -51,7 +75,7 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [syncFromResponse]);
 
   useEffect(() => {
     loadStatus();
@@ -63,7 +87,7 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
     setFeedback(null);
     try {
       const res = await discordApi.updateConfig({ enabled: nextVal });
-      syncFromResponse(res);
+      syncFromResponse(res, nextVal);
       setFeedback({
         text: nextVal ? "已啟用 Discord Bot 並嘗試背景連線" : "已停用 Discord Bot 連線",
         isErr: false,
@@ -90,7 +114,7 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
         notify_channel_id: notifyChannelId,
         chat_channel_id: chatChannelId,
       });
-      syncFromResponse(res);
+      syncFromResponse(res, enabled);
       setFeedback({ text: "Discord 設定已儲存並即時套用！", isErr: false });
     } catch (err) {
       setFeedback({

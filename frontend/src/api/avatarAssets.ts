@@ -1,3 +1,5 @@
+import type { IkiModel } from "@ikijs/format";
+
 export type AvatarPackSource = "official" | "custom";
 export type AvatarFxOverrides = Record<string, number>;
 export type OuterParticleType = "none" | "zzz" | "music" | "sparkle" | "heart";
@@ -66,6 +68,7 @@ export const DEFAULT_FX_LABELS: Record<string, string> = {
 const EMPTY_CATALOG: AvatarCatalog = { version: 2, packs: [] };
 const MAX_CACHED_MODELS = 3;
 const ikiJsonCache = new Map<string, Promise<string>>();
+const ikiParsedModelCache = new Map<string, Promise<IkiModel>>();
 
 const isRecord = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((i) => typeof i === "string");
@@ -138,5 +141,32 @@ export function loadIkiModelJsonText(ikiUrl: string): Promise<string> {
     .then(async (res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.text(); })
     .catch((err: unknown) => { ikiJsonCache.delete(ikiUrl); throw err; });
   ikiJsonCache.set(ikiUrl, task);
+  return task;
+}
+
+export function loadParsedIkiModel(
+  ikiUrl: string,
+  cacheScope: string,
+  parseModel: (jsonText: string) => IkiModel
+): Promise<IkiModel> {
+  const cacheKey = `${cacheScope}::${ikiUrl}`;
+  const existing = ikiParsedModelCache.get(cacheKey);
+  if (existing) return existing;
+  if (ikiParsedModelCache.size >= MAX_CACHED_MODELS) {
+    const oldestKey = ikiParsedModelCache.keys().next().value;
+    if (oldestKey) ikiParsedModelCache.delete(oldestKey);
+  }
+  const task = loadIkiModelJsonText(ikiUrl)
+    .then((jsonText) => {
+      const parsed = parseModel(jsonText);
+      // Release the raw ~11MB JSON string once parsed into an immutable IkiModel
+      ikiJsonCache.delete(ikiUrl);
+      return parsed;
+    })
+    .catch((err: unknown) => {
+      ikiParsedModelCache.delete(cacheKey);
+      throw err;
+    });
+  ikiParsedModelCache.set(cacheKey, task);
   return task;
 }

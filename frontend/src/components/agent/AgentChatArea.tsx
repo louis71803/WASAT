@@ -96,6 +96,12 @@ export const AgentChatArea: React.FC<Props> = ({
   const showDesktopStage = Boolean(activePack && chatStageExpanded);
   const isPureChatMode = !leftSidebarOpen && !rightSidebarOpen;
   const hasStreamingContent = Boolean(streamingDelta || streamingAttachments.length > 0);
+  const lastSavedMsg = activeConv?.messages[activeConv.messages.length - 1];
+  const effectiveOptimisticMsg =
+    optimisticUserMsg &&
+    !(lastSavedMsg?.role === "user" && lastSavedMsg.content.trim() === optimisticUserMsg.trim())
+      ? optimisticUserMsg
+      : null;
 
   return (
     <div
@@ -128,7 +134,7 @@ export const AgentChatArea: React.FC<Props> = ({
       >
         <div className="min-h-full flex flex-col">
           {(!activeConv?.messages || activeConv.messages.length === 0) &&
-          !optimisticUserMsg &&
+          !effectiveOptimisticMsg &&
           !hasStreamingContent ? (
             <div className="my-auto flex flex-col items-center justify-center text-center text-[var(--wasat-text-muted)] p-8 space-y-2.5">
               <div className="w-10 h-10 rounded-2xl bg-[var(--wasat-accent-soft)] border border-[#D97757]/25 flex items-center justify-center">
@@ -153,8 +159,8 @@ export const AgentChatArea: React.FC<Props> = ({
                 />
               ))}
 
-              {optimisticUserMsg && (
-                <ChatMessageBubble role="user" content={optimisticUserMsg} />
+              {effectiveOptimisticMsg && (
+                <ChatMessageBubble role="user" content={effectiveOptimisticMsg} />
               )}
 
               {appEnv === "development" &&

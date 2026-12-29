@@ -15,6 +15,16 @@ interface FormattedDue {
   isOverdue: boolean;
 }
 
+const GOOGLE_DATE_ONLY_UTC_RE = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.\d+)?Z)?$/;
+
+function pickDisplayTimestamp(startAt: string | null, remindAt: string | null): string | null {
+  const s = (startAt ?? "").trim();
+  const r = (remindAt ?? "").trim();
+  if (s && !GOOGLE_DATE_ONLY_UTC_RE.test(s)) return s;
+  if (r && !GOOGLE_DATE_ONLY_UTC_RE.test(r)) return r;
+  return s || r || null;
+}
+
 function formatTodoDate(raw: string | null): FormattedDue {
   if (!raw || !raw.trim()) {
     return { label: "無指定日期", isOverdue: false };
@@ -22,7 +32,7 @@ function formatTodoDate(raw: string | null): FormattedDue {
   const text = raw.trim();
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const dateOnlyMatch = GOOGLE_DATE_ONLY_UTC_RE.exec(text);
 
   if (dateOnlyMatch) {
     const y = Number(dateOnlyMatch[1]);
@@ -83,7 +93,7 @@ export const DashboardTodoCard: React.FC<Props> = ({
           ) : (
             <div className="space-y-2 max-h-[245px] 2xl:max-h-[290px] overflow-y-auto pr-1">
               {items.map((item) => {
-                const due = formatTodoDate(item.start_at ?? item.remind_at);
+                const due = formatTodoDate(pickDisplayTimestamp(item.start_at, item.remind_at));
                 return (
                   <div
                     key={item.id}

@@ -19,14 +19,22 @@ interface StageGeometry {
   height: number;
 }
 
+const ANCHOR_SELECTORS = [
+  '[data-avatar-anchor="sidebar-dock"]',
+  '[data-avatar-anchor="chat-stage"]',
+  '[data-chat-input="true"]',
+  '[data-chat-card="true"]',
+  "aside",
+] as const;
+
 const sameGeo = (a: StageGeometry | null, b: StageGeometry): boolean =>
   Boolean(
     a &&
       a.dock === b.dock &&
-      Math.abs(a.left - b.left) < 0.5 &&
-      Math.abs(a.top - b.top) < 0.5 &&
-      Math.abs(a.width - b.width) < 0.5 &&
-      Math.abs(a.height - b.height) < 0.5
+      a.left === b.left &&
+      a.top === b.top &&
+      a.width === b.width &&
+      a.height === b.height
   );
 
 export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
@@ -40,8 +48,30 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
 
   const [geo, setGeo] = useState<StageGeometry | null>(null);
   const [enableMotion, setEnableMotion] = useState(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const rafRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
   const observedRef = useRef<Set<Element>>(new Set());
+
+  const applyMeasuredGeo = useCallback((next: StageGeometry) => {
+    setGeo((prev) => {
+      if (sameGeo(prev, next)) return prev;
+      if (
+        prev &&
+        (prev.dock !== next.dock ||
+          Math.abs(prev.left - next.left) >= 2 ||
+          Math.abs(prev.top - next.top) >= 2)
+      ) {
+        setIsTransitioning(true);
+        if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = window.setTimeout(() => {
+          settleTimerRef.current = null;
+          setIsTransitioning(false);
+        }, 460);
+      }
+      return next;
+    });
+  }, []);
 
   const measure = useCallback(() => {
     const chatEl =
@@ -51,14 +81,13 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
     const chatRect = chatEl?.getBoundingClientRect();
     if (chatRect && chatRect.width >= 60 && chatRect.height >= 60) {
       setStageDockedAt("chat");
-      const next: StageGeometry = {
+      applyMeasuredGeo({
         dock: "chat",
-        left: chatRect.left,
-        top: chatRect.top,
-        width: chatRect.width,
-        height: chatRect.height,
-      };
-      setGeo((prev) => (sameGeo(prev, next) ? prev : next));
+        left: Math.round(chatRect.left),
+        top: Math.round(chatRect.top),
+        width: Math.round(chatRect.width),
+        height: Math.round(chatRect.height),
+      });
       return;
     }
 
@@ -66,15 +95,14 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
     const sideRect = sideEl?.getBoundingClientRect();
     setStageDockedAt("sidebar");
     if (!sideRect || sideRect.width <= 0 || sideRect.height <= 0) return;
-    const next: StageGeometry = {
+    applyMeasuredGeo({
       dock: "sidebar",
-      left: sideRect.left,
-      top: sideRect.top,
-      width: sideRect.width,
-      height: sideRect.height,
-    };
-    setGeo((prev) => (sameGeo(prev, next) ? prev : next));
-  }, [activeTab, activePack, chatStageExpanded, setStageDockedAt]);
+      left: Math.round(sideRect.left),
+      top: Math.round(sideRect.top),
+      width: Math.round(sideRect.width),
+      height: Math.round(sideRect.height),
+    });
+  }, [activeTab, activePack, applyMeasuredGeo, chatStageExpanded, setStageDockedAt]);
 
   useEffect(() => {
     const schedule = () => {
@@ -87,13 +115,13 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
 
     const ro = new ResizeObserver(schedule);
     const syncObserved = () => {
-      for (const sel of [
-        '[data-avatar-anchor="sidebar-dock"]',
-        '[data-avatar-anchor="chat-stage"]',
-        '[data-chat-input="true"]',
-        '[data-chat-card="true"]',
-        "aside",
-      ]) {
+      for (const el of Array.from(observedRef.current)) {
+        if (!el.isConnected) {
+          ro.unobserve(el);
+          observedRef.current.delete(el);
+        }
+      }
+      for (const sel of ANCHOR_SELECTORS) {
         const el = document.querySelector(sel);
         if (el && !observedRef.current.has(el)) {
           observedRef.current.add(el);
@@ -104,18 +132,27 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
 
     syncObserved();
     measure();
+    const postLayoutRaf = window.requestAnimationFrame(() => {
+      syncObserved();
+      measure();
+    });
 
+    const mainEl = document.querySelector("main");
+    const chatCardEl = document.querySelector('[data-chat-card="true"]');
     const mo = new MutationObserver(() => {
       syncObserved();
       schedule();
     });
-    mo.observe(document.body, { childList: true, subtree: true });
+    if (mainEl) mo.observe(mainEl, { childList: true });
+    if (chatCardEl) mo.observe(chatCardEl, { childList: true });
+
     window.addEventListener("resize", schedule, { passive: true });
     window.addEventListener("scroll", schedule, { passive: true, capture: true });
 
     const motionTimer = window.setTimeout(() => setEnableMotion(true), 60);
     return () => {
       window.clearTimeout(motionTimer);
+      window.cancelAnimationFrame(postLayoutRaf);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -127,6 +164,13 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
       window.removeEventListener("scroll", schedule, true);
     };
   }, [measure]);
+
+  useEffect(
+    () => () => {
+      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+    },
+    []
+  );
 
   if (!geo) return null;
 
@@ -157,7 +201,8 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
         width: geo.width,
         height: geo.height,
         borderRadius: 9999,
-        transform: `translate3d(${geo.left.toFixed(1)}px, ${geo.top.toFixed(1)}px, 0)`,
+        transform: `translate3d(${geo.left}px, ${geo.top}px, 0)`,
+        willChange: isTransitioning ? "transform, width, height" : "auto",
         transition,
       }}
       onClick={isChat ? pokeAvatar : undefined}
@@ -174,31 +219,33 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
           : undefined
       }
       aria-label={isChat ? `輕點與${displayName}互動` : undefined}
-      className={`fixed z-30 rounded-full will-change-transform focus:outline-none ${
+      className={`fixed rounded-full focus:outline-none ${
         isChat
-          ? "pointer-events-auto cursor-pointer group bg-[#FAF3E8] dark:bg-[#26201C] ring-[3px] ring-[#FFFDF9] dark:ring-[#211E1B] border border-[#D97757]/35 dark:border-[#E88D6D]/35 shadow-[0_10px_28px_-6px_rgba(44,38,33,0.22)] dark:shadow-[0_10px_28px_-6px_rgba(0,0,0,0.45)]"
-          : "pointer-events-none"
+          ? "z-[35] pointer-events-auto cursor-pointer group bg-[#FAF3E8] dark:bg-[#26201C] ring-[3px] ring-[#FFFDF9] dark:ring-[#211E1B] border border-[#D97757]/35 dark:border-[#E88D6D]/35 shadow-[0_10px_28px_-6px_rgba(44,38,33,0.22)] dark:shadow-[0_10px_28px_-6px_rgba(0,0,0,0.45)]"
+          : "z-20 pointer-events-none"
       }`}
     >
       <PomodoroAvatarRing
         active={pomodoro.active}
         status={pomodoro.status}
         ratio={pomodoro.ratio}
-        size={Math.round(geo.width)}
+        size={geo.width}
         compact={!isChat}
       />
       <CompanionAvatar
         fillContainer
-        size={Math.round(geo.width)}
+        size={geo.width}
         compact={!isChat}
         framing="avatar"
         roundedClass="rounded-full"
         alt={displayName}
       />
       {isChat && (
-        <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--wasat-surface)]/95 border border-[var(--wasat-border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--wasat-text-muted)] opacity-0 group-hover:opacity-100 transition-opacity shadow-sm">
-          {hoverLabel}
-        </span>
+        <div className="pointer-events-none absolute -top-7 -inset-x-20 flex justify-center">
+          <span className="whitespace-nowrap rounded-full bg-[var(--wasat-surface)] border border-[var(--wasat-border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--wasat-text-muted)] opacity-0 group-hover:opacity-100 transition-opacity shadow-sm">
+            {hoverLabel}
+          </span>
+        </div>
       )}
     </div>
   );

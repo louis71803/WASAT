@@ -9,10 +9,12 @@ import { AgentPage } from "./pages/AgentPage";
 import { TimelinePage } from "./pages/TimelinePage";
 import { HabitsPage } from "./pages/HabitsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { agentApi } from "./api/agent";
 import { cubicWsClient } from "./api/cubicWs";
 import { notificationsApi } from "./api/notifications";
 import { presenceApi } from "./api/presence";
 import { settingsApi } from "./api/settings";
+import { applyPersonaAvatarIfBound } from "./components/agent/usePersonaSwitch";
 import { useCubicStore } from "./stores/useCubicStore";
 import { useAppStore } from "./stores/useAppStore";
 import { useAvatarStore } from "./stores/useAvatarStore";
@@ -43,7 +45,14 @@ export function App() {
   const prevNotifyAtRef = useRef(lastNotifyAt);
 
   useEffect(() => {
-    void initAvatarPacks();
+    void (async () => {
+      await initAvatarPacks();
+      const personas = await agentApi.getPersonas().catch(() => []);
+      const active = personas.find((p) => p.is_active) ?? personas[0];
+      if (active?.avatar_pack_id && useAvatarStore.getState().selectedPackId !== "none") {
+        applyPersonaAvatarIfBound(active.avatar_pack_id);
+      }
+    })();
   }, [initAvatarPacks]);
 
   useEffect(() => {
@@ -137,7 +146,7 @@ export function App() {
     const pingBrowserPresence = async () => {
       try {
         const status = await presenceApi.getStatus();
-        if (!status.config.break_engine_enabled) return;
+        if (!status.config.break_engine_enabled && !status.config.presence_host_enabled) return;
         const idleSec = Math.max(0, Math.floor((Date.now() - lastActivityRef.current) / 1000));
         await presenceApi.sendHeartbeat({
           device_id: "web-browser",
@@ -151,11 +160,15 @@ export function App() {
       }
     };
 
+    const initialHbTimer = window.setTimeout(() => {
+      void pingBrowserPresence();
+    }, 1500);
     const sleepTimer = window.setInterval(checkIdleSleep, 15000);
     const hbTimer = window.setInterval(() => {
       void pingBrowserPresence();
-    }, 30000);
+    }, 25000);
     return () => {
+      clearTimeout(initialHbTimer);
       clearInterval(sleepTimer);
       clearInterval(hbTimer);
       window.removeEventListener("pointermove", touch);

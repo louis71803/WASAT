@@ -84,10 +84,10 @@ async def handle_break_triggered(
     bus: EventBus | None = None,
     db_factory: Callable[[], AbstractAsyncContextManager[aiosqlite.Connection]] = get_db_connection,
 ) -> tuple[int, int, str] | None:
-    """Personify BreakTriggeredEvent via Worker LLM when enabled, persist to daily thread, and publish event."""
+    """Personify BreakTriggeredEvent via Worker LLM, persist to daily thread, and publish event."""
     target_bus = bus or event_bus
 
-    async def _process(conn: aiosqlite.Connection) -> tuple[int, int, str, int] | None:
+    async def _process(conn: aiosqlite.Connection) -> tuple[int, int, str, int, bool] | None:
         cur = await conn.execute(
             """
             SELECT key, value FROM app_settings
@@ -95,8 +95,7 @@ async def handle_break_triggered(
             """
         )
         s_map = {str(r["key"]): str(r["value"]) for r in await cur.fetchall()}
-        if not parse_bool_setting(s_map.get("break_notify_discord"), default=False):
-            return None
+        want_discord = parse_bool_setting(s_map.get("break_notify_discord"), default=False)
 
         locked_pid = await resolve_active_persona_id(conn)
         persona_text = ""
@@ -112,12 +111,20 @@ async def handle_break_triggered(
         if not persona_text:
             persona_text = event.suggestion.strip() or f"起來休息一下吧！{event.title}"
 
+        if event.notification_id is not None:
+            clean_notif_msg = persona_text.replace("|||", "\n").strip()
+            if clean_notif_msg:
+                await conn.execute(
+                    "UPDATE notifications SET message = ? WHERE id = ?",
+                    (clean_notif_msg, event.notification_id),
+                )
+
         conv_id, msg_id = await append_proactive_message_to_daily_conversation(
             conn, persona_text, persona_id=locked_pid
         )
-        return conv_id, msg_id, persona_text, locked_pid
+        return conv_id, msg_id, persona_text, locked_pid, want_discord
 
-    result: tuple[int, int, str, int] | None = None
+    result: tuple[int, int, str, int, bool] | None = None
     if db is not None:
         result = await _process(db)
     else:
@@ -131,7 +138,7 @@ async def handle_break_triggered(
     if result is None:
         return None
 
-    conv_id, msg_id, persona_text, locked_pid = result
+    conv_id, msg_id, persona_text, locked_pid, want_discord = result
     await target_bus.publish(
         ProactiveMessageEvent(
             rule_id=0,
@@ -141,6 +148,7 @@ async def handle_break_triggered(
             content=persona_text,
             avatar_mood="happy",
             notification_id=event.notification_id,
+            discord_push=want_discord,
             persona_id=locked_pid,
         )
     )

@@ -73,7 +73,7 @@ async def get_llm_client_for_role(
         raise LLMConfigurationError("Decision model role is not configured.")
     if role == "decision" and _llm_client_override is not None:
         return _llm_client_override
-    role_timeout = 4.0 if role == "decision" else (60.0 if role in ("worker", "vision") else 30.0)
+    role_timeout = 4.0 if role == "decision" else (60.0 if role in ("worker", "vision") else 90.0)
     return build_client_from_params(
         provider_mode=ep.provider_mode,
         base_url=ep.base_url,

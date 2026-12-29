@@ -202,6 +202,8 @@ class DiscordBotManager:
 
     async def on_proactive_message(self, event: ProactiveMessageEvent) -> None:
         """EventBus callback: send single-line alert to #notify and persona bubbles to #chat."""
+        if not getattr(event, "discord_push", True):
+            return
         if not self.is_running or not self._client:
             return
         async with get_db_connection() as db:

@@ -19,8 +19,10 @@ from app.integrations.google.oauth_base import (
 )
 from app.integrations.google.pull_helpers import (
     find_link_by_ext_id,
+    normalize_google_task_due,
     remove_link_by_id,
     resolve_calendar_event_status,
+    resolve_task_pull_start_at,
     save_or_update_link,
 )
 from app.integrations.google.sync_handlers import record_sync_error
@@ -30,6 +32,7 @@ from app.scheduler.schemas import ScheduleItemCreate, ScheduleItemUpdate
 from app.scheduler.service import (
     create_schedule_item,
     delete_schedule_item,
+    get_schedule_item,
     update_schedule_item,
 )
 
@@ -178,18 +181,36 @@ async def pull_google_tasks_incremental(
 
         title = str(t.get("title", "（無標題任務）")).strip() or "（無標題任務）"
         notes = str(t.get("notes") or "")
-        due = t.get("due")
+        due_raw = t.get("due")
         target_status = "done" if t.get("status") == "completed" else "pending"
 
         if link:
             local_id = int(link["local_item_id"])
+            existing = await get_schedule_item(db, local_id)
+            effective_start = resolve_task_pull_start_at(
+                due_raw,
+                existing_start_at=existing.start_at if existing else None,
+                existing_remind_at=existing.remind_at if existing else None,
+            )
+            if (
+                existing is not None
+                and existing.title == title
+                and (existing.description or "") == notes
+                and existing.start_at == effective_start
+                and existing.status == target_status
+            ):
+                await save_or_update_link(db, "schedule_item", local_id, "google_tasks", ext_id, etag)
+                continue
             patch = ScheduleItemUpdate(
                 title=title,
                 description=notes,
-                start_at=due,
+                start_at=effective_start,
                 status=target_status,  # type: ignore[arg-type]
             )
             await update_schedule_item(db, local_id, patch, emit_event=False)
+            if effective_start is None and existing and existing.start_at is not None:
+                await db.execute("UPDATE schedule_items SET start_at = NULL WHERE id = ?", (local_id,))
+                await db.commit()
             await save_or_update_link(db, "schedule_item", local_id, "google_tasks", ext_id, etag)
             pulled_count += 1
         else:
@@ -197,7 +218,7 @@ async def pull_google_tasks_incremental(
                 kind="todo",
                 title=title,
                 description=notes,
-                start_at=due,
+                start_at=normalize_google_task_due(due_raw),
                 status=target_status,  # type: ignore[arg-type]
             )
             created = await create_schedule_item(db, item_req, emit_event=False)

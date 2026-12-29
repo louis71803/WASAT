@@ -27,8 +27,8 @@ from app.agent.persona import build_system_prompt
 from app.agent.schemas import AttachmentSummary
 from app.agent.sync_runner import (
     build_decision_user_input,
-    format_llm_error_message,
     format_sse_event,
+    invoke_llm_step_with_recovery,
     is_bubble_split_enabled,
     record_shared_attachment_id,
     resolve_avatar_cue_dict,
@@ -45,8 +45,6 @@ from app.agent.tools import StepOutcome, dispatch_agent_tool
 from app.agent.vector_memory import MIN_MESSAGE_INDEX_LEN
 from app.agent.vision_bridge import (
     PreparedMultimodalTurn,
-    fallback_to_two_stage,
-    is_multimodal_tool_error,
     prepare_multimodal_turn,
 )
 from app.core.events import (
@@ -57,7 +55,6 @@ from app.core.events import (
 )
 from app.core.locks import get_conversation_lock
 from app.decision.service import decide_turn_routing
-from app.llm.base import LLMConfigurationError
 from app.llm.factory import create_llm_client
 
 MAX_AGENT_STEPS = 6
@@ -171,24 +168,21 @@ async def stream_agent_chat(
 
         while step < max_steps:
             step += 1
-            try:
-                resp = await llm.chat(messages=messages, tools=active_tools)
-            except LLMConfigurationError as exc:
-                if step == 1 and prepared.direct_fast_path and bound_atts and is_multimodal_tool_error(exc):
-                    prepared = await fallback_to_two_stage(db, user_message, bound_atts)
-                    messages[-1] = {"role": "user", "content": prepared.augmented_user_text}
-                    try:
-                        resp = await llm.chat(messages=messages, tools=active_tools)
-                    except LLMConfigurationError as retry_exc:
-                        had_llm_error = True
-                        final_reply = format_llm_error_message(retry_exc)
-                        yield format_sse_event("text_delta", {"delta": final_reply})
-                        break
-                else:
-                    had_llm_error = True
-                    final_reply = format_llm_error_message(exc)
-                    yield format_sse_event("text_delta", {"delta": final_reply})
-                    break
+            resp, prepared, step_err = await invoke_llm_step_with_recovery(
+                db,
+                llm,
+                step=step,
+                messages=messages,
+                active_tools=active_tools,
+                prepared=prepared,
+                user_message=user_message,
+                bound_atts=bound_atts,
+            )
+            if step_err is not None or resp is None:
+                had_llm_error = True
+                final_reply = step_err or "LLM 呼叫失敗，請稍後再試。"
+                yield format_sse_event("text_delta", {"delta": final_reply})
+                break
 
             if not resp.tool_calls:
                 final_reply = strip_echoed_timestamps(resp.content.strip())

@@ -32,17 +32,113 @@ export interface StreamChatCallbacks {
   onError?: (err: Error) => void;
 }
 
+export interface StreamChatOptions {
+  signal?: AbortSignal;
+  inactivityTimeoutMs?: number;
+}
+
+const DEFAULT_INACTIVITY_TIMEOUT_MS = 120_000;
+
+function readChunkWithTimeout(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  timeoutMs: number
+): Promise<ReadableStreamReadResult<Uint8Array>> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      void reader.cancel().catch(() => undefined);
+      reject(new Error("模型回應逾時，請稍後再試或檢查供應商連線狀態。"));
+    }, timeoutMs);
+    reader.read().then(
+      (res) => {
+        window.clearTimeout(timer);
+        resolve(res);
+      },
+      (err: unknown) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 export async function streamAgentChat(
   payload: StreamChatPayload,
-  callbacks: StreamChatCallbacks
+  callbacks: StreamChatCallbacks,
+  options?: StreamChatOptions
 ): Promise<void> {
+  const timeoutMs = options?.inactivityTimeoutMs ?? DEFAULT_INACTIVITY_TIMEOUT_MS;
+  const externalSignal = options?.signal;
+  let settled = false;
+  let lastConvId: number | null = payload.conversation_id ?? null;
+
+  const dispatchFrame = (
+    part: string,
+    flags: { avatarCueDelivered: boolean; attachmentsDelivered: boolean }
+  ) => {
+    const lines = part.split("\n").map((l) => l.trim()).filter(Boolean);
+    let eventType = "";
+    let dataStr = "";
+
+    for (const line of lines) {
+      if (line.startsWith("event:")) {
+        eventType = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataStr = line.slice(5).trim();
+      }
+    }
+    if (!eventType || !dataStr) return;
+
+    try {
+      const parsed = JSON.parse(dataStr) as Record<string, unknown>;
+      if (eventType === "meta") {
+        const meta = parsed as { conversation_id: number };
+        if (typeof meta.conversation_id === "number") lastConvId = meta.conversation_id;
+        callbacks.onMeta?.(meta);
+      } else if (eventType === "text_delta") {
+        callbacks.onDelta?.(typeof parsed.delta === "string" ? parsed.delta : "");
+      } else if (eventType === "tool_call") {
+        callbacks.onToolCall?.(
+          parsed as { id: string; tool_name: string; arguments: Record<string, unknown> }
+        );
+      } else if (eventType === "tool_result") {
+        callbacks.onToolResult?.(
+          parsed as { id: string; tool_name: string; result: unknown }
+        );
+      } else if (eventType === "transaction_draft") {
+        callbacks.onDraft?.(parsed as unknown as TransactionDraftResponse);
+      } else if (eventType === "assistant_attachments") {
+        if (Array.isArray(parsed.attachments) && parsed.attachments.length > 0) {
+          flags.attachmentsDelivered = true;
+          callbacks.onAssistantAttachments?.(parsed.attachments as AttachmentSummary[]);
+        }
+      } else if (eventType === "avatar_cue") {
+        flags.avatarCueDelivered = true;
+        callbacks.onAvatarCue?.(parsed as unknown as AvatarCuePayload);
+      } else if (eventType === "done") {
+        const doneData = parsed as unknown as StreamChatDonePayload;
+        if (!flags.attachmentsDelivered && Array.isArray(doneData.attachments) && doneData.attachments.length > 0) {
+          flags.attachmentsDelivered = true;
+          callbacks.onAssistantAttachments?.(doneData.attachments);
+        }
+        if (!flags.avatarCueDelivered && doneData.avatar_cue) {
+          flags.avatarCueDelivered = true;
+          callbacks.onAvatarCue?.(doneData.avatar_cue);
+        }
+        settled = true;
+        callbacks.onDone?.(doneData);
+      }
+    } catch (e) {
+      console.error("Failed to parse SSE JSON:", e, dataStr);
+    }
+  };
+
   try {
-    let avatarCueDelivered = false;
-    let attachmentsDelivered = false;
+    const flags = { avatarCueDelivered: false, attachmentsDelivered: false };
     const res = await fetch("/api/v1/agent/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...payload, stream: true }),
+      signal: externalSignal,
     });
 
     if (!res.ok) {
@@ -59,71 +155,44 @@ export async function streamAgentChat(
     let buffer = "";
 
     while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
+      if (externalSignal?.aborted) {
+        await reader.cancel().catch(() => undefined);
+        return;
+      }
+      const { value, done } = await readChunkWithTimeout(reader, timeoutMs);
+      if (done) {
+        buffer += decoder.decode();
+        break;
+      }
       buffer += decoder.decode(value, { stream: true });
 
       const parts = buffer.split("\n\n");
       buffer = parts.pop() || "";
-
       for (const part of parts) {
-        const lines = part.split("\n").map((l) => l.trim()).filter(Boolean);
-        let eventType = "";
-        let dataStr = "";
+        dispatchFrame(part, flags);
+      }
+    }
 
-        for (const line of lines) {
-          if (line.startsWith("event:")) {
-            eventType = line.replace("event:", "").trim();
-          } else if (line.startsWith("data:")) {
-            dataStr = line.replace("data:", "").trim();
-          }
-        }
+    if (buffer.trim()) {
+      for (const part of buffer.split("\n\n")) {
+        dispatchFrame(part, flags);
+      }
+    }
 
-        if (!eventType || !dataStr) continue;
-
-        try {
-          const parsed = JSON.parse(dataStr) as Record<string, unknown>;
-          if (eventType === "meta") {
-            callbacks.onMeta?.(parsed as { conversation_id: number });
-          } else if (eventType === "text_delta") {
-            callbacks.onDelta?.(typeof parsed.delta === "string" ? parsed.delta : "");
-          } else if (eventType === "tool_call") {
-            callbacks.onToolCall?.(
-              parsed as { id: string; tool_name: string; arguments: Record<string, unknown> }
-            );
-          } else if (eventType === "tool_result") {
-            callbacks.onToolResult?.(
-              parsed as { id: string; tool_name: string; result: unknown }
-            );
-          } else if (eventType === "transaction_draft") {
-            callbacks.onDraft?.(parsed as unknown as TransactionDraftResponse);
-          } else if (eventType === "assistant_attachments") {
-            if (Array.isArray(parsed.attachments) && parsed.attachments.length > 0) {
-              attachmentsDelivered = true;
-              callbacks.onAssistantAttachments?.(parsed.attachments as AttachmentSummary[]);
-            }
-          } else if (eventType === "avatar_cue") {
-            avatarCueDelivered = true;
-            callbacks.onAvatarCue?.(parsed as unknown as AvatarCuePayload);
-          } else if (eventType === "done") {
-            const doneData = parsed as unknown as StreamChatDonePayload;
-            if (!attachmentsDelivered && Array.isArray(doneData.attachments) && doneData.attachments.length > 0) {
-              attachmentsDelivered = true;
-              callbacks.onAssistantAttachments?.(doneData.attachments);
-            }
-            if (!avatarCueDelivered && doneData.avatar_cue) {
-              avatarCueDelivered = true;
-              callbacks.onAvatarCue?.(doneData.avatar_cue);
-            }
-            callbacks.onDone?.(doneData);
-          }
-        } catch (e) {
-          console.error("Failed to parse SSE JSON:", e, dataStr);
-        }
+    if (!settled && !externalSignal?.aborted) {
+      settled = true;
+      if (lastConvId !== null) {
+        callbacks.onDone?.({ conversation_id: lastConvId, steps_used: 1 });
+      } else {
+        callbacks.onError?.(new Error("串流連線提前中斷，請再試一次。"));
       }
     }
   } catch (err) {
-    callbacks.onError?.(err instanceof Error ? err : new Error(String(err)));
+    if (externalSignal?.aborted) return;
+    if (!settled) {
+      settled = true;
+      callbacks.onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
   }
 }
 

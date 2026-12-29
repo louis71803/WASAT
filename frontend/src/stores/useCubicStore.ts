@@ -17,7 +17,13 @@ interface CubicStore {
   connected: boolean;
   unreadCount: number;
   lastNotifyAt: number;
+  lastFinanceAt: number;
   dismissedNotifyTimestamp: number;
+  activeNotify: AgentNotifyPayload | null;
+  notifyKey: string;
+  dismissedNotifyKey: string;
+  dismissedBreakId: string;
+  seenBreakId: string;
   idlePayload: IdlePayload;
   financePayload: FinancePopupPayload;
   pomodoroPayload: PomodoroPayload;
@@ -28,7 +34,8 @@ interface CubicStore {
   setConnected: (connected: boolean) => void;
   setUnreadCount: (count: number) => void;
   tickTtl: () => void;
-  dismissNotify: (timestamp?: number) => void;
+  dismissNotify: (timestamp?: number, key?: string) => void;
+  dismissBreakCard: (breakId: string) => void;
   sendKey: (key: "LEFT" | "RIGHT" | "UP" | "DOWN" | "HOME", action?: "SHORT" | "LONG") => void;
 }
 
@@ -82,15 +89,16 @@ const defaultBreak: BreakCompanionPayload = {
 };
 
 const NOTIFY_DISMISSED_KEY = "wasat_dismissed_notify_ts";
+const NOTIFY_DISMISSED_ID_KEY = "wasat_dismissed_notify_key";
+let localNotifySeq = 0;
 
-const getInitialDismissedTs = (): number => {
+function readSessionValue(key: string): string {
   try {
-    const raw = sessionStorage.getItem(NOTIFY_DISMISSED_KEY);
-    return raw ? parseInt(raw, 10) || 0 : 0;
+    return sessionStorage.getItem(key) ?? "";
   } catch {
-    return 0;
+    return "";
   }
-};
+}
 
 export const useCubicStore = create<CubicStore>((set, get) => ({
   state: "IDLE",
@@ -99,7 +107,13 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
   connected: false,
   unreadCount: 0,
   lastNotifyAt: 0,
-  dismissedNotifyTimestamp: getInitialDismissedTs(),
+  lastFinanceAt: 0,
+  dismissedNotifyTimestamp: parseInt(readSessionValue(NOTIFY_DISMISSED_KEY), 10) || 0,
+  activeNotify: null,
+  notifyKey: "",
+  dismissedNotifyKey: readSessionValue(NOTIFY_DISMISSED_ID_KEY),
+  dismissedBreakId: "",
+  seenBreakId: "",
   idlePayload: defaultIdle,
   financePayload: defaultFinance,
   pomodoroPayload: defaultPomodoro,
@@ -113,15 +127,23 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
       idlePayload: { ...prev.idlePayload, unread_count: Math.max(0, count) },
     })),
 
-  dismissNotify: (timestamp) => {
+  dismissNotify: (timestamp, key) => {
     const ts = timestamp ?? Date.now();
+    const resolvedKey = key ?? get().notifyKey;
     try {
       sessionStorage.setItem(NOTIFY_DISMISSED_KEY, String(ts));
+      if (resolvedKey) sessionStorage.setItem(NOTIFY_DISMISSED_ID_KEY, resolvedKey);
     } catch {
       // ignore storage failure
     }
-    set({ dismissedNotifyTimestamp: ts });
+    set({
+      dismissedNotifyTimestamp: ts,
+      dismissedNotifyKey: resolvedKey || get().dismissedNotifyKey,
+      activeNotify: null,
+    });
   },
+
+  dismissBreakCard: (breakId) => set({ dismissedBreakId: breakId }),
 
   setUpdate: (update) => {
     const s = update.state;
@@ -140,20 +162,43 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
         next.idlePayload = mergedIdle;
         if (typeof mergedIdle.unread_count === "number") {
           next.unreadCount = Math.max(0, mergedIdle.unread_count);
+          if (mergedIdle.unread_count === 0) {
+            next.activeNotify = null;
+          }
         }
       } else if (s === "FINANCE_POPUP") {
         next.financePayload = { ...prev.financePayload, ...(p as unknown as FinancePopupPayload) };
+        next.lastFinanceAt = Date.now();
       } else if (s === "POMODORO") {
         next.pomodoroPayload = { ...prev.pomodoroPayload, ...(p as unknown as PomodoroPayload) };
       } else if (s === "AGENT_NOTIFY") {
         const mergedNotify = { ...prev.notifyPayload, ...(p as unknown as AgentNotifyPayload) };
+        const nid = mergedNotify.notification_id;
+        const candidateKey =
+          typeof nid === "number" && nid > 0
+            ? `nid:${nid}`
+            : `ts:${update.timestamp || 0}:${mergedNotify.title}:${++localNotifySeq}`;
+        const isDuplicate = candidateKey === prev.notifyKey || candidateKey === prev.dismissedNotifyKey;
         next.notifyPayload = mergedNotify;
-        next.lastNotifyAt = update.timestamp ? update.timestamp * 1000 : Date.now();
-        if (mergedNotify.notification_id) {
-          next.unreadCount = prev.unreadCount + 1;
+        if (!isDuplicate) {
+          const nowMs = Math.max(Date.now(), prev.lastNotifyAt + 1);
+          next.lastNotifyAt = nowMs;
+          next.notifyKey = candidateKey;
+          next.activeNotify = mergedNotify;
+          if (typeof nid === "number" && nid > 0) {
+            next.unreadCount = prev.unreadCount + 1;
+          }
         }
       } else if (s === "BREAK_COMPANION") {
-        next.breakPayload = { ...prev.breakPayload, ...(p as unknown as BreakCompanionPayload) };
+        const mergedBreak = { ...prev.breakPayload, ...(p as unknown as BreakCompanionPayload) };
+        next.breakPayload = mergedBreak;
+        if (mergedBreak.break_id && mergedBreak.break_id !== prev.seenBreakId) {
+          next.seenBreakId = mergedBreak.break_id;
+          next.lastNotifyAt = Math.max(Date.now(), prev.lastNotifyAt + 1);
+          if (typeof mergedBreak.notification_id === "number" && mergedBreak.notification_id > 0) {
+            next.unreadCount = prev.unreadCount + 1;
+          }
+        }
       }
 
       return next;
@@ -161,12 +206,12 @@ export const useCubicStore = create<CubicStore>((set, get) => ({
   },
 
   tickTtl: () => {
-    const { remainingTtl, state, lastNotifyAt, dismissNotify } = get();
+    const { remainingTtl, state, lastNotifyAt, notifyKey, dismissNotify } = get();
     if (remainingTtl > 0) {
       const nextTtl = remainingTtl - 1;
       if (nextTtl === 0 && state !== "IDLE" && state !== "POMODORO" && state !== "BREAK_COMPANION") {
         if (state === "AGENT_NOTIFY") {
-          dismissNotify(lastNotifyAt || Date.now());
+          dismissNotify(lastNotifyAt || Date.now(), notifyKey);
         }
         set({ state: "IDLE", remainingTtl: 0, ttlSec: 0 });
       } else {

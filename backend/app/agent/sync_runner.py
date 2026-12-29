@@ -12,8 +12,13 @@ import aiosqlite
 from app.agent.daily_rotation import get_active_daily_conversation
 from app.agent.history import ensure_conversation
 from app.agent.schemas import AttachmentSummary, ChatResponse, ToolExecutionCard
+from app.agent.vision_bridge import (
+    PreparedMultimodalTurn,
+    fallback_to_two_stage,
+    is_multimodal_tool_error,
+)
 from app.decision.avatar_director import decide_avatar_cue
-from app.llm.base import LLMConfigurationError
+from app.llm.base import LLMClient, LLMConfigurationError, LLMResponse
 
 logger = logging.getLogger("agent.sync_runner")
 
@@ -46,6 +51,36 @@ def format_llm_error_message(exc: LLMConfigurationError) -> str:
             "建議減少同時附加的檔案數量或開啟新對話再試一次。"
         )
     return f"LLM 設定錯誤或尚未配置：{raw}"
+
+
+async def invoke_llm_step_with_recovery(
+    db: aiosqlite.Connection,
+    llm: LLMClient,
+    *,
+    step: int,
+    messages: list[dict[str, Any]],
+    active_tools: list[dict[str, Any]] | None,
+    prepared: PreparedMultimodalTurn,
+    user_message: str,
+    bound_atts: list[AttachmentSummary],
+) -> tuple[LLMResponse | None, PreparedMultimodalTurn, str | None]:
+    """Run one LLM step with multimodal 400 fallback and safe timeout/network error formatting."""
+    try:
+        resp = await llm.chat(messages=messages, tools=active_tools)
+        return resp, prepared, None
+    except LLMConfigurationError as exc:
+        if step == 1 and prepared.direct_fast_path and bound_atts and is_multimodal_tool_error(exc):
+            next_prep = await fallback_to_two_stage(db, user_message, bound_atts)
+            messages[-1] = {"role": "user", "content": next_prep.augmented_user_text}
+            try:
+                resp = await llm.chat(messages=messages, tools=active_tools)
+                return resp, next_prep, None
+            except (LLMConfigurationError, OSError, RuntimeError, TimeoutError, ValueError) as retry_exc:
+                err_obj = retry_exc if isinstance(retry_exc, LLMConfigurationError) else LLMConfigurationError(str(retry_exc))
+                return None, next_prep, format_llm_error_message(err_obj)
+        return None, prepared, format_llm_error_message(exc)
+    except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
+        return None, prepared, format_llm_error_message(LLMConfigurationError(str(exc)))
 
 
 def record_shared_attachment_id(

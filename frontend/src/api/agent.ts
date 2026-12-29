@@ -19,6 +19,7 @@ export {
 };
 
 export interface ToolExecutionCard {
+  id?: string;
   tool_name: string;
   arguments: Record<string, unknown>;
   result: unknown;

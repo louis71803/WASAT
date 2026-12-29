@@ -1,7 +1,6 @@
 """WebSocket Connection Hub, EventBus subscriber, and periodic IDLE clock/schedule sync."""
 
 import asyncio
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
@@ -22,20 +21,14 @@ from app.core.events import (
     UserRepliedEvent,
     event_bus,
 )
+from app.cubic_gateway.hub_helpers import (
+    ConnectedTerminal,
+    apply_pomodoro_event_preserving_transient,
+    restore_after_transient,
+)
 from app.cubic_gateway.idle_context import fetch_idle_context
 from app.cubic_gateway.protocol import ServerPong, ServerStateUpdate
 from app.cubic_gateway.state_machine import CubicStateMachine
-
-
-@dataclass
-class ConnectedTerminal:
-    """Metadata for a connected Cubic WebSocket client."""
-
-    websocket: WebSocket
-    client_type: str = "virtual_web"
-    device_id: str = "unknown"
-    capabilities: list[str] = field(default_factory=lambda: ["display", "keys"])
-    connected_at: int = field(default_factory=lambda: int(datetime.now(UTC).timestamp()))
 
 
 class CubicHub:
@@ -85,6 +78,9 @@ class CubicHub:
         self._last_idle_signature = sig
         return changed
 
+    def _restore_after_transient(self) -> ServerStateUpdate:
+        return restore_after_transient(self.state_machine)
+
     async def _idle_sync_loop(self, interval_sec: float = 10.0) -> None:
         try:
             while True:
@@ -93,7 +89,7 @@ class CubicHub:
                     self._transient_expires_at = None
                     if self.state_machine.current_state in ("AGENT_NOTIFY", "FINANCE_POPUP"):
                         await self.refresh_idle_context()
-                        await self.broadcast(self.state_machine.to_idle())
+                        await self.broadcast(self._restore_after_transient())
                         continue
 
                 changed = await self.refresh_idle_context()
@@ -174,12 +170,14 @@ class CubicHub:
         self._transient_expires_at = None
         if self.state_machine.current_state == "AGENT_NOTIFY":
             await self.refresh_idle_context()
-            await self.broadcast(self.state_machine.to_idle())
+            await self.broadcast(self._restore_after_transient())
 
     async def _on_notification_acked(self, _event: NotificationAckedEvent) -> None:
         self._transient_expires_at = None
         await self.refresh_idle_context()
-        if self.state_machine.current_state in ("AGENT_NOTIFY", "IDLE"):
+        if self.state_machine.current_state == "AGENT_NOTIFY":
+            await self.broadcast(self._restore_after_transient())
+        elif self.state_machine.current_state == "IDLE":
             await self.broadcast(self.state_machine.to_idle())
 
     async def _on_transaction_recorded(self, event: TransactionRecordedEvent) -> None:
@@ -198,15 +196,12 @@ class CubicHub:
         await self.broadcast(update)
 
     async def _on_pomodoro_updated(self, event: PomodoroUpdatedEvent) -> None:
-        self._transient_expires_at = None
-        update = self.state_machine.to_pomodoro(
-            task_title=event.task_title,
-            remaining_sec=event.remaining_sec,
-            total_sec=event.total_sec,
-            progress_pct=event.progress_pct,
-            status=event.status,
+        update, next_exp = apply_pomodoro_event_preserving_transient(
+            self.state_machine, event, self._transient_expires_at
         )
-        await self.broadcast(update)
+        self._transient_expires_at = next_exp
+        if update is not None:
+            await self.broadcast(update)
 
     async def _on_agent_notification(self, event: AgentNotificationEvent) -> None:
         update = self.state_machine.to_agent_notify(

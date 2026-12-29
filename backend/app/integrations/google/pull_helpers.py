@@ -1,9 +1,47 @@
 """Helper utilities for Google two-way pull: sync link persistence and calendar status resolution."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import aiosqlite
+
+_GOOGLE_TASK_DATE_ONLY_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.\d+)?Z$")
+
+
+def normalize_google_task_due(due_raw: str | None) -> str | None:
+    """Convert Google Tasks RFC3339 midnight-UTC due stamp into YYYY-MM-DD date string."""
+    if not due_raw or not str(due_raw).strip():
+        return None
+    cleaned = str(due_raw).strip()
+    matched = _GOOGLE_TASK_DATE_ONLY_RE.match(cleaned)
+    if matched:
+        return matched.group(1)
+    if len(cleaned) == 10 and cleaned[4] == "-" and cleaned[7] == "-":
+        return cleaned
+    return cleaned
+
+
+def resolve_task_pull_start_at(
+    due_raw: str | None,
+    existing_start_at: str | None = None,
+    existing_remind_at: str | None = None,
+) -> str | None:
+    """Preserve local time-of-day when Google Tasks date-only due matches the existing local date."""
+    due_norm = normalize_google_task_due(due_raw)
+    if due_norm is None:
+        return None
+    clean_prev_start = (existing_start_at or "").strip() or None
+    if clean_prev_start and _GOOGLE_TASK_DATE_ONLY_RE.match(clean_prev_start):
+        clean_prev_start = None
+    clean_prev_remind = (existing_remind_at or "").strip() or None
+
+    if len(due_norm) == 10:
+        if clean_prev_start and clean_prev_start[:10] == due_norm:
+            return clean_prev_start
+        if clean_prev_start is None and clean_prev_remind and clean_prev_remind[:10] == due_norm:
+            return None
+    return due_norm
 
 
 async def find_link_by_ext_id(

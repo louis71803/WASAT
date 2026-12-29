@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { IkiMotion, IkiPlayer, IkiView } from "@ikijs/engine";
 import type { IkiModel } from "@ikijs/format";
-import { loadIkiModelJsonText, type AvatarFramingOverride, type AvatarFxOverrides } from "@/api/avatarAssets";
+import {
+  loadParsedIkiModel,
+  type AvatarFramingOverride,
+  type AvatarFxOverrides,
+} from "@/api/avatarAssets";
 import { loadIkiRuntime, type IkiRuntimeChannel, type IkiRuntimeResult } from "@/api/ikiRuntime";
 import {
   applyResolvedExpression,
@@ -50,6 +54,7 @@ export const IkiAvatarCanvas: React.FC<Props> = ({
   const lookupRef = useRef<LookupMaps | null>(null);
   const avatarViewRef = useRef<IkiView | null>(null);
   const [ssLayout, setSsLayout] = useState<SupersampleLayout>(INACTIVE_LAYOUT);
+  const [contextGen, setContextGen] = useState(0);
 
   const liveRef = useRef({
     expression, defaultExpression, loop, fxOverrides, mouthOpen,
@@ -151,6 +156,8 @@ export const IkiAvatarCanvas: React.FC<Props> = ({
     };
     const onPointerReset = () => { pointerActive = false; targetX = 0; targetY = 0; };
     const onVisibility = () => (canRun() ? ensureLoop() : pauseLoop());
+    const onContextLost = (e: Event) => { e.preventDefault(); pauseLoop(); };
+    const onContextRestored = () => { if (!cancelled) setContextGen((g) => g + 1); };
 
     const io = new IntersectionObserver(
       (entries) => { isVisible = entries.some((entry) => entry.isIntersecting); if (canRun()) ensureLoop(); else pauseLoop(); },
@@ -158,6 +165,8 @@ export const IkiAvatarCanvas: React.FC<Props> = ({
     );
     io.observe(container);
 
+    canvas.addEventListener("webglcontextlost", onContextLost);
+    canvas.addEventListener("webglcontextrestored", onContextRestored);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("blur", onPointerReset);
     document.addEventListener("mouseleave", onPointerReset);
@@ -165,11 +174,16 @@ export const IkiAvatarCanvas: React.FC<Props> = ({
 
     void (async () => {
       try {
-        const [rtRes, jsonText] = await Promise.all([loadIkiRuntime(runtimeChannel), loadIkiModelJsonText(ikiUrl)]);
+        const rtRes = await loadIkiRuntime(runtimeChannel);
         if (cancelled) return;
         cbRef.current.onRuntimeStatus?.(rtRes);
 
-        const model = rtRes.runtime.loadIkiModel(jsonText);
+        const model = await loadParsedIkiModel(
+          ikiUrl,
+          rtRes.activeChannel,
+          rtRes.runtime.loadIkiModel
+        );
+        if (cancelled) return;
         const createdPlayer = new rtRes.runtime.IkiPlayer(canvas);
         player = createdPlayer; playerRef.current = createdPlayer; modelRef.current = model;
         const computedView = computeAvatarView(model, liveRef.current.framingOverride);
@@ -199,6 +213,8 @@ export const IkiAvatarCanvas: React.FC<Props> = ({
 
     return () => {
       cancelled = true; pauseLoop(); io.disconnect();
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("blur", onPointerReset);
       document.removeEventListener("mouseleave", onPointerReset);
@@ -207,7 +223,7 @@ export const IkiAvatarCanvas: React.FC<Props> = ({
       lookupRef.current = null; avatarViewRef.current = null;
       if (player) { player.cancelLoad(); player.destroy(); }
     };
-  }, [ikiUrl, runtimeChannel]);
+  }, [ikiUrl, runtimeChannel, contextGen]);
 
   const canvasStyle: React.CSSProperties | undefined = ssLayout.active
     ? {
