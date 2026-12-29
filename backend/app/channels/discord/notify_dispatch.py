@@ -132,6 +132,7 @@ async def _send_chat_bubbles(
     bubble_enabled: bool,
     assistant_msg_id: int | None,
     persona_id: int | None = None,
+    notification_id: int | None = None,
 ) -> None:
     """Send persona proactive dialogue as chat bubbles to #chat and cache message IDs."""
     bubbles = split_into_bubbles(content, enabled=bubble_enabled) or [content.strip()]
@@ -149,7 +150,13 @@ async def _send_chat_bubbles(
             sent = await _safe_send(chat_ch, chunk)
             sent_id = getattr(sent, "id", None) if sent is not None else None
             if sent_id is not None:
-                record_bot_message(sent_id, assistant_msg_id, chunk, persona_id=persona_id)
+                record_bot_message(
+                    sent_id,
+                    assistant_msg_id,
+                    chunk,
+                    persona_id=persona_id,
+                    notification_id=notification_id,
+                )
 
 
 async def dispatch_proactive_to_discord(
@@ -184,6 +191,7 @@ async def dispatch_proactive_to_discord(
                     bubble_enabled=bubble_on,
                     assistant_msg_id=event.message_id,
                     persona_id=ev_pid,
+                    notification_id=event.notification_id,
                 )
         if notify_ch is not None:
             return True, str(getattr(notify_ch, "name", getattr(notify_ch, "id", notify_id)))
@@ -204,7 +212,13 @@ async def dispatch_proactive_to_discord(
         if sent_id is not None:
             if idx == 0:
                 record_notify_message(sent_id, event.notification_id, event.rule_name, persona_id=ev_pid)
-            record_bot_message(sent_id, event.message_id, chunk, persona_id=ev_pid)
+            record_bot_message(
+                sent_id,
+                event.message_id,
+                chunk,
+                persona_id=ev_pid,
+                notification_id=event.notification_id,
+            )
     return True, str(getattr(target, "name", getattr(target, "id", "DM")))
 
 

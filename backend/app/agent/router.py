@@ -35,6 +35,7 @@ from app.agent.persona import (
     update_persona,
 )
 from app.agent.persona_presets import import_official_twins_presets
+from app.agent.reply_context import prepend_reply_prefix, resolve_web_reply_prefix
 from app.agent.schemas import (
     MAX_USER_MESSAGE_CHARS,
     ChatRequest,
@@ -76,11 +77,18 @@ async def chat_with_agent(
             await validate_attachment_ids_for_turn(db, payload.attachment_ids)
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    reply_prefix = await resolve_web_reply_prefix(
+        db,
+        conversation_id=payload.conversation_id,
+        reply_to_message_id=payload.reply_to_message_id,
+        reply_to_snippet=payload.reply_to_snippet,
+    )
+    effective_message = prepend_reply_prefix(payload.message, reply_prefix)
     if payload.stream:
         return StreamingResponse(
             stream_agent_chat(
                 db,
-                user_message=payload.message,
+                user_message=effective_message,
                 conversation_id=payload.conversation_id,
                 channel=payload.channel,
                 attachment_ids=payload.attachment_ids,
@@ -89,7 +97,7 @@ async def chat_with_agent(
         )
     return await run_agent_chat_sync(
         db,
-        user_message=payload.message,
+        user_message=effective_message,
         conversation_id=payload.conversation_id,
         channel=payload.channel,
         attachment_ids=payload.attachment_ids,

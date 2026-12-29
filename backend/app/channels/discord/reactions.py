@@ -15,6 +15,7 @@ logger = logging.getLogger("channels.discord.reactions")
 
 _CACHE_MAX = 500
 _BOT_MESSAGE_CACHE: OrderedDict[str, tuple[int | None, str, int | None]] = OrderedDict()
+_BOT_NOTIFICATION_IDS: OrderedDict[str, int] = OrderedDict()
 _NOTIFY_MESSAGE_CACHE: OrderedDict[str, tuple[int | None, str, int | None]] = OrderedDict()
 
 _POSITIVE_EMOJIS = {
@@ -31,6 +32,7 @@ def record_bot_message(
     assistant_msg_id: int | None,
     bubble_text: str,
     persona_id: int | None = None,
+    notification_id: int | None = None,
 ) -> None:
     """Cache mapping from Discord message ID -> (local assistant message_id, snippet[:120], persona_id)."""
     key = str(discord_message_id).strip()
@@ -38,8 +40,16 @@ def record_bot_message(
         return
     _BOT_MESSAGE_CACHE[key] = (assistant_msg_id, (bubble_text or "").strip()[:120], persona_id)
     _BOT_MESSAGE_CACHE.move_to_end(key)
+    if notification_id is not None:
+        _BOT_NOTIFICATION_IDS[key] = notification_id
+        _BOT_NOTIFICATION_IDS.move_to_end(key)
+    else:
+        _BOT_NOTIFICATION_IDS.pop(key, None)
     while len(_BOT_MESSAGE_CACHE) > _CACHE_MAX:
-        _BOT_MESSAGE_CACHE.popitem(last=False)
+        evicted_key, _ = _BOT_MESSAGE_CACHE.popitem(last=False)
+        _BOT_NOTIFICATION_IDS.pop(evicted_key, None)
+    while len(_BOT_NOTIFICATION_IDS) > _CACHE_MAX:
+        _BOT_NOTIFICATION_IDS.popitem(last=False)
 
 
 def lookup_bot_message(discord_message_id: str | int) -> tuple[int | None, str] | None:
@@ -82,6 +92,31 @@ def lookup_notify_message_full(
 ) -> tuple[int | None, str, int | None] | None:
     """Look up full cached 3-tuple (notification_id, rule_name, persona_id) for a #notify message ID."""
     return _NOTIFY_MESSAGE_CACHE.get(str(discord_message_id).strip())
+
+
+def lookup_message_reply_meta(discord_message_id: str | int) -> dict[str, Any] | None:
+    """Read-only combined reply metadata (local_msg_id, snippet, persona_id, notification_id)."""
+    key = str(discord_message_id).strip()
+    if not key:
+        return None
+    bot_entry = _BOT_MESSAGE_CACHE.get(key)
+    notify_entry = _NOTIFY_MESSAGE_CACHE.get(key)
+    if bot_entry is None and notify_entry is None:
+        return None
+    bot_notif_id = _BOT_NOTIFICATION_IDS.get(key) if bot_entry is not None else None
+    notif_id = notify_entry[0] if (notify_entry and notify_entry[0] is not None) else bot_notif_id
+    persona_id = (
+        bot_entry[2]
+        if (bot_entry and bot_entry[2] is not None)
+        else (notify_entry[2] if notify_entry else None)
+    )
+    snippet = (bot_entry[1] if bot_entry and bot_entry[1] else "") or (notify_entry[1] if notify_entry else "")
+    return {
+        "local_msg_id": bot_entry[0] if bot_entry is not None else None,
+        "snippet": snippet,
+        "persona_id": persona_id,
+        "notification_id": notif_id,
+    }
 
 
 def classify_reaction_ack_status(emoji: Any) -> Literal["done", "dismissed"] | None:
@@ -200,6 +235,7 @@ __all__ = [
     "classify_reaction_ack_status",
     "handle_discord_raw_reaction_add",
     "lookup_bot_message",
+    "lookup_message_reply_meta",
     "lookup_notify_message",
     "record_bot_message",
     "record_notify_message",

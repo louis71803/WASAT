@@ -11,6 +11,7 @@ import { ChatMessageBubble, DevToolDebugCard } from "@/components/agent/ChatMess
 import { DraftConfirmCard } from "@/components/agent/DraftConfirmCard";
 import { AgentChatHeader } from "@/components/agent/AgentChatHeader";
 import { AgentChatInput } from "@/components/agent/AgentChatInput";
+import type { ReplyTarget } from "@/components/agent/replyQuoteParser";
 import { useAppStore } from "@/stores/useAppStore";
 import { useAvatarStore } from "@/stores/useAvatarStore";
 
@@ -49,6 +50,9 @@ interface Props {
   activePersona: PersonaResponse | null;
   switchingPersona: boolean;
   onSelectPersona: (persona: PersonaResponse) => Promise<void>;
+  replyTarget: ReplyTarget | null;
+  onReplyBubble: (target: ReplyTarget) => void;
+  onCancelReply: () => void;
 }
 
 export const AgentChatArea: React.FC<Props> = ({
@@ -86,6 +90,9 @@ export const AgentChatArea: React.FC<Props> = ({
   activePersona,
   switchingPersona,
   onSelectPersona,
+  replyTarget,
+  onReplyBubble,
+  onCancelReply,
 }) => {
   const botName = useAppStore((s) => s.botName);
   const activePack = useAvatarStore((s) => s.activePack);
@@ -152,10 +159,14 @@ export const AgentChatArea: React.FC<Props> = ({
               {activeConv?.messages.map((m) => (
                 <ChatMessageBubble
                   key={m.id}
+                  messageId={m.id}
                   role={m.role}
                   content={m.content}
+                  speakerName={displayName}
+                  createdAt={m.created_at}
                   attachments={m.attachments}
                   onTogglePinAttachment={onTogglePinAttachment}
+                  onReplyBubble={onReplyBubble}
                 />
               ))}
 
@@ -224,6 +235,8 @@ export const AgentChatArea: React.FC<Props> = ({
         onRemovePending={onRemovePending}
         onPaste={onPaste}
         onDrop={onDrop}
+        replyTarget={replyTarget}
+        onCancelReply={onCancelReply}
       />
     </div>
   );

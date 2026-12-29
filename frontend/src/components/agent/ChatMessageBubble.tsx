@@ -1,30 +1,39 @@
-import React from "react";
-import { FileText, Pin, User, Wrench } from "lucide-react";
+import React, { useCallback, useState } from "react";
+import { User, Wrench } from "lucide-react";
 import type { ToolExecutionCard } from "@/api/agent";
-import { attachmentsApi, type AttachmentSummary } from "@/api/attachments";
+import type { AttachmentSummary } from "@/api/attachments";
+import { BubbleHoverToolbar, ReplyQuoteCard } from "@/components/agent/BubbleActionChrome";
+import { BubbleAttachmentList } from "@/components/agent/BubbleAttachmentList";
+import { BubbleContextMenu } from "@/components/agent/BubbleContextMenu";
+import {
+  formatLocalTimeHHMM,
+  parseMessageWithReplyQuote,
+  sanitizeReplySnippet,
+  type ReplyTarget,
+} from "@/components/agent/replyQuoteParser";
 import { SimpleMarkdown } from "@/components/common/SimpleMarkdown";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  receipt_invoice: "發票",
-  schedule_poster: "海報",
-  document_study: "文件",
-  screenshot_ui: "截圖",
-  personal_photo: "照片",
-  other: "其他",
-};
-
 interface BubbleProps {
+  messageId?: number;
   role: string;
   content: string;
+  speakerName?: string;
+  createdAt?: string;
   isStreaming?: boolean;
   attachments?: AttachmentSummary[];
   onTogglePinAttachment?: (att: AttachmentSummary) => void;
+  onReplyBubble?: (target: ReplyTarget) => void;
+}
+
+interface MenuState {
+  x: number;
+  y: number;
+  snippet: string;
+  copyText: string;
 }
 
 function splitAssistantBubbles(content: string): string[] {
-  if (!content.includes("|||")) {
-    return [content];
-  }
+  if (!content.includes("|||")) return [content];
   const parts: string[] = [];
   let buf = "";
   let inFence = false;
@@ -52,186 +61,160 @@ function splitAssistantBubbles(content: string): string[] {
   return parts.length > 0 ? parts : [content];
 }
 
+function copyToClipboard(text: string): void {
+  if (!text) return;
+  if (navigator.clipboard?.writeText) {
+    void navigator.clipboard.writeText(text).catch(() => undefined);
+  }
+}
+
 export const ChatMessageBubble: React.FC<BubbleProps> = ({
+  messageId,
   role,
   content,
+  speakerName,
+  createdAt,
   isStreaming = false,
   attachments,
   onTogglePinAttachment,
+  onReplyBubble,
 }) => {
+  const [menu, setMenu] = useState<MenuState | null>(null);
   const isUser = role === "user";
+  const canReply = typeof messageId === "number" && Boolean(onReplyBubble) && !isStreaming;
+  const resolvedSpeaker = isUser ? "你的先前訊息" : (speakerName?.trim() || "夥伴");
+  const timeStr = formatLocalTimeHHMM(createdAt);
+
+  const handleReplySnippet = useCallback(
+    (rawSnippet: string) => {
+      if (typeof messageId !== "number" || !onReplyBubble) return;
+      const clean = sanitizeReplySnippet(rawSnippet);
+      if (!clean) return;
+      onReplyBubble({ messageId, speaker: resolvedSpeaker, snippet: clean, timeStr: timeStr || undefined });
+    },
+    [messageId, onReplyBubble, resolvedSpeaker, timeStr]
+  );
+
+  const openSmartContextMenu = useCallback(
+    (e: React.MouseEvent, snippet: string, copyText?: string) => {
+      const selected = window.getSelection()?.toString().trim();
+      if (selected) return;
+      const targetText = copyText ?? snippet;
+      if (!canReply && !targetText.trim()) return;
+      e.preventDefault();
+      setMenu({ x: e.clientX, y: e.clientY, snippet, copyText: targetText });
+    },
+    [canReply]
+  );
+
+  const parsed = parseMessageWithReplyQuote(content);
+  const hasAttachments = Boolean(attachments && attachments.length > 0);
+  const attFallbackSnippet = hasAttachments && attachments ? `[附件：${attachments[0].filename}]` : "";
 
   if (isUser) {
+    const cleanBody = parsed.body.trim();
+    const showTextCard = Boolean(parsed.quote || cleanBody);
+    const replyText = cleanBody || attFallbackSnippet || parsed.quote?.snippet || "";
     return (
       <div className="flex gap-3 justify-end">
         <div className="max-w-[80%] space-y-1.5 flex flex-col items-end">
-          {attachments && attachments.length > 0 && (
-            <div className="flex flex-wrap justify-end gap-1.5">
-              {attachments.map((att) => {
-                const fileUrl = att.file_url || attachmentsApi.getFileUrl(att.id);
-                const catLabel = CATEGORY_LABELS[att.file_category] || "其他";
-                const isDeleted = Boolean(att.file_deleted_at);
-                return (
-                  <div
-                    key={att.id}
-                    className="rounded-xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#FFFDF9] dark:bg-[#26221F] p-1.5 text-[11px] text-[var(--wasat-text)] flex items-center gap-2 max-w-[260px]"
-                  >
-                    {att.kind === "image" && !isDeleted ? (
-                      <a href={fileUrl} target="_blank" rel="noreferrer" className="shrink-0">
-                        <img
-                          src={fileUrl}
-                          alt={att.filename}
-                          className="w-10 h-10 rounded-lg object-cover border border-[#E5DDD0] dark:border-[#342F2A]"
-                        />
-                      </a>
-                    ) : (
-                      <FileText className="w-4 h-4 text-rose-500 shrink-0" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{att.filename}</div>
-                      <div className="flex items-center gap-1 text-[10px] text-[var(--wasat-text-muted)]">
-                        <span className="px-1 py-0.5 rounded bg-[#F3ECE1] dark:bg-[#332D28] text-[var(--wasat-text-muted)]">
-                          {catLabel}
-                        </span>
-                        {att.page_range && <span>p.{att.page_range}</span>}
-                        {isDeleted && <span>原檔已清理・文字已保留</span>}
-                      </div>
-                    </div>
-                    {onTogglePinAttachment && (
-                      <button
-                        type="button"
-                        onClick={() => onTogglePinAttachment(att)}
-                        className={`p-1 rounded-md shrink-0 ${
-                          att.is_pinned
-                            ? "text-amber-500 bg-amber-50 dark:bg-amber-900/30"
-                            : "text-[var(--wasat-text-muted)] hover:text-amber-500"
-                        }`}
-                        title={att.is_pinned ? "已釘選保護（點擊取消）" : "釘選保護（永不自動刪除）"}
-                      >
-                        <Pin className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+          {hasAttachments && attachments && (
+            <BubbleAttachmentList
+              variant="user"
+              attachments={attachments}
+              canReply={canReply}
+              onReplySnippet={handleReplySnippet}
+              onCopySnippet={copyToClipboard}
+              onContextMenuSnippet={(e, snip) => openSmartContextMenu(e, snip)}
+              onTogglePinAttachment={onTogglePinAttachment}
+            />
           )}
-          {content.trim() && (
-            <div className="rounded-2xl p-3.5 text-xs space-y-1 bg-[#D97757] dark:bg-[#C86B4C] text-white rounded-br-none shadow-sm">
-              <p className="whitespace-pre-wrap leading-relaxed">{content}</p>
+          {showTextCard && (
+            <div
+              onContextMenu={(e) => openSmartContextMenu(e, replyText, cleanBody || replyText)}
+              className="group/bubble relative rounded-2xl p-3.5 text-xs space-y-1 bg-[#D97757] dark:bg-[#C86B4C] text-white rounded-br-none shadow-sm"
+            >
+              <BubbleHoverToolbar
+                canReply={canReply && Boolean(replyText)}
+                canCopy={Boolean(cleanBody || replyText)}
+                onReply={() => handleReplySnippet(replyText)}
+                onCopy={() => copyToClipboard(cleanBody || replyText)}
+              />
+              {parsed.quote && <ReplyQuoteCard quote={parsed.quote} variant="user" />}
+              {cleanBody && <p className="whitespace-pre-wrap leading-relaxed">{parsed.body}</p>}
             </div>
           )}
         </div>
         <div className="w-7 h-7 rounded-xl bg-[#EDE5D9] dark:bg-[#332D28] text-[var(--wasat-text)] flex items-center justify-center shrink-0">
           <User className="w-4 h-4" />
         </div>
+        {menu && (
+          <BubbleContextMenu
+            x={menu.x}
+            y={menu.y}
+            canReply={canReply && Boolean(menu.snippet.trim())}
+            canCopy={Boolean(menu.copyText.trim())}
+            onReply={() => handleReplySnippet(menu.snippet)}
+            onCopy={() => copyToClipboard(menu.copyText)}
+            onClose={() => setMenu(null)}
+          />
+        )}
       </div>
     );
   }
 
-  const bubbles = content.trim() ? splitAssistantBubbles(content) : [];
-  const hasAttachments = Boolean(attachments && attachments.length > 0);
+  const bubbles = parsed.body.trim() ? splitAssistantBubbles(parsed.body) : [];
+  const showQuoteOnlyCard = Boolean(parsed.quote && bubbles.length === 0);
 
   return (
     <div className="space-y-1.5">
+      {showQuoteOnlyCard && parsed.quote && (
+        <div className="flex justify-start">
+          <div className="max-w-[85%] rounded-2xl p-3 text-xs bg-[#F5EFE6] dark:bg-[#26221F] text-[var(--wasat-text)] rounded-bl-none border border-[#E5DDD0] dark:border-[#342F2A]">
+            <ReplyQuoteCard quote={parsed.quote} variant="assistant" />
+          </div>
+        </div>
+      )}
       {bubbles.map((bubbleText, idx) => (
         <div key={idx} className="flex justify-start">
           <div
-            className={`max-w-[85%] rounded-2xl p-3.5 text-xs space-y-1 bg-[#F5EFE6] dark:bg-[#26221F] text-[var(--wasat-text)] rounded-bl-none border border-[#E5DDD0] dark:border-[#342F2A] ${
+            onContextMenu={(e) => openSmartContextMenu(e, bubbleText)}
+            className={`group/bubble relative max-w-[85%] rounded-2xl p-3.5 text-xs space-y-1 bg-[#F5EFE6] dark:bg-[#26221F] text-[var(--wasat-text)] rounded-bl-none border border-[#E5DDD0] dark:border-[#342F2A] ${
               isStreaming && idx === bubbles.length - 1 ? "ring-1 ring-[#D97757]/25" : ""
             }`}
           >
+            <BubbleHoverToolbar
+              canReply={canReply}
+              canCopy={Boolean(bubbleText.trim())}
+              onReply={() => handleReplySnippet(bubbleText)}
+              onCopy={() => copyToClipboard(bubbleText)}
+            />
+            {idx === 0 && parsed.quote && <ReplyQuoteCard quote={parsed.quote} variant="assistant" />}
             <SimpleMarkdown content={bubbleText} />
           </div>
         </div>
       ))}
       {hasAttachments && attachments && (
-        <div className="flex flex-wrap justify-start gap-2 pt-0.5">
-          {attachments.map((att) => {
-            const fileUrl = att.file_url || attachmentsApi.getFileUrl(att.id);
-            const catLabel = CATEGORY_LABELS[att.file_category] || "其他";
-            const isDeleted = Boolean(att.file_deleted_at);
-            if (att.kind === "image" && !isDeleted) {
-              return (
-                <div
-                  key={att.id}
-                  className="rounded-2xl p-1.5 bg-[#FAF6F0] dark:bg-[#26221F] border border-[#E5DDD0] dark:border-[#342F2A] shadow-sm space-y-1.5 max-w-[276px]"
-                >
-                  <a href={fileUrl} target="_blank" rel="noreferrer" className="block">
-                    <img
-                      src={fileUrl}
-                      alt={att.filename}
-                      className="max-w-[260px] max-h-[240px] rounded-xl object-cover cursor-zoom-in border border-[#E5DDD0] dark:border-[#342F2A] shadow-sm block"
-                    />
-                  </a>
-                  <div className="flex items-center justify-between gap-1.5 px-1">
-                    <div className="min-w-0 flex items-center gap-1.5">
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#EFE7DB] dark:bg-[#332D28] text-[var(--wasat-text-muted)] shrink-0">
-                        {catLabel}
-                      </span>
-                      <span className="text-[11px] font-medium text-[var(--wasat-text)] truncate" title={att.filename}>
-                        {att.filename}
-                      </span>
-                    </div>
-                    {onTogglePinAttachment && (
-                      <button
-                        type="button"
-                        onClick={() => onTogglePinAttachment(att)}
-                        className={`p-1 rounded-md shrink-0 transition-colors ${
-                          att.is_pinned
-                            ? "text-amber-500 bg-amber-50 dark:bg-amber-900/30"
-                            : "text-[var(--wasat-text-muted)] hover:text-amber-500"
-                        }`}
-                        title={att.is_pinned ? "已釘選保護（點擊取消）" : "釘選保護（永不自動刪除）"}
-                      >
-                        <Pin className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            }
-            return (
-              <div
-                key={att.id}
-                className="rounded-full pl-3 pr-2 py-1.5 bg-[#FAF6F0] dark:bg-[#26221F] border border-[#E5DDD0] dark:border-[#342F2A] shadow-sm flex items-center gap-2 max-w-[280px]"
-              >
-                <FileText className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D] shrink-0" />
-                {isDeleted ? (
-                  <span className="text-[11px] text-[var(--wasat-text-muted)] truncate">
-                    {att.filename}（原檔已清理）
-                  </span>
-                ) : (
-                  <a
-                    href={fileUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[11px] font-semibold text-[var(--wasat-text)] hover:text-[#D97757] dark:hover:text-[#E88D6D] truncate underline-offset-2 hover:underline"
-                  >
-                    {att.filename}
-                  </a>
-                )}
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#EFE7DB] dark:bg-[#332D28] text-[var(--wasat-text-muted)] shrink-0">
-                  {att.page_range ? `p.${att.page_range}` : catLabel}
-                </span>
-                {onTogglePinAttachment && (
-                  <button
-                    type="button"
-                    onClick={() => onTogglePinAttachment(att)}
-                    className={`p-1 rounded-full shrink-0 transition-colors ${
-                      att.is_pinned
-                        ? "text-amber-500 bg-amber-50 dark:bg-amber-900/30"
-                        : "text-[var(--wasat-text-muted)] hover:text-amber-500"
-                    }`}
-                    title={att.is_pinned ? "已釘選保護（點擊取消）" : "釘選保護（永不自動刪除）"}
-                  >
-                    <Pin className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <BubbleAttachmentList
+          variant="assistant"
+          attachments={attachments}
+          canReply={canReply}
+          onReplySnippet={handleReplySnippet}
+          onCopySnippet={copyToClipboard}
+          onContextMenuSnippet={(e, snip) => openSmartContextMenu(e, snip)}
+          onTogglePinAttachment={onTogglePinAttachment}
+        />
+      )}
+      {menu && (
+        <BubbleContextMenu
+          x={menu.x}
+          y={menu.y}
+          canReply={canReply && Boolean(menu.snippet.trim())}
+          canCopy={Boolean(menu.copyText.trim())}
+          onReply={() => handleReplySnippet(menu.snippet)}
+          onCopy={() => copyToClipboard(menu.copyText)}
+          onClose={() => setMenu(null)}
+        />
       )}
     </div>
   );

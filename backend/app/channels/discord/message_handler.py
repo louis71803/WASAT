@@ -15,6 +15,7 @@ from app.agent.attachments import (
 )
 from app.agent.daily_rotation import get_active_daily_conversation
 from app.agent.loop import run_agent_chat_sync
+from app.agent.reply_context import prepend_reply_prefix
 from app.channels.discord.config import (
     DiscordRuntimeConfig,
     get_discord_runtime_config,
@@ -34,6 +35,7 @@ from app.channels.discord.reactions import (
     record_bot_message,
     record_notify_message,
 )
+from app.channels.discord.reply_context import extract_discord_reply_prefix
 from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
 from app.core.database import get_db_connection
 
@@ -189,9 +191,13 @@ async def handle_discord_message(client: Any, message: Any) -> None:
             if att_warnings:
                 await message.reply("\n".join(att_warnings), mention_author=False)
             return
+        reply_prefix = await extract_discord_reply_prefix(
+            db, message, getattr(client.user, "id", None)
+        )
+        effective_text = prepend_reply_prefix(clean_text, reply_prefix)
         chat_resp = await run_agent_chat_sync(
             db,
-            user_message=clean_text,
+            user_message=effective_text,
             conversation_id=conv_id,
             channel="discord",
             attachment_ids=attachment_ids,

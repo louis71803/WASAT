@@ -56,6 +56,8 @@ class ChatRequest(BaseModel):
     channel: Literal["main", "web", "discord", "cubic"] = "web"
     stream: bool = True
     attachment_ids: list[int] = Field(default_factory=list)
+    reply_to_message_id: int | None = None
+    reply_to_snippet: str | None = None
 
     @model_validator(mode="after")
     def _ensure_message_or_attachments(self) -> "ChatRequest":

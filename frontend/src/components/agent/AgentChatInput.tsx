@@ -2,6 +2,8 @@ import React, { useEffect } from "react";
 import { Send } from "lucide-react";
 import type { AttachmentSummary } from "@/api/attachments";
 import { AttachmentTray } from "@/components/agent/AttachmentTray";
+import { ReplyContextBar } from "@/components/agent/ReplyContextBar";
+import type { ReplyTarget } from "@/components/agent/replyQuoteParser";
 import { useAvatarStore } from "@/stores/useAvatarStore";
 
 interface Props {
@@ -19,6 +21,8 @@ interface Props {
   onRemovePending: (id: number) => void;
   onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
   onDrop: (e: React.DragEvent<HTMLDivElement>) => void;
+  replyTarget: ReplyTarget | null;
+  onCancelReply: () => void;
 }
 
 export const AgentChatInput: React.FC<Props> = ({
@@ -36,6 +40,8 @@ export const AgentChatInput: React.FC<Props> = ({
   onRemovePending,
   onPaste,
   onDrop,
+  replyTarget,
+  onCancelReply,
 }) => {
   const setUserTyping = useAvatarStore((s) => s.setUserTyping);
   const canSend =
@@ -56,6 +62,7 @@ export const AgentChatInput: React.FC<Props> = ({
       onDrop={onDrop}
       className="p-3 rounded-b-2xl border-t border-[#E6DCCE] dark:border-[#342F2A] bg-[#FAF6F0]/90 dark:bg-[#1B1815]/95 flex flex-col gap-1.5"
     >
+      {replyTarget && <ReplyContextBar replyTarget={replyTarget} onCancel={onCancelReply} />}
       <AttachmentTray
         pending={pendingAttachments}
         uploadProgress={uploadProgress}

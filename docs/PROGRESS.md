@@ -38,6 +38,8 @@
   - `official/{castor,pollux}.iki` (`assets-twins-v1` downloader, CC BY-NC-SA 4.0) + `.meta.json`; `ikiFraming.ts` (`1200x1800` portrait + `>=320px` supersampling), `HabitStatsGrid.tsx`, `avatarLifeEvents.ts`, `persona_presets.py` (`CORE_TOOL_SAFETY_GUARD_MD`, `/presets/official-twins`, Gate 4 28-expr) & `core/l1_hygiene.py`.
 - [x] **Milestone 15E.2 (`v0.18.2`) — Full-Stack Stability Audit, Web/Discord Dual-Mode & Sync Fixes (`BUG-029`–`037`)**
   - Fixed `Sidebar z-30` vs docked `z-20`/chat `z-[35]` bell stacking, 1080p integer-snapped `FloatingCompanionStage` pill, Web-only `break_bridge` (`discord_push`) + `BreakCompanionToast.tsx` + decoupled toast/Pomodoro TTL (`hub_helpers.py`), new-chat 2-line race & SSE EOF/90s reasoning timeout + cached `IkiModel`/WebGL restore, Google Tasks `T00:00Z` time preservation & `useAgentExternalSync.ts`.
+- [x] **Milestone 15E.3 (`v0.18.3`) — Web Discord-Style Reply Toolbar & Dual-End Quoted Replies**
+  - Added unified `agent/reply_context.py` (`resolve_web_reply_prefix`, nested quote strip, attachment fallback, 6h pending `notification_id` auto-link) & `channels/discord/reply_context.py` (`resolved`/`fetch_message` fallback, `#chat` `notification_id` cache); built Web `replyQuoteParser.ts`, `ReplyContextBar.tsx`, portal `BubbleContextMenu.tsx`, hover `↩`/`📋` toolbar & warm quote cards across split/attachment bubbles (`loop.py` untouched).
 
 ## Key Decisions & Reminders
 

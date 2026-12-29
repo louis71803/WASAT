@@ -16,6 +16,7 @@ import type { AttachmentSummary } from "@/api/attachments";
 import { AgentMemoryPanel } from "@/components/agent/AgentMemoryPanel";
 import { ConversationSidebar } from "@/components/agent/ConversationSidebar";
 import { AgentChatArea } from "@/components/agent/AgentChatArea";
+import { buildOptimisticReplyMessage, type ReplyTarget } from "@/components/agent/replyQuoteParser";
 import { useAgentExternalSync } from "@/components/agent/useAgentExternalSync";
 import { useAgentPaneLayout } from "@/components/agent/useAgentPaneLayout";
 import { useAgentThreadActions } from "@/components/agent/useAgentThreadActions";
@@ -33,6 +34,7 @@ export const AgentPage: React.FC = () => {
   const [activeConvId, setActiveConvId] = useState<number | null>(null);
   const [activeConv, setActiveConv] = useState<ConversationDetailResponse | null>(null);
   const [inputMsg, setInputMsg] = useState("");
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [optimisticUserMsg, setOptimisticUserMsg] = useState<string | null>(null);
   const [streamingDelta, setStreamingDelta] = useState("");
   const [streamingAttachments, setStreamingAttachments] = useState<AttachmentSummary[]>([]);
@@ -135,6 +137,12 @@ export const AgentPage: React.FC = () => {
   }, [isStreaming]);
 
   useEffect(() => () => { abortRef.current?.abort(); }, []);
+  useEffect(() => { setReplyTarget(null); }, [activeConvId, activePersona?.id]);
+
+  const handleReplyBubble = useCallback((target: ReplyTarget) => {
+    setReplyTarget(target);
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  }, []);
 
   const executeSend = () => {
     const attIds = attState.pendingAttachments.map((a) => a.id);
@@ -145,8 +153,10 @@ export const AgentPage: React.FC = () => {
     abortRef.current = controller;
 
     const userText = inputMsg.trim();
-    setInputMsg(""); attState.clearPending();
-    setOptimisticUserMsg(userText || `已傳送 ${attIds.length} 個附件…`);
+    const activeReply = replyTarget;
+    setInputMsg(""); setReplyTarget(null); attState.clearPending();
+    const optimisticBase = userText || `已傳送 ${attIds.length} 個附件…`;
+    setOptimisticUserMsg(activeReply ? buildOptimisticReplyMessage(activeReply, optimisticBase) : optimisticBase);
     setStreamingDelta(""); setStreamingAttachments([]); setLiveTools([]); setIsStreaming(true);
 
     let resolvedConvId = activeConvId;
@@ -160,7 +170,14 @@ export const AgentPage: React.FC = () => {
 
     void agentApi
       .streamChat(
-        { message: userText, conversation_id: activeConvId ?? undefined, channel: "main", attachment_ids: attIds.length > 0 ? attIds : undefined },
+        {
+          message: userText,
+          conversation_id: activeConvId ?? undefined,
+          channel: "main",
+          attachment_ids: attIds.length > 0 ? attIds : undefined,
+          reply_to_message_id: activeReply?.messageId,
+          reply_to_snippet: activeReply?.snippet,
+        },
         {
           onMeta: (data) => {
             resolvedConvId = data.conversation_id;
@@ -213,6 +230,7 @@ export const AgentPage: React.FC = () => {
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "Escape" && replyTarget) { e.preventDefault(); setReplyTarget(null); return; }
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); executeSend(); }
   };
 
@@ -252,6 +270,7 @@ export const AgentPage: React.FC = () => {
           onToggleLeftSidebar={toggleLeft} onToggleRightSidebar={toggleRight}
           personas={personas} activePersona={activePersona}
           switchingPersona={switchingPersona} onSelectPersona={handlePersonaSwitched}
+          replyTarget={replyTarget} onReplyBubble={handleReplyBubble} onCancelReply={() => setReplyTarget(null)}
         />
       )}
 

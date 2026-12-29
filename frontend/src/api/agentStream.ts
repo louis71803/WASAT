@@ -8,6 +8,8 @@ export interface StreamChatPayload {
   conversation_id?: number;
   channel?: string;
   attachment_ids?: number[];
+  reply_to_message_id?: number;
+  reply_to_snippet?: string;
 }
 
 export interface StreamChatDonePayload {
