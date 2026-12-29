@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import aiosqlite
 
 from app.agent.context_blocks import (
+    CORE_TOOL_SAFETY_GUARD_MD,
     DEFAULT_PERSONA_MD,
     DEFAULT_PERSONA_NAME,
     FALLBACK_TZ_OFFSETS,
@@ -16,6 +17,7 @@ from app.agent.context_blocks import (
     build_five_layer_memory_sections,
     build_realtime_status_block,
 )
+from app.agent.persona_presets import seed_official_twins_if_empty
 from app.agent.schemas import (
     PersonaCreateRequest,
     PersonaResponse,
@@ -64,15 +66,8 @@ def format_temporal_context(tz_name: str, now_utc: datetime | None = None) -> st
 
 
 async def ensure_default_persona(db: aiosqlite.Connection) -> None:
-    """Seed the default persona if the personas table is empty."""
-    row = await (await db.execute("SELECT COUNT(*) AS cnt FROM personas")).fetchone()
-    if row and int(row["cnt"]) > 0:
-        return
-    await db.execute(
-        "INSERT INTO personas (name, content_md, is_active, updated_at) VALUES (?, ?, 1, datetime('now'))",
-        (DEFAULT_PERSONA_NAME, DEFAULT_PERSONA_MD),
-    )
-    await db.commit()
+    """Seed official Castor & Pollux personas when the personas table is empty."""
+    await seed_official_twins_if_empty(db)
 
 
 async def get_active_persona_row(db: aiosqlite.Connection) -> dict[str, Any] | None:
@@ -257,7 +252,12 @@ async def build_system_prompt(
         temporal_section += "\n- First Conversation: true (Remind once about Persona Editor)"
     temporal_section += TEMPORAL_GUARDRAILS_MD
 
-    sections = [rendered.strip(), f"## Temporal & Timezone Context\n{temporal_section}"]
+    sections = [rendered.strip()]
+    if "Core Accounting Rules (Max 2-Turn HITL Confirmation)" not in rendered:
+        sections.append(
+            CORE_TOOL_SAFETY_GUARD_MD.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
+        )
+    sections.append(f"## Temporal & Timezone Context\n{temporal_section}")
     if bubble_split_on:
         sections.append(MULTI_BUBBLE_PACING_MD)
     if include_firefly_context:

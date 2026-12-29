@@ -60,12 +60,18 @@ export function App() {
   useEffect(() => {
     if (lastNotifyAt > 0 && lastNotifyAt !== prevNotifyAtRef.current) {
       prevNotifyAtRef.current = lastNotifyAt;
-      const rawMood = notifyPayload.avatar_mood.trim().toLowerCase();
-      const expr = !rawMood || rawMood === "happy" ? "laugh" : rawMood;
-      useAvatarStore.getState().applyPerformanceCue({
+      const rawMood = notifyPayload.avatar_mood.trim();
+      const expr = !rawMood || rawMood.toLowerCase() === "happy" ? "laugh" : rawMood;
+      useAvatarStore.getState().applyServerAvatarCue({
         expression: expr,
         motion: "Tilt",
-        holdMs: 5000,
+        loop: null,
+        fx: {},
+        outer_particle: "none",
+        hold_ms: 5000,
+        confidence: 0.8,
+        source: "heuristic",
+        latency_ms: 0,
       });
     }
   }, [lastNotifyAt, notifyPayload.avatar_mood]);

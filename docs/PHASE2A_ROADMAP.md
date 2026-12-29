@@ -1,9 +1,9 @@
 # W.A.S.A.T. Phase 2A / 2.5 / 2.6 開發進度與演進路線圖
 
 > **評估基準**：嚴格維持「**1 個 Milestone ＝ 1 個全新 AI 對話**」與「單檔 ≤ 300 行」紀律。  
-> **目前版本**：**`v0.17.0`**（M15D-1 純後端多人格記憶分層已完成：`migrations.py` 4 表無損遷移、方案甲按人格今日主串、跨人格防模仿交接背景、Discord 3-tuple 反應追蹤、L2 檢索說話者標記與 L4 雙軌做夢全數落地，**168/168 pytest 全過**！）
+> **目前版本**：**`v0.17.1`**（M15D 多人格記憶分層全數完工；**M15E 官方雙胞胎 Castor & Pollux 接入與完整情緒邏輯鏈** 唯讀健檢已完成，準備執行 **`v0.18.0`**！）
 
-## 1. Phase 1 – M15D-1（已完成，`v0.17.0`）
+## 1. Phase 1 – M15D-2（已完成，`v0.17.1`）
 
 | 階段 | 狀態 | 核心產出範圍 | 執行結果 |
 | :--- | :---: | :--- | :---: |
@@ -13,13 +13,13 @@
 | **M14A – M14B.1** | ✅ 完成 (`v0.13.1`) | 多模態圖片／PDF（方案 C、前端 `pdf-lib` 大檔拆批、6 類分類、30 天清理＋月報詢問）、三道 Decision 決策閘門（原生 System One `/v1/systemone` ＋ Chat JSON 自動雙協議、失敗冷卻負快取） | 144/144 全過 |
 | **M15A – M15B-3** | ✅ 完成 (`v0.15.2`) | 暖陽書房／暖炭咖啡雙主題、水彩渲染點擊漣漪圓點波、無界可收合側邊欄、方案 3 `WarmInteractiveCard`、總覽單屏 Bento 與整框編輯彈窗、全域細捲軸與 `WarmSelect`、全站風格大統一、設定頁分類折疊精簡＋雙語教學彈窗、提醒待辦雙向聯動與一鍵 `.bat` 啟動器 | 實機驗收完成 |
 | **M15C-Iki-1 ~ 3.1** | ✅ 完成 (`v0.16.3`) | `zeikar/iki` 2.5D WebGL2 引擎與穩定／最新雙軌切換、單實例跨縫浮動圓形頭像舞台、Decision Gate 4 表情與動作導演（動態能力無限擴展）、夥伴回傳圖片／PDF、對話頁左右收合純淨模式、頭像極細番茄鐘綠環、10 附件混傳分批讀圖與友善錯誤透傳 | 實機驗收完成 |
-| **M15D-1** | ✅ 完成 (`v0.17.0`) | 純後端多人格記憶分層：6 支減壓模組抽出（全庫 `.py <= 298L`、`loop.py 296L`）、SQLite 4 表無損遷移（`UNIQUE(persona_id, policy_key)` 無硬 FK）、方案甲獨立主串＋跨人格交接＋舊串防串味、主動陪伴／月報鎖定 `persona_id`、Discord 3-tuple 反應反查、L2 檢索說話者標記與 L4 雙軌做夢隔離 | 168/168 全過 |
+| **M15D-1 & 15D-2** | ✅ 完成 (`v0.17.1`) | 單一 SQLite 多人格記憶分層（層 A 共用 ＋ 層 B 按 `persona_id` 隔離）、方案甲獨立主串＋跨人格防模仿交接＋舊串防串味鎖、L4 雙軌做夢、`.iki` 外觀零衝突綁定、聊天室快切與做夢中心按人格隔離顯示 | 168/168 全過 |
 
 ## 2. 接下來排程
 
 | 階段 | 狀態 | 對應項目 | 核心產出範圍 | 備註 |
 | :--- | :---: | :--- | :--- | :--- |
-| **M15D-2** | 🚀 **開工就緒 (`v0.17.1`)** | **多人格記憶分層 — 前端快切、`.iki` 外觀綁定與做夢中心隔離** | ① 高危前端元件減壓（`PersonaEditorModal`, `MemoryDreamingPanel`, `AgentPage`, `api/agent.ts`）<br>② 人格選配綁定 `.iki` 外觀（零衝突：主動切換或儲存啟用人格才換裝並同步 Gate 4 能力；重整不覆蓋設定頁手動頭像）<br>③ 聊天室標題列快速切換人格 ＋ 自動切入該人格今日主串（無則乾淨清空新串）＋ 舊串續聊防串味提示<br>④ 歷史列表／L2 記憶檢索顯示說話者人格徽章<br>⑤ 做夢中心按 `activePersona.id` 顯示／新增／整理相處策略 | 見 `docs/M15D_2_FRONTEND_PROMPT.md` |
+| **M15E** | 🎯 **立即執行 (`v0.18.0`)** | **官方雙胞胎（Castor & Pollux）接入與完整情緒邏輯鏈** | ① `official/castor.iki` & `pollux.iki` 小寫規範化 ＋ `.meta.json` 能力契約 ＋ 單次 GitHub Release (`assets-twins-v1`) 下載腳本與 `.gitignore` 雙軌隔離<br>② `ikiFraming.ts` 減壓拆分（`1200x1800` 直式飽滿頭肩裁切＋`smile_closed` 待機基準防張嘴）<br>③ 封鎖 `Wink` Motion 改 `wink`/`wink_L` 左右防連重複交替 ＋ `exposedFx` 精選 ＋ 零 Token 生活事件彩蛋（記帳/習慣/重負荷）<br>④ Gate 4 28 表情＋`persona_style` 導演升級 ＋ 官方雙胞胎人設範本（HITL 系統護欄解耦＋既有庫非侵入一鍵匯入） | 唯讀健檢已完成，詳見 `docs/M15E_OFFICIAL_TWINS_PROMPT.md` |
 | **M15C-2** | ⏳ 待小貓圖檔就緒 | **邊框散步像素小貓精靈（Border Pet）** | 資料驅動載入 `frontend/public/assets/pets/{official,custom}/`，視窗／卡片邊框漫步、探頭、打盹與護眼伸懶腰 | 等小貓跑順後獨立接入 |
-| **M16** | ⏳ 待 M15 定型 | **前端 `react-i18next` 多語系提取 & `v1.0.0`** | 介面定型後一次抽離 `zh-TW.json` / `en.json`，全站文案與開源說明最終打磨，發佈 `v1.0.0` | 最後一哩路 |
+| **M16** | ⏳ 準備衝刺 | **雙語 README 升級 ＋ `react-i18next` 多語系 & `v1.0.0`** | ① 將 `README.md`、`README.zh-TW.md` 與 `docs/guides/` 更新至最新 `v0.18.x`（涵蓋暖陽 UI、官方雙胞胎下載、多人格與 `.bat`）<br>② 抽離 `zh-TW.json` / `en.json` 全站多語系，正式發佈 `v1.0.0` | 開源發佈最後一哩路 |
 | **Phase 2B / 3** | 🔒 待硬體到貨 | **實體 HoloCubic Lua App ＋ 語音與半身桌寵** | `holocubic/package/`（共用 `/ws/cubic` 五態）、Push-to-Talk STT、TTS 口型同步對接 `IkiAvatarCanvas` | 硬體到貨後再啟動 |

@@ -82,7 +82,7 @@ export const QuickExpenseForm: React.FC<Props> = ({
         tags: selectedTags,
       };
       await financeApi.createTransaction(req);
-      useAvatarStore.getState().triggerCelebration();
+      useAvatarStore.getState().triggerLifeEvent("expense", { category: req.category, title: req.title });
       setTitle("");
       setAmount("");
       setSelectedTags([]);

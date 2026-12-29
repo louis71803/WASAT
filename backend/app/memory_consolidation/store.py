@@ -7,6 +7,7 @@ from typing import Any
 import aiosqlite
 
 from app.agent.tombstones import is_text_blocked_by_hashes, load_tombstone_hashes
+from app.core.l1_hygiene import collect_persona_tokens, detect_persona_specific_l1_fact
 from app.memory_consolidation.context_loader import safe_truncate
 from app.memory_consolidation.overview import (
     get_memory_overview,
@@ -52,6 +53,7 @@ async def apply_inferred_facts(
 ) -> int:
     """Upsert auto-inferred L1 facts (with expires_at & supersede_keys) protecting user_explicit."""
     hashes = await _resolve_tombstones(db, tombstones)
+    personas = await collect_persona_tokens(db)
     count = 0
 
     for item in facts:
@@ -61,6 +63,12 @@ async def apply_inferred_facts(
         fact_key = str(item.get("fact_key") or "").strip()[:120]
         fact_value = safe_truncate(str(item.get("fact_value") or ""), 500)
         if not fact_key or not fact_value:
+            continue
+        is_persona_gag, _ = detect_persona_specific_l1_fact(
+            fact_key, fact_value, personas, category=category
+        )
+        if is_persona_gag:
+            logger.info("Skipped persona-specific L1 fact candidate: %s", fact_key)
             continue
 
         fact_type = str(item.get("fact_type") or "fact").strip().lower()

@@ -89,6 +89,12 @@ export interface PersonaUpdatePayload {
   avatar_pack_id?: string | null;
 }
 
+export interface OfficialTwinsImportResponse {
+  created: PersonaResponse[];
+  skipped: string[];
+  personas: PersonaResponse[];
+}
+
 export interface ProfileFactResponse {
   id: number;
   category: string;
@@ -174,6 +180,11 @@ export const agentApi = {
   deletePersona: (id: number) =>
     request<void>(`/api/v1/agent/personas/${id}`, {
       method: "DELETE",
+    }),
+
+  importOfficialTwins: () =>
+    request<OfficialTwinsImportResponse>("/api/v1/agent/personas/presets/official-twins", {
+      method: "POST",
     }),
 
   getMemoryProfile: () =>

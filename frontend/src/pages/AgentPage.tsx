@@ -146,8 +146,12 @@ export const AgentPage: React.FC = () => {
   };
 
   const handleConfirmDraft = async (id: number, overrides?: TransactionDraftConfirmRequest) => {
+    const targetDraft = pendingDrafts.find((d) => d.id === id);
     await financeApi.confirmDraft(id, overrides);
-    useAvatarStore.getState().triggerCelebration();
+    useAvatarStore.getState().triggerLifeEvent("expense", {
+      category: overrides?.category ?? targetDraft?.category,
+      title: overrides?.title ?? targetDraft?.title,
+    });
     await loadDraftsAndOptions();
   };
 
@@ -173,6 +177,13 @@ export const AgentPage: React.FC = () => {
     setStreamingDelta(""); setStreamingAttachments([]); setLiveTools([]); setIsStreaming(true);
 
     let resolvedConvId = activeConvId;
+    const isHeavyBatch = attIds.length >= 5;
+    let heavyShown = false;
+    const triggerHeavyOnce = () => {
+      if (!isHeavyBatch || heavyShown) return;
+      heavyShown = true;
+      useAvatarStore.getState().triggerLifeEvent("heavy_attachments", { attachmentCount: attIds.length });
+    };
     agentApi.streamChat(
       { message: userText, conversation_id: activeConvId ?? undefined, channel: "main", attachment_ids: attIds.length > 0 ? attIds : undefined },
       {
@@ -182,8 +193,16 @@ export const AgentPage: React.FC = () => {
         onToolResult: (res) => setLiveTools((prev) => prev.map((t) => (t.tool_name === res.tool_name ? { ...t, result: res.result } : t))),
         onDraft: () => loadDraftsAndOptions(resolvedConvId),
         onAssistantAttachments: (atts) => setStreamingAttachments(atts),
-        onAvatarCue: (cue) => useAvatarStore.getState().applyServerAvatarCue(cue),
+        onAvatarCue: (cue) => {
+          if (isHeavyBatch) {
+            triggerHeavyOnce();
+            window.setTimeout(() => useAvatarStore.getState().applyServerAvatarCue(cue), 1600);
+          } else {
+            useAvatarStore.getState().applyServerAvatarCue(cue);
+          }
+        },
         onDone: async (doneData) => {
+          triggerHeavyOnce();
           const targetId = doneData.conversation_id || resolvedConvId;
           if (targetId) { setActiveConvId(targetId); setActiveConv(await agentApi.getConversationDetail(targetId)); }
           setOptimisticUserMsg(null); setStreamingDelta(""); setStreamingAttachments([]); setIsStreaming(false);

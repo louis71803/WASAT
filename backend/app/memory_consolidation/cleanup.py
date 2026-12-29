@@ -7,6 +7,7 @@ import aiosqlite
 
 from app.agent.persona import resolve_active_persona_id
 from app.core.events import MemoryDeleteRequestedEvent, event_bus
+from app.core.l1_hygiene import relocate_persona_specific_l1_facts
 from app.core.locks import CONSOLIDATION_LOCK
 from app.llm import factory as llm_factory
 from app.llm.base import LLMConfigurationError
@@ -175,12 +176,20 @@ async def run_safe_memory_cleanup(
         for did in deleted_diary_ids:
             await event_bus.publish(MemoryDeleteRequestedEvent(source_type="diary", source_id=did))
 
-        facts_superseded = 0
+        hygiene_res = await relocate_persona_specific_l1_facts(db)
+        hygiene_superseded = len(hygiene_res["superseded_ids"])
+
+        facts_superseded = hygiene_superseded
         policies_deduped = 0
         llm_used = False
-        note = "已完成確定性清理（未變更任何手動鎖定記憶與手寫日記）。"
+        note = (
+            f"已完成確定性清理，並將 {hygiene_superseded} 筆角色專屬互動搬移至對應夥伴相處策略。"
+            if hygiene_superseded > 0
+            else "已完成確定性清理（未變更任何手動鎖定記憶與手寫日記）。"
+        )
         if payload.semantic_dedupe_with_llm:
-            facts_superseded, policies_deduped, llm_used, note = await _run_semantic_dedupe(db, target_pid)
+            sem_facts, policies_deduped, llm_used, note = await _run_semantic_dedupe(db, target_pid)
+            facts_superseded += sem_facts
 
         return ConsolidationCleanupResponse(
             paused_policies_deleted=paused_deleted,

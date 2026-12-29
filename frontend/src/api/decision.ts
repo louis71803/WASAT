@@ -34,11 +34,14 @@ export interface AvatarCapabilityItem {
   id: string;
   label: string;
   cue: string;
+  default_motion?: string | null;
 }
 
 export interface AvatarCapabilitiesPayload {
   pack_id: string;
   pack_name: string;
+  persona_style?: string;
+  disabled_motions?: string[];
   expressions: AvatarCapabilityItem[];
   motions: AvatarCapabilityItem[];
   loops: string[];

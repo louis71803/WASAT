@@ -34,6 +34,7 @@ from app.agent.persona import (
     list_personas,
     update_persona,
 )
+from app.agent.persona_presets import import_official_twins_presets
 from app.agent.schemas import (
     MAX_USER_MESSAGE_CHARS,
     ChatRequest,
@@ -42,6 +43,7 @@ from app.agent.schemas import (
     ConversationPatchRequest,
     ConversationSummary,
     MemorySearchHit,
+    OfficialTwinsImportResponse,
     PersonaCreateRequest,
     PersonaResponse,
     PersonaUpdateRequest,
@@ -167,6 +169,12 @@ async def read_personas(db: DbConn) -> list[PersonaResponse]:
 async def add_persona(payload: PersonaCreateRequest, db: DbConn) -> PersonaResponse:
     """Create a custom Agent persona preset."""
     return await create_persona(db, payload)
+
+
+@router.post("/personas/presets/official-twins", response_model=OfficialTwinsImportResponse)
+async def import_official_twins_endpoint(db: DbConn) -> OfficialTwinsImportResponse:
+    """Idempotently import official Castor & Pollux personas without altering active persona."""
+    return await import_official_twins_presets(db)
 
 
 @router.put("/personas/{persona_id}", response_model=PersonaResponse)

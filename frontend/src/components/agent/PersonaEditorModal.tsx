@@ -39,11 +39,14 @@ export const PersonaEditorModal: React.FC<Props> = ({
   const [avatarPackId, setAvatarPackId] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [importingTwins, setImportingTwins] = useState(false);
+  const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     setErrMsg(null);
+    setImportFeedback(null);
     const activeP = personas.find((p) => p.is_active) || personas[0];
     if (activeP) {
       setSelectedId(activeP.id);
@@ -146,6 +149,25 @@ export const PersonaEditorModal: React.FC<Props> = ({
     }
   };
 
+  const handleImportTwins = async () => {
+    setImportingTwins(true);
+    setImportFeedback(null);
+    setErrMsg(null);
+    try {
+      const res = await agentApi.importOfficialTwins();
+      await onRefresh();
+      if (res.created.length > 0) {
+        setImportFeedback(`已匯入：${res.created.map((p) => p.name).join("、")}`);
+      } else {
+        setImportFeedback("官方雙胞胎已存在，未覆蓋現有設定");
+      }
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : "匯入官方雙胞胎失敗");
+    } finally {
+      setImportingTwins(false);
+    }
+  };
+
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#151311]/55 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-[#FFFDF9] dark:bg-[#211E1B] w-full max-w-4xl h-[85vh] rounded-3xl border border-[#DFD4C4] dark:border-[#3A342E] shadow-2xl flex flex-col overflow-hidden">
@@ -178,6 +200,9 @@ export const PersonaEditorModal: React.FC<Props> = ({
             selectedId={selectedId}
             onStartNew={handleStartNewPersona}
             onSelect={handleSelectPersona}
+            onImportTwins={handleImportTwins}
+            importingTwins={importingTwins}
+            importFeedback={importFeedback}
           />
           <PersonaEditorForm
             selectedId={selectedId}

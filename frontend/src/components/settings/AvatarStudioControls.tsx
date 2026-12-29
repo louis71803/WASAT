@@ -31,6 +31,12 @@ export const AvatarStudioControls: React.FC<Props> = ({ pack }) => {
   const loops = pack.loops.some((l) => l.toLowerCase() === "idle")
     ? pack.loops
     : ["Idle", ...pack.loops];
+  const disabledMotionSet = new Set(
+    (pack.customSemantics?.disabledMotions ?? []).map((m) => m.trim().toLowerCase())
+  );
+  const visibleMotions = pack.motions.filter((m) => !disabledMotionSet.has(m.toLowerCase()));
+  const defaultExpr = pack.customSemantics?.defaultExpression ?? null;
+  const defaultExprLabel = defaultExpr ? getExpressionLabel(defaultExpr, pack) : null;
   const hasAnyOverride =
     studioOverrideActive ||
     mouthOpenOverride > 0 ||
@@ -89,18 +95,19 @@ export const AvatarStudioControls: React.FC<Props> = ({ pack }) => {
               onClick={() => setStudioExpression(null)}
               className="text-[11px] font-bold text-[#D97757] dark:text-[#E88D6D] hover:underline disabled:opacity-40 disabled:no-underline"
             >
-              重置預設
+              {defaultExprLabel ? `重置預設（${defaultExprLabel}）` : "重置預設"}
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {pack.expressions.map((exprId) => {
-              const active = activeExpression?.toLowerCase() === exprId.toLowerCase();
+              const effectiveExpr = activeExpression ?? defaultExpr;
+              const active = effectiveExpr?.toLowerCase() === exprId.toLowerCase();
               return (
                 <button
                   key={exprId}
                   type="button"
                   title={`${getExpressionLabel(exprId, pack)} (${exprId})`}
-                  onClick={() => setStudioExpression(active ? null : exprId)}
+                  onClick={() => setStudioExpression(activeExpression?.toLowerCase() === exprId.toLowerCase() ? null : exprId)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all ${
                     active
                       ? "bg-[#D97757] dark:bg-[#E88D6D] text-white border-transparent shadow-sm"
@@ -116,13 +123,13 @@ export const AvatarStudioControls: React.FC<Props> = ({ pack }) => {
       )}
 
       {/* Motions */}
-      {pack.motions.length > 0 && (
+      {visibleMotions.length > 0 && (
         <div className="space-y-1.5">
           <span className="block text-[11px] font-semibold text-[var(--wasat-text-muted)]">
-            單次動作（Motions · {pack.motions.length}，點擊即時演出）
+            單次動作（Motions · {visibleMotions.length}，點擊即時演出）
           </span>
           <div className="flex flex-wrap gap-1.5">
-            {pack.motions.map((motionId) => (
+            {visibleMotions.map((motionId) => (
               <button
                 key={motionId}
                 type="button"

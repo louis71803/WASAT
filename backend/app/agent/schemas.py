@@ -154,6 +154,14 @@ class PersonaUpdateRequest(BaseModel):
     avatar_pack_id: str | None = Field(default=None, max_length=120)
 
 
+class OfficialTwinsImportResponse(BaseModel):
+    """Result payload for POST /api/v1/agent/personas/presets/official-twins."""
+
+    created: list[PersonaResponse] = Field(default_factory=list)
+    skipped: list[str] = Field(default_factory=list)
+    personas: list[PersonaResponse] = Field(default_factory=list)
+
+
 class ProfileFactResponse(BaseModel):
     """Single L1 user profile fact with historical value and M13B provenance metadata."""
 

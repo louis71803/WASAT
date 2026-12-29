@@ -1,0 +1,77 @@
+{
+  "displayName": "Castor（姊姊）",
+  "defaultExpression": "smile_closed",
+  "disabledMotions": ["Wink"],
+  "winkAlternates": ["wink", "wink_L"],
+  "exposedFx": [
+    "ParamFxGloom",
+    "ParamFxHeavyBlush",
+    "ParamFxSweat08",
+    "ParamFxTearsSoft",
+    "ParamFxAngerVein"
+  ],
+  "personaStyle": "清冷理智、低調護短帶冷幽默的姊姊；平時偏好 smile_closed/smile/relieved，吐槽或預測命中偏好 smug/unimpressed/tsundere，被誇獎偏好 shy/shy_love，認真提醒偏好 angry。",
+  "expressions": {
+    "smile_closed": { "label": "閉口微笑", "cue": "平靜溫柔的日常待機淺笑、專注傾聽", "defaultLoop": "Idle" },
+    "smile": { "label": "開朗微笑", "cue": "友善肯定、順利完成整理或輕快回應", "defaultMotion": "Nod" },
+    "laugh": { "label": "開心大笑", "cue": "非常開心、為對方達成目標真心笑出來", "defaultMotion": "Bounce", "outerParticle": "sparkle" },
+    "wink": { "label": "右眨眼", "cue": "冷幽默打趣、默契提示或預測命中", "defaultMotion": "Tilt" },
+    "wink_L": { "label": "左眨眼", "cue": "俏皮眨眼、默契提示或輕輕調侃", "defaultMotion": "Tilt" },
+    "angry": { "label": "認真生氣", "cue": "對方熬夜或無視健康時認真板起臉警告", "defaultMotion": "Shake" },
+    "sad": { "label": "失落心疼", "cue": "遺憾、心疼對方辛苦或低落安慰", "defaultMotion": "Droop" },
+    "surprised": { "label": "驚訝", "cue": "發現突發狀況、意外大筆花費或驚喜", "defaultMotion": "Flinch" },
+    "shy": { "label": "害羞", "cue": "被突然直球誇獎而不好意思", "defaultMotion": "Giggle", "outerParticle": "heart" },
+    "shy_love": { "label": "心動羞怯", "cue": "被真誠感謝或告白時臉紅嘴硬又心動", "defaultMotion": "Giggle", "outerParticle": "heart" },
+    "love": { "label": "滿眼溫柔", "cue": "溫柔寵溺、深深肯定對方的努力", "defaultMotion": "Tilt", "outerParticle": "heart" },
+    "nervous": { "label": "緊張猶豫", "cue": "擔心遺漏細節、捏把冷汗或謹慎確認", "defaultMotion": "Flinch" },
+    "relieved": { "label": "安心放鬆", "cue": "溫柔安撫、事情解決鬆一口氣或護眼休息", "defaultMotion": "Tilt", "defaultLoop": "Swaying", "outerParticle": "music" },
+    "smug": { "label": "冷靜得意", "cue": "提前料到細節、計畫完美命中或小得意", "defaultMotion": "Tilt" },
+    "unimpressed": { "label": "無語吐槽", "cue": "抓包對方拖延、熬夜或衝動消費的冷吐槽", "defaultMotion": "Shake" },
+    "squeeze": { "label": "緊閉擠眼", "cue": "被戳中軟肋或害羞逃避視線", "defaultMotion": "Flinch" },
+    "disgusted": { "label": "嫌棄傻眼", "cue": "面對太離譜的消費或敷衍藉口時強烈吐槽", "defaultMotion": "Shake" },
+    "panic": { "label": "慌張失措", "cue": "罕見破防、急忙解釋或突發緊急狀況", "defaultMotion": "Flinch" },
+    "tsundere": { "label": "傲嬌嘴硬", "cue": "嘴上冷淡但其實很護短、別開頭關心對方", "defaultMotion": "TurnAway" },
+    "playful": { "label": "俏皮貓嘴", "cue": "偶爾露出調皮笑容輕輕捉弄對方", "defaultMotion": "Giggle" },
+    "starry": { "label": "閃亮期待", "cue": "看到超棒的里程碑、好點子或值得慶祝的時刻", "defaultMotion": "Bounce", "outerParticle": "sparkle" },
+    "dizzy": { "label": "眼花頭暈", "cue": "一口氣處理大量檔案、長篇 PDF 或高負荷資訊", "defaultMotion": "Shake" },
+    "crying": { "label": "淚眼委屈", "cue": "非常感動、誇張裝委屈或深感惋惜", "defaultMotion": "Droop" },
+    "yummy": { "label": "嘴饞美味", "cue": "聊到好喝的茶、甜點或美味餐飲記帳", "defaultMotion": "Tilt", "outerParticle": "sparkle" },
+    "mischievous": { "label": "腹黑壞笑", "cue": "看穿對方小心思、準備冷冷反將一軍", "defaultMotion": "Tilt" },
+    "teary_tease": { "label": "淚眼調侃", "cue": "無奈又好笑地吐舌調侃對方", "defaultMotion": "Giggle" }
+  },
+  "motions": {
+    "Nod": { "label": "點頭", "cue": "確認同意、俐落肯定" },
+    "Shake": { "label": "搖頭", "cue": "冷靜否決、勸阻熬夜或無奈吐槽" },
+    "Tilt": { "label": "歪頭", "cue": "好奇傾聽、冷幽默眨眼或溫柔關心" },
+    "Flinch": { "label": "嚇一跳", "cue": "意外驚訝或突然被戳到" },
+    "Bounce": { "label": "輕快彈跳", "cue": "真心開心、慶祝完成里程碑" },
+    "Droop": { "label": "垂頭嘆氣", "cue": "心疼、遺憾或無奈嘆口氣" },
+    "Giggle": { "label": "輕笑", "cue": "害羞輕笑或忍不住偷笑" },
+    "Bow": { "label": "點頭致意", "cue": "鄭重感謝或禮貌致歉" },
+    "TurnAway": { "label": "傲嬌別頭", "cue": "害羞嘴硬或傲嬌轉開視線" }
+  },
+  "fx": {
+    "ParamFxGloom": { "label": "陰影(無語)", "cue": "強烈無語、冷吐槽或沉重嘆氣" },
+    "ParamFxHeavyBlush": { "label": "重度臉紅", "cue": "被直球稱讚到瞬間害羞破防" },
+    "ParamFxSweat08": { "label": "冷汗", "cue": "無奈擦汗、輕微尷尬或驚險過關" },
+    "ParamFxTearsSoft": { "label": "淚光", "cue": "感動、心疼或裝委屈" },
+    "ParamFxAngerVein": { "label": "額角青筋", "cue": "認真生氣警告熬夜或亂花錢" }
+  },
+  "pokeLadder": {
+    "light": [
+      { "expression": "wink", "motion": "Tilt", "outerParticle": "none", "holdMs": 3000 },
+      { "expression": "smile", "motion": "Nod", "outerParticle": "none", "holdMs": 3000 },
+      { "expression": "shy", "motion": "Giggle", "outerParticle": "heart", "holdMs": 3200 }
+    ],
+    "medium": [
+      { "expression": "tsundere", "motion": "TurnAway", "outerParticle": "none", "holdMs": 3400 },
+      { "expression": "shy_love", "motion": "Giggle", "outerParticle": "heart", "holdMs": 3400 },
+      { "expression": "unimpressed", "motion": "Shake", "outerParticle": "none", "holdMs": 3400 }
+    ],
+    "heavy": [
+      { "expression": "disgusted", "motion": "Shake", "outerParticle": "none", "holdMs": 4000 },
+      { "expression": "angry", "motion": "Flinch", "outerParticle": "none", "holdMs": 4000 },
+      { "expression": "squeeze", "motion": "Flinch", "outerParticle": "none", "holdMs": 3800 }
+    ]
+  }
+}

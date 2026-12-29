@@ -89,12 +89,14 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
             ikiUrl={pack.ikiUrl}
             runtimeChannel={s.runtimeChannel}
             expression={perf.expression}
+            defaultExpression={pack.customSemantics?.defaultExpression ?? null}
             loop={perf.loop}
             motionQueue={s.motionQueue}
             fxOverrides={s.fxOverrides}
             mouthOpen={s.mouthOpenOverride}
             eyeTrackingEnabled={s.eyeTrackingEnabled}
             framing={framing}
+            framingOverride={pack.customSemantics?.framingOverride ?? null}
             onRuntimeStatus={s.setRuntimeStatus}
             onError={() => setWebglFailed(true)}
           />

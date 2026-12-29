@@ -43,7 +43,7 @@ export const CompanionAvatarButton: React.FC<Props> = ({
       pokeAvatar();
       return;
     }
-    applyPerformanceCue({ expression: "smile", motion: "Nod", holdMs: 2600 });
+    applyPerformanceCue({ expression: "wink", motion: "Tilt", holdMs: 2600 });
     onOpenAgent();
   };
 

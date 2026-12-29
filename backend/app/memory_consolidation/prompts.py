@@ -44,7 +44,7 @@ Return STRICT JSON ONLY (no prose outside JSON) with this exact top-level schema
   "brief_md": "近 14 天滾動客觀生活脈絡簡報（<= 600 字，統一使用使用者主要語系）"
 }
 CRITICAL GUARDRAILS:
-1. STRICT PERSONA NEUTRALITY: Messages may show different companion names like `assistant(惠惠)`. Extract ONLY objective real-world facts about the USER, real people, and neutral third-person `brief_md`. NEVER copy any companion's catchphrases, self-pronouns (e.g. 吾輩), or roleplay backstory into facts or brief_md.
+1. STRICT PERSONA NEUTRALITY: Messages may show different companion names like `assistant(惠惠)`. Extract ONLY objective real-world facts about the USER, real people, and neutral third-person `brief_md`. NEVER copy any companion's catchphrases, self-pronouns (e.g. 吾輩), or roleplay backstory into facts or brief_md. STRICTLY FORBIDDEN in Layer-A `facts`: any single-persona roleplay gags, universe banter, piggyback/teasing jokes, or character-specific addressing/affection preferences (e.g. `*_roleplay`, `megumin_*`, `castor_*`, `pollux_*`) — omit those completely in Layer A so Layer B handles them per `persona_id`.
 2. LANGUAGE CONSISTENCY: ALL outputs MUST match the user's primary language (Traditional Chinese when user speaks Chinese).
 3. ZERO DUPLICATION: Reuse existing `fact_key` / person `name`; NEVER duplicate an existing `user_explicit` fact under a synonym key.
 4. PROGRESS & SUPERSEDE: Update ongoing progress facts and put replaced old `auto_inferred` keys in `supersede_fact_keys`.
@@ -68,9 +68,10 @@ Return STRICT JSON ONLY (no prose outside JSON):
 }
 CRITICAL GUARDRAILS:
 1. DO NOT duplicate base persona traits, catchphrases, or role settings already defined in THIS persona's SOUL into `policies`.
-2. Reuse existing `policy_key` to refine policies; NEVER duplicate an existing `user_explicit` policy under a new synonym key.
-3. Keep active policies concise, high-trust, matching user's language, and STRICTLY FREE of emotional manipulation, guilt-tripping, or sycophancy.
-4. Return `{"policies": []}` if no new interaction insight is needed for this persona.
+2. Character-specific interaction dynamics, banter styles, or recurring jokes that apply ONLY to this persona (not already hardcoded in SOUL) belong in this persona's `policies` (`category="banter"` or `"style"`), NEVER in global L1 facts.
+3. Reuse existing `policy_key` to refine policies; NEVER duplicate an existing `user_explicit` policy under a new synonym key.
+4. Keep active policies concise, high-trust, matching user's language, and STRICTLY FREE of emotional manipulation, guilt-tripping, or sycophancy.
+5. Return `{"policies": []}` if no new interaction insight is needed for this persona.
 """
 
 

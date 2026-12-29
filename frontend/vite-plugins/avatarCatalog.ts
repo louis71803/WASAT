@@ -3,29 +3,31 @@ import path from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
 
 type Source = "official" | "custom";
+type SemanticLabelOrObj = string | { label?: string; cue?: string };
 interface CustomSemantics {
-  expressions?: Record<string, { label?: string; prompt?: string; outerParticle?: string }>;
-  motions?: Record<string, string>;
-  loops?: Record<string, string>;
-  fx?: Record<string, string>;
-  customFx?: string[];
   displayName?: string;
+  defaultExpression?: string;
+  disabledMotions?: string[];
+  winkAlternates?: string[];
+  exposedFx?: string[];
+  personaStyle?: string;
+  expressions?: Record<string, { label?: string; cue?: string; prompt?: string; defaultMotion?: string; defaultLoop?: string; outerParticle?: string }>;
+  motions?: Record<string, SemanticLabelOrObj>;
+  loops?: Record<string, SemanticLabelOrObj>;
+  fx?: Record<string, SemanticLabelOrObj>;
+  customFx?: string[];
+  pokeLadder?: Record<string, unknown>;
+  framingOverride?: { x?: number; y?: number; size?: number };
 }
 interface IkiPackEntry {
-  id: string;
-  slug: string;
-  source: Source;
-  name: string;
-  ikiUrl: string;
-  expressions: string[];
-  motions: string[];
-  loops: string[];
-  fxParams: string[];
+  id: string; slug: string; source: Source; name: string; ikiUrl: string;
+  expressions: string[]; motions: string[]; loops: string[]; fxParams: string[];
   customSemantics?: CustomSemantics;
 }
 
 const SOURCES: readonly Source[] = ["official", "custom"];
 const CATALOG_URL = "/assets/avatar/catalog.json";
+const parseCache = new Map<string, { sig: string; entry: IkiPackEntry | null }>();
 const isObj = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 
 function extractIds(field: unknown): string[] {
@@ -40,44 +42,69 @@ function readMeta(metaPath: string): CustomSemantics | undefined {
   try {
     const raw: unknown = JSON.parse(fs.readFileSync(metaPath, "utf-8"));
     return isObj(raw) ? (raw as CustomSemantics) : undefined;
-  } catch {
-    return undefined;
+  } catch { return undefined; }
+}
+
+function fileSig(filePath: string): string {
+  try { const st = fs.statSync(filePath); return `${st.mtimeMs}:${st.size}`; } catch { return "missing"; }
+}
+
+function resolveFxParams(parsed: Record<string, unknown>, meta?: CustomSemantics): string[] {
+  const allParams: string[] = [];
+  const paramMap = new Map<string, string>();
+  if (Array.isArray(parsed.parameters)) {
+    for (const p of parsed.parameters) {
+      if (isObj(p) && typeof p.id === "string" && p.id.trim()) {
+        const clean = p.id.trim();
+        allParams.push(clean);
+        paramMap.set(clean.toLowerCase(), clean);
+      }
+    }
   }
+  if (Array.isArray(meta?.exposedFx) && meta.exposedFx.length > 0) {
+    const curated: string[] = [];
+    const seen = new Set<string>();
+    for (const rawId of meta.exposedFx) {
+      if (typeof rawId !== "string" || !rawId.trim()) continue;
+      const exact = paramMap.get(rawId.trim().toLowerCase());
+      if (exact && !seen.has(exact.toLowerCase())) { seen.add(exact.toLowerCase()); curated.push(exact); }
+    }
+    return curated;
+  }
+  const fxSet = new Set<string>(allParams.filter((id) => id.startsWith("ParamFx")));
+  for (const fxId of meta?.customFx ?? []) {
+    if (typeof fxId === "string" && fxId.trim()) fxSet.add(fxId.trim());
+  }
+  return [...fxSet];
 }
 
 function buildEntry(source: Source, slug: string, ikiPath: string, ikiUrl: string, metaPath: string): IkiPackEntry | null {
+  const sig = `${fileSig(ikiPath)}|${fileSig(metaPath)}`;
+  const cached = parseCache.get(ikiPath);
+  if (cached && cached.sig === sig) return cached.entry;
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(ikiPath, "utf-8"));
-    if (!isObj(parsed)) return null;
+    if (!isObj(parsed)) { parseCache.set(ikiPath, { sig, entry: null }); return null; }
     const meta = readMeta(metaPath);
-    const fxSet = new Set<string>();
-    if (Array.isArray(parsed.parameters)) {
-      for (const p of parsed.parameters) {
-        if (isObj(p) && typeof p.id === "string" && p.id.startsWith("ParamFx")) fxSet.add(p.id);
-      }
-    }
-    for (const fxId of meta?.customFx ?? []) {
-      if (typeof fxId === "string" && fxId.trim()) fxSet.add(fxId.trim());
-    }
+    const disabled = new Set(
+      (meta?.disabledMotions ?? []).filter((m): m is string => typeof m === "string" && Boolean(m.trim())).map((m) => m.trim().toLowerCase())
+    );
+    const motions = extractIds(parsed.motions).filter((m) => !disabled.has(m.toLowerCase()));
     const name =
       (typeof meta?.displayName === "string" && meta.displayName.trim()) ||
-      (typeof parsed.name === "string" && parsed.name.trim()) ||
-      slug;
+      (typeof parsed.name === "string" && parsed.name.trim()) || slug;
     const rawLoops = extractIds(parsed.loops);
     const loops = rawLoops.some((l) => l.toLowerCase() === "idle") ? rawLoops : ["Idle", ...rawLoops];
-    return {
-      id: `${source}/${slug}`,
-      slug,
-      source,
-      name,
-      ikiUrl,
-      expressions: extractIds(parsed.expressions),
-      motions: extractIds(parsed.motions),
-      loops,
-      fxParams: [...fxSet],
+    const entry: IkiPackEntry = {
+      id: `${source}/${slug}`, slug, source, name, ikiUrl,
+      expressions: extractIds(parsed.expressions), motions, loops,
+      fxParams: resolveFxParams(parsed, meta),
       ...(meta ? { customSemantics: meta } : {}),
     };
+    parseCache.set(ikiPath, { sig, entry });
+    return entry;
   } catch {
+    parseCache.set(ikiPath, { sig, entry: null });
     return null;
   }
 }

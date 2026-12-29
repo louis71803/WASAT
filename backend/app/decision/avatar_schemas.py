@@ -24,6 +24,7 @@ class AvatarCapabilityItem(BaseModel):
     id: str = Field(..., min_length=1, max_length=80)
     label: str = Field(default="", max_length=60)
     cue: str = Field(default="", max_length=200)
+    default_motion: str | None = Field(default=None, max_length=60)
 
 
 class AvatarCapabilitiesPayload(BaseModel):
@@ -31,6 +32,8 @@ class AvatarCapabilitiesPayload(BaseModel):
 
     pack_id: str = Field(default="default", max_length=120)
     pack_name: str = Field(default="", max_length=120)
+    persona_style: str = Field(default="", max_length=400)
+    disabled_motions: list[str] = Field(default_factory=list)
     expressions: list[AvatarCapabilityItem] = Field(default_factory=list)
     motions: list[AvatarCapabilityItem] = Field(default_factory=list)
     loops: list[str] = Field(default_factory=lambda: ["Idle", "Listening", "Thinking", "Swaying"])

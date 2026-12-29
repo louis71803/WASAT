@@ -17,8 +17,9 @@ export function applyPersonaAvatarIfBound(avatarPackId?: string | null): void {
   const cleanId = (avatarPackId ?? "").trim();
   if (!cleanId) return;
   const store = useAvatarStore.getState();
-  if (store.catalog.some((p) => p.id === cleanId)) {
-    store.selectPack(cleanId);
+  const matched = store.catalog.find((p) => p.id.toLowerCase() === cleanId.toLowerCase());
+  if (matched) {
+    store.selectPack(matched.id);
   }
 }
 

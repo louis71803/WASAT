@@ -2,6 +2,7 @@
 
 import aiosqlite
 
+from app.core.l1_hygiene import relocate_persona_specific_l1_facts
 from app.core.schema_ddl import (
     DEFAULT_DESK_WHITELIST_KEYWORDS,
     DEFAULT_PROACTIVE_RULES,
@@ -218,3 +219,17 @@ async def run_migrations(conn: aiosqlite.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_rel_policies_persona_active ON relationship_policies(persona_id, active)",
     ):
         await conn.execute(idx_sql)
+
+    hygiene_cur = await conn.execute(
+        "SELECT value FROM app_settings WHERE key = 'migration_l1_persona_hygiene_v1'"
+    )
+    if await hygiene_cur.fetchone() is None:
+        fact_cnt_row = await (await conn.execute("SELECT COUNT(*) AS cnt FROM user_profile_facts")).fetchone()
+        if fact_cnt_row and int(fact_cnt_row["cnt"]) > 0:
+            await relocate_persona_specific_l1_facts(conn)
+            await conn.execute(
+                """
+                INSERT INTO app_settings (key, value, is_secret, updated_at)
+                VALUES ('migration_l1_persona_hygiene_v1', '1', 0, datetime('now'))
+                """
+            )

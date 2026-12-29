@@ -168,8 +168,10 @@ async def decide_avatar_cue(
     caps = await get_avatar_capabilities(db)
     tools = tool_names_used or []
     clean_reply = (assistant_reply or "").replace("|||", " ").strip()[:400]
+    style_hint = caps.persona_style.strip()[:300]
     state_text = "\n".join(
         part for part in (
+            f"角色表演風格傾向：{style_hint}" if style_hint else "",
             f"使用者說：{(user_text or '').strip()[:200]}",
             f"夥伴回覆：{clean_reply}",
             f"剛執行工具：{', '.join(tools[:6])}" if tools else "",

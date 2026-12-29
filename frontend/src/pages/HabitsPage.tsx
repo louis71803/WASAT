@@ -8,6 +8,7 @@ import {
 import { HabitHeatmap } from "@/components/habits/HabitHeatmap";
 import { HabitFormModal } from "@/components/habits/HabitFormModal";
 import { HabitCard } from "@/components/habits/HabitCard";
+import { HabitStatsGrid } from "@/components/habits/HabitStatsGrid";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { useAvatarStore } from "@/stores/useAvatarStore";
 import { Plus, RefreshCw, Sparkles } from "lucide-react";
@@ -62,8 +63,18 @@ export const HabitsPage: React.FC = () => {
 
   const handleQuickLog = async (habitId: number) => {
     try {
-      await habitsApi.logCheckin(habitId, { count: 1 });
-      useAvatarStore.getState().triggerCelebration();
+      const targetHabit = habits.find((h) => h.id === habitId);
+      const logRes = await habitsApi.logCheckin(habitId, { count: 1 });
+      const weeklyTarget = targetHabit?.target_per_week || 1;
+      const prevWeekCount = targetHabit?.week_count ?? 0;
+      const weeklyGoalJustMet =
+        targetHabit?.frequency_type === "weekly" &&
+        prevWeekCount < weeklyTarget &&
+        prevWeekCount + 1 >= weeklyTarget;
+      useAvatarStore.getState().triggerLifeEvent("habit", {
+        streak: logRes.current_streak,
+        weeklyGoalJustMet,
+      });
       await loadData();
     } catch {
       // Ignore
@@ -71,12 +82,7 @@ export const HabitsPage: React.FC = () => {
   };
 
   const handleUndoLog = async (logId: number) => {
-    try {
-      await habitsApi.undoLog(logId);
-      await loadData();
-    } catch {
-      // Ignore
-    }
+    try { await habitsApi.undoLog(logId); await loadData(); } catch { /* ignore */ }
   };
 
   const handleDeleteHabit = async (habitId: number) => {
@@ -85,26 +91,16 @@ export const HabitsPage: React.FC = () => {
       await habitsApi.remove(habitId);
       if (selectedHabitId === habitId) setSelectedHabitId(null);
       await loadData();
-    } catch {
-      // Ignore
-    }
+    } catch { /* ignore */ }
   };
 
   const handleToggleArchive = async (habit: HabitResponse) => {
-    try {
-      await habitsApi.update(habit.id, { archived: !habit.archived });
-      await loadData();
-    } catch {
-      // Ignore
-    }
+    try { await habitsApi.update(habit.id, { archived: !habit.archived }); await loadData(); } catch { /* ignore */ }
   };
 
   const handleModalSubmit = async (payload: HabitCreate) => {
-    if (editingHabit) {
-      await habitsApi.update(editingHabit.id, payload);
-    } else {
-      await habitsApi.create(payload);
-    }
+    if (editingHabit) await habitsApi.update(editingHabit.id, payload);
+    else await habitsApi.create(payload);
     await loadData();
   };
 
@@ -124,7 +120,6 @@ export const HabitsPage: React.FC = () => {
             依使用者時區精準記錄打卡、累積連續天數 (Streak)，打卡自動連動 Cubic 終端推播
           </p>
         </div>
-
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -136,10 +131,7 @@ export const HabitsPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setEditingHabit(null);
-              setModalOpen(true);
-            }}
+            onClick={() => { setEditingHabit(null); setModalOpen(true); }}
             className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm transition-all"
           >
             <Plus className="w-4 h-4" />
@@ -148,51 +140,11 @@ export const HabitsPage: React.FC = () => {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <WarmInteractiveCard glowTone="sage" padding="md">
-          <span className="text-[11px] text-[var(--wasat-text-muted)] font-semibold">今日每日習慣完成率</span>
-          <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-extrabold font-mono text-[#4F8A6E] dark:text-[#6EB08F]">
-              {stats.dailyRate}%
-            </span>
-            <span className="text-xs text-[var(--wasat-text-muted)]">
-              ({stats.completedDaily}/{stats.totalDaily})
-            </span>
-          </div>
-        </WarmInteractiveCard>
-
-        <WarmInteractiveCard glowTone="neutral" padding="md">
-          <span className="text-[11px] text-[var(--wasat-text-muted)] font-semibold">本週彈性習慣達標</span>
-          <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-extrabold font-mono text-[var(--wasat-text)]">
-              {stats.completedWeekly} / {stats.totalWeekly}
-            </span>
-            <span className="text-xs text-[var(--wasat-text-muted)]">
-              ({stats.weeklyRate}%)
-            </span>
-          </div>
-        </WarmInteractiveCard>
-
-        <WarmInteractiveCard glowTone="terracotta" padding="md">
-          <span className="text-[11px] text-[var(--wasat-text-muted)] font-semibold">年度活躍天數</span>
-          <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-extrabold font-mono text-[#D97757] dark:text-[#E88D6D]">
-              {heatmap?.active_days ?? 0}
-            </span>
-            <span className="text-xs text-[var(--wasat-text-muted)]">天 / 365天</span>
-          </div>
-        </WarmInteractiveCard>
-
-        <WarmInteractiveCard glowTone="amber" padding="md">
-          <span className="text-[11px] text-[var(--wasat-text-muted)] font-semibold">最長連續紀錄</span>
-          <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400">
-              {heatmap?.max_streak ?? 0}
-            </span>
-            <span className="text-xs text-[var(--wasat-text-muted)]">天</span>
-          </div>
-        </WarmInteractiveCard>
-      </div>
+      <HabitStatsGrid
+        stats={stats}
+        activeDays={heatmap?.active_days ?? 0}
+        maxStreak={heatmap?.max_streak ?? 0}
+      />
 
       <WarmInteractiveCard glowTone="sage" padding="md">
         <div className="space-y-4">
@@ -262,10 +214,7 @@ export const HabitsPage: React.FC = () => {
                 habit={habit}
                 onQuickLog={handleQuickLog}
                 onUndoLog={handleUndoLog}
-                onEdit={(h) => {
-                  setEditingHabit(h);
-                  setModalOpen(true);
-                }}
+                onEdit={(h) => { setEditingHabit(h); setModalOpen(true); }}
                 onToggleArchive={handleToggleArchive}
                 onDelete={handleDeleteHabit}
               />

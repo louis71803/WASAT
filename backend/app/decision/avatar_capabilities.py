@@ -36,6 +36,21 @@ _DEFAULT_EXPRESSIONS: tuple[tuple[str, str, str], ...] = (
     ("playful", "得意貓嘴", "古靈精怪、抓包調侃或俏皮開玩笑"),
 )
 
+_EXTENDED_EXPRESSIONS: tuple[tuple[str, str, str], ...] = (
+    ("smile_closed", "閉口微笑", "平靜溫柔的日常閉口微笑或專注傾聽"),
+    ("fang_happy", "虎牙燦笑", "元氣滿滿的招牌虎牙笑、開心應援或完成小任務"),
+    ("teary_joy", "感動淚笑", "達成習慣連勝或重要里程碑時超級感動慶祝"),
+    ("wink_L", "左眨眼", "俏皮左眼眨眼、默契暗示或輕快調侃"),
+    ("shy_love", "心動羞怯", "被真誠稱讚或偏愛時臉紅心動"),
+    ("love", "滿眼愛心", "深深肯定、溫暖寵溺或熱情應援"),
+    ("starry", "星星眼", "超級期待、閃亮興奮或慶祝里程碑"),
+    ("dizzy", "頭暈目眩", "一口氣處理大量檔案、長篇 PDF 或資訊過載"),
+    ("crying", "淚眼大哭", "誇張委屈撒嬌、心疼或大受感動"),
+    ("yummy", "嘴饞美味", "美食雷達啟動、聊到美食或餐飲記帳嘴饞發亮"),
+    ("mischievous", "小惡魔壞笑", "看穿心思、古靈精怪捉弄對方或開玩笑"),
+    ("teary_tease", "淚眼吐舌", "邊笑邊調皮吐舌、無奈又好笑地戲精調侃"),
+)
+
 _DEFAULT_MOTIONS: tuple[tuple[str, str, str], ...] = (
     ("Nod", "點頭", "同意、確認完成、肯定回應"),
     ("Shake", "搖頭", "否定、無奈吐槽、嫌棄或勸阻"),
@@ -67,7 +82,9 @@ DEFAULT_AVATAR_CAPABILITIES = AvatarCapabilitiesPayload(
     outer_particles=list(VALID_OUTER_PARTICLES),
 )
 
-_DEFAULT_EXPR_MAP = {i.lower(): (lbl, cue) for i, lbl, cue in _DEFAULT_EXPRESSIONS}
+_DEFAULT_EXPR_MAP = {
+    i.lower(): (lbl, cue) for i, lbl, cue in (*_DEFAULT_EXPRESSIONS, *_EXTENDED_EXPRESSIONS)
+}
 _DEFAULT_MOTION_MAP = {i.lower(): (lbl, cue) for i, lbl, cue in _DEFAULT_MOTIONS}
 _DEFAULT_FX_MAP = {i.lower(): (lbl, cue) for i, lbl, cue in _DEFAULT_FX}
 
@@ -83,26 +100,41 @@ def clear_avatar_capabilities_cache() -> None:
 def _normalize_items(
     items: list[AvatarCapabilityItem],
     defaults: dict[str, tuple[str, str]],
+    *,
+    excluded_lower: set[str] | None = None,
 ) -> list[AvatarCapabilityItem]:
     seen: set[str] = set()
+    blocked = excluded_lower or set()
     normalized: list[AvatarCapabilityItem] = []
     for item in items:
         clean_id = item.id.strip()
         if not clean_id:
             continue
         key = clean_id.lower()
-        if key in seen:
+        if key in seen or key in blocked:
             continue
         seen.add(key)
         def_lbl, def_cue = defaults.get(key, ("", ""))
         label = item.label.strip() or def_lbl or clean_id
         cue = item.cue.strip() or def_cue or f"自訂表情或動作：{clean_id}"
-        normalized.append(AvatarCapabilityItem(id=clean_id, label=label, cue=cue))
+        raw_dm = (item.default_motion or "").strip() or None
+        default_motion = None if (raw_dm and raw_dm.lower() in blocked) else raw_dm
+        normalized.append(
+            AvatarCapabilityItem(id=clean_id, label=label, cue=cue, default_motion=default_motion)
+        )
     return normalized
 
 
 def normalize_capabilities(payload: AvatarCapabilitiesPayload) -> AvatarCapabilitiesPayload:
-    """Deduplicate capability entries and backfill missing cues for newly added .iki items."""
+    """Deduplicate capability entries, drop disabled_motions, and backfill missing cues."""
+    disabled_motions: list[str] = []
+    disabled_lower: set[str] = set()
+    for raw_m in payload.disabled_motions:
+        clean_m = raw_m.strip()
+        if clean_m and clean_m.lower() not in disabled_lower:
+            disabled_lower.add(clean_m.lower())
+            disabled_motions.append(clean_m)
+
     loops = [lp.strip() for lp in payload.loops if lp.strip()]
     if not any(lp.lower() == "idle" for lp in loops):
         loops = ["Idle", *loops]
@@ -112,8 +144,10 @@ def normalize_capabilities(payload: AvatarCapabilitiesPayload) -> AvatarCapabili
     return AvatarCapabilitiesPayload(
         pack_id=payload.pack_id.strip() or "default",
         pack_name=payload.pack_name.strip() or payload.pack_id.strip() or "default",
+        persona_style=payload.persona_style.strip(),
+        disabled_motions=disabled_motions,
         expressions=_normalize_items(payload.expressions, _DEFAULT_EXPR_MAP),
-        motions=_normalize_items(payload.motions, _DEFAULT_MOTION_MAP),
+        motions=_normalize_items(payload.motions, _DEFAULT_MOTION_MAP, excluded_lower=disabled_lower),
         loops=loops,
         fx_params=_normalize_items(payload.fx_params, _DEFAULT_FX_MAP),
         outer_particles=particles,

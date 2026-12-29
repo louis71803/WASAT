@@ -43,8 +43,9 @@ def sanitize_avatar_cue(
     latency_ms: int = 0,
 ) -> AvatarCue:
     """Strictly whitelist expression/motion/loop/fx IDs against active .iki capabilities."""
+    disabled_motion_set = {m.strip().lower() for m in caps.disabled_motions if m.strip()}
     expr_map = _case_map([e.id for e in caps.expressions])
-    motion_map = _case_map([m.id for m in caps.motions])
+    motion_map = _case_map([m.id for m in caps.motions if m.id.strip().lower() not in disabled_motion_set])
     loop_map = _case_map(caps.loops)
     fx_map = _case_map([f.id for f in caps.fx_params])
 
@@ -100,8 +101,9 @@ def heuristic_avatar_cue(
     latency_ms: int = 0,
 ) -> AvatarCue:
     """Zero-cost Chinese semantic fallback filtered strictly through active .iki capabilities."""
+    disabled_motion_set = {m.strip().lower() for m in caps.disabled_motions if m.strip()}
     expr_map = _case_map([e.id for e in caps.expressions])
-    motion_map = _case_map([m.id for m in caps.motions])
+    motion_map = _case_map([m.id for m in caps.motions if m.id.strip().lower() not in disabled_motion_set])
     reply = assistant_reply
     combined = f"{user_text}\n{reply}"
 
@@ -115,22 +117,36 @@ def heuristic_avatar_cue(
         motion = _pick_first(motion_map, ("Flinch", "Shake"))
     elif any(k in reply for k in ("哼", "才不是", "才、才不是", "吾乃", "爆裂", "不客氣")):
         expr = _pick_first(expr_map, ("tsundere", "smug", "shy"))
-        motion = _pick_first(motion_map, ("TurnAway", "Wink"))
-    elif any(k in reply for k in ("嘻嘻", "嘿嘿", "偷懶", "抓包", "喵")):
-        expr = _pick_first(expr_map, ("playful", "smug", "wink"))
-        motion = _pick_first(motion_map, ("Wink", "Giggle"))
+        motion = _pick_first(motion_map, ("TurnAway", "Tilt"))
+    elif any(k in reply for k in ("好暈", "眼花", "好多頁", "太長了", "頭暈")):
+        expr = _pick_first(expr_map, ("dizzy", "squeeze", "unimpressed"))
+        motion = _pick_first(motion_map, ("Shake", "Droop"))
+    elif any(k in combined for k in ("好吃", "拉麵", "晚餐", "喝咖啡", "嘴饞", "美食", "甜點")):
+        expr = _pick_first(expr_map, ("yummy", "fang_happy", "laugh", "smile"))
+        motion = _pick_first(motion_map, ("Tilt", "Bounce"))
+        particle = "sparkle"
+    elif any(k in reply for k in ("太強了", "連勝", "達標", "感動", "恭喜")):
+        expr = _pick_first(expr_map, ("teary_joy", "starry", "fang_happy", "laugh", "smile"))
+        motion = _pick_first(motion_map, ("Bounce", "Nod"))
+        particle = "sparkle"
+    elif any(k in reply for k in ("嘻嘻", "嘿嘿", "捉弄", "偷懶", "抓包", "喵")):
+        expr = _pick_first(expr_map, ("mischievous", "playful", "wink", "smug"))
+        motion = _pick_first(motion_map, ("Giggle", "Tilt"))
     elif any(k in reply for k in ("無語", "真是的", "又忘了", "嘆氣", "暈")):
         expr = _pick_first(expr_map, ("unimpressed", "disgusted", "sad"))
         motion = _pick_first(motion_map, ("Shake", "Droop"))
+    elif any(k in reply for k in ("嗚嗚", "好委屈", "哭哭")):
+        expr = _pick_first(expr_map, ("crying", "teary_tease", "sad"))
+        motion = _pick_first(motion_map, ("Droop", "Shake"))
     elif user_mood_energy in ("tired_low", "stressed") or any(k in reply for k in ("辛苦了", "休息", "沒關係", "加油", "抱")):
         expr = _pick_first(expr_map, ("relieved", "smile"))
         motion = _pick_first(motion_map, ("Tilt", "Nod"))
     elif any(k in combined for k in ("謝謝誇獎", "害羞", "臉紅", "過獎")):
-        expr = _pick_first(expr_map, ("shy", "squeeze", "smile"))
+        expr = _pick_first(expr_map, ("shy_love", "shy", "squeeze", "smile"))
         motion = _pick_first(motion_map, ("Giggle", "Tilt"))
         particle = "heart"
     elif any(t in _CELEBRATION_TOOLS for t in tool_names_used) or any(k in reply for k in ("完成", "太棒了", "讚", "已記錄", "已新增")):
-        expr = _pick_first(expr_map, ("laugh", "smile"))
+        expr = _pick_first(expr_map, ("fang_happy", "laugh", "smile"))
         motion = _pick_first(motion_map, ("Bounce", "Nod"))
         particle = "sparkle"
     else:

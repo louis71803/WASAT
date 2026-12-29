@@ -30,13 +30,19 @@ export const PersonaAvatarBindField: React.FC<Props> = ({ value, onChange }) => 
     ];
 
     const trimmed = value.trim();
-    const hasMatch = trimmed !== "" && catalog.some((p) => p.id === trimmed);
+    const hasMatch =
+      trimmed !== "" && catalog.some((p) => p.id.toLowerCase() === trimmed.toLowerCase());
     if (trimmed !== "" && !hasMatch) {
+      const isOfficial = trimmed.toLowerCase().startsWith("official/");
       list.push({
         value: trimmed,
-        label: `${trimmed}（找不到原模型，已自動降級）`,
-        group: "已失效綁定",
-        description: "原 .iki 檔案已移除，可重新選擇或改回不綁定",
+        label: isOfficial
+          ? `${trimmed}（尚未下載官方模型，暫以暖光徽章顯示）`
+          : `${trimmed}（找不到原模型，已自動降級）`,
+        group: isOfficial ? "官方角色（待下載）" : "已失效綁定",
+        description: isOfficial
+          ? "可執行 tools/download_official_avatars.py 或 scripts/download-official-avatars.bat 一鍵下載"
+          : "原 .iki 檔案已移除，可重新選擇或改回不綁定",
       });
     }
 

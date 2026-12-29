@@ -211,10 +211,18 @@ def test_proactive_event_triggers_cubic_and_persona_crud(isolated_test_env: Path
     set_llm_client_override(mock_llm)
 
     with TestClient(app) as client:
-        # 1. Persona CRUD & last-persona delete protection
+        # 1. Persona CRUD & last-persona delete protection (fresh DB seeds Castor active + Pollux standby)
         personas = client.get("/api/v1/agent/personas").json()
-        assert len(personas) == 1
+        assert len(personas) == 2
+        assert personas[0]["is_active"] is True
+        assert personas[0]["avatar_pack_id"] == "official/castor"
+        assert personas[1]["is_active"] is False
+        assert personas[1]["avatar_pack_id"] == "official/pollux"
         default_id = personas[0]["id"]
+        second_id = personas[1]["id"]
+
+        # Deleting one of the two seeded twins succeeds, leaving 1 remaining
+        assert client.delete(f"/api/v1/agent/personas/{second_id}").status_code == 204
 
         # Cannot delete last remaining persona
         del_last = client.delete(f"/api/v1/agent/personas/{default_id}")

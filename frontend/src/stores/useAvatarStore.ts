@@ -1,14 +1,11 @@
 import { create } from "zustand";
 import {
-  getExpressionLabel,
-  getFxLabel,
-  getMotionLabel,
   loadAvatarCatalog,
   type AvatarFxOverrides,
   type IkiAvatarPackSummary,
   type OuterParticleType,
 } from "@/api/avatarAssets";
-import { decisionApi, type AvatarCuePayload } from "@/api/decision";
+import type { AvatarCuePayload } from "@/api/decision";
 import {
   getStableIkiVersion,
   readStoredIkiChannel,
@@ -17,8 +14,17 @@ import {
   type IkiRuntimeChannel,
 } from "@/api/ikiRuntime";
 import {
-  HEAVY_POKE_CUES,
-  LIGHT_POKE_CUES,
+  buildLifeEventCue,
+  pickAvatarPack,
+  readAvatarPrefs,
+  saveAvatarPrefs,
+  syncPackCapabilitiesToServer,
+  type LifeEventMeta,
+  type LifeEventType,
+} from "@/stores/avatarLifeEvents";
+import {
+  normalizeCueForPack,
+  pickPokeCue,
   resolveEffectivePerformance,
   type EffectivePerformance,
   type EffectivePerformanceInput,
@@ -31,14 +37,10 @@ export {
   type EffectivePerformance,
   type EffectivePerformanceInput,
   type IdleSleepStage,
+  type LifeEventMeta,
+  type LifeEventType,
   type PerformanceCue,
 };
-
-interface StoredPrefs {
-  selectedPackId: string;
-  eyeTrackingEnabled: boolean;
-  chatStageExpanded: boolean;
-}
 
 interface AvatarStore {
   catalog: IkiAvatarPackSummary[];
@@ -82,64 +84,14 @@ interface AvatarStore {
   applyPerformanceCue: (cue: PerformanceCue) => void;
   applyServerAvatarCue: (cue: AvatarCuePayload) => void;
   triggerCelebration: () => void;
+  triggerLifeEvent: (eventType: LifeEventType, meta?: LifeEventMeta) => void;
   pokeAvatar: () => void;
 }
 
-function syncPackCapabilities(pack: IkiAvatarPackSummary | null): void {
-  if (!pack) return;
-  const semExpr = pack.customSemantics?.expressions ?? {};
-  void decisionApi
-    .syncAvatarCapabilities({
-      pack_id: pack.id,
-      pack_name: pack.name,
-      expressions: pack.expressions.map((id) => ({
-        id,
-        label: getExpressionLabel(id, pack),
-        cue: semExpr[id]?.prompt?.trim() ?? "",
-      })),
-      motions: pack.motions.map((id) => ({ id, label: getMotionLabel(id, pack), cue: "" })),
-      loops: pack.loops,
-      fx_params: pack.fxParams.map((id) => ({ id, label: getFxLabel(id, pack), cue: "" })),
-      outer_particles: ["none", "zzz", "music", "sparkle", "heart"],
-    })
-    .catch(() => undefined);
-}
-
-const PREFS_KEY = "wasat_avatar_prefs_v2";
 let cueTimer: number | null = null;
 let motionSeq = 0;
 let pokeTimestamps: number[] = [];
-let lightPokeIdx = 0;
-let heavyPokeIdx = 0;
-
-function readPrefs(): StoredPrefs {
-  const def: StoredPrefs = { selectedPackId: "auto", eyeTrackingEnabled: true, chatStageExpanded: true };
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return def;
-    const obj = JSON.parse(raw) as Record<string, unknown>;
-    return {
-      selectedPackId: typeof obj.selectedPackId === "string" ? obj.selectedPackId : "auto",
-      eyeTrackingEnabled: typeof obj.eyeTrackingEnabled === "boolean" ? obj.eyeTrackingEnabled : true,
-      chatStageExpanded: typeof obj.chatStageExpanded === "boolean" ? obj.chatStageExpanded : true,
-    };
-  } catch {
-    return def;
-  }
-}
-
-const savePrefs = (prefs: StoredPrefs): void => {
-  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
-};
-
-function pickPack(catalog: IkiAvatarPackSummary[], id: string): { pack: IkiAvatarPackSummary | null; resolvedId: string } {
-  if (id === "none") return { pack: null, resolvedId: "none" };
-  if (id === "auto") return { pack: catalog[0] ?? null, resolvedId: "auto" };
-  const exact = catalog.find((p) => p.id === id);
-  return exact ? { pack: exact, resolvedId: id } : { pack: catalog[0] ?? null, resolvedId: "auto" };
-}
-
-const initPrefs = readPrefs();
+const initPrefs = readAvatarPrefs();
 
 export const useAvatarStore = create<AvatarStore>((set, get) => ({
   catalog: [],
@@ -168,18 +120,21 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   initAvatarPacks: async () => {
     const doc = await loadAvatarCatalog();
     const { selectedPackId, eyeTrackingEnabled, chatStageExpanded } = get();
-    const { pack, resolvedId } = pickPack(doc.packs, selectedPackId);
-    if (resolvedId !== selectedPackId) savePrefs({ selectedPackId: resolvedId, eyeTrackingEnabled, chatStageExpanded });
+    const { pack, resolvedId } = pickAvatarPack(doc.packs, selectedPackId);
+    if (resolvedId !== selectedPackId) saveAvatarPrefs({ selectedPackId: resolvedId, eyeTrackingEnabled, chatStageExpanded });
     set({ catalog: doc.packs, catalogLoaded: true, selectedPackId: resolvedId, activePack: pack });
-    syncPackCapabilities(pack);
+    syncPackCapabilitiesToServer(pack);
   },
 
   selectPack: (packId) => {
     const { catalog, eyeTrackingEnabled, chatStageExpanded } = get();
-    const { pack, resolvedId } = pickPack(catalog, packId);
-    savePrefs({ selectedPackId: resolvedId, eyeTrackingEnabled, chatStageExpanded });
-    set({ selectedPackId: resolvedId, activePack: pack, studioOverrideActive: false, activeExpression: null, activeLoop: "Idle", fxOverrides: {}, mouthOpenOverride: 0, outerParticle: "none" });
-    syncPackCapabilities(pack);
+    const { pack, resolvedId } = pickAvatarPack(catalog, packId);
+    saveAvatarPrefs({ selectedPackId: resolvedId, eyeTrackingEnabled, chatStageExpanded });
+    set({
+      selectedPackId: resolvedId, activePack: pack, studioOverrideActive: false, cueActive: false,
+      activeExpression: null, activeLoop: "Idle", fxOverrides: {}, mouthOpenOverride: 0, outerParticle: "none",
+    });
+    syncPackCapabilitiesToServer(pack);
   },
 
   setRuntimeChannel: (channel) => {
@@ -193,13 +148,13 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
 
   setEyeTrackingEnabled: (enabled) => {
     const { selectedPackId, chatStageExpanded } = get();
-    savePrefs({ selectedPackId, eyeTrackingEnabled: enabled, chatStageExpanded });
+    saveAvatarPrefs({ selectedPackId, eyeTrackingEnabled: enabled, chatStageExpanded });
     set({ eyeTrackingEnabled: enabled });
   },
 
   setChatStageExpanded: (expanded) => {
     const { selectedPackId, eyeTrackingEnabled } = get();
-    savePrefs({ selectedPackId, eyeTrackingEnabled, chatStageExpanded: expanded });
+    saveAvatarPrefs({ selectedPackId, eyeTrackingEnabled, chatStageExpanded: expanded });
     set({ chatStageExpanded: expanded });
   },
 
@@ -219,11 +174,15 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   setMouthOpenOverride: (value) => set({ mouthOpenOverride: Math.max(0, Math.min(1, value)) }),
   resetStudioOverrides: () => {
     if (cueTimer !== null) { window.clearTimeout(cueTimer); cueTimer = null; }
-    set({ studioOverrideActive: false, cueActive: false, activeExpression: null, activeLoop: "Idle", fxOverrides: {}, mouthOpenOverride: 0, outerParticle: "none" });
+    set({
+      studioOverrideActive: false, cueActive: false, activeExpression: null,
+      activeLoop: "Idle", fxOverrides: {}, mouthOpenOverride: 0, outerParticle: "none",
+    });
   },
 
-  applyPerformanceCue: (cue) => {
+  applyPerformanceCue: (rawCue) => {
     if (cueTimer !== null) { window.clearTimeout(cueTimer); cueTimer = null; }
+    const cue = normalizeCueForPack(rawCue, get().activePack);
     const holdMs = cue.holdMs ?? 4000;
     set((prev) => ({
       studioOverrideActive: false,
@@ -244,28 +203,22 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
 
   applyServerAvatarCue: (cue) =>
     get().applyPerformanceCue({
-      expression: cue.expression ?? null,
-      motion: cue.motion ?? undefined,
-      loop: cue.loop ?? undefined,
-      fx: cue.fx ?? {},
-      outerParticle: cue.outer_particle ?? "none",
-      holdMs: cue.hold_ms || 4500,
+      expression: cue.expression ?? null, motion: cue.motion ?? undefined, loop: cue.loop ?? undefined,
+      fx: cue.fx ?? {}, outerParticle: cue.outer_particle ?? "none", holdMs: cue.hold_ms || 4500,
     }),
 
-  triggerCelebration: () =>
-    get().applyPerformanceCue({ expression: "laugh", motion: "Bounce", outerParticle: "sparkle", holdMs: 4000 }),
+  triggerCelebration: () => get().triggerLifeEvent("expense"),
+
+  triggerLifeEvent: (eventType, meta) => {
+    get().applyPerformanceCue(buildLifeEventCue(eventType, meta, get().activePack));
+  },
 
   pokeAvatar: () => {
     const now = Date.now();
     pokeTimestamps = pokeTimestamps.filter((ts) => now - ts <= 3000);
     pokeTimestamps.push(now);
-    if (pokeTimestamps.length >= 6) {
-      pokeTimestamps = [];
-      get().applyPerformanceCue(HEAVY_POKE_CUES[heavyPokeIdx++ % HEAVY_POKE_CUES.length]);
-    } else if (pokeTimestamps.length >= 4) {
-      get().applyPerformanceCue({ expression: "surprised", motion: "Flinch", holdMs: 3200 });
-    } else {
-      get().applyPerformanceCue(LIGHT_POKE_CUES[lightPokeIdx++ % LIGHT_POKE_CUES.length]);
-    }
+    const count = pokeTimestamps.length;
+    if (count >= 6) pokeTimestamps = [];
+    get().applyPerformanceCue(pickPokeCue(count, get().activePack));
   },
 }));

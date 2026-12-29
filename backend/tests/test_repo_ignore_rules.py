@@ -146,11 +146,12 @@ def test_anti_secret_and_db_leak_rules() -> None:
             assert not name.endswith((".key", ".pem", ".db", ".db-wal", ".db-shm")), f"Tracked secret/DB: {path_str}"
             assert ".sqlite" not in name, f"Tracked sqlite file: {path_str}"
             assert not path_str.startswith("data/attachments/"), f"Tracked attachment file: {path_str}"
+            assert not name.endswith(".iki"), f"Tracked .iki binary model: {path_str}"
             assert name != "mykey.py", f"Tracked mykey.py: {path_str}"
 
 
 def test_avatar_pack_ignore_rules() -> None:
-    """Custom avatar packs (.iki & folders) must be ignored by .gitignore but NEVER by .dockerignore."""
+    """Custom packs & official .iki binaries must be ignored by .gitignore, while metadata/docs stay tracked and Docker keeps all."""
     gitignore_pats = _read_ignore_patterns(WASAT_ROOT / ".gitignore")
     dockerignore_pats = _read_ignore_patterns(WASAT_ROOT / ".dockerignore")
 
@@ -158,7 +159,12 @@ def test_avatar_pack_ignore_rules() -> None:
     custom_meta = "frontend/public/assets/avatar/custom/megumin_final.meta.json"
     custom_manifest = "frontend/public/assets/avatar/custom/megumin/manifest.json"
     custom_asset = "frontend/public/assets/avatar/custom/megumin/blink.webp"
-    official_iki = "frontend/public/assets/avatar/official/demo.iki"
+    official_castor_iki = "frontend/public/assets/avatar/official/castor.iki"
+    official_demo_iki = "frontend/public/assets/avatar/official/demo.iki"
+    official_nested_iki = "frontend/public/assets/avatar/official/twins/model.iki"
+    official_castor_meta = "frontend/public/assets/avatar/official/castor.meta.json"
+    official_readme = "frontend/public/assets/avatar/official/README.md"
+    official_license = "frontend/public/assets/avatar/official/LICENSE-ASSETS.md"
     official_manifest = "frontend/public/assets/avatar/official/demo/manifest.json"
     custom_readme = "frontend/public/assets/avatar/custom/README.md"
     custom_gitkeep = "frontend/public/assets/avatar/custom/.gitkeep"
@@ -167,7 +173,12 @@ def test_avatar_pack_ignore_rules() -> None:
     assert _matches_ignore_rule(custom_meta, gitignore_pats)
     assert _matches_ignore_rule(custom_manifest, gitignore_pats)
     assert _matches_ignore_rule(custom_asset, gitignore_pats)
-    assert not _matches_ignore_rule(official_iki, gitignore_pats)
+    assert _matches_ignore_rule(official_castor_iki, gitignore_pats)
+    assert _matches_ignore_rule(official_demo_iki, gitignore_pats)
+    assert _matches_ignore_rule(official_nested_iki, gitignore_pats)
+    assert not _matches_ignore_rule(official_castor_meta, gitignore_pats)
+    assert not _matches_ignore_rule(official_readme, gitignore_pats)
+    assert not _matches_ignore_rule(official_license, gitignore_pats)
     assert not _matches_ignore_rule(official_manifest, gitignore_pats)
     assert not _matches_ignore_rule(custom_readme, gitignore_pats)
     assert not _matches_ignore_rule(custom_gitkeep, gitignore_pats)
@@ -176,7 +187,11 @@ def test_avatar_pack_ignore_rules() -> None:
     assert not _matches_ignore_rule(custom_meta, dockerignore_pats)
     assert not _matches_ignore_rule(custom_manifest, dockerignore_pats)
     assert not _matches_ignore_rule(custom_asset, dockerignore_pats)
-    assert not _matches_ignore_rule(official_iki, dockerignore_pats)
+    assert not _matches_ignore_rule(official_castor_iki, dockerignore_pats)
+    assert not _matches_ignore_rule(official_demo_iki, dockerignore_pats)
+    assert not _matches_ignore_rule(official_castor_meta, dockerignore_pats)
+    assert not _matches_ignore_rule(official_readme, dockerignore_pats)
+    assert not _matches_ignore_rule(official_license, dockerignore_pats)
     assert not _matches_ignore_rule(official_manifest, dockerignore_pats)
 
     if (WASAT_ROOT / ".git").exists():
@@ -184,7 +199,10 @@ def test_avatar_pack_ignore_rules() -> None:
         assert chk_custom_iki.returncode == 0, ".gitignore failed to ignore custom .iki model"
         chk_custom = _run_git("check-ignore", "--no-index", custom_manifest)
         assert chk_custom.returncode == 0, ".gitignore failed to ignore custom avatar pack"
-        chk_official_iki = _run_git("check-ignore", "--no-index", official_iki)
-        assert chk_official_iki.returncode != 0, ".gitignore wrongly ignored official .iki model"
-        chk_official = _run_git("check-ignore", "--no-index", official_manifest)
-        assert chk_official.returncode != 0, ".gitignore wrongly ignored official avatar pack"
+        chk_official_iki = _run_git("check-ignore", "--no-index", official_castor_iki)
+        assert chk_official_iki.returncode == 0, ".gitignore failed to ignore official .iki model"
+        chk_official_demo_iki = _run_git("check-ignore", "--no-index", official_demo_iki)
+        assert chk_official_demo_iki.returncode == 0, ".gitignore failed to ignore official demo.iki"
+        for tracked_doc in (official_castor_meta, official_readme, official_license, official_manifest):
+            chk_doc = _run_git("check-ignore", "--no-index", tracked_doc)
+            assert chk_doc.returncode != 0, f".gitignore wrongly ignored {tracked_doc}"

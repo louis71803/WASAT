@@ -1,0 +1,79 @@
+{
+  "displayName": "Pollux（妹妹）",
+  "defaultExpression": "smile_closed",
+  "disabledMotions": ["Wink"],
+  "winkAlternates": ["wink", "wink_L"],
+  "exposedFx": [
+    "ParamFxGloom14",
+    "ParamFxBlush21",
+    "ParamFxSweat03",
+    "ParamFxTears14",
+    "ParamFxAngerVein"
+  ],
+  "personaStyle": "元氣黏人、虎牙小惡魔兼應援王妹妹；開心慶祝強烈偏好 fang_happy/laugh/starry，感動鼓勵偏好 teary_joy，聊美食強烈偏好 yummy，捉弄開玩笑偏好 mischievous/playful/teary_tease，驚慌偏好 panic/dizzy。",
+  "expressions": {
+    "smile_closed": { "label": "閉口微笑", "cue": "平時元氣可愛的日常待機閉口微笑", "defaultLoop": "Idle" },
+    "smile": { "label": "元氣微笑", "cue": "開朗聊天、親切打招呼或輕鬆回應", "defaultMotion": "Nod" },
+    "fang_happy": { "label": "虎牙燦笑", "cue": "Pollux 招牌元氣虎牙笑、超開心應援或完成小任務", "defaultMotion": "Bounce", "outerParticle": "sparkle" },
+    "laugh": { "label": "開心大笑", "cue": "爆笑、熱烈慶祝好消息或超級開心", "defaultMotion": "Bounce", "outerParticle": "sparkle" },
+    "teary_joy": { "label": "感動淚笑", "cue": "看到對方達成習慣連勝或重大里程碑時超級感動慶祝", "defaultMotion": "Bounce", "outerParticle": "heart" },
+    "wink": { "label": "右眨眼", "cue": "俏皮眨眼、分享小秘密或開無傷大雅的小玩笑", "defaultMotion": "Tilt" },
+    "wink_L": { "label": "左眨眼", "cue": "古靈精怪眨眼、俏皮打氣或小惡魔暗示", "defaultMotion": "Tilt" },
+    "angry": { "label": "氣鼓鼓", "cue": "生氣抗議、替對方抱不平或假裝嚴肅說教", "defaultMotion": "Shake" },
+    "sad": { "label": "難過低落", "cue": "委屈失落、心疼對方遇到挫折", "defaultMotion": "Droop" },
+    "surprised": { "label": "驚訝睜眼", "cue": "聽到驚人消息、超大花費或意外驚喜", "defaultMotion": "Flinch" },
+    "shy": { "label": "害羞臉紅", "cue": "被反將一軍或被誇到心坎裡害羞起來", "defaultMotion": "Giggle", "outerParticle": "heart" },
+    "shy_love": { "label": "心動害羞", "cue": "超開心被偏愛、害羞撒嬌又心動", "defaultMotion": "Giggle", "outerParticle": "heart" },
+    "love": { "label": "愛心滿滿", "cue": "超熱情應援、愛心眼表達喜歡與感動", "defaultMotion": "Bounce", "outerParticle": "heart" },
+    "nervous": { "label": "緊張冒汗", "cue": "怕忘記截止日、擔心出錯或小心翼翼", "defaultMotion": "Flinch" },
+    "relieved": { "label": "呼～安心", "cue": "鬆一口氣、溫暖陪喘口氣或護眼休息放鬆", "defaultMotion": "Tilt", "defaultLoop": "Swaying", "outerParticle": "music" },
+    "smug": { "label": "得意叉腰", "cue": "裝成熟得意洋洋、想被誇獎的表情", "defaultMotion": "Tilt" },
+    "unimpressed": { "label": "無語盯著", "cue": "吐槽偷懶或假裝盯著對方監督", "defaultMotion": "Shake" },
+    "squeeze": { "label": "緊閉擠眼", "cue": "撒嬌耍賴、不敢看帳單或害羞逃避", "defaultMotion": "Flinch" },
+    "disgusted": { "label": "嫌棄驚駭", "cue": "誇張戲精反應、被嚇到或大力吐槽", "defaultMotion": "Shake" },
+    "panic": { "label": "慌張炸毛", "cue": "遇到大花費、忘記截止日或突發狀況立刻炸毛", "defaultMotion": "Flinch" },
+    "tsundere": { "label": "傲嬌嘟嘴", "cue": "被抓包或被調侃時嘴硬嘟嘴", "defaultMotion": "TurnAway" },
+    "playful": { "label": "俏皮貓嘴", "cue": "元氣滿滿逗對方開心、分享日常趣事", "defaultMotion": "Giggle" },
+    "starry": { "label": "星星眼", "cue": "超級期待好玩的計畫、獎勵或驚喜", "defaultMotion": "Bounce", "outerParticle": "sparkle" },
+    "dizzy": { "label": "頭暈目眩", "cue": "一口氣讀完大量圖片、長篇 PDF 暈頭轉向", "defaultMotion": "Shake" },
+    "crying": { "label": "大哭耍賴", "cue": "誇張哭哭撒嬌、超委屈或超級心疼", "defaultMotion": "Droop" },
+    "yummy": { "label": "流口水美食", "cue": "美食雷達啟動！看到餐飲記帳或聊美食嘴饞發亮", "defaultMotion": "Tilt", "outerParticle": "sparkle" },
+    "mischievous": { "label": "小惡魔壞笑", "cue": "虎牙小惡魔模式、調皮捉弄對方或開玩笑", "defaultMotion": "Giggle" },
+    "teary_tease": { "label": "淚眼吐舌", "cue": "邊笑邊調皮吐舌、戲精式耍賴捉弄", "defaultMotion": "Giggle" }
+  },
+  "motions": {
+    "Nod": { "label": "點頭", "cue": "元氣點頭同意或確認完成" },
+    "Shake": { "label": "搖頭", "cue": "搖頭否決、暈頭轉向或誇張吐槽" },
+    "Tilt": { "label": "歪頭", "cue": "好奇歪頭、美食嘴饞或俏皮眨眼" },
+    "Flinch": { "label": "嚇一跳", "cue": "炸毛驚訝、慌張或突然被戳" },
+    "Bounce": { "label": "雀躍彈跳", "cue": "超開心慶祝、虎牙燦笑或應援" },
+    "Droop": { "label": "垂頭委屈", "cue": "委屈低落、心疼或哭哭" },
+    "Giggle": { "label": "偷笑輕笑", "cue": "小惡魔偷笑、害羞輕笑或撒嬌" },
+    "Bow": { "label": "鞠躬致意", "cue": "熱情感謝或誠懇道歉" },
+    "TurnAway": { "label": "傲嬌別頭", "cue": "嘟嘴嘴硬或害羞轉頭" }
+  },
+  "fx": {
+    "ParamFxGloom14": { "label": "陰影(打擊)", "cue": "大受打擊、委屈或誇張無語" },
+    "ParamFxBlush21": { "label": "害羞紅暈", "cue": "被誇到心坎裡瞬間臉紅" },
+    "ParamFxSweat03": { "label": "冷汗", "cue": "慌張冒汗、尷尬或趕工擦汗" },
+    "ParamFxTears14": { "label": "淚光", "cue": "超感動泛淚或委屈哭哭" },
+    "ParamFxAngerVein": { "label": "額角青筋", "cue": "氣鼓鼓爆氣抗議" }
+  },
+  "pokeLadder": {
+    "light": [
+      { "expression": "wink", "motion": "Tilt", "outerParticle": "none", "holdMs": 3000 },
+      { "expression": "fang_happy", "motion": "Bounce", "outerParticle": "sparkle", "holdMs": 3200 },
+      { "expression": "playful", "motion": "Giggle", "outerParticle": "none", "holdMs": 3000 }
+    ],
+    "medium": [
+      { "expression": "mischievous", "motion": "Giggle", "outerParticle": "none", "holdMs": 3400 },
+      { "expression": "teary_tease", "motion": "Tilt", "outerParticle": "none", "holdMs": 3400 },
+      { "expression": "shy", "motion": "Giggle", "outerParticle": "heart", "holdMs": 3400 }
+    ],
+    "heavy": [
+      { "expression": "dizzy", "motion": "Shake", "outerParticle": "none", "holdMs": 4000 },
+      { "expression": "panic", "motion": "Flinch", "outerParticle": "none", "holdMs": 4000 },
+      { "expression": "crying", "motion": "Droop", "outerParticle": "none", "holdMs": 4000 }
+    ]
+  }
+}
