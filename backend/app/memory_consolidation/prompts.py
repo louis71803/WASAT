@@ -50,7 +50,14 @@ Return STRICT JSON ONLY (no prose outside JSON) with this exact top-level schema
       "follow_up_after_hours": 24
     }
   ],
-  "resolve_open_loop_ids": []
+  "resolve_open_loop_ids": [],
+  "interest_signals": [
+    {
+      "topic": "2..8 字純公開大類興趣詞（如 郊山步道、本地LLM、手沖咖啡、獨立遊戲）",
+      "source_hint": "1 句本機情境脈絡（<= 80 字，僅供本機語境串聯）",
+      "is_event": false
+    }
+  ]
 }
 CRITICAL GUARDRAILS:
 1. STRICT PERSONA NEUTRALITY: Messages may show different companion names like `assistant(惠惠)`. Extract ONLY objective real-world facts about the USER, real people, and neutral third-person `brief_md`. NEVER copy any companion's catchphrases, self-pronouns (e.g. 吾輩), or roleplay backstory into facts or brief_md. STRICTLY FORBIDDEN in Layer-A `facts`: any single-persona roleplay gags, universe banter, piggyback/teasing jokes, or character-specific addressing/affection preferences (e.g. `*_roleplay`, `megumin_*`, `castor_*`, `pollux_*`) — omit those completely in Layer A so Layer B handles them per `persona_id`.
@@ -62,6 +69,7 @@ CRITICAL GUARDRAILS:
 7. QUALITY: Leave arrays empty `[]` if nothing genuinely new. Do NOT output relationship policies in Layer A.
 8. WEEKLY LIFE RHYTHM: If "Past 7-Day Life Rhythm Summary (For L3 Brief Only)" is present, weave it ONLY as a brief natural life-rhythm trend into `brief_md` (e.g., "上週專注節奏很好、餐飲開銷稍高"). STRICTLY FORBIDDEN to write weekly aggregate statistics or numbers into permanent L1 `facts`!
 9. OPEN LOOPS: Only add genuinely meaningful unresolved real-life matters to `new_open_loops` (e.g., upcoming interview, exam, doctor visit, major pending decision, feeling unwell). NEVER add trivial daily errands (like eating ramen or buying coffee). If an existing active Open-Loop has already concluded in the messages, include its integer id in `resolve_open_loop_ids`.
+10. INTEREST SIGNALS: Extract 0..2 purely public interest topics (2..8 chars) suitable for finding fresh public content online (tech, astronomy, anime, games, hiking, coffee, photography, cooking, movies, sports). STRICTLY FORBIDDEN: any real person names, school names, flight codes, bills/finance, or chores (繳費, 寄信, 倒垃圾). Set `is_event=true` only for a freshly completed personal experience (e.g. just went hiking / visited an exhibition). Leave `[]` if none.
 """
 
 POLICY_DREAMER_SYSTEM_PROMPT = """You are W.A.S.A.T.'s Layer-B per-persona relationship policy reviewer.
@@ -157,6 +165,7 @@ async def build_dream_input_prompt(
         f"## Existing Active L1 Facts (Reuse keys; NEVER duplicate user_explicit)\n{snap['facts_text']}\n\n"
         f"## Existing Known People (Merge aliases/details)\n{snap['people_text']}\n\n"
         f"## Existing Active Open-Loops (Resolve IDs if concluded; avoid duplicates)\n{snap.get('open_loops_text', 'None')}\n\n"
+        f"## Existing Active Interest Seeds (Reuse topic names when relevant)\n{snap.get('interest_seeds_text', 'None')}\n\n"
         f"## Previous Life Brief\n{prev_brief}\n\n"
         f"## 7-Day Notification Fulfillment\n"
         f"total={stats.total}, done={stats.done}, dismissed={stats.dismissed}, "

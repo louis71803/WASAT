@@ -165,10 +165,24 @@ async def load_existing_memory_snapshot(db: aiosqlite.Connection) -> dict[str, s
         loop_lines = []
     open_loops_text = "\n".join(loop_lines) or "None"
 
+    seed_parts: list[str] = []
+    try:
+        seed_rows = await (
+            await db.execute(
+                "SELECT topic, affinity_score FROM interest_seeds WHERE muted = 0 "
+                "ORDER BY affinity_score DESC, updated_at DESC LIMIT 10"
+            )
+        ).fetchall()
+        seed_parts = [f"{r['topic']}({float(r['affinity_score']):.1f})" for r in seed_rows if str(r["topic"] or "").strip()]
+    except aiosqlite.OperationalError:
+        seed_parts = []
+    interest_seeds_text = f"既有興趣種子：{'、'.join(seed_parts)}" if seed_parts else "None"
+
     return {
         "facts_text": facts_text,
         "people_text": people_text,
         "open_loops_text": open_loops_text,
+        "interest_seeds_text": interest_seeds_text,
     }
 
 

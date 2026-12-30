@@ -11,6 +11,7 @@ from app.agent.open_loops import create_open_loop, resolve_open_loop
 from app.agent.tombstones import is_text_blocked_by_hashes, load_tombstone_hashes
 from app.core.l1_hygiene import collect_persona_tokens, detect_persona_specific_l1_fact
 from app.memory_consolidation.context_loader import safe_truncate
+from app.memory_consolidation.interest_sync import apply_inferred_interests
 from app.memory_consolidation.overview import (
     get_memory_overview,
     load_consolidation_config,
@@ -28,6 +29,7 @@ __all__ = [
     "VALID_FACT_TYPES",
     "VALID_POLICY_CATEGORIES",
     "apply_inferred_facts",
+    "apply_inferred_interests",
     "apply_inferred_open_loops",
     "apply_inferred_people",
     "apply_inferred_policies",

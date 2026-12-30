@@ -178,6 +178,7 @@ async def delete_persona(db: aiosqlite.Connection, persona_id: int) -> bool:
     await db.execute("DELETE FROM persona_runtime_state WHERE persona_id = ?", (persona_id,))
     await db.execute("DELETE FROM persona_lore_entries WHERE persona_id = ?", (persona_id,))
     await db.execute("UPDATE open_loops SET origin_persona_id = NULL WHERE origin_persona_id = ?", (persona_id,))
+    await db.execute("UPDATE shared_topics SET persona_id = NULL WHERE persona_id = ?", (persona_id,))
     await db.execute("UPDATE interaction_signals SET persona_id = NULL WHERE persona_id = ?", (persona_id,))
     await db.execute(
         "UPDATE conversations SET is_archived = 1 WHERE persona_id = ? AND is_archived = 0",

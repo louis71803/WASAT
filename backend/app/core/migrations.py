@@ -224,6 +224,8 @@ async def run_migrations(conn: aiosqlite.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_rel_policies_persona_active ON relationship_policies(persona_id, active)",
         "CREATE INDEX IF NOT EXISTS idx_open_loops_status_after ON open_loops(status, follow_up_after)",
         "CREATE INDEX IF NOT EXISTS idx_persona_lore_persona_enabled ON persona_lore_entries(persona_id, enabled)",
+        "CREATE INDEX IF NOT EXISTS idx_interest_seeds_score_ready ON interest_seeds(muted, affinity_score, ready_after)",
+        "CREATE INDEX IF NOT EXISTS idx_shared_topics_topic_shared ON shared_topics(topic, shared_at)",
     ):
         await conn.execute(idx_sql)
 

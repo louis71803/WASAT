@@ -1,11 +1,12 @@
 """FastAPI router for /api/v1/proactive endpoints."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import aiosqlite
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.core.database import get_db
+from app.proactive.interest_share import run_opportunistic_interest_share
 from app.proactive.scheduler import sync_proactive_jobs
 from app.proactive.schemas import (
     ProactiveConfigResponse,
@@ -102,3 +103,13 @@ async def trigger_rule_now(
     if not res:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rule not found")
     return res
+
+
+@router.post("/interest-share/run")
+async def run_interest_share_now(
+    db: DbConn,
+    force: bool = True,
+    seed_id: int | None = None,
+) -> dict[str, Any]:
+    """Manually trigger an opportunistic interest exploration & share run."""
+    return await run_opportunistic_interest_share(db, force=force, seed_id=seed_id)

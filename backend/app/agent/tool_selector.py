@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,6 +19,10 @@ from app.scheduler.pomodoro import pomodoro_manager
 from app.settings.service import get_runtime_settings
 from app.web_radar.config import is_web_radar_enabled
 from app.web_radar.firewall import extract_urls_from_text
+
+_IMPLICIT_COMPLETION_RE = re.compile(
+    r"發給|寄給|寄出|傳給|交了|送出|做完|弄好|搞定|處理完|寫完|填完|買好|剛發|剛寄|剛交|已經.*了"
+)
 
 
 def _extract_last_turn_tool_domains(history: list[dict[str, Any]]) -> set[str]:
@@ -116,7 +121,33 @@ async def collect_active_state_locks(
             elif att.file_category == "schedule_poster":
                 locked.add("schedule")
 
-    # Lock 6: Explicit user URL with Web Radar enabled -> auto-lock web_search domain
+    # Lock 6: Implicit task completion report when pending todos/reminders exist (<1ms SQLite)
+    try:
+        todo_rows = await (
+            await db.execute(
+                """
+                SELECT title FROM schedule_items
+                WHERE status = 'pending' AND kind IN ('todo', 'reminder')
+                ORDER BY COALESCE(start_at, remind_at, created_at) ASC
+                LIMIT 3
+                """
+            )
+        ).fetchall()
+    except aiosqlite.OperationalError:
+        todo_rows = []
+    if todo_rows:
+        short_titles = [
+            (t[:23] + "…" if len(t) > 24 else t)
+            for t in (str(r["title"] or "").strip() for r in todo_rows)
+            if t
+        ]
+        if user_message and _IMPLICIT_COMPLETION_RE.search(user_message):
+            locked.add("schedule")
+            hints.append("implicit_task_completion")
+        if short_titles:
+            hints.append(f"Pending todos: [{'; '.join(short_titles)}]")
+
+    # Lock 7: Explicit user URL with Web Radar enabled -> auto-lock web_search domain
     if user_message and extract_urls_from_text(user_message) and await is_web_radar_enabled(db):
         locked.add("web_search")
         hints.append("user_url_present")

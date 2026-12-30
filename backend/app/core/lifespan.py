@@ -28,6 +28,7 @@ from app.memory_consolidation.scheduler import (
 from app.notifications.service import bind_notification_schedule_sync
 from app.presence.engine import presence_engine
 from app.proactive.break_bridge import bind_break_bridge_event_bus
+from app.proactive.interest_feedback import bind_interest_feedback_events
 from app.proactive.scheduler import sync_proactive_jobs
 from app.proactive.service import bind_proactive_event_bus
 from app.reports.scheduler import (
@@ -57,6 +58,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     cubic_hub.start_idle_sync()
     bind_proactive_event_bus()
     bind_break_bridge_event_bus()
+    bind_interest_feedback_events()
     bind_notification_schedule_sync()
     bind_scheduler_notification_sync()
     bind_google_sync_event_bus()

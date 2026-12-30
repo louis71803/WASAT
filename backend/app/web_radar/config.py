@@ -27,6 +27,8 @@ _SETTING_KEYS: tuple[str, ...] = (
     "web_search_searxng_url",
     "web_radar_custom_rss_urls",
     "web_firewall_blocked_count",
+    "web_radar_proactive_share_enabled",
+    "web_radar_weekly_share_cap",
 )
 _MASK_ONLY_CHARS = frozenset({"*", "•", "●"})
 
@@ -41,6 +43,8 @@ class WebRadarRuntimeConfig:
     searxng_url: str
     custom_rss_urls: tuple[str, ...]
     firewall_blocked_count: int
+    proactive_share_enabled: bool = False
+    weekly_share_cap: int = 3
 
 
 def _parse_bool(raw: str | None, default: bool = False) -> bool:
@@ -131,6 +135,7 @@ async def get_web_radar_config(
 
     api_key = mapping.get("web_search_api_key", "").strip()
     rss_urls = parse_custom_rss_urls(mapping.get("web_radar_custom_rss_urls", ""))
+    weekly_cap = max(1, min(7, _parse_int(mapping.get("web_radar_weekly_share_cap"), default=3)))
     runtime = WebRadarRuntimeConfig(
         enabled=_parse_bool(mapping.get("web_radar_enabled"), default=False),
         provider=_parse_provider(mapping.get("web_search_provider")),
@@ -138,6 +143,8 @@ async def get_web_radar_config(
         searxng_url=mapping.get("web_search_searxng_url", "").strip(),
         custom_rss_urls=tuple(rss_urls),
         firewall_blocked_count=_parse_int(mapping.get("web_firewall_blocked_count"), default=0),
+        proactive_share_enabled=_parse_bool(mapping.get("web_radar_proactive_share_enabled"), default=False),
+        weekly_share_cap=weekly_cap,
     )
     if include_secret:
         return runtime
@@ -149,6 +156,8 @@ async def get_web_radar_config(
         searxng_url=runtime.searxng_url,
         custom_rss_urls=list(runtime.custom_rss_urls),
         firewall_blocked_count=runtime.firewall_blocked_count,
+        proactive_share_enabled=runtime.proactive_share_enabled,
+        weekly_share_cap=runtime.weekly_share_cap,
     )
 
 
@@ -168,6 +177,16 @@ async def update_web_radar_config(
     if payload.custom_rss_urls is not None:
         cleaned_rss = parse_custom_rss_urls(payload.custom_rss_urls)
         await _upsert_setting(db, "web_radar_custom_rss_urls", "\n".join(cleaned_rss), is_secret=False)
+    if payload.proactive_share_enabled is not None:
+        await _upsert_setting(
+            db,
+            "web_radar_proactive_share_enabled",
+            "true" if payload.proactive_share_enabled else "false",
+            is_secret=False,
+        )
+    if payload.weekly_share_cap is not None:
+        clamped_cap = max(1, min(7, int(payload.weekly_share_cap)))
+        await _upsert_setting(db, "web_radar_weekly_share_cap", str(clamped_cap), is_secret=False)
     await db.commit()
     res = await get_web_radar_config(db, include_secret=False)
     assert isinstance(res, WebRadarConfigResponse)

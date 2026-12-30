@@ -36,6 +36,7 @@ from app.memory_consolidation.signals import (
 )
 from app.memory_consolidation.store import (
     apply_inferred_facts,
+    apply_inferred_interests,
     apply_inferred_open_loops,
     apply_inferred_people,
     load_consolidation_config,
@@ -192,6 +193,9 @@ async def run_consolidation(
             default_persona_id=latest_pid,
             tombstones=tombstones,
             now_utc=ref_utc,
+        )
+        await apply_inferred_interests(
+            db, parsed.get("interest_signals"), tombstones=tombstones, now_utc=ref_utc
         )
         sig_ids = [int(s["id"]) for s in signals]
         brief_ok = await save_memory_brief(

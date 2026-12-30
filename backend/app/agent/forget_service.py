@@ -31,7 +31,10 @@ _TARGET_TABLES: tuple[tuple[str, str, str], ...] = (
     ("embeddings", "embedding_ids", "memory_embeddings"),
     ("briefs", "brief_ids", "memory_briefs"),
     ("open_loops", "open_loop_ids", "open_loops"),
+    ("interest_seeds", "interest_seed_ids", "interest_seeds"),
+    ("shared_topics", "shared_topic_ids", "shared_topics"),
 )
+_OPTIONAL_COUNT_KEYS = frozenset({"open_loops", "interest_seeds", "shared_topics"})
 
 
 def _utc_now(now_utc: datetime | None = None) -> datetime:
@@ -56,7 +59,10 @@ def _matches_any(fields: Sequence[str | None], terms: list[str]) -> bool:
 async def _scan_matching_ids(
     db: aiosqlite.Connection, table: str, cols: tuple[str, ...], terms: list[str]
 ) -> list[int]:
-    rows = await (await db.execute(f"SELECT id, {', '.join(cols)} FROM {table}")).fetchall()
+    try:
+        rows = await (await db.execute(f"SELECT id, {', '.join(cols)} FROM {table}")).fetchall()
+    except aiosqlite.OperationalError:
+        return []
     return [int(r["id"]) for r in rows if _matches_any([r[c] for c in cols], terms)]
 
 
@@ -82,6 +88,8 @@ async def _collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dic
         "embedding_ids": await _scan_matching_ids(db, "memory_embeddings", ("content_preview",), terms),
         "brief_ids": await _scan_matching_ids(db, "memory_briefs", ("brief_md",), terms),
         "open_loop_ids": await _scan_matching_ids(db, "open_loops", ("title", "context_note"), terms),
+        "interest_seed_ids": await _scan_matching_ids(db, "interest_seeds", ("topic", "source_hint"), terms),
+        "shared_topic_ids": await _scan_matching_ids(db, "shared_topics", ("title", "topic"), terms),
         "uncleanable_messages_count": await _count_matching_rows(db, "messages", ("content",), terms),
         "uncleanable_diaries_count": await _count_matching_rows(
             db, "diary_entries", ("title", "content", "agent_feedback"), terms
@@ -90,13 +98,15 @@ async def _collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dic
 
 
 def _format_summary(prefix: str, counts: dict[str, int]) -> str:
-    base = (
-        f"{prefix} {counts['facts']} 筆事實、{counts['people']} 筆人物、"
-        f"{counts['policies']} 筆策略、{counts['embeddings']} 筆向量、{counts['briefs']} 筆簡報"
+    extras = "".join(
+        f"、{counts[k]} 筆{label}"
+        for k, label in (("open_loops", "惦記事項"), ("interest_seeds", "興趣種子"), ("shared_topics", "已分享話題"))
+        if counts.get(k, 0) > 0
     )
-    if counts.get("open_loops", 0) > 0:
-        return f"{base}、{counts['open_loops']} 筆惦記事項"
-    return base
+    return (
+        f"{prefix} {counts['facts']} 筆事實、{counts['people']} 筆人物、"
+        f"{counts['policies']} 筆策略、{counts['embeddings']} 筆向量、{counts['briefs']} 筆簡報{extras}"
+    )
 
 
 async def plan_forget_memory(
@@ -129,8 +139,9 @@ async def plan_forget_memory(
         "uncleanable_messages": int(payload["uncleanable_messages_count"]),
         "uncleanable_diaries": int(payload["uncleanable_diaries_count"]),
     }
-    if payload["open_loop_ids"]:
-        counts["open_loops"] = len(payload["open_loop_ids"])
+    for key, id_key in (("open_loops", "open_loop_ids"), ("interest_seeds", "interest_seed_ids"), ("shared_topics", "shared_topic_ids")):
+        if payload[id_key]:
+            counts[key] = len(payload[id_key])
     scope_summary = _format_summary("將撤銷", counts)
 
     await db.execute(
@@ -166,7 +177,7 @@ async def _delete_and_verify(
     for count_key, id_key, table in _TARGET_TABLES:
         ids = [int(i) for i in payload.get(id_key, [])]
         if not ids:
-            if count_key != "open_loops":
+            if count_key not in _OPTIONAL_COUNT_KEYS:
                 deleted[count_key] = 0
             continue
         ph = ",".join("?" for _ in ids)

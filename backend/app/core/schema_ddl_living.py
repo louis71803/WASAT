@@ -45,6 +45,40 @@ CREATE TABLE IF NOT EXISTS persona_lore_entries (
 
 CREATE INDEX IF NOT EXISTS idx_persona_lore_persona_enabled
 ON persona_lore_entries(persona_id, enabled);
+
+CREATE TABLE IF NOT EXISTS interest_seeds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic TEXT NOT NULL UNIQUE,
+    affinity_score REAL NOT NULL DEFAULT 3.5,
+    mention_count INTEGER NOT NULL DEFAULT 1,
+    source_hint TEXT NOT NULL DEFAULT '',
+    ready_after TEXT NOT NULL,
+    cooldown_until TEXT NULL,
+    source TEXT NOT NULL DEFAULT 'auto_inferred',
+    muted INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_interest_seeds_score_ready
+ON interest_seeds(muted, affinity_score, ready_after);
+
+CREATE TABLE IF NOT EXISTS shared_topics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url_hash TEXT NOT NULL UNIQUE,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    persona_id INTEGER NULL,
+    notification_id INTEGER NULL,
+    message_id INTEGER NULL,
+    feedback_score INTEGER NOT NULL DEFAULT 0,
+    feedback_settled INTEGER NOT NULL DEFAULT 0,
+    shared_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_shared_topics_topic_shared
+ON shared_topics(topic, shared_at);
 """
 
 __all__ = ["LIVING_COMPANION_SCHEMA_SQL"]

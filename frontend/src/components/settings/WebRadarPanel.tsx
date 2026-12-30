@@ -6,6 +6,7 @@ import {
   type WebSearchProvider,
 } from "@/api/webRadar";
 import { WarmSelect, type WarmSelectOption } from "@/components/common/WarmSelect";
+import { WebInterestSeedsSection } from "@/components/settings/WebInterestSeedsSection";
 import { CheckCircle, ChevronDown, Globe, RotateCw, Save, ShieldCheck, XCircle } from "lucide-react";
 
 const PROVIDER_OPTIONS: WarmSelectOption[] = [
@@ -32,6 +33,8 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
   const [searxngUrl, setSearxngUrl] = useState("");
   const [rssText, setRssText] = useState("");
   const [blockedCount, setBlockedCount] = useState(0);
+  const [proactiveShareEnabled, setProactiveShareEnabled] = useState(false);
+  const [weeklyShareCap, setWeeklyShareCap] = useState(3);
   const [rssOpen, setRssOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -46,6 +49,8 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
     setSearxngUrl(cfg.searxng_url);
     setRssText(cfg.custom_rss_urls.join("\n"));
     setBlockedCount(cfg.firewall_blocked_count);
+    setProactiveShareEnabled(cfg.proactive_share_enabled);
+    setWeeklyShareCap(cfg.weekly_share_cap);
     onConfigChange?.(cfg);
   };
 
@@ -62,6 +67,7 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
       const updated = await webRadarApi.updateConfig({
         enabled, provider, api_key: apiKeyInput.trim() || undefined,
         searxng_url: searxngUrl.trim(), custom_rss_urls: parseRssLines(rssText),
+        proactive_share_enabled: proactiveShareEnabled, weekly_share_cap: weeklyShareCap,
       });
       setApiKeyInput("");
       applyConfig(updated);
@@ -93,7 +99,8 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-3.5 text-xs">
+    <div>
+      <form onSubmit={handleSave} className="space-y-3.5 text-xs">
       <label className="flex items-start justify-between gap-3 p-3 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] cursor-pointer">
         <div className="min-w-0">
           <div className="font-bold text-[var(--wasat-text)] flex items-center gap-1.5">
@@ -209,6 +216,13 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
           </button>
         </div>
       </div>
-    </form>
+      </form>
+      <WebInterestSeedsSection
+        webRadarEnabled={enabled}
+        proactiveShareEnabled={proactiveShareEnabled}
+        weeklyShareCap={weeklyShareCap}
+        onConfigUpdated={applyConfig}
+      />
+    </div>
   );
 };
