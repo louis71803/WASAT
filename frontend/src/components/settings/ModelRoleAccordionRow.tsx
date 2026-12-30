@@ -12,7 +12,6 @@ export interface RoleDraft {
 export interface RoleMetaItem {
   key: ModelRoleName;
   label: string;
-  desc: string;
   emptyModelLabel: string;
 }
 
@@ -83,33 +82,16 @@ export const ModelRoleAccordionRow: React.FC<Props> = ({
             onToggleExpand();
           }
         }}
-        className={`p-3 cursor-pointer transition-colors space-y-1.5 ${
+        className={`px-3.5 py-3 cursor-pointer transition-colors space-y-1.5 ${
           isExpanded ? "bg-[var(--wasat-accent-soft)]/50" : "hover:bg-[var(--wasat-surface-muted)]/60"
         }`}
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
-          <div className="lg:col-span-4 min-w-0">
-            <div className="flex items-center gap-1 min-w-0">
-              <span className="text-xs font-extrabold text-[var(--wasat-text)] truncate">{meta.label}</span>
-              {onOpenGuide && (
-                <button
-                  type="button"
-                  title="查看說明手冊"
-                  aria-label={`查看 ${meta.label} 說明手冊`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenGuide();
-                  }}
-                  className="p-1 rounded-lg text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:bg-[var(--wasat-accent-soft)] transition-colors shrink-0"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-            <div className="text-[11px] text-[var(--wasat-text-muted)] truncate">{meta.desc}</div>
+        <div className="grid grid-cols-1 lg:grid-cols-[11.5rem_minmax(0,1fr)_minmax(0,1fr)_auto] gap-2.5 items-center">
+          <div className="min-w-0 flex items-center">
+            <span className="text-xs font-extrabold text-[var(--wasat-text)] truncate">{meta.label}</span>
           </div>
 
-          <div className="lg:col-span-3" onClick={stopProp} onKeyDown={stopProp}>
+          <div onClick={stopProp} onKeyDown={stopProp}>
             <WarmSelect
               size="sm"
               ariaLabel={`${meta.key} 供應商`}
@@ -131,7 +113,7 @@ export const ModelRoleAccordionRow: React.FC<Props> = ({
             />
           </div>
 
-          <div className="lg:col-span-3" onClick={stopProp} onKeyDown={stopProp}>
+          <div onClick={stopProp} onKeyDown={stopProp}>
             {isManual ? (
               <div className="flex items-center gap-1.5">
                 <input
@@ -174,7 +156,21 @@ export const ModelRoleAccordionRow: React.FC<Props> = ({
             )}
           </div>
 
-          <div className="lg:col-span-2 flex items-center justify-end gap-1.5">
+          <div className="flex items-center justify-end gap-1.5 shrink-0">
+            {onOpenGuide && (
+              <button
+                type="button"
+                title="查看角色使用說明"
+                aria-label="查看角色使用說明"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenGuide();
+                }}
+                className="w-8 h-8 rounded-xl inline-flex items-center justify-center shrink-0 border border-[#E5DDD0] dark:border-[#342F2A] bg-[#FFFDF9]/80 dark:bg-[#2A2622]/80 text-[#756B61] dark:text-[#A3988C] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:border-[#D97757]/50 transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={(e) => {
@@ -182,12 +178,16 @@ export const ModelRoleAccordionRow: React.FC<Props> = ({
                 onTest();
               }}
               disabled={testing}
-              className="px-2.5 py-1.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-[11px] font-bold flex items-center gap-1 disabled:opacity-50"
+              className="h-8 px-2.5 rounded-xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#FFFDF9]/80 dark:bg-[#2A2622]/80 hover:bg-[var(--wasat-surface-muted)] text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap disabled:opacity-50 transition-colors"
             >
               <RotateCw className={`w-3 h-3 ${testing ? "animate-spin" : ""}`} />
               <span>測試</span>
             </button>
-            <span aria-hidden="true" title={isExpanded ? "收合細部設定" : "展開細部設定"} className="p-1.5 rounded-lg text-[var(--wasat-text-muted)]">
+            <span
+              aria-hidden="true"
+              title={isExpanded ? "收合細部設定" : "展開細部設定"}
+              className="w-7 h-8 inline-flex items-center justify-center rounded-lg text-[var(--wasat-text-muted)] shrink-0"
+            >
               <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? "rotate-180 text-[#D97757] dark:text-[#E88D6D]" : ""}`} />
             </span>
           </div>

@@ -35,11 +35,11 @@ interface Props {
 }
 
 const ROLE_META: ReadonlyArray<RoleMetaItem> = [
-  { key: "chat", label: "💬 主對話 (Chat)", desc: "日常聊天、排程管理與記帳（點擊展開陪伴與護眼設定）", emptyModelLabel: "使用供應商預設模型" },
-  { key: "worker", label: "⚡ 背景任務 (Worker)", desc: "主動陪伴、護眼提醒、日記批註、月報與夜間記憶整理（點擊展開功能開關）", emptyModelLabel: "跟隨主對話模型" },
-  { key: "embedding", label: "🧠 語意記憶 (Embedding)", desc: "跨對話語意記憶（點擊展開語意搜尋與索引設定）", emptyModelLabel: "未指派（請選擇 Embedding 模型）" },
-  { key: "vision", label: "👁️ 視覺閱讀 (Vision)", desc: "圖片、PDF、貼圖與梗圖辨識（點擊展開清理工具與手冊）", emptyModelLabel: "跟隨主對話模型" },
-  { key: "decision", label: "🎯 智慧分流 (Decision)", desc: "訊息自動分類與安全確認（支援 System One / OpenAI）", emptyModelLabel: "未啟用（留空）" },
+  { key: "chat", label: "💬 主對話 (Chat)", emptyModelLabel: "使用供應商預設模型" },
+  { key: "worker", label: "⚡ 背景任務 (Worker)", emptyModelLabel: "跟隨主對話模型" },
+  { key: "embedding", label: "🧠 語意記憶 (Embedding)", emptyModelLabel: "未指派（請選擇 Embedding 模型）" },
+  { key: "vision", label: "👁️ 視覺閱讀 (Vision)", emptyModelLabel: "跟隨主對話模型" },
+  { key: "decision", label: "🎯 智慧分流 (Decision)", emptyModelLabel: "未啟用（留空）" },
 ];
 
 const ROLE_GUIDES: Record<ModelRoleName, { slug: GuideSlug; title: string }> = {
