@@ -8,6 +8,7 @@ export interface ProactiveConfigResponse {
   quiet_end: string;
   worker_provider_id: number | null;
   desk_whitelist_keywords: string;
+  open_loop_opportunistic_care_enabled?: boolean;
   last_llm_error?: string | null;
 }
 
@@ -17,6 +18,7 @@ export interface ProactiveConfigUpdate {
   quiet_end?: string;
   worker_provider_id?: number | null;
   desk_whitelist_keywords?: string;
+  open_loop_opportunistic_care_enabled?: boolean;
 }
 
 export interface ProactiveRuleResponse {

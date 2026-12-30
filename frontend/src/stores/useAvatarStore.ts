@@ -6,6 +6,7 @@ import {
   type OuterParticleType,
 } from "@/api/avatarAssets";
 import type { AvatarCuePayload } from "@/api/decision";
+import { sendAvatarMoodPingDebounced } from "@/api/livingCompanion";
 import {
   getStableIkiVersion,
   readStoredIkiChannel,
@@ -220,5 +221,6 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     const count = pokeTimestamps.length;
     if (count >= 6) pokeTimestamps = [];
     get().applyPerformanceCue(pickPokeCue(count, get().activePack));
+    sendAvatarMoodPingDebounced(count >= 6 ? 3 : count >= 4 ? 2 : 1, get().activeExpression);
   },
 }));
