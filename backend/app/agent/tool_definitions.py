@@ -1,4 +1,4 @@
-"""Tool definitions, 9-domain registry, and reverse lookup map for the W.A.S.A.T. Agent."""
+"""Tool definitions, 10-domain registry, and reverse lookup map for the W.A.S.A.T. Agent."""
 
 from typing import Any
 
@@ -34,6 +34,7 @@ from app.agent.schedule_tools import (
     LIST_SCHEDULES_SCHEMA,
     UPDATE_SCHEDULE_SCHEMA,
 )
+from app.agent.web_tools import READ_WEBPAGE_SCHEMA, WEB_SEARCH_SCHEMA
 
 START_POMODORO_SCHEMA: dict[str, Any] = {
     "type": "function",
@@ -102,6 +103,10 @@ TOOLS_BY_DOMAIN: dict[str, list[dict[str, Any]]] = {
     ],
     "memory_search": [
         SEARCH_MEMORY_SCHEMA,
+    ],
+    "web_search": [
+        WEB_SEARCH_SCHEMA,
+        READ_WEBPAGE_SCHEMA,
     ],
 }
 

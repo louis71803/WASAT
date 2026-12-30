@@ -46,10 +46,8 @@ from app.agent.tool_selector import (
 )
 from app.agent.tools import StepOutcome, dispatch_agent_tool
 from app.agent.vector_memory import MIN_MESSAGE_INDEX_LEN
-from app.agent.vision_bridge import (
-    PreparedMultimodalTurn,
-    prepare_multimodal_turn,
-)
+from app.agent.vision_bridge import PreparedMultimodalTurn, prepare_multimodal_turn
+from app.agent.web_tools import TurnWebSecurityState
 from app.core.events import (
     ConversationTurnCompletedEvent,
     MemoryIndexRequestedEvent,
@@ -110,9 +108,9 @@ async def stream_agent_chat(
             if bound_atts and not prepared.direct_fast_path:
                 bound_atts = await validate_attachment_ids_for_turn(db, [a.id for a in bound_atts])
 
-        # Gate 1: collect 5 active state hard locks, then run optional Decision router
+        # Gate 1: collect active state hard locks, then run optional Decision router
         locked_domains, lock_hints = await collect_active_state_locks(
-            db, conv_id, history, bound_atts, fast_path=prepared.direct_fast_path
+            db, conv_id, history, bound_atts, fast_path=prepared.direct_fast_path, user_message=user_message
         )
         turn_decision = await decide_turn_routing(
             db,
@@ -165,6 +163,7 @@ async def stream_agent_chat(
         turn_receipts: list[ToolReceipt] = []
         shared_attachment_ids: list[int] = []
         had_llm_error = False
+        web_sec = TurnWebSecurityState.from_user_message(user_message)
 
         while step < max_steps:
             step += 1
@@ -216,12 +215,7 @@ async def stream_agent_chat(
                     )
                 else:
                     outcome = await dispatch_agent_tool(
-                        db,
-                        tool_name=tc.name,
-                        args=parsed_args,
-                        conversation_id=conv_id,
-                        channel=channel,
-                        user_message=user_message,
+                        db, tc.name, parsed_args, conv_id, channel, user_message, web_security=web_sec
                     )
                     if tc.name == "plan_forget_memory":
                         planned_forget_in_this_turn = True

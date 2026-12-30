@@ -21,6 +21,7 @@ from app.reports.router import router as reports_router
 from app.scheduler.router import router as scheduler_router
 from app.settings.role_router import router as model_roles_router
 from app.settings.router import router as settings_router
+from app.web_radar.router import router as web_radar_router
 
 
 def register_routers(application: FastAPI) -> None:
@@ -45,5 +46,6 @@ def register_routers(application: FastAPI) -> None:
         attachment_router,
         semantic_memory_router,
         memory_consolidation_router,
+        web_radar_router,
     ):
         application.include_router(rtr)

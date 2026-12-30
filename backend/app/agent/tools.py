@@ -1,5 +1,6 @@
 """Agent tool registry and StepOutcome dispatcher (zero direct Firefly write without HITL)."""
 
+import json
 from dataclasses import dataclass
 from typing import Any
 
@@ -41,12 +42,18 @@ from app.agent.schedule_tools import (
     execute_update_schedule,
 )
 from app.agent.tool_definitions import AGENT_TOOLS_SCHEMA
+from app.agent.web_tools import (
+    TurnWebSecurityState,
+    execute_read_webpage,
+    execute_web_search,
+)
 from app.finance.client import (
     FireflyNotFoundError,
     FireflyUnavailableError,
     FireflyValidationError,
 )
 from app.scheduler.pomodoro import pomodoro_manager
+from app.web_radar.config import increment_firewall_blocked_count
 
 __all__ = ["AGENT_TOOLS_SCHEMA", "StepOutcome", "dispatch_agent_tool"]
 
@@ -90,9 +97,27 @@ async def dispatch_agent_tool(
     conversation_id: int | None = None,
     channel: str = "web",
     user_message: str | None = None,
+    web_security: TurnWebSecurityState | None = None,
 ) -> StepOutcome:
     """Execute a registered Agent tool and return a structured StepOutcome."""
     try:
+        if web_security is not None:
+            blocked_json = web_security.check_before_dispatch(tool_name, args)
+            if blocked_json is not None:
+                await increment_firewall_blocked_count(db, 1)
+                return StepOutcome(data=dict(json.loads(blocked_json)))
+
+        if tool_name == "web_search":
+            res = await execute_web_search(db, args, web_security=web_security)
+            if web_security is not None:
+                web_security.record_after_dispatch(tool_name)
+            return StepOutcome(data=res)
+        if tool_name == "read_webpage":
+            res = await execute_read_webpage(db, args, web_security=web_security)
+            if web_security is not None:
+                web_security.record_after_dispatch(tool_name)
+            return StepOutcome(data=res)
+
         fin = await _dispatch_finance(db, tool_name, args, conversation_id)
         if fin is not None:
             return fin

@@ -46,8 +46,11 @@ _DOMAIN_SYNONYMS: dict[str, str] = {
     "notifications": "notification",
     "notify": "notification",
     "memory": "memory_search",
-    "search": "memory_search",
     "recall": "memory_search",
+    "search": "web_search",
+    "web": "web_search",
+    "internet": "web_search",
+    "browse": "web_search",
 }
 
 

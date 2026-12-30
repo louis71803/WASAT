@@ -9,12 +9,8 @@
 
 ## Phase 2A — Companion Channels, Proactive Companion, Habits & Sync
 
-- [x] **Milestones 7 – 10.1 — Habits, Proactive Companion, Discord Bot & Google Push**
-  - `habits/` heatmap & `end_date`; Firefly categories/tags & L1 inline edit/delete; `channels/discord/` 6 slash commands & multi-draft isolation; reminder personification; Google OAuth 2.0 & Calendar/Tasks push.
-- [x] **Milestones 11A – 12.1 — Weekly Habits, Diary, Monthly Reports, Google Two-Way Sync & Hotfixes (`v0.6.1`)**
-  - Weekly ISO habits; `diary/` FTS5; `reports/` monthly letter; sliding window `DESC LIMIT 40`; `schedule_tools.py` CRUD; Google incremental pull w/ anti-loop; UTC wall-clock Pomodoro; `substr` date query & zeroed todo/all-day duration.
-- [x] **Milestone 11B — Optional Semantic Vector Memory (`v0.7.0`)**
-  - `memory_embeddings` table; pure `httpx` `embedding_client.py` (dual-mode `provider`/`custom`); `sqlite-vec` + `python-cosine` fallback; EventBus background indexing; RRF ($k=60$) hybrid search & toggleable Top-K auto-recall.
+- [x] **Milestones 7 – 11B (`v0.6.1`–`v0.7.0`) — Habits, Proactive, Discord, Google Two-Way Sync, Diary, Reports & Semantic Vector Memory**
+  - `habits/` heatmap/ISO-weekly/`end_date`; Firefly CRUD & Discord 6 slash cmds; `diary/` FTS5 & `reports/` monthly letter; Google two-way sync w/ anti-loop; `memory_embeddings` (`sqlite-vec` + cosine fallback, RRF $k=60$ hybrid auto-recall).
 
 ## Phase 2.5 — Companion Experience & Channel Decoupling
 
@@ -50,6 +46,8 @@
   - Zero-migration: `agent/recall_format.py` (gentle 30d half-life decay w/ `0.78` floor & natural relative time) + L1 Chinese topic grouping (`agent/memory.py`) + semantic toggle Auto-Recall linkage (`semantic_config.py`, `SemanticMemoryPanel.tsx`); `memory_consolidation/weekly_life.py` (ISO-week 04:00 cursor, 7d Pomodoro/schedule/habits & 3s fail-open multi-currency Firefly); `llm/sampling.py` (3-tier sampling + HTTP 400 capability cache + Mock-safe forwarding) (`202 passed`).
 - [x] **Milestone 15F-4A / 15F-4B (`v0.19.3`–`v0.19.4`) — Living Companion Full-Stack: Open-Loops, Opportunistic Care, Mood Residue & 0-Token Lorebook**
   - Backend (`v0.19.3`, `206 passed`): `core/schema_ddl_living.py` (3 tables, no hard FK), `agent/open_loops.py` (+ Track-A Dreamer & Safe Forget), `proactive/open_loop_care.py` (5-gate 23m poll, 18h/3h cooldown), `agent/persona_state.py`, `agent/lorebook.py`, `living_context.py` & `living_router.py` (`loop.py` 296L); Frontend (`v0.19.4`): `api/livingCompanion.ts`, `useAvatarStore.ts` 2.5s debounced `mood-ping`, `OpenLoopsSection`/`OpenLoopModal` + mood pill in `MemoryDreamingPanel`, `PersonaLorebookPanel`/`LorebookEditModal` tab in `PersonaEditorModal`, opportunistic care toggle in `ProactiveCompanionPanel`.
+- [x] **Milestone 15F-5A (`v0.20.0`) — Zero-Barrier Web Radar (Lv.0–2), 3-Layer Prompt Firewall & Gate 1 `web_search` Domain**
+  - Zero-migration, zero new deps (`212 passed`): `web_radar/{firewall,schemas,config,providers,reader,router}.py` (HTML hidden-node strip, prompt-injection quarantine, random-nonce `<untrusted_web_data>` envelope, per-hop SSRF/CGNAT/redirect check, Lv.0 Google News zh-TW/custom RSS + Lv.1 Tavily/Brave + Lv.2 SearXNG w/ Fernet mask guard); `agent/web_tools.py` (`TurnWebSecurityState` same-turn mutation hard lock + strict URL allowlist), Gate 1 10th domain `web_search` (double-layer off by default + URL lock), `loop.py` (290L); Frontend `api/webRadar.ts`, `WebRadarPanel.tsx` (`<WarmSelect />`) mounted in `SettingsPage.tsx`.
 
 ## Key Decisions & Reminders
 

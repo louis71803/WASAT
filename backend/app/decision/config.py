@@ -76,10 +76,11 @@ def clear_recent_traces() -> None:
 
 
 async def read_disabled_feature_domains(db: aiosqlite.Connection) -> set[str]:
-    """Read feature_diary_enabled / feature_habits_enabled directly from app_settings (zero settings import)."""
+    """Read feature toggles & web_radar_enabled directly from app_settings (zero cross-domain import)."""
     rows = await (
         await db.execute(
-            "SELECT key, value FROM app_settings WHERE key IN ('feature_diary_enabled', 'feature_habits_enabled')"
+            "SELECT key, value FROM app_settings "
+            "WHERE key IN ('feature_diary_enabled', 'feature_habits_enabled', 'web_radar_enabled')"
         )
     ).fetchall()
     s_map = {str(r["key"]): str(r["value"]) for r in rows}
@@ -88,6 +89,8 @@ async def read_disabled_feature_domains(db: aiosqlite.Connection) -> set[str]:
         disabled.add("diary")
     if not _parse_bool(s_map.get("feature_habits_enabled"), True):
         disabled.add("habit")
+    if not _parse_bool(s_map.get("web_radar_enabled"), False):
+        disabled.add("web_search")
     return disabled
 
 

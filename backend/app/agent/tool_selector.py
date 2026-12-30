@@ -1,4 +1,4 @@
-"""9-domain dynamic tool selector, 5 zero-cost active state locks, and feature-toggle filter."""
+"""10-domain dynamic tool selector, active state locks, and feature-toggle filter."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ from app.agent.tool_definitions import (
 from app.notifications.service import list_recent_pending_notifications
 from app.scheduler.pomodoro import pomodoro_manager
 from app.settings.service import get_runtime_settings
+from app.web_radar.config import is_web_radar_enabled
+from app.web_radar.firewall import extract_urls_from_text
 
 
 def _extract_last_turn_tool_domains(history: list[dict[str, Any]]) -> set[str]:
@@ -48,6 +50,7 @@ async def collect_active_state_locks(
     bound_attachments: list[AttachmentSummary],
     *,
     fast_path: bool = False,
+    user_message: str = "",
 ) -> tuple[set[str], list[str]]:
     """Gather 5 zero-cost (<1ms) active state hard locks without making any external HTTP calls."""
     locked: set[str] = set()
@@ -113,6 +116,11 @@ async def collect_active_state_locks(
             elif att.file_category == "schedule_poster":
                 locked.add("schedule")
 
+    # Lock 6: Explicit user URL with Web Radar enabled -> auto-lock web_search domain
+    if user_message and extract_urls_from_text(user_message) and await is_web_radar_enabled(db):
+        locked.add("web_search")
+        hints.append("user_url_present")
+
     return locked, hints
 
 
@@ -160,6 +168,8 @@ async def build_active_tools_for_turn(
         disabled.add("diary")
     if not rt.feature_habits_enabled:
         disabled.add("habit")
+    if not await is_web_radar_enabled(db):
+        disabled.add("web_search")
 
     if selected_domains is None:
         final_domains = {d for d in TOOLS_BY_DOMAIN if d not in disabled}

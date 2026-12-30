@@ -4,7 +4,8 @@ from typing import Any
 
 _GATE1_SYSTEM = (
     "You are W.A.S.A.T.'s fast JSON routing gate. Reply with ONE strict JSON object only, no prose.\n"
-    "Valid tool_domains: finance, schedule, habit, attachment, forget, diary, profile, notification, memory_search.\n"
+    "Valid tool_domains: finance, schedule, habit, attachment, forget, diary, profile, notification, memory_search, web_search.\n"
+    "- web_search: live news, latest discussions, weather/movie/restaurant/travel recs, latest docs, fact-checks, or reading a user-pasted URL.\n"
     "- Multi-select allowed for compound turns (e.g. workout + protein expense -> [\"habit\",\"schedule\",\"finance\"]).\n"
     "- Pure casual chat / emotional venting / general Q&A -> tool_domains: [].\n"
     "- needs_memory_recall: true ONLY if recalling past conversations/diaries/people/history helps; false for simple commands or small talk.\n"
