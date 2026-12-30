@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import type { HabitCreate, HabitResponse } from "@/api/habits";
+import { WarmDatePicker } from "@/components/common/WarmDatePicker";
 
 interface Props {
   open: boolean;
@@ -11,14 +12,8 @@ interface Props {
 
 const PRESET_ICONS = ["💪", "📚", "💧", "🧘", "🏃", "🍎", "💤", "🎸", "✍️", "✨"];
 const PRESET_COLORS = [
-  "#22C55E",
-  "#10B981",
-  "#3B82F6",
-  "#6366F1",
-  "#A855F7",
-  "#EC4899",
-  "#F97316",
-  "#EAB308",
+  "#22C55E", "#10B981", "#3B82F6", "#6366F1",
+  "#A855F7", "#EC4899", "#F97316", "#EAB308",
 ];
 const PRESET_UNITS = ["次", "分鐘", "杯", "頁", "公里"];
 
@@ -269,11 +264,12 @@ export const HabitFormModal: React.FC<Props> = ({
             <label className="font-bold text-slate-700 dark:text-slate-300">
               目標截止日期（選填，留空代表長期無期限習慣）
             </label>
-            <input
-              type="date"
+            <WarmDatePicker
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono"
+              onChange={setEndDate}
+              allowClear
+              placeholder="長期無期限"
+              className="w-full py-2"
             />
           </div>
 

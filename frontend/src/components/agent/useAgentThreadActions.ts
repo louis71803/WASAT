@@ -53,14 +53,25 @@ export function useAgentThreadActions({
   loadConversations,
   loadDraftsAndOptions,
 }: UseAgentThreadActionsArgs) {
-  const handleToggleArchive = async (e: React.MouseEvent, c: ConversationSummary) => {
-    e.stopPropagation();
+  const handleTogglePin = async (c: ConversationSummary) => {
+    await agentApi.updateConversation(c.id, { is_pinned: !c.is_pinned });
+    await loadConversations();
+  };
+
+  const handleRenameConversation = async (c: ConversationSummary, title: string) => {
+    const updated = await agentApi.updateConversation(c.id, { title });
+    if (activeConvId === c.id) {
+      setActiveConv((prev) => (prev ? { ...prev, title: updated.title } : prev));
+    }
+    await loadConversations();
+  };
+
+  const handleToggleArchive = async (c: ConversationSummary) => {
     await agentApi.updateConversation(c.id, { is_archived: !c.is_archived });
     await loadConversations();
   };
 
-  const handleDeleteConversation = async (e: React.MouseEvent, c: ConversationSummary) => {
-    e.stopPropagation();
+  const handleDeleteConversation = async (c: ConversationSummary) => {
     if (!window.confirm(`確定要刪除會話「${c.title}」嗎？此操作無法還原（但會保留 L1 記憶）。`)) return;
     await agentApi.deleteConversation(c.id);
     if (activeConvId === c.id) {
@@ -119,6 +130,8 @@ export function useAgentThreadActions({
   };
 
   return {
+    handleTogglePin,
+    handleRenameConversation,
     handleToggleArchive,
     handleDeleteConversation,
     handleNewChat,

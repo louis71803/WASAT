@@ -6,6 +6,7 @@ import {
   type FinanceOptionsResponse,
   type RecentTransactionItem,
 } from "@/api/finance";
+import { WarmDatePicker } from "@/components/common/WarmDatePicker";
 import { WarmSelect } from "@/components/common/WarmSelect";
 import { TagSelector } from "@/components/finance/TagSelector";
 
@@ -172,7 +173,7 @@ export const TransactionEditModal: React.FC<Props> = ({
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">日期</label>
-              <input type="date" value={txDate} onChange={(e) => setTxDate(e.target.value)} className={`${inputCls} font-mono`} />
+              <WarmDatePicker value={txDate} onChange={(ymd) => { if (ymd) setTxDate(ymd); }} className="w-full" />
             </div>
           </div>
 

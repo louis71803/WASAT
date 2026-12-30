@@ -54,6 +54,7 @@ export interface ConversationSummary {
   persona_id?: number | null;
   persona_name?: string | null;
   is_archived: boolean;
+  is_pinned?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -61,6 +62,7 @@ export interface ConversationSummary {
 export interface ConversationPatchRequest {
   title?: string;
   is_archived?: boolean;
+  is_pinned?: boolean;
 }
 
 export interface ConversationDetailResponse extends ConversationSummary {

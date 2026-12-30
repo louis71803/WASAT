@@ -26,7 +26,7 @@ async def list_conversations(
             SELECT c.*, p.name AS persona_name
             FROM conversations c
             LEFT JOIN personas p ON p.id = c.persona_id
-            ORDER BY c.is_archived ASC, c.updated_at DESC, c.id DESC
+            ORDER BY c.is_archived ASC, c.is_pinned DESC, c.updated_at DESC, c.id DESC
             """
         )
     else:
@@ -36,7 +36,7 @@ async def list_conversations(
             FROM conversations c
             LEFT JOIN personas p ON p.id = c.persona_id
             WHERE c.is_archived = 0
-            ORDER BY c.updated_at DESC, c.id DESC
+            ORDER BY c.is_pinned DESC, c.updated_at DESC, c.id DESC
             """
         )
     rows = await cursor.fetchall()
@@ -106,6 +106,9 @@ async def update_conversation(
     if patch.is_archived is not None:
         updates.append("is_archived = ?")
         params.append(1 if patch.is_archived else 0)
+    if patch.is_pinned is not None:
+        updates.append("is_pinned = ?")
+        params.append(1 if patch.is_pinned else 0)
 
     params.append(conversation_id)
     await db.execute(

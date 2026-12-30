@@ -104,7 +104,12 @@ async def _migrate_multi_persona_tables(conn: aiosqlite.Connection) -> None:
 async def run_migrations(conn: aiosqlite.Connection) -> None:
     """Run all idempotent column migrations, seed defaults, and ensure indexes."""
     await _add_columns_if_missing(
-        conn, "conversations", (("is_archived", "INTEGER NOT NULL DEFAULT 0"),)
+        conn,
+        "conversations",
+        (
+            ("is_archived", "INTEGER NOT NULL DEFAULT 0"),
+            ("is_pinned", "INTEGER NOT NULL DEFAULT 0"),
+        ),
     )
     await _add_columns_if_missing(
         conn, "transaction_drafts", (("tags_json", "TEXT NOT NULL DEFAULT '[]'"),)

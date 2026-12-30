@@ -20,6 +20,7 @@ interface BubbleProps {
   speakerName?: string;
   createdAt?: string;
   isStreaming?: boolean;
+  isHighlighted?: boolean;
   attachments?: AttachmentSummary[];
   onTogglePinAttachment?: (att: AttachmentSummary) => void;
   onReplyBubble?: (target: ReplyTarget) => void;
@@ -75,6 +76,7 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
   speakerName,
   createdAt,
   isStreaming = false,
+  isHighlighted = false,
   attachments,
   onTogglePinAttachment,
   onReplyBubble,
@@ -116,7 +118,14 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
     const showTextCard = Boolean(parsed.quote || cleanBody);
     const replyText = cleanBody || attFallbackSnippet || parsed.quote?.snippet || "";
     return (
-      <div className="flex gap-3 justify-end">
+      <div
+        data-message-id={messageId}
+        className={`flex gap-3 justify-end transition-all duration-500 ${
+          isHighlighted
+            ? "rounded-2xl ring-2 ring-[#D97757]/75 dark:ring-[#E88D6D]/80 bg-[#D97757]/10 dark:bg-[#E88D6D]/12 p-1.5 -m-1.5"
+            : ""
+        }`}
+      >
         <div className="max-w-[80%] space-y-1.5 flex flex-col items-end">
           {hasAttachments && attachments && (
             <BubbleAttachmentList
@@ -167,7 +176,14 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
   const showQuoteOnlyCard = Boolean(parsed.quote && bubbles.length === 0);
 
   return (
-    <div className="space-y-1.5">
+    <div
+      data-message-id={messageId}
+      className={`space-y-1.5 transition-all duration-500 ${
+        isHighlighted
+          ? "rounded-2xl ring-2 ring-[#D97757]/75 dark:ring-[#E88D6D]/80 bg-[#D97757]/10 dark:bg-[#E88D6D]/12 p-1.5 -m-1.5"
+          : ""
+      }`}
+    >
       {showQuoteOnlyCard && parsed.quote && (
         <div className="flex justify-start">
           <div className="max-w-[85%] rounded-2xl p-3 text-xs bg-[#F5EFE6] dark:bg-[#26221F] text-[var(--wasat-text)] rounded-bl-none border border-[#E5DDD0] dark:border-[#342F2A]">

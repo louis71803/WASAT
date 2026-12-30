@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Eraser, Search, ShieldAlert, X } from "lucide-react";
 import {
   forgetMemoryApi,
@@ -22,7 +23,7 @@ export const ForgetMemoryModal: React.FC<Props> = ({ isOpen, onClose, onComplete
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
   const resetAndClose = () => {
     setStep(1);
@@ -72,15 +73,25 @@ export const ForgetMemoryModal: React.FC<Props> = ({ isOpen, onClose, onComplete
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100 text-sm">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[75] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+      onClick={resetAndClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-2xl bg-[#FFFDF9] dark:bg-[#211E1B] border border-[#E5DDD0] dark:border-[#342F2A] shadow-2xl overflow-hidden"
+      >
+        <div className="px-5 py-3.5 border-b border-[#EAE1D3] dark:border-[#342F2A] flex items-center justify-between">
+          <div className="flex items-center gap-2 font-bold text-[var(--wasat-text)] text-sm">
             <Eraser className="w-4 h-4 text-rose-500" />
             <span>安全遺忘精靈（步驟 {step} / 3）</span>
           </div>
-          <button type="button" onClick={resetAndClose} className="p-1 text-slate-400 hover:text-slate-600">
+          <button
+            type="button"
+            onClick={resetAndClose}
+            className="p-1 rounded-lg text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)] hover:bg-[#F3ECE1] dark:hover:bg-[#332D28]"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -94,38 +105,42 @@ export const ForgetMemoryModal: React.FC<Props> = ({ isOpen, onClose, onComplete
 
           {step === 1 && (
             <form onSubmit={handlePlan} className="space-y-3">
-              <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-                第一步為<strong>純唯讀盤點</strong>，不會刪除任何資料。系統會掃描受影響的記憶範圍並告知不可逆影響與清不掉的地方。
+              <p className="text-[var(--wasat-text-muted)] leading-relaxed">
+                第一步為<strong className="text-[var(--wasat-text)]">純唯讀盤點</strong>，不會刪除任何資料。系統會掃描受影響的記憶範圍並告知不可逆影響與清不掉的地方。
               </p>
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-200">想遺忘的話題或人物名稱</label>
+                <label className="font-semibold text-[var(--wasat-text)]">想遺忘的話題或人物名稱</label>
                 <input
                   type="text"
                   required
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
                   placeholder="例如：某個人名、某段經歷或特定專案代號"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#F7F3EB] dark:bg-[#2A2622] text-[var(--wasat-text)] focus:outline-none focus:border-[#D97757]"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-200">補充相關關鍵字（選填，以逗號分隔）</label>
+                <label className="font-semibold text-[var(--wasat-text)]">補充相關關鍵字（選填，以逗號分隔）</label>
                 <input
                   type="text"
                   value={keywordsText}
                   onChange={(e) => setKeywordsText(e.target.value)}
                   placeholder="例如：別名1, 別名2"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#F7F3EB] dark:bg-[#2A2622] text-[var(--wasat-text)] focus:outline-none focus:border-[#D97757]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={resetAndClose} className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                <button
+                  type="button"
+                  onClick={resetAndClose}
+                  className="px-3 py-1.5 rounded-xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#F7F3EB] dark:bg-[#2A2622] text-[var(--wasat-text)]"
+                >
                   取消
                 </button>
                 <button
                   type="submit"
                   disabled={loading || !topic.trim()}
-                  className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                 >
                   <Search className="w-3.5 h-3.5" />
                   <span>{loading ? "盤點中..." : "🔍 唯讀盤點影響範圍"}</span>
@@ -144,9 +159,12 @@ export const ForgetMemoryModal: React.FC<Props> = ({ isOpen, onClose, onComplete
                   { label: "向量索引", val: plan.counts.embeddings },
                   { label: "近況簡報", val: plan.counts.briefs },
                 ].map((c) => (
-                  <div key={c.label} className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                    <div className="text-base font-black text-slate-800 dark:text-slate-100">{c.val}</div>
-                    <div className="text-[10px] text-slate-500">{c.label}</div>
+                  <div
+                    key={c.label}
+                    className="p-2 rounded-xl bg-[#F7F3EB] dark:bg-[#2A2622] border border-[#E5DDD0] dark:border-[#342F2A]"
+                  >
+                    <div className="text-base font-black text-[var(--wasat-text)]">{c.val}</div>
+                    <div className="text-[10px] text-[var(--wasat-text-muted)]">{c.label}</div>
                   </div>
                 ))}
               </div>
@@ -171,20 +189,24 @@ export const ForgetMemoryModal: React.FC<Props> = ({ isOpen, onClose, onComplete
                 </p>
               </div>
 
-              <label className="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 cursor-pointer select-none">
+              <label className="flex items-start gap-2 p-2.5 rounded-xl bg-[#F7F3EB] dark:bg-[#2A2622] border border-[#E5DDD0] dark:border-[#342F2A] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={confirmedCheck}
                   onChange={(e) => setConfirmedCheck(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                  className="mt-0.5 rounded accent-rose-600"
                 />
-                <span className="font-semibold text-slate-700 dark:text-slate-200 leading-snug">
+                <span className="font-semibold text-[var(--wasat-text)] leading-snug">
                   我已了解上述範圍與不可逆影響，確認永久遺忘
                 </span>
               </label>
 
               <div className="flex justify-between pt-1">
-                <button type="button" onClick={() => setStep(1)} className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="px-3 py-1.5 rounded-xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#F7F3EB] dark:bg-[#2A2622] text-[var(--wasat-text)]"
+                >
                   返回修改
                 </button>
                 <button
@@ -229,7 +251,11 @@ export const ForgetMemoryModal: React.FC<Props> = ({ isOpen, onClose, onComplete
                 </p>
               </div>
               <div className="flex justify-end">
-                <button type="button" onClick={resetAndClose} className="px-4 py-1.5 rounded-xl bg-indigo-600 text-white font-bold">
+                <button
+                  type="button"
+                  onClick={resetAndClose}
+                  className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold transition-colors"
+                >
                   完成並關閉
                 </button>
               </div>
@@ -237,6 +263,7 @@ export const ForgetMemoryModal: React.FC<Props> = ({ isOpen, onClose, onComplete
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

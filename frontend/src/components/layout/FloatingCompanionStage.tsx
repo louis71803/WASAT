@@ -21,7 +21,9 @@ interface StageGeometry {
 
 const ANCHOR_SELECTORS = [
   '[data-avatar-anchor="sidebar-dock"]',
+  '[data-avatar-anchor="diary-stage"]',
   '[data-avatar-anchor="chat-stage"]',
+  '[data-diary-card="true"]',
   '[data-chat-input="true"]',
   '[data-chat-card="true"]',
   "aside",
@@ -74,19 +76,20 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
   }, []);
 
   const measure = useCallback(() => {
-    const chatEl =
+    const stageEl =
       activeTab === "agent" && chatStageExpanded && activePack
-        ? document.querySelector<HTMLElement>('[data-avatar-anchor="chat-stage"]')
+        ? document.querySelector<HTMLElement>('[data-avatar-anchor="diary-stage"]') ??
+          document.querySelector<HTMLElement>('[data-avatar-anchor="chat-stage"]')
         : null;
-    const chatRect = chatEl?.getBoundingClientRect();
-    if (chatRect && chatRect.width >= 60 && chatRect.height >= 60) {
+    const stageRect = stageEl?.getBoundingClientRect();
+    if (stageRect && stageRect.width >= 60 && stageRect.height >= 60) {
       setStageDockedAt("chat");
       applyMeasuredGeo({
         dock: "chat",
-        left: Math.round(chatRect.left),
-        top: Math.round(chatRect.top),
-        width: Math.round(chatRect.width),
-        height: Math.round(chatRect.height),
+        left: Math.round(stageRect.left),
+        top: Math.round(stageRect.top),
+        width: Math.round(stageRect.width),
+        height: Math.round(stageRect.height),
       });
       return;
     }
@@ -138,13 +141,17 @@ export const FloatingCompanionStage: React.FC<Props> = ({ activeTab }) => {
     });
 
     const mainEl = document.querySelector("main");
+    const agentWorkspaceEl = document.querySelector('[data-agent-workspace="true"]');
     const chatCardEl = document.querySelector('[data-chat-card="true"]');
+    const diaryCardEl = document.querySelector('[data-diary-card="true"]');
     const mo = new MutationObserver(() => {
       syncObserved();
       schedule();
     });
     if (mainEl) mo.observe(mainEl, { childList: true });
+    if (agentWorkspaceEl) mo.observe(agentWorkspaceEl, { childList: true, subtree: true });
     if (chatCardEl) mo.observe(chatCardEl, { childList: true });
+    if (diaryCardEl) mo.observe(diaryCardEl, { childList: true });
 
     window.addEventListener("resize", schedule, { passive: true });
     window.addEventListener("scroll", schedule, { passive: true, capture: true });

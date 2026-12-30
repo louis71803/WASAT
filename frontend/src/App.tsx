@@ -11,6 +11,7 @@ import { HabitsPage } from "./pages/HabitsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { agentApi } from "./api/agent";
 import { cubicWsClient } from "./api/cubicWs";
+import type { ModelRoleName } from "./api/modelRoles";
 import { notificationsApi } from "./api/notifications";
 import { presenceApi } from "./api/presence";
 import { settingsApi } from "./api/settings";
@@ -28,6 +29,7 @@ export function App() {
     return "dashboard";
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [settingsDefaultRole, setSettingsDefaultRole] = useState<ModelRoleName | null>(null);
   const {
     state: cubicState,
     breakPayload,
@@ -183,15 +185,31 @@ export function App() {
       <div className="relative z-10 flex min-h-screen">
         <Sidebar
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={(tab) => {
+            if (tab !== "settings") setSettingsDefaultRole(null);
+            setActiveTab(tab);
+          }}
           onOpenNotifications={() => setDrawerOpen(true)}
         />
-        <main className="wasat-shell flex-1 min-w-0 px-4 py-3.5 md:px-6 md:py-4">
+        <main
+          className={`wasat-shell flex-1 min-w-0 ${
+            activeTab === "agent"
+              ? "pl-2 pr-3 py-3 md:pl-3 md:pr-5 md:py-3.5"
+              : "px-4 py-3.5 md:px-6 md:py-4"
+          }`}
+        >
           {activeTab === "dashboard" && <DashboardPage />}
-          {activeTab === "agent" && <AgentPage />}
+          {activeTab === "agent" && (
+            <AgentPage
+              onOpenSettingsWorker={() => {
+                setSettingsDefaultRole("worker");
+                setActiveTab("settings");
+              }}
+            />
+          )}
           {activeTab === "timeline" && <TimelinePage />}
           {activeTab === "habits" && featureHabitsEnabled && <HabitsPage />}
-          {activeTab === "settings" && <SettingsPage />}
+          {activeTab === "settings" && <SettingsPage defaultExpandedRole={settingsDefaultRole} />}
         </main>
         <FloatingCompanionStage activeTab={activeTab} />
       </div>

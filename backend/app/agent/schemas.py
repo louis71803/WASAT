@@ -110,6 +110,7 @@ class ConversationSummary(BaseModel):
     persona_id: int | None = None
     persona_name: str | None = None
     is_archived: bool = False
+    is_pinned: bool = False
     created_at: str
     updated_at: str
 
@@ -119,6 +120,7 @@ class ConversationPatchRequest(BaseModel):
 
     title: str | None = Field(default=None, min_length=1, max_length=120)
     is_archived: bool | None = None
+    is_pinned: bool | None = None
 
 
 class ConversationDetailResponse(ConversationSummary):

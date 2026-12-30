@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { agentApi } from "@/api/agent";
+import { agentApi, type PersonaResponse } from "@/api/agent";
 import { discordApi, type DiscordStatusResponse } from "@/api/discord";
 import { googleApi, type GoogleStatusResponse } from "@/api/google";
-import { modelRolesApi, type ModelRolesResponse } from "@/api/modelRoles";
+import { modelRolesApi, type ModelRoleName, type ModelRolesResponse } from "@/api/modelRoles";
 import {
   settingsApi,
   type AppSettingsResponse,
@@ -36,13 +36,17 @@ import {
 
 const PERSONAL_FORM_ID = "wasat-personal-profile-form";
 
-export const SettingsPage: React.FC = () => {
+interface SettingsPageProps {
+  defaultExpandedRole?: ModelRoleName | null;
+}
+
+export const SettingsPage: React.FC<SettingsPageProps> = ({ defaultExpandedRole = null }) => {
   const { syncFeatureToggles } = useAppStore();
   const activePack = useAvatarStore((s) => s.activePack);
 
   const [loading, setLoading] = useState(true);
   const [appSettings, setAppSettings] = useState<AppSettingsResponse | null>(null);
-  const [activePersonaName, setActivePersonaName] = useState("");
+  const [activePersona, setActivePersona] = useState<PersonaResponse | null>(null);
   const [fireflyProbe, setFireflyProbe] = useState<ConnectionTestResponse | null>(null);
   const [providers, setProviders] = useState<LLMProviderResponse[]>([]);
   const [modelRoles, setModelRoles] = useState<ModelRolesResponse | null>(null);
@@ -80,8 +84,8 @@ export const SettingsPage: React.FC = () => {
     ]);
     if (dc) setDiscordStatus(dc);
     if (gg) setGoogleStatus(gg);
-    const activePersona = personas.find((p) => p.is_active) ?? personas[0];
-    if (activePersona?.name) setActivePersonaName(activePersona.name);
+    const found = personas.find((p) => p.is_active) ?? personas[0] ?? null;
+    if (found) setActivePersona(found);
   }, []);
 
   const handleModelHubChanged = useCallback(async () => {
@@ -98,7 +102,7 @@ export const SettingsPage: React.FC = () => {
   }
 
   const effectiveBotName =
-    appSettings.bot_name.trim() || activePersonaName.trim() || "W.A.S.A.T.";
+    appSettings.bot_name.trim() || activePersona?.name.trim() || "W.A.S.A.T.";
   const personalBadge = `${effectiveBotName} · ${activePack ? activePack.name : "暖光徽章"}`;
 
   const activeProvider = providers.find((p) => p.is_active) ?? providers[0] ?? null;
@@ -252,6 +256,8 @@ export const SettingsPage: React.FC = () => {
           embedded
           providers={providers}
           roles={modelRoles}
+          activePersona={activePersona}
+          defaultExpandedRole={defaultExpandedRole}
           refreshKey={hubRefreshKey}
           onSaved={handleModelHubChanged}
           onFeatureTogglesUpdated={() => void loadSettings()}

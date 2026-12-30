@@ -10,6 +10,7 @@ import { useCubicStore } from "@/stores/useCubicStore";
 import { TimelineCharts } from "@/components/charts/TimelineCharts";
 import { TimelineTodoList } from "@/components/scheduler/TimelineTodoList";
 import { MonthlyReportView } from "@/components/reports/MonthlyReportView";
+import { WarmDatePicker } from "@/components/common/WarmDatePicker";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import {
   CalendarRange,
@@ -160,11 +161,10 @@ export const TimelinePage: React.FC = () => {
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-end gap-2.5 px-1">
-            <input
-              type="date"
+            <WarmDatePicker
               value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
-              className="px-3 py-1.5 text-xs font-mono rounded-xl border border-dashed border-[#DFD4C4] dark:border-[#3A342E] bg-[#FFFDF9]/85 dark:bg-[#211E1B]/85 backdrop-blur-md text-[var(--wasat-text)]"
+              onChange={(ymd) => { if (ymd) setTargetDate(ymd); }}
+              className="border-dashed bg-[#FFFDF9]/85 dark:bg-[#211E1B]/85 backdrop-blur-md"
             />
             <div className="flex items-center gap-1 bg-[#FFFDF9]/85 dark:bg-[#211E1B]/85 backdrop-blur-md p-1 rounded-xl text-xs font-bold border border-dashed border-[#DFD4C4] dark:border-[#3A342E]">
               {(["day", "week", "month"] as const).map((v) => (

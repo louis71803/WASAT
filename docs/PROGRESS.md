@@ -40,6 +40,8 @@
   - Fixed `Sidebar z-30` vs docked `z-20`/chat `z-[35]` bell stacking, 1080p integer-snapped `FloatingCompanionStage` pill, Web-only `break_bridge` (`discord_push`) + `BreakCompanionToast.tsx` + decoupled toast/Pomodoro TTL (`hub_helpers.py`), new-chat 2-line race & SSE EOF/90s reasoning timeout + cached `IkiModel`/WebGL restore, Google Tasks `T00:00Z` time preservation & `useAgentExternalSync.ts`.
 - [x] **Milestone 15E.3 (`v0.18.3`) — Web Discord-Style Reply Toolbar & Dual-End Quoted Replies**
   - Added unified `agent/reply_context.py` (`resolve_web_reply_prefix`, nested quote strip, attachment fallback, 6h pending `notification_id` auto-link) & `channels/discord/reply_context.py` (`resolved`/`fetch_message` fallback, `#chat` `notification_id` cache); built Web `replyQuoteParser.ts`, `ReplyContextBar.tsx`, portal `BubbleContextMenu.tsx`, hover `↩`/`📋` toolbar & warm quote cards across split/attachment bubbles (`loop.py` untouched).
+- [x] **Milestone 15E.4 (`v0.18.4`) — Minimalist Chat/Diary Overhaul, Warm Pickers, Search Jump & Worker Maintenance**
+  - Added `conversations.is_pinned` migration & pinned-first ordering + portal `⋮` `ConversationItemMenu.tsx`; merged Diary into single left sidebar (`useAgentDiary.ts`, `DiarySidebar.tsx`, `DiaryWorkspace.tsx` w/ L/R collapse & `diary-stage` floating avatar); replaced all native date/month inputs w/ `WarmMonthPicker.tsx` & `WarmDatePicker.tsx`; click-to-edit warm memory cards/modals, `MemorySearchTab.tsx` loading + jump highlight, minimalist `PersonaTabList.tsx`, and moved maintenance to `MemoryMaintenancePanel.tsx` under Settings → Worker.
 
 ## Key Decisions & Reminders
 

@@ -1,15 +1,26 @@
-import React, { useState, useEffect } from "react";
-import type { DiaryEntryResponse, DiaryEntryCreate } from "@/api/diary";
+import React, { useEffect, useState } from "react";
+import {
+  Edit3,
+  Eye,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Save,
+  Smile,
+  Tag,
+  Trash2,
+} from "lucide-react";
+import type { DiaryEntryCreate, DiaryEntryResponse } from "@/api/diary";
 import { SimpleMarkdown } from "@/components/common/SimpleMarkdown";
+import { WarmDatePicker } from "@/components/common/WarmDatePicker";
 import { WarmSelect } from "@/components/common/WarmSelect";
-import { Save, Trash2, Calendar, Smile, Tag, Eye, Edit3, Sparkles, MessageCircleHeart } from "lucide-react";
+import { DiaryMarginFeedbackCard } from "@/components/diary/DiaryMarginFeedbackCard";
+import { useAvatarStore } from "@/stores/useAvatarStore";
 
 function getLocalTodayIso(): string {
   const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 interface Props {
@@ -18,6 +29,10 @@ interface Props {
   onDelete: (id: number) => Promise<void>;
   onRequestFeedback?: (id: number) => Promise<void>;
   isNew: boolean;
+  leftSidebarOpen?: boolean;
+  rightSidebarOpen?: boolean;
+  onToggleLeftSidebar?: () => void;
+  onToggleRightSidebar?: () => void;
 }
 
 const MOODS = [
@@ -35,7 +50,16 @@ export const DiaryWorkspace: React.FC<Props> = ({
   onDelete,
   onRequestFeedback,
   isNew,
+  leftSidebarOpen = true,
+  rightSidebarOpen = true,
+  onToggleLeftSidebar,
+  onToggleRightSidebar,
 }) => {
+  const activePack = useAvatarStore((s) => s.activePack);
+  const chatStageExpanded = useAvatarStore((s) => s.chatStageExpanded);
+  const showDesktopStage = Boolean(activePack && chatStageExpanded);
+  const isPureWritingMode = !leftSidebarOpen && !rightSidebarOpen;
+
   const [title, setTitle] = useState("");
   const [entryDate, setEntryDate] = useState("");
   const [mood, setMood] = useState("neutral");
@@ -67,17 +91,8 @@ export const DiaryWorkspace: React.FC<Props> = ({
     if (!content.trim()) return;
     setSaving(true);
     try {
-      const tags = tagsInput
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean);
-      await onSave({
-        title: title.trim(),
-        entry_date: entryDate,
-        mood,
-        content: content.trim(),
-        tags,
-      });
+      const tags = tagsInput.split(",").map((t) => t.trim()).filter(Boolean);
+      await onSave({ title: title.trim(), entry_date: entryDate || getLocalTodayIso(), mood, content: content.trim(), tags });
     } finally {
       setSaving(false);
     }
@@ -93,32 +108,59 @@ export const DiaryWorkspace: React.FC<Props> = ({
   const handleAskFeedback = async () => {
     if (!entry || !onRequestFeedback || requestingFeedback) return;
     setRequestingFeedback(true);
+    useAvatarStore.getState().setAgentThinking(true);
+    let succeeded = false;
     try {
       await onRequestFeedback(entry.id);
+      succeeded = true;
     } finally {
       setRequestingFeedback(false);
+      useAvatarStore.getState().setAgentThinking(false);
+      if (succeeded) {
+        useAvatarStore.getState().applyServerAvatarCue({
+          expression: "smile",
+          motion: "Nod",
+          loop: null,
+          fx: {},
+          outer_particle: "none",
+          hold_ms: 4200,
+          confidence: 0.9,
+          source: "heuristic",
+          latency_ms: 0,
+        });
+      }
     }
   };
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-slate-900">
+    <div
+      data-diary-card="true"
+      className={`relative wasat-pane rounded-2xl flex flex-col min-w-0 h-full ${
+        isPureWritingMode ? "w-full max-w-3xl mx-auto" : "flex-1"
+      }`}
+    >
       <form onSubmit={handleSave} className="flex flex-col h-full">
-        {/* Top Action Bar */}
-        <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div className="p-3 border-b border-[#E6DCCE] dark:border-[#342F2A] flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <div className="flex items-center gap-1 text-xs text-slate-500 font-mono shrink-0">
-              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <input
-                type="date"
-                value={entryDate}
-                onChange={(e) => setEntryDate(e.target.value)}
-                className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono focus:outline-none"
-                required
-              />
-            </div>
+            {onToggleLeftSidebar && (
+              <button
+                type="button"
+                onClick={onToggleLeftSidebar}
+                title={leftSidebarOpen ? "收合左側歷史日記欄" : "展開左側歷史日記欄"}
+                className="hidden md:flex p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:bg-[var(--wasat-surface-muted)] transition-colors shrink-0"
+              >
+                {leftSidebarOpen ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
+              </button>
+            )}
+
+            <WarmDatePicker
+              value={entryDate}
+              onChange={(ymd) => { if (ymd) setEntryDate(ymd); }}
+              className="shrink-0"
+            />
 
             <div className="flex items-center gap-1 shrink-0">
-              <Smile className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <Smile className="w-3.5 h-3.5 text-[var(--wasat-text-muted)] shrink-0" />
               <WarmSelect
                 size="sm"
                 ariaLabel="日記心情"
@@ -140,7 +182,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setPreview(!preview)}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-[#D97757] dark:hover:text-[#E88D6D] shrink-0"
+              className="p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] shrink-0"
               title={preview ? "切換至編輯模式" : "預覽 Markdown"}
             >
               {preview ? <Edit3 className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -150,7 +192,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={handleDelete}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-500 shrink-0"
+                className="p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-rose-500 shrink-0"
                 title="刪除日記"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -165,83 +207,63 @@ export const DiaryWorkspace: React.FC<Props> = ({
               <Save className="w-3.5 h-3.5 shrink-0" />
               <span>{saving ? "儲存中..." : "儲存日記"}</span>
             </button>
+
+            {onToggleRightSidebar && (
+              <button
+                type="button"
+                onClick={onToggleRightSidebar}
+                title={rightSidebarOpen ? "收合右側記憶欄" : "展開右側記憶欄"}
+                className="hidden lg:flex p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:bg-[var(--wasat-surface-muted)] transition-colors shrink-0"
+              >
+                {rightSidebarOpen ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Title and tags */}
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800/80 space-y-2">
+        <div className="p-4 border-b border-[#EAE1D3] dark:border-[#342F2A]/80 space-y-2">
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="日記標題（選填）..."
-            className="w-full text-base font-extrabold bg-transparent border-none focus:outline-none placeholder-slate-400 text-slate-900 dark:text-slate-100"
+            className="w-full text-base font-extrabold bg-transparent border-none focus:outline-none placeholder-[var(--wasat-text-muted)] text-[var(--wasat-text)]"
           />
-
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
-            <Tag className="w-3 h-3 text-slate-400 shrink-0" />
+          <div className="flex items-center gap-1.5 text-xs text-[var(--wasat-text-muted)]">
+            <Tag className="w-3 h-3 shrink-0" />
             <input
               type="text"
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="標籤（逗號分隔，例如：思考, 工作, 散步）"
-              className="w-full bg-transparent border-none text-xs focus:outline-none placeholder-slate-400 text-slate-600 dark:text-slate-300"
+              className="w-full bg-transparent border-none text-xs focus:outline-none placeholder-[var(--wasat-text-muted)] text-[var(--wasat-text)]"
             />
           </div>
         </div>
 
-        {/* Content / Markdown Preview */}
         <div className="flex-1 p-4 overflow-y-auto min-h-[140px]">
           {preview ? (
             <SimpleMarkdown
               content={content || "（無內容）"}
-              className="space-y-1.5 text-xs text-slate-800 dark:text-slate-200"
+              className="space-y-1.5 text-xs text-[var(--wasat-text)]"
             />
           ) : (
             <textarea
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="寫下今天發生的事、想法或心情（支援 Markdown）..."
-              className="w-full h-full min-h-[120px] resize-none bg-transparent border-none focus:outline-none text-xs leading-relaxed text-slate-800 dark:text-slate-200 placeholder-slate-400"
+              className="w-full h-full min-h-[120px] resize-none bg-transparent border-none focus:outline-none text-xs leading-relaxed text-[var(--wasat-text)] placeholder-[var(--wasat-text-muted)]"
             />
           )}
         </div>
 
-        {/* Standalone Companion Margin Feedback Card (never mixed into diary content) */}
         {entry && (
-          <div className="mx-4 mb-4 p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/50 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-800 dark:text-amber-300">
-                <MessageCircleHeart className="w-3.5 h-3.5" />
-                <span>💬 夥伴頁邊批註</span>
-                {entry.feedback_updated_at && (
-                  <span className="text-[10px] font-mono font-normal text-amber-600/80 dark:text-amber-400/70">
-                    ({entry.feedback_updated_at.slice(0, 16).replace("T", " ")})
-                  </span>
-                )}
-              </div>
-              {onRequestFeedback && (
-                <button
-                  type="button"
-                  onClick={handleAskFeedback}
-                  disabled={requestingFeedback}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-400/40 text-[11px] font-bold disabled:opacity-50"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>{requestingFeedback ? "夥伴閱讀中..." : "✨ 請夥伴看看"}</span>
-                </button>
-              )}
-            </div>
-            {entry.agent_feedback ? (
-              <p className="text-xs leading-relaxed whitespace-pre-wrap text-slate-700 dark:text-slate-200">
-                {entry.agent_feedback}
-              </p>
-            ) : (
-              <p className="text-[11px] text-amber-700/70 dark:text-amber-300/60">
-                尚無批註。點擊「✨ 請夥伴看看」，讓夥伴在頁邊留下溫暖回應（絕不更動你的日記原文）。
-              </p>
-            )}
-          </div>
+          <DiaryMarginFeedbackCard
+            entry={entry}
+            showDesktopStage={showDesktopStage}
+            requestingFeedback={requestingFeedback}
+            onAskFeedback={onRequestFeedback ? () => void handleAskFeedback() : undefined}
+          />
         )}
       </form>
     </div>

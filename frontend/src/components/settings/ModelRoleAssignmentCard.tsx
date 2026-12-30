@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import type { PersonaResponse } from "@/api/agent";
 import {
   modelRolesApi,
   type ModelRoleName,
@@ -10,6 +11,7 @@ import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { BreakPresencePanel } from "@/components/settings/BreakPresencePanel";
 import { DecisionGatePanel } from "@/components/settings/DecisionGatePanel";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
+import { MemoryMaintenancePanel } from "@/components/settings/MemoryMaintenancePanel";
 import {
   ModelRoleAccordionRow,
   type RoleDraft,
@@ -22,6 +24,8 @@ import { CheckCircle2, Eye, Pin, Save, SlidersHorizontal, XCircle } from "lucide
 interface Props {
   providers: LLMProviderResponse[];
   roles: ModelRolesResponse | null;
+  activePersona?: PersonaResponse | null;
+  defaultExpandedRole?: ModelRoleName | null;
   refreshKey?: number;
   embedded?: boolean;
   onSaved: () => Promise<void>;
@@ -51,6 +55,8 @@ const EMPTY_MANUAL: Record<ModelRoleName, boolean> = {
 export const ModelRoleAssignmentCard: React.FC<Props> = ({
   providers,
   roles,
+  activePersona = null,
+  defaultExpandedRole = null,
   refreshKey = 0,
   embedded = false,
   onSaved,
@@ -58,7 +64,11 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
 }) => {
   const [draft, setDraft] = useState<Record<ModelRoleName, RoleDraft>>(EMPTY_DRAFT);
   const [manualMode, setManualMode] = useState<Record<ModelRoleName, boolean>>(EMPTY_MANUAL);
-  const [expandedRole, setExpandedRole] = useState<ModelRoleName | null>(null);
+  const [expandedRole, setExpandedRole] = useState<ModelRoleName | null>(defaultExpandedRole);
+
+  useEffect(() => {
+    if (defaultExpandedRole) setExpandedRole(defaultExpandedRole);
+  }, [defaultExpandedRole]);
   const [testingRole, setTestingRole] = useState<ModelRoleName | null>(null);
   const [testResults, setTestResults] = useState<Partial<Record<ModelRoleName, RoleConnectionTestResponse>>>({});
   const [saving, setSaving] = useState(false);
@@ -138,7 +148,16 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
         </div>
       );
     }
-    if (role === "worker") return <FeatureModulesPanel embedded onUpdated={onFeatureTogglesUpdated} />;
+    if (role === "worker") {
+      return (
+        <div className="space-y-5">
+          <FeatureModulesPanel embedded onUpdated={onFeatureTogglesUpdated} />
+          <div className="border-t border-dashed border-[var(--wasat-border)] pt-4">
+            <MemoryMaintenancePanel activePersona={activePersona} />
+          </div>
+        </div>
+      );
+    }
     if (role === "embedding") {
       return <SemanticMemoryPanel embedded embeddingRole={roles?.embedding ?? null} refreshKey={refreshKey} />;
     }

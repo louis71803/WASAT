@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarClock, Save, Trash2, X } from "lucide-react";
 import { schedulerApi, type ScheduleItemResponse } from "@/api/scheduler";
+import { WarmDatePicker } from "@/components/common/WarmDatePicker";
 import { WarmSelect } from "@/components/common/WarmSelect";
 
 interface Props {
@@ -165,7 +166,7 @@ export const TodoEditModal: React.FC<Props> = ({ item, onClose, onSaved }) => {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">目標日期（留空清除）</label>
-              <input type="date" value={datePart} onChange={(e) => setDatePart(e.target.value)} className={`${inputCls} font-mono`} />
+              <WarmDatePicker value={datePart} onChange={setDatePart} allowClear placeholder="選擇日期" className="w-full" />
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">時間（選填）</label>

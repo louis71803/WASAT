@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { HeartHandshake, Pencil, Plus, Trash2 } from "lucide-react";
+import { HeartHandshake, Plus } from "lucide-react";
 import type { PersonaResponse } from "@/api/agent";
 import {
   consolidationApi,
@@ -27,7 +27,7 @@ const POLICY_CATEGORIES: { value: PolicyCategory; label: string }[] = [
 const sourceBadge = (source: string) =>
   source === "user_explicit"
     ? { label: "手動鎖定", cls: "bg-[#D97757]/15 text-[#B8593B] dark:bg-[#E88D6D]/20 dark:text-[#F0AD93]" }
-    : { label: "做夢演化", cls: "bg-[#4F8A6E]/12 text-[#4F8A6E] dark:bg-[#6EB08F]/18 dark:text-[#6EB08F]" };
+    : { label: "自動學習", cls: "bg-[#4F8A6E]/12 text-[#4F8A6E] dark:bg-[#6EB08F]/18 dark:text-[#6EB08F]" };
 
 export const MemoryEntitiesSection: React.FC<Props> = ({
   activePersona,
@@ -59,30 +59,12 @@ export const MemoryEntitiesSection: React.FC<Props> = ({
     if (modalMode === "edit" && editingPol) {
       return [
         { name: "policy_key", label: "規則代號", value: editingPol.policy_key, readOnly: true },
-        {
-          name: "category",
-          label: "分類",
-          value: editingPol.category,
-          type: "select",
-          options: POLICY_CATEGORIES,
-        },
+        { name: "category", label: "分類", value: editingPol.category, type: "select", options: POLICY_CATEGORIES },
       ];
     }
     return [
-      {
-        name: "policy_key",
-        label: "規則代號",
-        value: "",
-        placeholder: "例如 concise_reply",
-        required: true,
-      },
-      {
-        name: "category",
-        label: "分類",
-        value: "style",
-        type: "select",
-        options: POLICY_CATEGORIES,
-      },
+      { name: "policy_key", label: "規則代號", value: "", placeholder: "例如 concise_reply", required: true },
+      { name: "category", label: "分類", value: "style", type: "select", options: POLICY_CATEGORIES },
     ];
   }, [modalMode, editingPol]);
 
@@ -94,7 +76,6 @@ export const MemoryEntitiesSection: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Per-Persona Relationship Policies */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-1">
           <span className="text-[11px] font-bold text-[var(--wasat-text)] flex items-center gap-1">
@@ -119,7 +100,7 @@ export const MemoryEntitiesSection: React.FC<Props> = ({
 
         {policies.length === 0 ? (
           <p className="text-[10px] text-[var(--wasat-text-muted)] text-center py-2">
-            「{activePersonaName}」尚無相處策略，做夢或手動新增後會顯示於此。
+            「{activePersonaName}」尚無相處策略，整理或手動新增後會顯示於此。
           </p>
         ) : (
           policies.map((pol) => {
@@ -127,65 +108,51 @@ export const MemoryEntitiesSection: React.FC<Props> = ({
             return (
               <div
                 key={pol.id}
-                className={`p-2 rounded-xl border text-[11px] space-y-1 ${
+                role="button"
+                tabIndex={0}
+                title="點擊編輯或刪除此策略"
+                onClick={() => {
+                  setEditingPol(pol);
+                  setModalMode("edit");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setEditingPol(pol);
+                    setModalMode("edit");
+                  }
+                }}
+                className={`p-2.5 rounded-xl border text-[11px] space-y-1 cursor-pointer transition-colors hover:border-[#D97757]/55 ${
                   pol.active
-                    ? "bg-[var(--wasat-surface-muted)]/60 border-[var(--wasat-border)]"
-                    : "bg-[var(--wasat-surface-muted)]/30 border-[var(--wasat-border)]/60 opacity-65"
+                    ? "bg-[#FAF6F0] dark:bg-[#26221F] border-[#E6DCCE] dark:border-[#342F2A]"
+                    : "bg-[#FAF6F0]/55 dark:bg-[#26221F]/55 border-[#E6DCCE]/60 dark:border-[#342F2A]/60 opacity-65"
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex items-center gap-1 min-w-0">
-                    <span className="font-bold text-[var(--wasat-text)] truncate">
-                      {pol.policy_key}
-                    </span>
+                    <span className="font-bold text-[var(--wasat-text)] truncate">{pol.policy_key}</span>
                     <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold shrink-0 ${badge.cls}`}>
                       {badge.label}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      title="點擊切換啟用／停用"
-                      onClick={() =>
-                        void runAction(async () => {
-                          await consolidationApi.updatePolicy(pol.id, { active: !pol.active });
-                        })
-                      }
-                      className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold whitespace-nowrap ${
-                        pol.active
-                          ? "bg-[#4F8A6E]/15 text-[#4F8A6E] dark:text-[#6EB08F]"
-                          : "bg-[var(--wasat-surface-muted)] text-[var(--wasat-text-muted)]"
-                      }`}
-                    >
-                      {pol.active ? "● 啟用中" : "○ 已停用"}
-                    </button>
-                    <button
-                      type="button"
-                      title="編輯相處策略"
-                      onClick={() => {
-                        setEditingPol(pol);
-                        setModalMode("edit");
-                      }}
-                      className="p-0.5 text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D]"
-                    >
-                      <Pencil className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(`確定刪除相處策略「${pol.policy_key}」？`)) {
-                          void runAction(async () => {
-                            await consolidationApi.deletePolicy(pol.id);
-                          });
-                        }
-                      }}
-                      className="p-0.5 text-[var(--wasat-text-muted)] hover:text-rose-500"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    title="點擊切換啟用／停用"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void runAction(async () => {
+                        await consolidationApi.updatePolicy(pol.id, { active: !pol.active });
+                      });
+                    }}
+                    className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold whitespace-nowrap shrink-0 transition-colors ${
+                      pol.active
+                        ? "bg-[#4F8A6E]/15 text-[#4F8A6E] dark:text-[#6EB08F] hover:bg-[#4F8A6E]/25"
+                        : "bg-[var(--wasat-surface-muted)] text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
+                    }`}
+                  >
+                    {pol.active ? "● 啟用中" : "○ 已停用"}
+                  </button>
                 </div>
                 <p className="text-[var(--wasat-text-muted)] leading-snug whitespace-pre-wrap">
                   {pol.instruction}
@@ -199,7 +166,7 @@ export const MemoryEntitiesSection: React.FC<Props> = ({
       <MemoryEditModal
         open={modalMode !== "closed"}
         title={modalMode === "edit" ? "編輯相處策略" : `新增「${activePersonaName}」專屬相處策略`}
-        subtitle="手動儲存後將標記為「手動鎖定」，不會被夜間做夢覆寫"
+        subtitle="手動儲存後將標記為「手動鎖定」，不會被自動整理覆寫"
         fields={modalFields}
         contentLabel="相處指導內容"
         contentValue={modalMode === "edit" && editingPol ? editingPol.instruction : ""}
@@ -211,10 +178,7 @@ export const MemoryEntitiesSection: React.FC<Props> = ({
           const cat = (fields.category || "style") as PolicyCategory;
           if (modalMode === "edit" && editingPol) {
             await runAction(async () => {
-              await consolidationApi.updatePolicy(editingPol.id, {
-                category: cat,
-                instruction: content,
-              });
+              await consolidationApi.updatePolicy(editingPol.id, { category: cat, instruction: content });
             });
           } else {
             await runAction(async () => {
@@ -228,6 +192,15 @@ export const MemoryEntitiesSection: React.FC<Props> = ({
           }
           setModalMode("closed");
         }}
+        onDelete={
+          modalMode === "edit" && editingPol
+            ? async () => {
+                await runAction(async () => {
+                  await consolidationApi.deletePolicy(editingPol.id);
+                });
+              }
+            : undefined
+        }
       />
 
       <MemoryPeopleList people={people} busy={busy} onRunAction={runAction} />

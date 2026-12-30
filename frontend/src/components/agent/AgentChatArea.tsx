@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import type { ConversationDetailResponse, PersonaResponse, ToolExecutionCard } from "@/api/agent";
 import type { AttachmentSummary } from "@/api/attachments";
@@ -53,6 +53,8 @@ interface Props {
   replyTarget: ReplyTarget | null;
   onReplyBubble: (target: ReplyTarget) => void;
   onCancelReply: () => void;
+  highlightedMessageId?: number | null;
+  onClearHighlight?: () => void;
 }
 
 export const AgentChatArea: React.FC<Props> = ({
@@ -93,11 +95,28 @@ export const AgentChatArea: React.FC<Props> = ({
   replyTarget,
   onReplyBubble,
   onCancelReply,
+  highlightedMessageId = null,
+  onClearHighlight,
 }) => {
   const botName = useAppStore((s) => s.botName);
   const activePack = useAvatarStore((s) => s.activePack);
   const chatStageExpanded = useAvatarStore((s) => s.chatStageExpanded);
   const setChatStageExpanded = useAvatarStore((s) => s.setChatStageExpanded);
+
+  useEffect(() => {
+    if (!highlightedMessageId || !activeConv) return;
+    const raf = window.requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(`[data-message-id="${highlightedMessageId}"]`);
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    const timer = window.setTimeout(() => {
+      onClearHighlight?.();
+    }, 2400);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [highlightedMessageId, activeConv, onClearHighlight]);
 
   const displayName = activePersona?.name.trim() || botName.trim() || "W.A.S.A.T.";
   const showDesktopStage = Boolean(activePack && chatStageExpanded);
@@ -164,6 +183,7 @@ export const AgentChatArea: React.FC<Props> = ({
                   content={m.content}
                   speakerName={displayName}
                   createdAt={m.created_at}
+                  isHighlighted={highlightedMessageId === m.id}
                   attachments={m.attachments}
                   onTogglePinAttachment={onTogglePinAttachment}
                   onReplyBubble={onReplyBubble}

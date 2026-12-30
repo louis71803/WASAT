@@ -6,6 +6,7 @@ import {
 } from "@/api/reports";
 import { ReportMetricsCards } from "@/components/reports/ReportMetricsCards";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import { WarmMonthPicker } from "@/components/common/WarmMonthPicker";
 import { Calendar, RefreshCw, Sparkles, FileText, Send } from "lucide-react";
 
 export const MonthlyReportView: React.FC = () => {
@@ -71,11 +72,12 @@ export const MonthlyReportView: React.FC = () => {
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
             <span className="font-bold text-[var(--wasat-text)]">選擇報表月份：</span>
-            <input
-              type="month"
+            <WarmMonthPicker
               value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-2.5 py-1.5 rounded-xl border border-[#DFD4C4] dark:border-[#3A342E] bg-[var(--wasat-surface-muted)] font-mono text-xs focus:outline-none"
+              onChange={(ym) => {
+                if (ym) setSelectedMonth(ym);
+              }}
+              allowClear={false}
             />
           </div>
 

@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS conversations (
     channel TEXT NOT NULL DEFAULT 'web',
     persona_id INTEGER NULL,
     is_archived INTEGER NOT NULL DEFAULT 0,
+    is_pinned INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
