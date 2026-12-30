@@ -69,7 +69,7 @@ docker compose -f infra/docker-compose.dev.yml up -d
 ![Firefly III Personal Access Token](../images/firefly-pat.png)
 
 5. Configure the token in W.A.S.A.T. using **either** method:
-   - **Web UI (Recommended):** Open W.A.S.A.T. → **Settings → Firefly III**, enter the Base URL and Personal Access Token (encrypted with Fernet in SQLite and always masked on reload), then click **Test Connection**.
+   - **Web UI (Recommended):** Open W.A.S.A.T. → **Settings → Appearance & External Integrations → Firefly III Connection**, enter the Base URL and Personal Access Token (encrypted with Fernet in SQLite and always masked on reload), then click **Test Connection**.
    - **`.env` File:** Set `FIREFLY_BASE_URL` and `FIREFLY_API_TOKEN`, then restart the backend (`docker compose -f infra/docker-compose.yml restart wasat-backend`).
 
 > **Graceful Degradation:** If Firefly III is offline or the PAT is not yet configured, W.A.S.A.T. still boots normally—chat, scheduling, habits, diary, and monthly reports remain available.
@@ -88,6 +88,6 @@ W.A.S.A.T. is designed around strict accounting accuracy and user control:
   3. **Edit Already-Posted Transactions:** Need to add a tag or adjust a category/description after posting? Ask the Agent in chat (`list_recent_transactions` / `update_transaction`) or call `PATCH /api/v1/finance/transactions/{tx_id}` to safely merge updates without duplicating entries.
   4. **Click to Edit or Delete Entries:** Click any item in the Dashboard's recent transactions list to edit its details (description, amount, category, account, tags, etc.) or delete the mistaken entry directly in the popup modal (`DELETE /api/v1/transactions/{id}`).
 
-<!-- Screenshot: ![W.A.S.A.T. HITL Accounting Draft Card](../images/firefly-hitl-card.png) -->
+<!-- 📸 TODO Screenshot: ![W.A.S.A.T. HITL Accounting Draft Card](../images/firefly-hitl-card.png) -->
 
 - **Hard 80/20 Security Boundary — Zero AI Account Creation:** The AI Agent is strictly prohibited from creating Firefly III asset accounts, budgets, or currencies automatically. Perform structural ledger setup in Firefly III's native web interface (accessible via the shortcut link on the W.A.S.A.T. Dashboard), and let W.A.S.A.T. handle fast daily logging and insights.

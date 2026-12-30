@@ -69,7 +69,7 @@ docker compose -f infra/docker-compose.dev.yml up -d
 ![Firefly III 建立 Personal Access Token](../images/firefly-pat.png)
 
 5. 任選以下一種方式將 Token 填入 W.A.S.A.T.：
-   - **網頁設定頁（推薦）：** 進入 W.A.S.A.T. → **設定（Settings）→ Firefly III**，填入 Base URL 與 Personal Access Token（後端以 Fernet 對稱加密存於 SQLite，重新載入時一律遮罩保護），再點擊 **測試連線**。
+   - **網頁設定頁（推薦）：** 進入 W.A.S.A.T. → **系統設定 → 外觀與外部設定 → Firefly III 記帳連線**，填入 Base URL 與 Personal Access Token（後端以 Fernet 對稱加密存於 SQLite，重新載入時一律遮罩保護），再點擊 **測試連線**。
    - **`.env` 檔案：** 填入 `FIREFLY_BASE_URL` 與 `FIREFLY_API_TOKEN`，並重啟後端（`docker compose -f infra/docker-compose.yml restart wasat-backend`）。
 
 > **優雅降級保障：** 即使 Firefly III 暫時離線或尚未填入 PAT，W.A.S.A.T. 仍可正常啟動與運作，對話、排程、習慣、日記與月報皆不受阻斷。
@@ -88,6 +88,6 @@ W.A.S.A.T. 在記帳體驗上同時重視精準度與帳本安全：
   3. **已入帳交易事後修改標籤與欄位：** 入帳後想補加標籤、修改分類或微調摘要？可直接於對話中請 Agent 協助修改（`list_recent_transactions` / `update_transaction`）或透過 `PATCH /api/v1/finance/transactions/{tx_id}` 安全合併更新，不產生重複帳目。
   4. **點擊修改或刪除錯帳：** 點擊總覽頁近期交易列表中的任一項目，即可於彈出視窗直接修改明細（品項、金額、分類、帳戶、標籤等）或刪除此筆錯帳（`DELETE /api/v1/transactions/{id}`）。
 
-<!-- Screenshot: ![W.A.S.A.T. HITL 兩階段確認記帳卡片](../images/firefly-hitl-card.png) -->
+<!-- 📸 TODO Screenshot: ![W.A.S.A.T. HITL 兩階段確認記帳卡片](../images/firefly-hitl-card.png) -->
 
 - **80/20 硬安全邊界 — 絕不由 AI 自動建帳戶：** AI Agent 嚴格禁止自動建立 Firefly III 資產帳戶、預算或幣別。帳戶與分類結構等重度設定請於 Firefly 原生網頁完成（可透過 W.A.S.A.T. 總覽頁的快捷深連結一鍵前往），讓 W.A.S.A.T. 專注於高效率日常記帳與洞察分析。

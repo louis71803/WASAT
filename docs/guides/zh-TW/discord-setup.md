@@ -71,15 +71,16 @@ W.A.S.A.T. 強制執行**使用者白名單守衛**——所有對話、斜線�
 
 ## 4. 在 W.A.S.A.T. 設定頁完成綁定
 
-前往 W.A.S.A.T. → **設定（Settings）→ Discord Bot 隨身通訊通道**：
+前往 W.A.S.A.T. → **系統設定 → 外觀與外部設定 → Discord 機器人**：
 
 1. 貼上 **Discord Bot Token**（後端以 Fernet 加密存放於 SQLite；日後更新其他欄位時留空即保留原 Token）。
 2. 填入 **Allowed User ID**（必填安全白名單，授權多組帳號時以逗號分隔）。
 3. 填入 **Notify Channel ID**（選填；若留空則預設以私訊 DM 推播給白名單第一位使用者）。
 4. 填入 **Chat Channel ID**（選填；若留空則僅於私訊 DM 或頻道內 `@Bot` 時觸發對話）。
 5. 點擊 **儲存並套用**，勾選 **啟用 Discord Bot**，再按 **發送測試推播** 確認通知正常送達。
+6. *（選配）* 依個人習慣調整 **Discord 對話節奏控制**（連發防抖合併秒數與 `react_only` 純表情輕互動開關）。
 
-<!-- Screenshot: ![W.A.S.A.T. Discord 隨身通訊通道設定畫面](../images/discord-settings.png) -->
+<!-- 📸 TODO Screenshot: ![W.A.S.A.T. Discord 機器人設定面板](../images/guide-discord-settings-panel.png) -->
 
 ---
 
@@ -93,14 +94,17 @@ W.A.S.A.T. 刻意將「系統推播／確認卡」與「日常聊天」分流，
   - **HITL 記帳確認卡：** 記帳草稿確認按鈕卡（**確認入帳 / 取消**）會自動導流至 `#notify`。
   - **嚴格靜默原則：** Bot 在 `#notify` 頻道**絕不監聽或回覆一般聊天訊息**，保持通知紀錄乾淨俐落。
 
-<!-- Screenshot: ![Discord #notify 單行通知與 Emoji Reaction 直接核銷](../images/discord-notify-reaction.png) -->
+<!-- 📸 TODO Screenshot: ![Discord #notify 單行通知與 Emoji Reaction 直接核銷](../images/discord-notify-reaction.png) -->
 
-- **`#chat`（免 `@Bot` 真人感對話與圖片／PDF 傳檔）：**
+- **`#chat`（免 `@Bot` 真人感對話、多模態附件與鬥圖互動）：**
   - 直接打字即可自然對話，不需每次 `@提及` Bot。
-  - **直接傳送圖片／PDF 附件：** 在 `#chat` 直接拍發票、傳活動海報或丟 PDF（支援純傳檔免打字），系統會自動進入多模態視覺／PDF 閱讀管線，協助記帳、排程或文件問答。
+  - **圖片、PDF、原生貼圖與內建 GIF 視覺辨識：** 在 `#chat` 直接拍發票、傳海報、丟 PDF、傳送 Discord 原生貼圖或內建 GIF（皆支援純傳圖免打字），系統會自動抽取非空白動圖幀交由視覺辨識，夥伴亦能主動回傳已存原圖或貼圖。
+  - **Reply 引用回覆、連發防抖合併與 `react_only`：** 直接對歷史訊息按 Discord **回覆（Reply）** 即自動帶入引用脈絡；短時間連發多句會防抖合併後再自然回覆；簡短回應可觸發 **`react_only`** 純按表情輕互動不硬湊廢話。
   - **分段活人氣泡：** 回覆會自然切分為 2–4 則短氣泡並搭配真實 `輸入中...` 節奏送出（程式碼區塊、清單與表格皆受安全保護不切碎）。
-  - **Emoji Reaction 隱式反饋：** 對 Bot 的聊天訊息點擊表情符號反應時，系統會記錄輕量互動訊號（`interaction_signals`），供夜間 L4 做夢覆盤參考與微調互動方式。
+  - **Emoji Reaction 隱式反饋：** 對 Bot 的聊天訊息點擊表情符號反應時，系統會記錄輕量互動訊號（`interaction_signals`），供夜間 L4 做夢覆盤與貼圖 EMA 自適應節奏微調。
   - **自然語句自動核銷通知：** 在 `#chat` 自然提到剛完成某項提醒（例如「剛喝完水了」），Agent 可自動將待處理通知標記為已完成。
+
+<!-- 📸 TODO Screenshot: ![Discord #chat 分段氣泡、引用回覆與貼圖互動展示](../images/guide-discord-chat-demo.png) -->
 - **Web / Discord 共享每日主對話：**
   - 網頁聊天室與 Discord 預設共用同一串每日主對話（`channel="main"`）。
   - 系統以**當地時間 04:00 邏輯換日線**（附 2 小時靜置保護避免熬夜聊到一半斷串）自動封存前一日對話，並在新的一天初期自動帶入昨日前情提要，畫面清爽又不斷片。

@@ -13,7 +13,7 @@ W.A.S.A.T. provides lightweight, pure-`httpx` **bidirectional incremental synchr
    - **Google Calendar API**
    - **Google Tasks API**
 
-<!-- Screenshot: ![Enable Google Calendar and Tasks APIs](../images/google-apis.png) -->
+<!-- 📸 TODO Screenshot: ![Enable Google Calendar and Tasks APIs](../images/google-apis.png) -->
 
 ---
 
@@ -52,7 +52,7 @@ http://localhost:8000/api/v1/integrations/google/callback
 | `http://localhost:5173/api/v1/integrations/google/callback` | Local frontend dev server (`pnpm dev` on port `5173`) |
 | `http://localhost:8000/api/v1/integrations/google/callback` | Direct FastAPI backend access (`uvicorn` on port `8000`) |
 
-<!-- Screenshot: ![Google OAuth Authorized Redirect URIs](../images/google-redirect-uris.png) -->
+<!-- 📸 TODO Screenshot: ![Google OAuth Authorized Redirect URIs](../images/google-redirect-uris.png) -->
 
 4. Click **Create**, then copy the generated **Client ID** (`<your-google-client-id>`) and **Client Secret** (`<your-google-client-secret>`).
 
@@ -60,7 +60,7 @@ http://localhost:8000/api/v1/integrations/google/callback
 
 ## 4. Connect Inside W.A.S.A.T. Settings
 
-1. Open W.A.S.A.T. → **Settings → Google Calendar & Tasks Sync**.
+1. Open W.A.S.A.T. → **Settings → Appearance & External Integrations → Google Calendar & Tasks**.
 2. Paste your **OAuth Client ID** and **OAuth Client Secret** (encrypted via Fernet in SQLite; masked values are protected from accidental overwrite on future saves).
 3. Keep the defaults (`Calendar ID: primary`, `Task List ID: @default`) or enter a custom secondary calendar/tasklist ID.
 4. Click **Save** and then click **Connect Google Account**.
@@ -92,6 +92,6 @@ To keep your personal W.A.S.A.T. connected indefinitely without weekly expiry:
 2. Click **Publish App** to change Publishing status from **Testing** to **In Production**.
 3. You do **not** need to submit for Google's public app verification when using it purely for yourself: during your one-time sign-in, Google will show an *"App isn't verified"* warning—click **Advanced → Go to W.A.S.A.T. (unsafe)** to authorize your own OAuth client.
 
-<!-- Screenshot: ![Switch GCP OAuth Consent Screen to In Production](../images/google-consent-production.png) -->
+<!-- 📸 TODO Screenshot: ![Switch GCP OAuth Consent Screen to In Production](../images/google-consent-production.png) -->
 
 4. Return to W.A.S.A.T. **Settings**, click **Disconnect** (your Client ID/Secret remain saved), and click **Connect Google Account** once more to issue a long-lived Refresh Token.

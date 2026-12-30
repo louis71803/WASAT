@@ -13,7 +13,7 @@ W.A.S.A.T. 採用純 `httpx` 非同步實作，讓您的本地時間線、待辦
    - **Google Calendar API**
    - **Google Tasks API**
 
-<!-- Screenshot: ![啟用 Google Calendar API 與 Google Tasks API](../images/google-apis.png) -->
+<!-- 📸 TODO Screenshot: ![啟用 Google Calendar API 與 Google Tasks API](../images/google-apis.png) -->
 
 ---
 
@@ -52,7 +52,7 @@ http://localhost:8000/api/v1/integrations/google/callback
 | `http://localhost:5173/api/v1/integrations/google/callback` | 本地前端開發伺服器（`pnpm dev` Port `5173`） |
 | `http://localhost:8000/api/v1/integrations/google/callback` | 直接存取 FastAPI 後端（`uvicorn` Port `8000`） |
 
-<!-- Screenshot: ![設定 3 組 Google OAuth Authorized Redirect URIs](../images/google-redirect-uris.png) -->
+<!-- 📸 TODO Screenshot: ![設定 3 組 Google OAuth Authorized Redirect URIs](../images/google-redirect-uris.png) -->
 
 4. 點擊 **Create**，複製產生的 **Client ID**（`<your-google-client-id>`）與 **Client Secret**（`<your-google-client-secret>`）。
 
@@ -60,7 +60,7 @@ http://localhost:8000/api/v1/integrations/google/callback
 
 ## 4. 在 W.A.S.A.T. 設定頁完成連結授權
 
-1. 開啟 W.A.S.A.T. → **設定（Settings）→ Google 日曆 & Tasks 雙向同步**。
+1. 開啟 W.A.S.A.T. → **系統設定 → 外觀與外部設定 → Google 日曆與待辦**。
 2. 填入 **OAuth Client ID** 與 **OAuth Client Secret**（後端以 Fernet 加密儲存於 SQLite，並內建遮罩防覆寫保護）。
 3. 保持預設值（`Calendar ID: primary`、`Task List ID: @default`）或指定您想同步的次要日曆／工作清單 ID。
 4. 點擊 **儲存** 後，再點擊 **連結 Google 帳號**。
@@ -92,6 +92,6 @@ http://localhost:8000/api/v1/integrations/google/callback
 2. 點擊 **Publish App（發佈應用程式）**，將發佈狀態由 **Testing** 切換為 **In Production（正式版）**。
 3. 僅供個人自用時**無需送交 Google 公開應用程式審查**：重新登入授權時若出現「這個應用程式未經 Google 驗證」提示，點選 **進階（Advanced）→ 前往 W.A.S.A.T.（不安全）** 放行您自己建立的憑證即可。
 
-<!-- Screenshot: ![將 GCP OAuth Consent Screen 切換為 In Production](../images/google-consent-production.png) -->
+<!-- 📸 TODO Screenshot: ![將 GCP OAuth Consent Screen 切換為 In Production](../images/google-consent-production.png) -->
 
 4. 回到 W.A.S.A.T. **設定頁**，先點擊 **中斷連結**（系統會保留您的 Client ID / Secret），再點擊 **連結 Google 帳號** 重新授權一次，即可取得不會在 7 天過期的長效 Refresh Token。

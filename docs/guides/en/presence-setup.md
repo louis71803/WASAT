@@ -20,12 +20,12 @@ W.A.S.A.T. includes an optional, zero-dependency host presence agent (`tools/pre
 
 ## 2. Enable in W.A.S.A.T. Settings
 
-1. Open W.A.S.A.T. → **Settings → Presence & 20-20-20 Wellness Break Engine**.
+1. Open W.A.S.A.T. → **Settings → AI Provider Connections → `Chat` (Primary Conversation) → Merged Proactive Companion & Presence Wellness Panel**.
 2. Check **Enable Micro-Break & Sedentary Wellness Engine**.
 3. Check **Enable Host Presence Detection** (if you plan to run `tools/presence_agent.py`).
-4. Click **Save Settings**. You can also click **Preview Micro-Break** or **Preview Long Break** anytime to test the `BREAK_COMPANION` display immediately.
+4. Click **Save Settings**. You can also click **Preview Micro-Break** or **Preview Long Break** anytime to test the `BREAK_COMPANION` display (and Web toast) immediately.
 
-<!-- Screenshot: ![W.A.S.A.T. Presence and 20-20-20 Break Panel](../images/presence-settings.png) -->
+<!-- 📸 TODO Screenshot: ![Merged Proactive Companion and 20-20-20 Presence Wellness Panel](../images/guide-presence-merged-panel.png) -->
 
 ---
 
@@ -44,12 +44,15 @@ W.A.S.A.T. includes an optional, zero-dependency host presence agent (`tools/pre
 
 Uses native Win32 `user32.GetLastInputInfo()` and `shell32.SHQueryUserNotificationState()` via `ctypes`—no `pip install` required.
 
+- **Easiest One-Click Launch:** Double-clicking **`start-wasat.bat`** at the repository root automatically starts Docker Compose **and** launches `tools/presence_agent.py` silently in the background via `pythonw` (`stop-wasat.bat` stops both cleanly).
+- **One-Click Login Auto-Start Helper:** Run **`tools/setup-presence-autostart.bat`** to register (or remove) the Windows Startup shortcut automatically without manual shortcut creation.
+
 1. **One-shot connectivity check** (from the `WASAT` repository root):
    ```powershell
    python tools/presence_agent.py --once
    echo $LASTEXITCODE
    ```
-   *(Prints `[OK] Heartbeat accepted -> ...` and exits `0` on success; refresh the Settings panel to confirm the green `Host Presence (Windows)` badge.)*
+   *(Prints `[OK] Heartbeat accepted -> ...` and exits `0` on success; check the merged panel to confirm the green `Host Presence (Windows)` badge.)*
 
 2. **Silent background run (no black console window, `pythonw`-safe):**
    ```powershell
@@ -57,7 +60,7 @@ Uses native Win32 `user32.GetLastInputInfo()` and `shell32.SHQueryUserNotificati
    ```
    *(For local dev mode without Docker, append `--url http://127.0.0.1:8000`.)*
 
-3. **Auto-start on Windows Login (`shell:startup`):**
+3. **Manual auto-start via `shell:startup` (alternative to `setup-presence-autostart.bat`):**
    - Press `Win + R`, type `shell:startup`, and press Enter.
    - Right-click inside the Startup folder → **New → Shortcut**.
    - Set **Target** to:
@@ -104,6 +107,6 @@ When a break starts, the 68×46 mm display transitions to **`BREAK_COMPANION`** 
 - **`RIGHT` (short press):** **Snooze** for `5` minutes (`snooze`).
 - **`LEFT` (short press):** **Skip** this break (`skip`).
 
-<!-- Screenshot: ![Virtual HoloCubic BREAK_COMPANION View](../images/presence-cubic-break.png) -->
+<!-- 📸 TODO Screenshot: ![Virtual HoloCubic BREAK_COMPANION View](../images/presence-cubic-break.png) -->
 
 All break completions and skips are recorded in the standalone **Notification Center** (`source_type='break'`) and summarized in your 30-day compliance stats and nightly L4 dreaming reflections.

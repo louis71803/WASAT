@@ -70,15 +70,16 @@ W.A.S.A.T. enforces a **mandatory user allowlist**—every chat message, slash c
 
 ## 4. Configure in W.A.S.A.T. Settings
 
-Open W.A.S.A.T. → **Settings → Discord Companion Channel**:
+Open W.A.S.A.T. → **Settings → Appearance & External Integrations → Discord Bot**:
 
 1. Paste your **Discord Bot Token** (encrypted with Fernet in SQLite; leave blank on future edits to keep the saved token).
 2. Enter your **Allowed User ID** (required; comma-separated if authorizing multiple accounts).
 3. Enter **Notify Channel ID** (optional; if left blank, notifications fall back to DMing the first allowed user).
 4. Enter **Chat Channel ID** (optional; if left blank, the bot responds in DMs or when `@mentioned`).
 5. Click **Save & Apply**, toggle **Enable Discord Bot** on, and click **Send Test Notify** to verify.
+6. *(Optional)* Tune the **Discord Conversation Rhythm** controls (burst message debounce window & `react_only` emoji-only responses).
 
-<!-- Screenshot: ![W.A.S.A.T. Discord Companion Channel Settings](../images/discord-settings.png) -->
+<!-- 📸 TODO Screenshot: ![W.A.S.A.T. Discord Bot Settings Panel](../images/guide-discord-settings-panel.png) -->
 
 ---
 
@@ -92,14 +93,17 @@ W.A.S.A.T. deliberately separates outbound alerts from natural conversation:
   - **HITL Draft Cards:** Accounting confirmation cards (with **Confirm / Cancel** buttons) are automatically routed to `#notify`.
   - **Strict Silence Rule:** The bot **never replies to chat messages sent in `#notify`**, keeping your notification feed clean and noise-free.
 
-<!-- Screenshot: ![Discord Single-Line Notification with Emoji Reaction Ack](../images/discord-notify-reaction.png) -->
+<!-- 📸 TODO Screenshot: ![Discord Single-Line Notification with Emoji Reaction Ack](../images/discord-notify-reaction.png) -->
 
-- **`#chat` (Dedicated Natural Conversation & Multimodal Intake):**
+- **`#chat` (Dedicated Natural Conversation, Multimodal & Stickers):**
   - Talk freely without `@mentioning` the bot.
-  - **Direct Image & PDF Uploads:** Drop a receipt photo, event poster, or PDF right into `#chat`—even without typing any text—to trigger W.A.S.A.T.'s multimodal vision/PDF pipeline for instant accounting drafts, schedule extraction, or Q&A.
+  - **Direct Image, PDF, Native Sticker & Built-in GIF Intake:** Drop photos, PDFs, native Discord stickers, or Discord picker GIFs directly into `#chat` (even without typing text)—W.A.S.A.T. extracts non-blank animated frames for Vision, proposes accounting drafts/schedules, and can send saved images or stickers back to you.
+  - **Reply Quotes, Burst Debounce & `react_only`:** Use Discord's native **Reply** to quote earlier messages with full context; rapid back-to-back messages are automatically debounced and merged before the companion replies; short acknowledgments can trigger natural **`react_only`** emoji-only reactions without noisy text clutter.
   - **Multi-Bubble Pacing:** Replies split naturally into 2–4 short messages with realistic `typing...` pacing (code blocks, lists, and tables are preserved intact).
-  - **Implicit Emoji Reaction Feedback:** Reacting to the bot's chat messages with emojis logs lightweight signals (`interaction_signals`) used during nightly L4 dreaming consolidation.
+  - **Implicit Emoji Reaction Feedback:** Reacting to the bot's chat messages with emojis logs lightweight signals (`interaction_signals`) used during nightly L4 dreaming consolidation and adaptive sticker EMA pacing.
   - **Natural Notification Ack:** Mentioning in `#chat` that you completed a reminder lets the Agent automatically mark the pending notification as done.
+
+<!-- 📸 TODO Screenshot: ![Discord #chat Multi-Bubble, Reply Quote, and Sticker Demo](../images/guide-discord-chat-demo.png) -->
 - **Web & Discord Shared Daily Main Thread:**
   - Web Chat and Discord share the same daily main thread (`channel="main"`).
   - At the **04:00 local logical day boundary** (with a 2-hour idle safeguard so late-night chats are never cut off), the previous thread archives automatically and recent context carries forward seamlessly into the new day.

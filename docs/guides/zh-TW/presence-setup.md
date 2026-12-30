@@ -20,12 +20,12 @@ W.A.S.A.T. 內建零外部依賴的宿主機在席心跳代理（`tools/presence
 
 ## 2. 在 W.A.S.A.T. 設定頁啟用引擎
 
-1. 進入 W.A.S.A.T. → **設定（Settings）→ 在席偵測與 20-20-20 微休息健康引擎**。
+1. 進入 W.A.S.A.T. → **系統設定 → AI 供應商連線設定 → 主對話 (`Chat`) → 主動陪伴與在席健康合併面板**。
 2. 勾選 **啟用微休息與久坐健康引擎**。
 3. 若會執行宿主機腳本，一併勾選 **啟用宿主機在席偵測**。
-4. 點擊 **儲存設定**。您也可隨時按下 **💧 試跑微休息** 或 **🧘 試跑長休息**，立即在 VirtualCubic / HoloCubic 預覽 `BREAK_COMPANION` 陪做互動。
+4. 點擊 **儲存設定**。您也可隨時按下 **💧 試跑微休息** 或 **🧘 試跑長休息**，立即在 VirtualCubic / HoloCubic（與網頁版柔和浮動提示）預覽 `BREAK_COMPANION` 陪做互動。
 
-<!-- Screenshot: ![W.A.S.A.T. 在席偵測與 20-20-20 微休息設定面板](../images/presence-settings.png) -->
+<!-- 📸 TODO Screenshot: ![主動陪伴與在席健康合併設定面板](../images/guide-presence-merged-panel.png) -->
 
 ---
 
@@ -44,12 +44,15 @@ W.A.S.A.T. 內建零外部依賴的宿主機在席心跳代理（`tools/presence
 
 透過 `ctypes` 直接呼叫 Windows 原生 `user32.GetLastInputInfo()` 與 `shell32.SHQueryUserNotificationState()`，不需額外 `pip install`。
 
+- **最簡單一鍵啟動：** 雙擊專案根目錄的 **`start-wasat.bat`** 即會自動啟動 Docker 容器**並**以 `pythonw` 於背景靜默執行 `tools/presence_agent.py`（停止時雙擊 **`stop-wasat.bat`** 會一併關閉）。
+- **開機自動啟動精靈：** 雙擊 **`tools/setup-presence-autostart.bat`** 即可一鍵建立或移除 Windows 開機啟動捷徑，無需手動建立。
+
 1. **單次連通測試**（於 `WASAT` 專案根目錄執行）：
    ```powershell
    python tools/presence_agent.py --once
    echo $LASTEXITCODE
    ```
-   *(成功時會印出 `[OK] Heartbeat accepted -> ...` 並回傳 `0`；刷新設定頁即可看見綠燈 `宿主機精準在席 (Windows)`。)*
+   *(成功時會印出 `[OK] Heartbeat accepted -> ...` 並回傳 `0`；於合併面板即可看見綠燈 `宿主機精準在席 (Windows)`。)*
 
 2. **背景靜默常駐（無黑色命令列視窗，支援 `pythonw` 安全無輸出模式）：**
    ```powershell
@@ -57,7 +60,7 @@ W.A.S.A.T. 內建零外部依賴的宿主機在席心跳代理（`tools/presence
    ```
    *(若直連開發後端，請加上 `--url http://127.0.0.1:8000`。)*
 
-3. **開機自動啟動（`shell:startup`）：**
+3. **手動設定開機啟動（`shell:startup`，`setup-presence-autostart.bat` 之替代方案）：**
    - 按下 `Win + R`，輸入 `shell:startup` 並按 Enter 開啟啟動資料夾。
    - 在資料夾內按右鍵 → **新增 → 捷徑**。
    - 目標位置（Target）填入：
@@ -104,6 +107,6 @@ W.A.S.A.T. 內建零外部依賴的宿主機在席心跳代理（`tools/presence
 - **短按 `RIGHT`：** **延後（`snooze`）** 預設 `5` 分鐘。
 - **短按 `LEFT`：** **略過本次（`skip`）**。
 
-<!-- Screenshot: ![Virtual HoloCubic BREAK_COMPANION 陪做倒數畫面](../images/presence-cubic-break.png) -->
+<!-- 📸 TODO Screenshot: ![Virtual HoloCubic BREAK_COMPANION 陪做倒數畫面](../images/presence-cubic-break.png) -->
 
 所有休息完成與略過紀錄皆會寫入獨立 **通知中心**（`source_type='break'`），並納入 30 天履約統計與夜間 L4 做夢覆盤。
