@@ -37,6 +37,7 @@ from app.channels.discord.reactions import (
     record_notify_message,
 )
 from app.channels.discord.reply_context import extract_discord_reply_prefix
+from app.channels.discord.sticker_delivery import send_reply_sticker_to_channel
 from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
 from app.core.database import get_db_connection
 from app.core.events import UserRepliedEvent, event_bus
@@ -268,6 +269,7 @@ async def handle_discord_message(
     asst_id = chat_resp.assistant_message_id
     pid = chat_resp.persona_id or daily_conv.persona_id
     shared_attachments = list(chat_resp.attachments or [])
+    reply_sticker = getattr(chat_resp, "sticker", None)
 
     if drafts:
         notify_target = await _resolve_dedicated_notify_channel(client, cfg, current_channel_id)
@@ -277,6 +279,8 @@ async def handle_discord_message(
             )
             if shared_attachments:
                 await send_shared_attachments_to_channel(message.channel, shared_attachments)
+            if reply_sticker:
+                await send_reply_sticker_to_channel(message.channel, reply_sticker, assistant_msg_id=asst_id, persona_id=pid)
             for draft in drafts:
                 embed = build_draft_embed(draft)
                 view = create_draft_confirm_view(draft)
@@ -288,3 +292,5 @@ async def handle_discord_message(
     )
     if shared_attachments:
         await send_shared_attachments_to_channel(message.channel, shared_attachments)
+    if reply_sticker:
+        await send_reply_sticker_to_channel(message.channel, reply_sticker, assistant_msg_id=asst_id, persona_id=pid)

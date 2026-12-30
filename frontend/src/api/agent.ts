@@ -2,6 +2,7 @@ import { request } from "./client";
 import type { AttachmentSummary } from "./attachments";
 import type { AvatarCuePayload } from "./decision";
 import type { TransactionDraftResponse } from "./finance";
+import type { MessageSticker } from "./stickers";
 import {
   streamAgentChat,
   streamChat,
@@ -37,6 +38,7 @@ export interface ChatResponse {
   transaction_drafts: TransactionDraftResponse[];
   attachments?: AttachmentSummary[];
   avatar_cue?: AvatarCuePayload | null;
+  sticker?: MessageSticker | null;
   persona_id?: number | null;
 }
 
@@ -49,6 +51,7 @@ export interface MessageItem {
   created_at: string;
   attachments?: AttachmentSummary[];
   tool_receipts?: ToolReceipt[];
+  sticker?: MessageSticker | null;
   bubbles?: string[];
 }
 
@@ -134,6 +137,7 @@ export interface SseEventMap {
   assistant_attachments?: { attachments: AttachmentSummary[] };
   tool_receipts?: { receipts: ToolReceipt[] };
   avatar_cue?: AvatarCuePayload;
+  assistant_sticker?: { sticker: MessageSticker };
   done?: StreamChatDonePayload;
 }
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import type { ConversationDetailResponse, PersonaResponse, ToolExecutionCard, ToolReceipt } from "@/api/agent";
 import type { AttachmentSummary } from "@/api/attachments";
+import type { MessageSticker } from "@/api/stickers";
 import type {
   TransactionDraftResponse,
   FinanceOptionsResponse,
@@ -21,6 +22,7 @@ interface Props {
   streamingDelta: string;
   streamingAttachments: AttachmentSummary[];
   streamingReceipts?: ToolReceipt[];
+  streamingSticker?: MessageSticker | null;
   revealingMessageId?: number | null;
   onClearRevealing?: () => void;
   isStreaming: boolean;
@@ -66,6 +68,7 @@ export const AgentChatArea: React.FC<Props> = ({
   streamingDelta,
   streamingAttachments,
   streamingReceipts,
+  streamingSticker = null,
   revealingMessageId = null,
   onClearRevealing,
   isStreaming,
@@ -131,7 +134,7 @@ export const AgentChatArea: React.FC<Props> = ({
   const displayName = activePersona?.name.trim() || botName.trim() || "W.A.S.A.T.";
   const showDesktopStage = Boolean(activePack && chatStageExpanded);
   const isPureChatMode = !leftSidebarOpen && !rightSidebarOpen;
-  const hasStreamingContent = Boolean(streamingDelta || streamingAttachments.length > 0);
+  const hasStreamingContent = Boolean(streamingDelta || streamingAttachments.length > 0 || streamingSticker);
   const lastSavedMsg = activeConv?.messages[activeConv.messages.length - 1];
   const effectiveOptimisticMsg =
     optimisticUserMsg &&
@@ -198,6 +201,7 @@ export const AgentChatArea: React.FC<Props> = ({
                   isRevealing={revealingMessageId === m.id}
                   isHighlighted={highlightedMessageId === m.id}
                   attachments={m.attachments}
+                  sticker={m.sticker}
                   onTogglePinAttachment={onTogglePinAttachment}
                   onReplyBubble={onReplyBubble}
                   onRevealProgress={handleRevealProgress}
@@ -225,6 +229,7 @@ export const AgentChatArea: React.FC<Props> = ({
                   content={streamingDelta}
                   attachments={streamingAttachments}
                   toolReceipts={streamingReceipts}
+                  sticker={streamingSticker}
                   onTogglePinAttachment={onTogglePinAttachment}
                   isStreaming
                 />

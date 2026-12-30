@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { User, Wrench } from "lucide-react";
 import type { ToolExecutionCard, ToolReceipt } from "@/api/agent";
 import type { AttachmentSummary } from "@/api/attachments";
+import type { MessageSticker } from "@/api/stickers";
 import { BubbleHoverToolbar, ReplyQuoteCard } from "@/components/agent/BubbleActionChrome";
 import { BubbleAttachmentList } from "@/components/agent/BubbleAttachmentList";
 import { BubbleContextMenu } from "@/components/agent/BubbleContextMenu";
@@ -12,6 +13,7 @@ import {
   sanitizeReplySnippet,
   type ReplyTarget,
 } from "@/components/agent/replyQuoteParser";
+import { StickerBubble } from "@/components/agent/StickerBubble";
 import { ToolReceiptPills } from "@/components/agent/ToolReceiptPills";
 import { useStaggeredBubbleReveal } from "@/components/agent/useStaggeredBubbleReveal";
 import { SimpleMarkdown } from "@/components/common/SimpleMarkdown";
@@ -29,6 +31,7 @@ interface BubbleProps {
   isRevealing?: boolean;
   isHighlighted?: boolean;
   attachments?: AttachmentSummary[];
+  sticker?: MessageSticker | null;
   onTogglePinAttachment?: (att: AttachmentSummary) => void;
   onReplyBubble?: (target: ReplyTarget) => void;
   onRevealProgress?: () => void;
@@ -61,6 +64,7 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
   isRevealing = false,
   isHighlighted = false,
   attachments,
+  sticker = null,
   onTogglePinAttachment,
   onReplyBubble,
   onRevealProgress,
@@ -175,6 +179,7 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
   const showQuoteOnlyCard = Boolean(parsed.quote && assistantBubbles.length === 0);
   const showRevealDots = isRevealing && !isComplete;
   const showReceipts = (!isRevealing || isComplete) && Boolean(toolReceipts && toolReceipts.length > 0);
+  const showSticker = (!isRevealing || isComplete) && Boolean(sticker && sticker.url);
 
   return (
     <div
@@ -219,6 +224,7 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
         </div>
       )}
       {showReceipts && <ToolReceiptPills receipts={toolReceipts} />}
+      {showSticker && sticker && <StickerBubble sticker={sticker} animateIn={isRevealing} />}
       {hasAttachments && attachments && (
         <BubbleAttachmentList
           variant="assistant"

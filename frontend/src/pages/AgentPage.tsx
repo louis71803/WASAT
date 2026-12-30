@@ -10,6 +10,7 @@ import {
 } from "@/api/agent";
 import { financeApi, type TransactionDraftResponse, type FinanceOptionsResponse } from "@/api/finance";
 import type { AttachmentSummary } from "@/api/attachments";
+import type { MessageSticker } from "@/api/stickers";
 import { AgentMemoryPanel } from "@/components/agent/AgentMemoryPanel";
 import { ConversationSidebar } from "@/components/agent/ConversationSidebar";
 import { AgentChatArea } from "@/components/agent/AgentChatArea";
@@ -44,6 +45,7 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
   const [streamingDelta, setStreamingDelta] = useState("");
   const [streamingAttachments, setStreamingAttachments] = useState<AttachmentSummary[]>([]);
   const [streamingReceipts, setStreamingReceipts] = useState<ToolReceipt[]>([]);
+  const [streamingSticker, setStreamingSticker] = useState<MessageSticker | null>(null);
   const [revealingMessageId, setRevealingMessageId] = useState<number | null>(null);
   const [liveTools, setLiveTools] = useState<ToolExecutionCard[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -120,7 +122,7 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
     pendingAttachments: attState.pendingAttachments, abortRef, sendingRef, streamingConvIdRef,
     setInputMsg, setReplyTarget, setHighlightedMessageId, clearPending: attState.clearPending,
     setOptimisticUserMsg, setStreamingDelta, setStreamingAttachments, setStreamingReceipts,
-    setRevealingMessageId, setLiveTools, setIsStreaming,
+    setStreamingSticker, setRevealingMessageId, setLiveTools, setIsStreaming,
     setActiveConvId, setActiveConv, loadDraftsAndOptions, loadConversations, loadSideData,
   });
 
@@ -222,7 +224,7 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
         <AgentChatArea
           activeConv={activeConv} optimisticUserMsg={optimisticUserMsg}
           streamingDelta={streamingDelta} streamingAttachments={streamingAttachments}
-          streamingReceipts={streamingReceipts} revealingMessageId={revealingMessageId}
+          streamingReceipts={streamingReceipts} streamingSticker={streamingSticker} revealingMessageId={revealingMessageId}
           onClearRevealing={() => setRevealingMessageId(null)}
           isStreaming={isStreaming} appEnv={appEnv} liveTools={liveTools}
           pendingDrafts={pendingDrafts} financeOpts={financeOpts}

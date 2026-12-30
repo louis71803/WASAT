@@ -6,7 +6,7 @@ from typing import Any
 
 import aiosqlite
 
-from app.agent import living_context
+from app.agent import living_context, sticker_hook
 from app.agent.attachments import (
     attach_shared_refs_to_message,
     bind_attachments_to_message,
@@ -107,6 +107,7 @@ async def stream_agent_chat(
             prepared = await prepare_multimodal_turn(db, user_message, bound_atts)
             if bound_atts and not prepared.direct_fast_path:
                 bound_atts = await validate_attachment_ids_for_turn(db, [a.id for a in bound_atts])
+        sent_meme, want_sticker = await sticker_hook.record_turn_sticker_signal(db, user_message, bound_atts)
 
         # Gate 1: collect active state hard locks, then run optional Decision router
         locked_domains, lock_hints = await collect_active_state_locks(
@@ -266,13 +267,16 @@ async def stream_agent_chat(
         await living_context.persist_turn_mood_residue(db, conv_id, avatar_cue_dict)
         if avatar_cue_dict is not None:
             yield format_sse_event("avatar_cue", avatar_cue_dict)
+        reply_sticker = await sticker_hook.resolve_and_persist_reply_sticker(db, assistant_msg_id=int(asst_msg_id) if asst_msg_id else None, user_text=user_message, assistant_reply=final_reply, avatar_cue_dict=avatar_cue_dict, user_mood_energy=mood_energy, used_tool_names=used_tool_names, explicit_request=want_sticker, user_sent_meme=sent_meme)
+        if reply_sticker is not None:
+            yield format_sse_event("assistant_sticker", {"sticker": reply_sticker})
         receipt_dicts = [r.model_dump() for r in turn_receipts]
         if receipt_dicts:
             yield format_sse_event("tool_receipts", {"receipts": receipt_dicts})
         done_payload: dict[str, Any] = {
             "conversation_id": conv_id, "message_id": int(asst_msg_id) if asst_msg_id else None,
             "steps_used": step, "bubbles": bubbles, "attachments": shared_attachments,
-            "tool_receipts": receipt_dicts,
+            "tool_receipts": receipt_dicts, **({"sticker": reply_sticker} if reply_sticker else {}),
         }
         if avatar_cue_dict is not None:
             done_payload["avatar_cue"] = avatar_cue_dict

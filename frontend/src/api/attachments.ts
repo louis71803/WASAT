@@ -8,6 +8,7 @@ export type AttachmentCategory =
   | "document_study"
   | "screenshot_ui"
   | "personal_photo"
+  | "meme_sticker"
   | "other";
 
 export interface AttachmentSummary {

@@ -20,6 +20,7 @@ FILE_CATEGORIES: tuple[str, ...] = (
     "document_study",
     "screenshot_ui",
     "personal_photo",
+    "meme_sticker",
     "other",
 )
 FILE_CATEGORY_SET = frozenset(FILE_CATEGORIES)

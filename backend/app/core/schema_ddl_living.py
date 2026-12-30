@@ -79,6 +79,35 @@ CREATE TABLE IF NOT EXISTS shared_topics (
 
 CREATE INDEX IF NOT EXISTS idx_shared_topics_topic_shared
 ON shared_topics(topic, shared_at);
+
+CREATE TABLE IF NOT EXISTS sticker_assets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    storage_path TEXT NOT NULL UNIQUE,
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    moods_json TEXT NOT NULL DEFAULT '[]',
+    origin_attachment_id INTEGER NULL,
+    use_count INTEGER NOT NULL DEFAULT 0,
+    last_used_at TEXT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS message_sticker_refs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id INTEGER NOT NULL UNIQUE,
+    sticker_id INTEGER NULL,
+    source TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL,
+    mime_type TEXT NOT NULL DEFAULT 'image/webp',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_msg_sticker_refs_msg
+ON message_sticker_refs(message_id);
 """
 
 __all__ = ["LIVING_COMPANION_SCHEMA_SQL"]

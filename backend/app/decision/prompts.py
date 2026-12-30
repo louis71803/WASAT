@@ -12,7 +12,7 @@ _GATE1_SYSTEM = (
     "- needs_memory_recall: true ONLY if recalling past conversations/diaries/people/history helps; false for simple commands or small talk.\n"
     "- user_mood_energy: playful | neutral | tired_low | stressed.\n"
     "- tone_hint: <=15 Traditional Chinese chars tone tip when tired_low/stressed/playful, else \"\".\n"
-    "- target_file_categories: subset of [receipt_invoice, schedule_poster, document_study, screenshot_ui, personal_photo, other] when looking up attachments, else [].\n"
+    "- target_file_categories: subset of [receipt_invoice, schedule_poster, document_study, screenshot_ui, personal_photo, meme_sticker, other] when looking up attachments, else [].\n"
     "Output JSON schema: "
     "{\"tool_domains\":[],\"needs_memory_recall\":false,\"user_mood_energy\":\"neutral\","
     "\"tone_hint\":\"\",\"target_file_categories\":[],\"confidence\":0.9}"

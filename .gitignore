@@ -19,6 +19,7 @@ data/*.db-wal
 data/*.db-shm
 data/*.sqlite*
 data/attachments/
+data/stickers/
 logs/
 *.log
 npm-debug.log*
@@ -66,6 +67,11 @@ frontend/public/assets/avatar/official/**/*.iki
 frontend/public/assets/avatar/custom/*
 !frontend/public/assets/avatar/custom/.gitkeep
 !frontend/public/assets/avatar/custom/README.md
+
+# --- Personal / Custom Stickers & Memes ---
+frontend/public/assets/stickers/custom/*
+!frontend/public/assets/stickers/custom/.gitkeep
+!frontend/public/assets/stickers/custom/README.md
 
 # --- OS & Editors ---
 .DS_Store

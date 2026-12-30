@@ -9,6 +9,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   document_study: "文件",
   screenshot_ui: "截圖",
   personal_photo: "照片",
+  meme_sticker: "梗圖/貼圖",
   other: "其他",
 };
 

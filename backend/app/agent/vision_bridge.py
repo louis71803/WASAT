@@ -10,14 +10,24 @@ from typing import Any
 import aiosqlite
 
 from app.agent.attachments import (
-    FILE_CATEGORIES,
-    FILE_CATEGORY_SET,
     encode_image_file_as_data_uri,
     extract_pdf_payload,
     resolve_attachment_disk_path,
     update_attachment_extraction,
 )
 from app.agent.schemas import AttachmentSummary
+from app.agent.vision_meme_intake import (
+    VISION_PROMPT_BATCH as _VISION_PROMPT_BATCH,
+)
+from app.agent.vision_meme_intake import (
+    VISION_PROMPT_SINGLE as _VISION_PROMPT_SINGLE,
+)
+from app.agent.vision_meme_intake import (
+    maybe_auto_collect_meme,
+    parse_category_and_text,
+    parse_vision_category_and_meme_meta,
+    user_explicitly_marked_meme,
+)
 from app.llm.base import LLMConfigurationError, Message
 from app.llm.factory import get_llm_client_for_role
 from app.llm.roles import resolve_role_endpoint
@@ -28,31 +38,11 @@ VISION_BATCH_SIZE = 4
 MAX_FAST_PATH_IMAGES = 4
 MAX_COMBINED_ATTACHMENT_CHARS = 24_000
 TRUNCATION_NOTICE = "\n[…內容過長已精簡截斷，可指定單份檔案或頁碼追問]"
-_CATEGORY_LINE_RE = re.compile(r"^\s*\[CATEGORY:\s*([a-z_]+)\s*\]\s*", re.IGNORECASE)
 _IMAGE_SECTION_RE = re.compile(r"(?:^|\n)\s*\[IMAGE\s*#(\d+)[^\]]*\]\s*", re.IGNORECASE)
 
 EMPTY_TEXT_INTENT_PROMPT = (
     "使用者傳送了以下圖片／文件附件，請判別內容：若是發票／消費收據請主動準備記帳草稿，"
     "若是活動海報／課表請詢問或協助排程，其餘請自然回應。"
-)
-
-_VISION_PROMPT_SINGLE = (
-    "你是一個精準的視覺資料轉錄與分類引擎。請仔細閱讀使用者上傳的圖片，並嚴格遵守以下格式輸出：\n"
-    f"1. 第一行必須固定輸出標準分類標記：[CATEGORY: {'|'.join(FILE_CATEGORIES)}]\n"
-    "2. 第二行起請依畫面類型精準轉錄關鍵資訊：\n"
-    "   - receipt_invoice（發票／收據／帳單）：商家名稱、日期、逐項品名、金額、幣別、總計與付款方式。\n"
-    "   - schedule_poster（活動海報／課表／票券）：活動名稱、日期、起訖時間、地點與注意事項。\n"
-    "   - document_study（文件／講義／簡報／合約）：標題、章節與核心重點摘要。\n"
-    "   - screenshot_ui（軟體或網頁截圖）：介面狀態、錯誤訊息與關鍵文字。\n"
-    "   - personal_photo / other：客觀簡潔描述畫面內容與文字。\n"
-    "只輸出結構化轉錄與摘要，不要加入角色扮演台詞。"
-)
-
-_VISION_PROMPT_BATCH = (
-    "你是一個精準的視覺資料轉錄與分類引擎。下方共有多張依序編號的圖片（[IMAGE #<id>]）。\n"
-    "請針對每張圖片分別輸出一個區塊，每個區塊以 `[IMAGE #<id>]` 開頭，緊接著下一行輸出 "
-    f"`[CATEGORY: {'|'.join(FILE_CATEGORIES)}]`，再轉錄該圖的關鍵資訊（發票收據含商家/日期/品項/金額/幣別/付款方式；"
-    "海報課表含活動/日期/起訖時間/地點；文件含標題與重點；照片簡述畫面）。只輸出結構化內容。"
 )
 
 
@@ -64,18 +54,6 @@ class PreparedMultimodalTurn:
     inline_content_parts: list[dict[str, Any]] | None = None
     vision_used: bool = False
     direct_fast_path: bool = False
-
-
-def parse_category_and_text(raw_text: str, default_category: str = "other") -> tuple[str, str]:
-    """Extract and strip `[CATEGORY: <enum>]` header from Vision model output."""
-    text = (raw_text or "").strip()
-    match = _CATEGORY_LINE_RE.match(text)
-    if not match:
-        return default_category, text
-    candidate = match.group(1).strip().lower()
-    category = candidate if candidate in FILE_CATEGORY_SET else default_category
-    cleaned = text[match.end():].strip()
-    return category, cleaned
 
 
 def is_multimodal_tool_error(exc: Exception) -> bool:
@@ -92,8 +70,8 @@ def is_multimodal_tool_error(exc: Exception) -> bool:
 async def _call_vision_batch(
     db: aiosqlite.Connection,
     batch_items: list[tuple[int, str, str]],
-) -> dict[int, tuple[str, str]]:
-    """Run one Vision LLM call (tools=None) for 1..4 images and return {att_id: (category, text)}."""
+) -> dict[int, tuple[str, str, list[str], list[str]]]:
+    """Run one Vision LLM call (tools=None) for 1..4 images and return {att_id: (cat, text, tags, moods)}."""
     vision_llm = await get_llm_client_for_role(db, "vision")
     is_single = len(batch_items) == 1
     sys_prompt = _VISION_PROMPT_SINGLE if is_single else _VISION_PROMPT_BATCH
@@ -112,20 +90,20 @@ async def _call_vision_batch(
 
     if is_single:
         att_id = batch_items[0][0]
-        return {att_id: parse_category_and_text(raw_out)}
+        return {att_id: parse_vision_category_and_meme_meta(raw_out)}
 
-    parsed: dict[int, tuple[str, str]] = {}
+    parsed: dict[int, tuple[str, str, list[str], list[str]]] = {}
     matches = list(_IMAGE_SECTION_RE.finditer(raw_out))
     for i, m in enumerate(matches):
         att_id = int(m.group(1))
         end_pos = matches[i + 1].start() if i + 1 < len(matches) else len(raw_out)
         section_body = raw_out[m.end():end_pos].strip()
-        parsed[att_id] = parse_category_and_text(section_body)
+        parsed[att_id] = parse_vision_category_and_meme_meta(section_body)
 
     if not parsed:
-        fallback_cat, fallback_txt = parse_category_and_text(raw_out)
+        fallback_tuple = parse_vision_category_and_meme_meta(raw_out)
         for att_id, _, _ in batch_items:
-            parsed[att_id] = (fallback_cat, fallback_txt)
+            parsed[att_id] = fallback_tuple
     return parsed
 
 
@@ -231,6 +209,9 @@ async def prepare_multimodal_turn(
 
     # Case B: Fast Path only when vision == chat model, all images, and image count <= 4
     if not force_two_stage and same_model and all_images and len(ordered) <= MAX_FAST_PATH_IMAGES:
+        if user_explicitly_marked_meme(user_text):
+            for att in ordered:
+                await maybe_auto_collect_meme(db, att, category="meme_sticker", tags=[], moods=[], user_text=user_text)
         att_refs = ", ".join(f"[附件 #{a.id}: {a.filename}]" for a in ordered)
         prompt_text = f"{effective_user}\n\n（隨附圖片：{att_refs}；若使用者要求保留或分類可呼叫 `pin_attachment`）"
         parts: list[dict[str, Any]] = [{"type": "text", "text": prompt_text}]
@@ -268,9 +249,12 @@ async def prepare_multimodal_turn(
             batch_res = await _call_vision_batch(db, batch_input)
             vision_used = True
             for att, _ in chunk:
-                cat, extracted = batch_res.get(att.id, ("other", "（無法辨識圖片內容）"))
-                await update_attachment_extraction(db, att.id, extracted_text=extracted, file_category=cat)
-                notes.append(f"=== 圖片 {att.filename} [附件 #{att.id}] ===\n[分類: {cat}]\n{extracted}")
+                cat, extracted, tags, moods = batch_res.get(att.id, ("other", "（無法辨識圖片內容）", [], []))
+                effective_cat = await maybe_auto_collect_meme(
+                    db, att, category=cat, tags=tags, moods=moods, user_text=user_text
+                )
+                await update_attachment_extraction(db, att.id, extracted_text=extracted, file_category=effective_cat)
+                notes.append(f"=== 圖片 {att.filename} [附件 #{att.id}] ===\n[分類: {effective_cat}]\n{extracted}")
         except LLMConfigurationError as exc:
             for att, _ in chunk:
                 notes.append(f"=== 圖片 {att.filename} [附件 #{att.id}] ===\n[視覺模型錯誤：{exc.message}]")

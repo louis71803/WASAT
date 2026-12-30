@@ -2,17 +2,19 @@
 
 import json
 import uuid
-from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import aiosqlite
 
-from app.agent.tombstones import (
-    extract_topic_hashes,
-    split_topic_phrases,
-    upsert_tombstone,
+from app.agent.forget_targets import (
+    OPTIONAL_COUNT_PAIRS,
+    build_search_terms,
+    collect_target_ids,
+    delete_and_verify_targets,
+    format_forget_summary,
 )
+from app.agent.tombstones import extract_topic_hashes, upsert_tombstone
 from app.core.locks import CONSOLIDATION_LOCK
 
 PLAN_TTL_MINUTES = 10
@@ -24,89 +26,10 @@ CANNOT_CLEAN_NOTICE = (
 WRITEBACK_TASKS_NOTICE = "執行遺忘前系統將先鎖定並等待任何正在進行的 L4 做夢背景寫回任務停止，避免邊刪邊寫回。"
 CONFIRMATION_RULE = "沉默、含糊回應或只同意一半都不算確認；必須明確完整確認後才可執行遺忘。"
 
-_TARGET_TABLES: tuple[tuple[str, str, str], ...] = (
-    ("facts", "fact_ids", "user_profile_facts"),
-    ("people", "people_ids", "people_entities"),
-    ("policies", "policy_ids", "relationship_policies"),
-    ("embeddings", "embedding_ids", "memory_embeddings"),
-    ("briefs", "brief_ids", "memory_briefs"),
-    ("open_loops", "open_loop_ids", "open_loops"),
-    ("interest_seeds", "interest_seed_ids", "interest_seeds"),
-    ("shared_topics", "shared_topic_ids", "shared_topics"),
-)
-_OPTIONAL_COUNT_KEYS = frozenset({"open_loops", "interest_seeds", "shared_topics"})
-
 
 def _utc_now(now_utc: datetime | None = None) -> datetime:
     base = now_utc or datetime.now(UTC)
     return base.replace(tzinfo=UTC) if base.tzinfo is None else base.astimezone(UTC)
-
-
-def _build_search_terms(topic: str, keywords: list[str] | None) -> list[str]:
-    terms = split_topic_phrases(topic)
-    for kw in keywords or []:
-        for phrase in split_topic_phrases(kw):
-            if phrase not in terms:
-                terms.append(phrase)
-    return terms
-
-
-def _matches_any(fields: Sequence[str | None], terms: list[str]) -> bool:
-    haystack = " ".join((f or "") for f in fields).lower()
-    return bool(haystack.strip()) and any(term in haystack for term in terms)
-
-
-async def _scan_matching_ids(
-    db: aiosqlite.Connection, table: str, cols: tuple[str, ...], terms: list[str]
-) -> list[int]:
-    try:
-        rows = await (await db.execute(f"SELECT id, {', '.join(cols)} FROM {table}")).fetchall()
-    except aiosqlite.OperationalError:
-        return []
-    return [int(r["id"]) for r in rows if _matches_any([r[c] for c in cols], terms)]
-
-
-async def _count_matching_rows(
-    db: aiosqlite.Connection, table: str, cols: tuple[str, ...], terms: list[str]
-) -> int:
-    rows = await (await db.execute(f"SELECT {', '.join(cols)} FROM {table}")).fetchall()
-    return sum(1 for r in rows if _matches_any([r[c] for c in cols], terms))
-
-
-async def _collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dict[str, Any]:
-    """Read-only scan across memory layers collecting ONLY row IDs and uncleanable counts."""
-    return {
-        "fact_ids": await _scan_matching_ids(
-            db, "user_profile_facts", ("category", "fact_key", "fact_value", "previous_value", "evidence_quote"), terms
-        ),
-        "people_ids": await _scan_matching_ids(
-            db, "people_entities", ("name", "aliases_json", "relationship", "summary", "notes"), terms
-        ),
-        "policy_ids": await _scan_matching_ids(
-            db, "relationship_policies", ("policy_key", "category", "instruction"), terms
-        ),
-        "embedding_ids": await _scan_matching_ids(db, "memory_embeddings", ("content_preview",), terms),
-        "brief_ids": await _scan_matching_ids(db, "memory_briefs", ("brief_md",), terms),
-        "open_loop_ids": await _scan_matching_ids(db, "open_loops", ("title", "context_note"), terms),
-        "interest_seed_ids": await _scan_matching_ids(db, "interest_seeds", ("topic", "source_hint"), terms),
-        "shared_topic_ids": await _scan_matching_ids(db, "shared_topics", ("title", "topic"), terms),
-        "uncleanable_messages_count": await _count_matching_rows(db, "messages", ("content",), terms),
-        "uncleanable_diaries_count": await _count_matching_rows(
-            db, "diary_entries", ("title", "content", "agent_feedback"), terms
-        ),
-    }
-
-
-def _format_summary(prefix: str, counts: dict[str, int]) -> str:
-    extras = "".join(
-        f"、{counts[k]} 筆{label}"
-        for k, label in (("open_loops", "惦記事項"), ("interest_seeds", "興趣種子"), ("shared_topics", "已分享話題"))
-        if counts.get(k, 0) > 0
-    )
-    return (
-        f"{prefix} {counts['facts']} 筆事實、{counts['people']} 筆人物、"
-        f"{counts['policies']} 筆策略、{counts['embeddings']} 筆向量、{counts['briefs']} 筆簡報{extras}"
-    )
 
 
 async def plan_forget_memory(
@@ -121,8 +44,8 @@ async def plan_forget_memory(
     if not clean_topic:
         raise ValueError("Topic must not be empty.")
 
-    terms = _build_search_terms(clean_topic, keywords)
-    payload = await _collect_target_ids(db, terms)
+    terms = build_search_terms(clean_topic, keywords)
+    payload = await collect_target_ids(db, terms)
     topic_hash, keyword_hashes = extract_topic_hashes(clean_topic, keywords)
 
     ref_utc = _utc_now(now_utc)
@@ -139,10 +62,10 @@ async def plan_forget_memory(
         "uncleanable_messages": int(payload["uncleanable_messages_count"]),
         "uncleanable_diaries": int(payload["uncleanable_diaries_count"]),
     }
-    for key, id_key in (("open_loops", "open_loop_ids"), ("interest_seeds", "interest_seed_ids"), ("shared_topics", "shared_topic_ids")):
+    for key, id_key in OPTIONAL_COUNT_PAIRS:
         if payload[id_key]:
             counts[key] = len(payload[id_key])
-    scope_summary = _format_summary("將撤銷", counts)
+    scope_summary = format_forget_summary("將撤銷", counts)
 
     await db.execute(
         """
@@ -167,25 +90,6 @@ async def plan_forget_memory(
         "writeback_tasks_notice": WRITEBACK_TASKS_NOTICE,
         "confirmation_rule": CONFIRMATION_RULE,
     }
-
-
-async def _delete_and_verify(
-    db: aiosqlite.Connection, payload: dict[str, Any]
-) -> tuple[dict[str, int], int]:
-    deleted: dict[str, int] = {}
-    residual = 0
-    for count_key, id_key, table in _TARGET_TABLES:
-        ids = [int(i) for i in payload.get(id_key, [])]
-        if not ids:
-            if count_key not in _OPTIONAL_COUNT_KEYS:
-                deleted[count_key] = 0
-            continue
-        ph = ",".join("?" for _ in ids)
-        cur = await db.execute(f"DELETE FROM {table} WHERE id IN ({ph})", ids)
-        deleted[count_key] = cur.rowcount or 0
-        chk = await (await db.execute(f"SELECT COUNT(*) AS cnt FROM {table} WHERE id IN ({ph})", ids)).fetchone()
-        residual += int(chk["cnt"]) if chk else 0
-    return deleted, residual
 
 
 def _result(
@@ -251,9 +155,9 @@ async def execute_forget_plan(
             payload = json.loads(str(row["target_payload_json"] or "{}"))
             kw_hashes = json.loads(str(row["keyword_hashes_json"] or "[]"))
             kw_list = [str(h) for h in kw_hashes] if isinstance(kw_hashes, list) else []
-            deleted, residual = await _delete_and_verify(db, payload)
+            deleted, residual = await delete_and_verify_targets(db, payload)
             tombstone_ok = await upsert_tombstone(
-                db, str(row["topic_hash"]), kw_list, _format_summary("已撤銷", deleted), now_iso
+                db, str(row["topic_hash"]), kw_list, format_forget_summary("已撤銷", deleted), now_iso
             )
             cleaned_verified = residual == 0 and tombstone_ok
             final_status = "completed" if cleaned_verified else "partial_failed"

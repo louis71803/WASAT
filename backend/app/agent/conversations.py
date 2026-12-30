@@ -18,6 +18,7 @@ from app.agent.schemas import (
 )
 from app.agent.tool_receipts import build_tool_receipt
 from app.core.events import MemoryDeleteRequestedEvent, event_bus
+from app.stickers.selector import get_stickers_by_message_ids
 
 
 async def list_conversations(
@@ -74,7 +75,9 @@ async def get_conversation_detail(
         (conversation_id,),
     )
     raw_msgs = [dict(r) for r in await msg_cursor.fetchall()]
-    att_by_msg = await get_attachments_by_message_ids(db, [int(m["id"]) for m in raw_msgs])
+    all_msg_ids = [int(m["id"]) for m in raw_msgs]
+    att_by_msg = await get_attachments_by_message_ids(db, all_msg_ids)
+    sticker_by_msg = await get_stickers_by_message_ids(db, all_msg_ids)
 
     # Filter out internal tool records while reconstructing per-turn ToolReceipts (zero DB migration)
     filtered_msgs: list[MessageItem] = []
@@ -144,8 +147,14 @@ async def get_conversation_detail(
         if role == "assistant":
             pending_receipts.clear()
             call_args_map.clear()
+        msg_sticker = sticker_by_msg.get(msg_id) if role == "assistant" else None
         filtered_msgs.append(
-            MessageItem(**m, attachments=att_by_msg.get(msg_id, []), tool_receipts=attached_receipts)
+            MessageItem(
+                **m,
+                attachments=att_by_msg.get(msg_id, []),
+                tool_receipts=attached_receipts,
+                sticker=msg_sticker.model_dump() if msg_sticker is not None else None,
+            )
         )
 
     return ConversationDetailResponse(**dict(conv), messages=filtered_msgs)

@@ -115,6 +115,7 @@ def test_anti_secret_and_db_leak_rules() -> None:
         "data/wasat.db-wal",
         "data/wasat.db-shm",
         "data/attachments/2026-12/sample.jpg",
+        "data/stickers/collected/2026-12/meme.webp",
         "local.sqlite3",
     ]
 
@@ -146,6 +147,7 @@ def test_anti_secret_and_db_leak_rules() -> None:
             assert not name.endswith((".key", ".pem", ".db", ".db-wal", ".db-shm")), f"Tracked secret/DB: {path_str}"
             assert ".sqlite" not in name, f"Tracked sqlite file: {path_str}"
             assert not path_str.startswith("data/attachments/"), f"Tracked attachment file: {path_str}"
+            assert not path_str.startswith("data/stickers/"), f"Tracked sticker file: {path_str}"
             assert not name.endswith(".iki"), f"Tracked .iki binary model: {path_str}"
             assert name != "mykey.py", f"Tracked mykey.py: {path_str}"
 
@@ -206,3 +208,30 @@ def test_avatar_pack_ignore_rules() -> None:
         for tracked_doc in (official_castor_meta, official_readme, official_license, official_manifest):
             chk_doc = _run_git("check-ignore", "--no-index", tracked_doc)
             assert chk_doc.returncode != 0, f".gitignore wrongly ignored {tracked_doc}"
+
+
+def test_sticker_pack_ignore_rules() -> None:
+    """data/stickers/ is ignored everywhere; custom stickers ignored by git but kept in Docker; official tracked."""
+    gitignore_pats = _read_ignore_patterns(WASAT_ROOT / ".gitignore")
+    dockerignore_pats = _read_ignore_patterns(WASAT_ROOT / ".dockerignore")
+
+    collected_meme = "data/stickers/collected/2026-12/cat_laugh.webp"
+    custom_meme = "frontend/public/assets/stickers/custom/無語_貓咪.webp"
+    custom_gitkeep = "frontend/public/assets/stickers/custom/.gitkeep"
+    custom_readme = "frontend/public/assets/stickers/custom/README.md"
+    official_demo = "frontend/public/assets/stickers/official/demo.webp"
+
+    assert _matches_ignore_rule(collected_meme, gitignore_pats)
+    assert _matches_ignore_rule(collected_meme, dockerignore_pats)
+    assert _matches_ignore_rule(custom_meme, gitignore_pats)
+    assert not _matches_ignore_rule(custom_meme, dockerignore_pats)
+    assert not _matches_ignore_rule(custom_gitkeep, gitignore_pats)
+    assert not _matches_ignore_rule(custom_readme, gitignore_pats)
+    assert not _matches_ignore_rule(official_demo, gitignore_pats)
+    assert not _matches_ignore_rule(official_demo, dockerignore_pats)
+
+    if (WASAT_ROOT / ".git").exists():
+        assert _run_git("check-ignore", "--no-index", collected_meme).returncode == 0
+        assert _run_git("check-ignore", "--no-index", custom_meme).returncode == 0
+        assert _run_git("check-ignore", "--no-index", custom_readme).returncode != 0
+        assert _run_git("check-ignore", "--no-index", official_demo).returncode != 0

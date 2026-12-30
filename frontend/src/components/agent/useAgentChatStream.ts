@@ -7,6 +7,7 @@ import {
   type ToolReceipt,
 } from "@/api/agent";
 import type { AttachmentSummary } from "@/api/attachments";
+import type { MessageSticker } from "@/api/stickers";
 import { buildOptimisticReplyMessage, type ReplyTarget } from "@/components/agent/replyQuoteParser";
 import { useAvatarStore } from "@/stores/useAvatarStore";
 
@@ -28,6 +29,7 @@ interface UseAgentChatStreamArgs {
   setStreamingDelta: React.Dispatch<React.SetStateAction<string>>;
   setStreamingAttachments: React.Dispatch<React.SetStateAction<AttachmentSummary[]>>;
   setStreamingReceipts: React.Dispatch<React.SetStateAction<ToolReceipt[]>>;
+  setStreamingSticker: React.Dispatch<React.SetStateAction<MessageSticker | null>>;
   setRevealingMessageId: React.Dispatch<React.SetStateAction<number | null>>;
   setLiveTools: React.Dispatch<React.SetStateAction<ToolExecutionCard[]>>;
   setIsStreaming: React.Dispatch<React.SetStateAction<boolean>>;
@@ -62,6 +64,7 @@ export function useAgentChatStream(args: UseAgentChatStreamArgs) {
     args.setStreamingDelta("");
     args.setStreamingAttachments([]);
     args.setStreamingReceipts([]);
+    args.setStreamingSticker(null);
     args.setRevealingMessageId(null);
     args.setLiveTools([]);
     args.setIsStreaming(true);
@@ -111,6 +114,7 @@ export function useAgentChatStream(args: UseAgentChatStreamArgs) {
           },
           onAssistantAttachments: (atts) => args.setStreamingAttachments(atts),
           onToolReceipts: (receipts) => args.setStreamingReceipts(receipts),
+          onAssistantSticker: (sticker) => args.setStreamingSticker(sticker),
           onAvatarCue: (cue) => {
             if (isHeavyBatch) {
               triggerHeavyOnce();
@@ -127,24 +131,27 @@ export function useAgentChatStream(args: UseAgentChatStreamArgs) {
             args.sendingRef.current = false;
             if (targetId) args.setActiveConvId(targetId);
             if (detail) {
-              const patched =
-                doneData.message_id && Array.isArray(doneData.bubbles) && doneData.bubbles.length > 0
-                  ? {
-                      ...detail,
-                      messages: detail.messages.map((m) =>
-                        m.id === doneData.message_id
-                          ? {
-                              ...m,
-                              bubbles: doneData.bubbles,
-                              tool_receipts:
-                                m.tool_receipts && m.tool_receipts.length > 0
-                                  ? m.tool_receipts
-                                  : doneData.tool_receipts,
-                            }
-                          : m
-                      ),
-                    }
-                  : detail;
+              const patched = doneData.message_id
+                ? {
+                    ...detail,
+                    messages: detail.messages.map((m) =>
+                      m.id === doneData.message_id
+                        ? {
+                            ...m,
+                            bubbles:
+                              Array.isArray(doneData.bubbles) && doneData.bubbles.length > 0
+                                ? doneData.bubbles
+                                : m.bubbles,
+                            tool_receipts:
+                              m.tool_receipts && m.tool_receipts.length > 0
+                                ? m.tool_receipts
+                                : doneData.tool_receipts,
+                            sticker: m.sticker ?? doneData.sticker ?? null,
+                          }
+                        : m
+                    ),
+                  }
+                : detail;
               args.setActiveConv(patched);
               if (doneData.message_id && Array.isArray(doneData.bubbles) && doneData.bubbles.length > 1) {
                 args.setRevealingMessageId(doneData.message_id);
@@ -154,6 +161,7 @@ export function useAgentChatStream(args: UseAgentChatStreamArgs) {
             args.setStreamingDelta("");
             args.setStreamingAttachments([]);
             args.setStreamingReceipts([]);
+            args.setStreamingSticker(null);
             args.setIsStreaming(false);
             void args.loadDraftsAndOptions(targetId);
             void args.loadConversations();
@@ -165,6 +173,7 @@ export function useAgentChatStream(args: UseAgentChatStreamArgs) {
             args.setOptimisticUserMsg(null);
             args.setStreamingAttachments([]);
             args.setStreamingReceipts([]);
+            args.setStreamingSticker(null);
             args.setIsStreaming(false);
             args.setStreamingDelta(`[通訊異常: ${err.message}]`);
           },

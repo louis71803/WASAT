@@ -190,6 +190,7 @@ async def collect_agent_chat_stream(
     shared_attachments: list[AttachmentSummary] = []
     bubbles: list[str] = []
     avatar_cue: dict[str, Any] | None = None
+    sticker: dict[str, Any] | None = None
     assistant_message_id: int | None = None
     steps_used = 1
 
@@ -233,6 +234,9 @@ async def collect_agent_chat_stream(
                 tool_receipts = [ToolReceipt(**r) for r in raw_receipts if isinstance(r, dict)]
         elif ev_type == "avatar_cue":
             avatar_cue = payload
+        elif ev_type == "assistant_sticker":
+            if isinstance(payload.get("sticker"), dict):
+                sticker = payload["sticker"]
         elif ev_type == "done":
             steps_used = int(payload.get("steps_used", 1))
             if payload.get("message_id") is not None:
@@ -246,6 +250,8 @@ async def collect_agent_chat_stream(
                 tool_receipts = [ToolReceipt(**r) for r in payload["tool_receipts"] if isinstance(r, dict)]
             if avatar_cue is None and isinstance(payload.get("avatar_cue"), dict):
                 avatar_cue = payload["avatar_cue"]
+            if sticker is None and isinstance(payload.get("sticker"), dict):
+                sticker = payload["sticker"]
 
     reply_text = "".join(reply_parts)
     if not bubbles and reply_text:
@@ -263,6 +269,7 @@ async def collect_agent_chat_stream(
         transaction_drafts=drafts,
         attachments=shared_attachments,
         avatar_cue=avatar_cue,
+        sticker=sticker,
         persona_id=conv_persona_id,
     )
 

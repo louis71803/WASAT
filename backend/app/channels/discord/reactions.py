@@ -10,12 +10,14 @@ import aiosqlite
 from app.channels.discord.config import get_discord_runtime_config, is_user_allowed
 from app.core.database import get_db_connection
 from app.notifications.service import acknowledge_notification
+from app.stickers.ema import update_ema_for_feedback
 
 logger = logging.getLogger("channels.discord.reactions")
 
 _CACHE_MAX = 500
 _BOT_MESSAGE_CACHE: OrderedDict[str, tuple[int | None, str, int | None]] = OrderedDict()
 _BOT_NOTIFICATION_IDS: OrderedDict[str, int] = OrderedDict()
+_BOT_STICKER_MSG_IDS: OrderedDict[str, bool] = OrderedDict()
 _NOTIFY_MESSAGE_CACHE: OrderedDict[str, tuple[int | None, str, int | None]] = OrderedDict()
 
 _POSITIVE_EMOJIS = {
@@ -25,6 +27,8 @@ _POSITIVE_EMOJIS = {
 }
 _POSITIVE_NAME_TOKENS = ("thumbsup", "check", "done", "ok")
 _NEGATIVE_EMOJIS = {"❌", "✖️", "✖", "👎", "🚫", "⏭️", "⏭", "💤"}
+_STICKER_POSITIVE_EMOJIS = {"😂", "🤣", "👍", "❤️", "❤", "🔥", "✨", "👌"}
+_STICKER_NEGATIVE_EMOJIS = {"👎", "❌", "✖️", "✖", "🚫", "💤"}
 
 
 def record_bot_message(
@@ -33,6 +37,7 @@ def record_bot_message(
     bubble_text: str,
     persona_id: int | None = None,
     notification_id: int | None = None,
+    is_sticker: bool = False,
 ) -> None:
     """Cache mapping from Discord message ID -> (local assistant message_id, snippet[:120], persona_id)."""
     key = str(discord_message_id).strip()
@@ -45,11 +50,37 @@ def record_bot_message(
         _BOT_NOTIFICATION_IDS.move_to_end(key)
     else:
         _BOT_NOTIFICATION_IDS.pop(key, None)
+    if is_sticker:
+        _BOT_STICKER_MSG_IDS[key] = True
+        _BOT_STICKER_MSG_IDS.move_to_end(key)
+    else:
+        _BOT_STICKER_MSG_IDS.pop(key, None)
     while len(_BOT_MESSAGE_CACHE) > _CACHE_MAX:
         evicted_key, _ = _BOT_MESSAGE_CACHE.popitem(last=False)
         _BOT_NOTIFICATION_IDS.pop(evicted_key, None)
+        _BOT_STICKER_MSG_IDS.pop(evicted_key, None)
     while len(_BOT_NOTIFICATION_IDS) > _CACHE_MAX:
         _BOT_NOTIFICATION_IDS.popitem(last=False)
+    while len(_BOT_STICKER_MSG_IDS) > _CACHE_MAX:
+        _BOT_STICKER_MSG_IDS.popitem(last=False)
+
+
+def is_bot_sticker_message(discord_message_id: str | int) -> bool:
+    """Return True when the cached Discord bot message is a sent reply sticker."""
+    return bool(_BOT_STICKER_MSG_IDS.get(str(discord_message_id).strip(), False))
+
+
+def classify_sticker_reaction(emoji: Any) -> bool | None:
+    """Classify emoji reaction on a bot sticker into positive (True), negative (False), or None."""
+    raw_str = str(emoji or "").strip()
+    if not raw_str:
+        return None
+    stripped = raw_str.replace("\ufe0f", "")
+    if raw_str in _STICKER_POSITIVE_EMOJIS or stripped in _STICKER_POSITIVE_EMOJIS:
+        return True
+    if raw_str in _STICKER_NEGATIVE_EMOJIS or stripped in _STICKER_NEGATIVE_EMOJIS:
+        return False
+    return None
 
 
 def lookup_bot_message(discord_message_id: str | int) -> tuple[int | None, str] | None:
@@ -210,6 +241,11 @@ async def handle_discord_raw_reaction_add(client: Any, payload: Any) -> bool:
                 snippet = bot_cached[1] if bot_cached is not None else ""
                 cached_pid = bot_cached[2] if bot_cached is not None else None
 
+            if is_bot_sticker_message(msg_id_str):
+                sticker_fb = classify_sticker_reaction(emoji_obj)
+                if sticker_fb is not None:
+                    await update_ema_for_feedback(db, positive=sticker_fb)
+
             resolved_pid = await _resolve_reaction_persona_id(db, cached_pid, local_msg_id)
             now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             await db.execute(
@@ -231,9 +267,12 @@ async def handle_discord_raw_reaction_add(client: Any, payload: Any) -> bool:
 
 __all__ = [
     "_BOT_MESSAGE_CACHE",
+    "_BOT_STICKER_MSG_IDS",
     "_NOTIFY_MESSAGE_CACHE",
     "classify_reaction_ack_status",
+    "classify_sticker_reaction",
     "handle_discord_raw_reaction_add",
+    "is_bot_sticker_message",
     "lookup_bot_message",
     "lookup_message_reply_meta",
     "lookup_notify_message",

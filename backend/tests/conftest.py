@@ -14,8 +14,9 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     """Redirect SQLite DB and secret key generation to a temporary directory per test."""
     # Clean up Discord bot manager, presence engine, and Pomodoro manager state between tests
     from app.channels.discord.manager import discord_bot_manager
-    from app.channels.discord.notify_dispatch import (
+    from app.channels.discord.reactions import (
         _BOT_MESSAGE_CACHE,
+        _BOT_STICKER_MSG_IDS,
         _NOTIFY_MESSAGE_CACHE,
     )
     from app.core.schedule_verdict_cache import schedule_verdict_cache
@@ -30,6 +31,7 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     discord_bot_manager._task = None
     discord_bot_manager._last_error = None
     _BOT_MESSAGE_CACHE.clear()
+    _BOT_STICKER_MSG_IDS.clear()
     _NOTIFY_MESSAGE_CACHE.clear()
     schedule_verdict_cache.clear()
     clear_avatar_capabilities_cache()
@@ -54,6 +56,7 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
         clear_recent_traces()
         schedule_verdict_cache.clear()
         _BOT_MESSAGE_CACHE.clear()
+        _BOT_STICKER_MSG_IDS.clear()
         _NOTIFY_MESSAGE_CACHE.clear()
         discord_bot_manager._client = None
         discord_bot_manager._tree = None

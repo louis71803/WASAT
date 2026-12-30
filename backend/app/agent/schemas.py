@@ -89,6 +89,7 @@ class ChatResponse(BaseModel):
     transaction_drafts: list[dict[str, Any]] = Field(default_factory=list)
     attachments: list[AttachmentSummary] = Field(default_factory=list)
     avatar_cue: dict[str, Any] | None = None
+    sticker: dict[str, Any] | None = None
     persona_id: int | None = None
 
 
@@ -103,6 +104,7 @@ class MessageItem(BaseModel):
     created_at: str
     attachments: list[AttachmentSummary] = Field(default_factory=list)
     tool_receipts: list[ToolReceipt] = Field(default_factory=list)
+    sticker: dict[str, Any] | None = None
 
 
 class ConversationSummary(BaseModel):
