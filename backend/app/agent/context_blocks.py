@@ -57,12 +57,23 @@ TEMPORAL_GUARDRAILS_MD = (
     "`category='proactive'` 的 `desk_work_keywords` 或 `away_schedule_keywords`。"
 )
 
+ANTI_SLOP_STYLE_MD = (
+    "## Natural Speech & Anti-Slop Rules\n"
+    "- 嚴禁使用制式客服或公文結尾（「總而言之」「如有其他需要請隨時告訴我」「很高興能為您服務」）。\n"
+    "- 執行完單筆記帳、排程、打卡或偏好更新後，不要把剛填完的每個欄位逐條編號覆誦（系統卡片與回執已呈現明細），"
+    "直接用符合你個性的自然口語帶過重點即可。\n"
+    "- 不要每輪結尾都機械式反問「接下來有什麼計畫嗎？」，也不要堆疊空洞浮誇的讚美。"
+)
+
 MULTI_BUBBLE_PACING_MD = (
     "## Conversational Pacing (Multi-Bubble Style)\n"
-    "- For casual chat, reply like a real human texting: split naturally into 2-4 short bubbles "
-    "(1-2 lines each) separated by `|||` instead of writing one long wall of text.\n"
-    "- Keep structured data, Markdown tables, lists, or fenced code blocks intact inside a single bubble "
-    "(never split inside ``` code blocks). Do NOT prefix replies with `[MM/DD HH:MM]` timestamps."
+    "- 不論是一般閒聊，還是剛幫使用者記帳、建排程、習慣打卡或核銷通知，都一樣保持真人聊天般的自然 1–3 顆短氣泡節奏"
+    "（以 `|||` 分段），不要一呼叫工具就切換回公文報表。\n"
+    "- 僅在呈現多列清單／帳務明細、Markdown 表格、程式碼塊或整理長文件／PDF 摘要時，才把結構化內容留在同一顆氣泡內不拆散"
+    "（絕不在 ``` 程式碼塊內切段）；切勿自行加上 `[MM/DD HH:MM]` 時間戳。\n"
+    "- 工具後自然收尾範例：\n"
+    "  Bad：「已為您新增以下排程：\\n1. 標題：保險比較\\n2. 時間：明天 10:00\\n如有其他需要請隨時告訴我！」\n"
+    "  Good：「幫你把明天十點的保險比較排進去啦 ||| 記得早點睡，別明天又差點遲到喔」"
 )
 
 FinanceOptionsFetcher = Callable[[aiosqlite.Connection], Awaitable[FinanceOptionsResponse]]
@@ -105,8 +116,9 @@ async def build_realtime_status_block(
     db: aiosqlite.Connection,
     *,
     now_utc: datetime | None = None,
+    elapsed_gap_hint: str = "",
 ) -> str:
-    """Build real-time Pomodoro status and recent pending notifications summary."""
+    """Build real-time Pomodoro status, conversation pace, and recent pending notifications."""
     pomo = pomodoro_manager.get_status()
     if pomo.status == "running":
         pomo_str = (
@@ -122,6 +134,8 @@ async def build_realtime_status_block(
         pomo_str = "Pomodoro: None running"
 
     live_lines = [f"- {pomo_str}"]
+    if elapsed_gap_hint.strip():
+        live_lines.append(f"- Conversation Pace: {elapsed_gap_hint.strip()}")
     pending_notifs = await list_recent_pending_notifications(db, hours=6, limit=3, now_utc=now_utc)
     if pending_notifs:
         summary = ", ".join(f"[#{n.id} {n.title}]" for n in pending_notifs)

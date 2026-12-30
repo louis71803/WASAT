@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.agent.tool_receipts import ToolReceipt
+
 
 class AttachmentSummary(BaseModel):
     """Metadata summary for an uploaded image or PDF attachment."""
@@ -83,6 +85,7 @@ class ChatResponse(BaseModel):
     assistant_message_id: int | None = None
     steps_used: int
     tool_cards: list[ToolExecutionCard] = Field(default_factory=list)
+    tool_receipts: list[ToolReceipt] = Field(default_factory=list)
     transaction_drafts: list[dict[str, Any]] = Field(default_factory=list)
     attachments: list[AttachmentSummary] = Field(default_factory=list)
     avatar_cue: dict[str, Any] | None = None

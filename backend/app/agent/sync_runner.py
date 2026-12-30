@@ -11,7 +11,12 @@ import aiosqlite
 
 from app.agent.daily_rotation import get_active_daily_conversation
 from app.agent.history import ensure_conversation
-from app.agent.schemas import AttachmentSummary, ChatResponse, ToolExecutionCard
+from app.agent.schemas import (
+    AttachmentSummary,
+    ChatResponse,
+    ToolExecutionCard,
+    ToolReceipt,
+)
 from app.agent.vision_bridge import (
     PreparedMultimodalTurn,
     fallback_to_two_stage,
@@ -176,6 +181,7 @@ async def collect_agent_chat_stream(
     conv_id = conversation_id or 1
     reply_parts: list[str] = []
     tool_cards: list[ToolExecutionCard] = []
+    tool_receipts: list[ToolReceipt] = []
     pending_tools: dict[str, ToolExecutionCard] = {}
     drafts: list[dict[str, Any]] = []
     shared_attachments: list[AttachmentSummary] = []
@@ -218,6 +224,10 @@ async def collect_agent_chat_stream(
             raw_atts = payload.get("attachments")
             if isinstance(raw_atts, list):
                 shared_attachments = [AttachmentSummary(**a) for a in raw_atts if isinstance(a, dict)]
+        elif ev_type == "tool_receipts":
+            raw_receipts = payload.get("receipts")
+            if isinstance(raw_receipts, list):
+                tool_receipts = [ToolReceipt(**r) for r in raw_receipts if isinstance(r, dict)]
         elif ev_type == "avatar_cue":
             avatar_cue = payload
         elif ev_type == "done":
@@ -229,6 +239,8 @@ async def collect_agent_chat_stream(
                 bubbles = [str(b) for b in raw_b if str(b).strip()]
             if not shared_attachments and isinstance(payload.get("attachments"), list):
                 shared_attachments = [AttachmentSummary(**a) for a in payload["attachments"] if isinstance(a, dict)]
+            if not tool_receipts and isinstance(payload.get("tool_receipts"), list):
+                tool_receipts = [ToolReceipt(**r) for r in payload["tool_receipts"] if isinstance(r, dict)]
             if avatar_cue is None and isinstance(payload.get("avatar_cue"), dict):
                 avatar_cue = payload["avatar_cue"]
 
@@ -244,6 +256,7 @@ async def collect_agent_chat_stream(
         assistant_message_id=assistant_message_id,
         steps_used=steps_used,
         tool_cards=tool_cards,
+        tool_receipts=tool_receipts,
         transaction_drafts=drafts,
         attachments=shared_attachments,
         avatar_cue=avatar_cue,

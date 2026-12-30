@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import aiosqlite
 
 from app.agent.context_blocks import (
+    ANTI_SLOP_STYLE_MD,
     CORE_TOOL_SAFETY_GUARD_MD,
     DEFAULT_PERSONA_MD,
     DEFAULT_PERSONA_NAME,
@@ -230,6 +231,7 @@ async def build_system_prompt(
     include_firefly_context: bool = True,
     persona_id: int | None = None,
     conversation_id: int | None = None,
+    elapsed_gap_hint: str = "",
 ) -> str:
     """Assemble full System Prompt with persona, timezone, Firefly, 5-layer memory, and live status."""
     effective_pid, raw_md = await _resolve_prompt_persona(db, persona_id, conversation_id)
@@ -258,6 +260,7 @@ async def build_system_prompt(
             CORE_TOOL_SAFETY_GUARD_MD.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
         )
     sections.append(f"## Temporal & Timezone Context\n{temporal_section}")
+    sections.append(ANTI_SLOP_STYLE_MD)
     if bubble_split_on:
         sections.append(MULTI_BUBBLE_PACING_MD)
     if include_firefly_context:
@@ -273,5 +276,5 @@ async def build_system_prompt(
         sections.append(recalled_memory_block.strip())
     if tone_hint.strip():
         sections.append(f"## Turn Guidance\n{tone_hint.strip()}")
-    sections.append(await build_realtime_status_block(db, now_utc=now_utc))
+    sections.append(await build_realtime_status_block(db, now_utc=now_utc, elapsed_gap_hint=elapsed_gap_hint))
     return "\n\n".join(sections)

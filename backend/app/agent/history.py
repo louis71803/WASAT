@@ -1,12 +1,16 @@
 """Agent conversation history loader, sliding window trimmer, and tool turn persistence."""
 
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import aiosqlite
 
 from app.agent.bubbles import restore_bubble_separators_for_history
+from app.agent.history_compress import (
+    compress_historical_tool_messages,
+    describe_elapsed_gap,
+)
 from app.agent.history_sanitize import sanitize_tool_call_sequence
 from app.agent.persona import get_local_now, resolve_active_persona_id
 from app.core.config import get_settings
@@ -190,7 +194,52 @@ async def load_history_messages(
             )
             raw_history.append({"role": "assistant", "content": asst_content})
 
-    return sanitize_tool_call_sequence(raw_history)
+    return compress_historical_tool_messages(sanitize_tool_call_sequence(raw_history))
+
+
+async def build_conversation_elapsed_gap(
+    db: aiosqlite.Connection,
+    conversation_id: int,
+    now_utc: datetime | None = None,
+) -> str:
+    """Describe elapsed time since the latest user/assistant message in this conversation."""
+    row = await (
+        await db.execute(
+            "SELECT created_at FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant') "
+            "ORDER BY id DESC LIMIT 1",
+            (conversation_id,),
+        )
+    ).fetchone()
+    tz_name = await _resolve_user_timezone(db)
+    last_ts = str(row["created_at"]) if row and row["created_at"] else None
+    return describe_elapsed_gap(last_ts, now_utc or datetime.now(UTC), tz_name)
+
+
+async def load_turn_context_snapshot(
+    db: aiosqlite.Connection,
+    conversation_id: int,
+    limit: int = HISTORY_MESSAGE_WINDOW,
+) -> tuple[bool, int, set[int], str, list[dict[str, Any]]]:
+    """Read pre-insert conversation counters, elapsed gap hint, and compressed history atomically."""
+    msg_cnt_row = await (await db.execute("SELECT COUNT(*) AS cnt FROM messages")).fetchone()
+    is_first_chat = bool(msg_cnt_row and int(msg_cnt_row["cnt"]) == 0)
+    conv_cnt_row = await (
+        await db.execute(
+            "SELECT COUNT(*) AS cnt FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')",
+            (conversation_id,),
+        )
+    ).fetchone()
+    current_conv_msg_count = int(conv_cnt_row["cnt"]) if conv_cnt_row else 0
+    recent_id_rows = await (
+        await db.execute(
+            "SELECT id FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
+            (conversation_id, limit),
+        )
+    ).fetchall()
+    recent_message_ids = {int(r["id"]) for r in recent_id_rows}
+    elapsed_gap_hint = await build_conversation_elapsed_gap(db, conversation_id)
+    history = await load_history_messages(db, conversation_id, limit=limit)
+    return is_first_chat, current_conv_msg_count, recent_message_ids, elapsed_gap_hint, history
 
 
 async def persist_tool_call_message(
@@ -233,8 +282,12 @@ __all__ = [
     "HISTORY_MESSAGE_WINDOW",
     "MAX_TOOL_RESULT_PERSIST_LENGTH",
     "_sanitize_tool_call_sequence",
+    "build_conversation_elapsed_gap",
+    "compress_historical_tool_messages",
+    "describe_elapsed_gap",
     "ensure_conversation",
     "load_history_messages",
+    "load_turn_context_snapshot",
     "persist_tool_call_message",
     "persist_tool_result_message",
     "sanitize_tool_call_sequence",

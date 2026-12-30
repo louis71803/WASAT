@@ -18,13 +18,14 @@ from app.agent.history import (
     HISTORY_MESSAGE_WINDOW,
     ensure_conversation,
     load_history_messages,
+    load_turn_context_snapshot,
     persist_tool_call_message,
     persist_tool_result_message,
 )
 from app.agent.hybrid_search import build_auto_recall_block
 from app.agent.memory import format_l1_profile_markdown
 from app.agent.persona import build_system_prompt
-from app.agent.schemas import AttachmentSummary
+from app.agent.schemas import AttachmentSummary, ToolReceipt
 from app.agent.sync_runner import (
     build_decision_user_input,
     format_sse_event,
@@ -35,6 +36,7 @@ from app.agent.sync_runner import (
     resolve_conversation_id,
     run_agent_chat_sync,
 )
+from app.agent.tool_receipts import build_tool_receipt, format_tool_result_for_llm
 from app.agent.tool_selector import (
     build_active_tools_for_turn,
     build_recent_history_summary,
@@ -80,20 +82,13 @@ async def stream_agent_chat(
     async with get_conversation_lock(conv_id):
         await event_bus.publish(UserRepliedEvent(channel=channel, conversation_id=conv_id))
 
-        msg_cnt_row = await (await db.execute("SELECT COUNT(*) AS cnt FROM messages")).fetchone()
-        is_first_chat = bool(msg_cnt_row and int(msg_cnt_row["cnt"]) == 0)
-        conv_cnt_row = await (await db.execute(
-            "SELECT COUNT(*) AS cnt FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')",
-            (conv_id,),
-        )).fetchone()
-        current_conv_msg_count = int(conv_cnt_row["cnt"]) if conv_cnt_row else 0
-        recent_id_rows = await (await db.execute(
-            "SELECT id FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
-            (conv_id, HISTORY_MESSAGE_WINDOW),
-        )).fetchall()
-        recent_message_ids = {int(r["id"]) for r in recent_id_rows}
-
-        history = await load_history_messages(db, conv_id, limit=HISTORY_MESSAGE_WINDOW)
+        (
+            is_first_chat,
+            current_conv_msg_count,
+            recent_message_ids,
+            elapsed_gap_hint,
+            history,
+        ) = await load_turn_context_snapshot(db, conv_id, limit=HISTORY_MESSAGE_WINDOW)
         user_ins = await db.execute(
             "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'user', ?)",
             (conv_id, user_message),
@@ -150,7 +145,7 @@ async def stream_agent_chat(
             db, l1_profile_block=l1_block, is_first_conversation=is_first_chat,
             recalled_memory_block=recalled_block, previous_context_block=prev_ctx_block,
             tone_hint=tone_guidance, include_firefly_context=("finance" in final_domains),
-            conversation_id=conv_id,
+            conversation_id=conv_id, elapsed_gap_hint=elapsed_gap_hint,
         )
 
         user_turn: dict[str, Any] = {"role": "user", "content": prepared.augmented_user_text}
@@ -163,6 +158,7 @@ async def stream_agent_chat(
         final_reply = ""
         planned_forget_in_this_turn = False
         used_tool_names: list[str] = []
+        turn_receipts: list[ToolReceipt] = []
         shared_attachment_ids: list[int] = []
         had_llm_error = False
 
@@ -233,10 +229,14 @@ async def stream_agent_chat(
                 if outcome.draft_card is not None:
                     yield format_sse_event("transaction_draft", outcome.draft_card)
 
+                raw_result_str = json.dumps(outcome.data, ensure_ascii=False)
+                receipt = build_tool_receipt(tc.name, parsed_args, raw_result_str)
+                if receipt is not None:
+                    turn_receipts.append(receipt)
                 await persist_tool_result_message(db, conv_id, tc.id, tc.name, outcome.data)
                 messages.append({
                     "role": "tool", "tool_call_id": tc.id, "name": tc.name,
-                    "content": json.dumps(outcome.data, ensure_ascii=False),
+                    "content": format_tool_result_for_llm(tc.name, parsed_args, raw_result_str),
                 })
         else:
             if not final_reply:
@@ -270,9 +270,13 @@ async def stream_agent_chat(
         )
         if avatar_cue_dict is not None:
             yield format_sse_event("avatar_cue", avatar_cue_dict)
+        receipt_dicts = [r.model_dump() for r in turn_receipts]
+        if receipt_dicts:
+            yield format_sse_event("tool_receipts", {"receipts": receipt_dicts})
         done_payload: dict[str, Any] = {
             "conversation_id": conv_id, "message_id": int(asst_msg_id) if asst_msg_id else None,
             "steps_used": step, "bubbles": bubbles, "attachments": shared_attachments,
+            "tool_receipts": receipt_dicts,
         }
         if avatar_cue_dict is not None:
             done_payload["avatar_cue"] = avatar_cue_dict
