@@ -1,12 +1,16 @@
 """Hybrid L2 memory search (FTS5/LIKE + vector cosine RRF) and optional auto-recall Top-K."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 
 import aiosqlite
 
-from app.agent.persona import get_local_now
+from app.agent.recall_format import (
+    apply_gentle_time_decay,
+    format_auto_recall_block,
+    format_local_timestamp,
+)
 from app.agent.schemas import MemorySearchHit
 from app.agent.semantic_config import get_semantic_runtime_config
 from app.agent.tombstones import is_text_blocked_by_hashes, load_tombstone_hashes
@@ -39,17 +43,6 @@ async def _resolve_timezone(db: aiosqlite.Connection) -> str:
     except aiosqlite.Error:
         pass
     return get_settings().wasat_timezone
-
-
-def _format_local_time(raw_ts: str, tz_name: str) -> str:
-    cleaned = (raw_ts or "").strip()
-    if not cleaned or (len(cleaned) == 10 and cleaned[4] == "-" and cleaned[7] == "-"):
-        return cleaned
-    try:
-        local_dt, _ = get_local_now(tz_name, now_utc=datetime.fromisoformat(cleaned))
-        return local_dt.strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        return cleaned
 
 
 async def _fetch_conversation_persona_names(
@@ -228,7 +221,7 @@ async def hybrid_search_memories(
                 conversation_id=c.conversation_id,
                 role=c.role,
                 content=c.content,
-                created_at=_format_local_time(c.created_at, tz_name),
+                created_at=format_local_timestamp(c.created_at, tz_name),
                 source_type=c.source_type,
                 match_type=match_type,
                 similarity=c.similarity,
@@ -261,10 +254,11 @@ async def build_auto_recall_block(
         )
         excluded_ids = {int(r["id"]) for r in await cur.fetchall()}
 
+    overfetch = max(cfg.auto_recall_top_k * 3, 10)
     hits = await search_vectors(
         db,
         cleaned,
-        limit=cfg.auto_recall_top_k,
+        limit=overfetch,
         min_score=cfg.auto_recall_min_score,
         exclude_recent_message_ids=excluded_ids,
         timeout=AUTO_RECALL_TIMEOUT_SEC,
@@ -272,25 +266,23 @@ async def build_auto_recall_block(
     if not hits:
         return ""
     tombstones = await load_tombstone_hashes(db)
-    hits = [h for h in hits if not is_text_blocked_by_hashes([h.content_preview], tombstones)]
-    if not hits:
+    safe_hits = [h for h in hits if not is_text_blocked_by_hashes([h.content_preview], tombstones)]
+    if not safe_hits:
         return ""
+
+    now_utc = datetime.now(UTC)
+    scored = [
+        (apply_gentle_time_decay(h.similarity, h.created_at, now_utc), h)
+        for h in safe_hits
+    ]
+    scored = [(sc, h) for sc, h in scored if sc >= cfg.auto_recall_min_score]
+    if not scored:
+        return ""
+    scored.sort(key=lambda item: item[0], reverse=True)
+    selected = [h for _, h in scored[: cfg.auto_recall_top_k]]
 
     tz_name = await _resolve_timezone(db)
     persona_names = await _fetch_conversation_persona_names(
-        db, {h.conversation_id for h in hits if h.source_type == "message" and h.conversation_id}
+        db, {h.conversation_id for h in selected if h.source_type == "message" and h.conversation_id}
     )
-    lines: list[str] = []
-    for h in hits:
-        if h.source_type == "diary":
-            src_label = "Diary"
-        else:
-            p_name = persona_names.get(h.conversation_id or 0)
-            src_label = f"Chat · 與 {p_name} 的對話" if p_name else "Chat"
-        snippet = h.content_preview.replace("\n", " ")[:180]
-        lines.append(f"- [{_format_local_time(h.created_at, tz_name)} | {src_label} | {round(h.similarity * 100)}%] {snippet}")
-    return (
-        "## Recalled Relevant Memories (Auto-Retrieved)\n"
-        "(Read-only historical facts; if a snippet is from another companion, keep YOUR OWN persona voice and never mimic their catchphrases.)\n"
-        + "\n".join(lines)
-    )
+    return format_auto_recall_block(selected, persona_names, tz_name, now_utc)

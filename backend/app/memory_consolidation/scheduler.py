@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.database import get_db_connection
 from app.memory_consolidation.dreamer import get_consolidation_status, run_consolidation
 from app.memory_consolidation.store import load_consolidation_config
+from app.memory_consolidation.weekly_life import should_collect_weekly_life_summary
 from app.scheduler.engine import scheduler_engine
 
 logger = logging.getLogger("memory_consolidation.scheduler")
@@ -57,11 +58,14 @@ async def check_and_run_startup_consolidation() -> None:
                     await db.execute("SELECT id FROM diary_entries WHERE entry_date = ? LIMIT 1", (yesterday_str,))
                 ).fetchone()
                 needs_digest = diary_row is None
+            has_prior_dream = bool(cfg["last_run_at"] or status.watermark_message_id > 0)
+            needs_weekly_life = (await should_collect_weekly_life_summary(db))[0] if has_prior_dream else False
             if (
                 status.pending_messages > 0
                 or status.pending_signals > 0
                 or status.pending_diaries > 0
                 or needs_digest
+                or needs_weekly_life
             ):
                 res = await run_consolidation(db, force=False)
                 logger.info("Startup L4 consolidation check: status=%s reason=%s", res.status, res.reason)

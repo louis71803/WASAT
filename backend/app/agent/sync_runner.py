@@ -24,6 +24,7 @@ from app.agent.vision_bridge import (
 )
 from app.decision.avatar_director import decide_avatar_cue
 from app.llm.base import LLMClient, LLMConfigurationError, LLMResponse
+from app.llm.sampling import SamplingProfile, build_supported_sampling_kwargs
 
 logger = logging.getLogger("agent.sync_runner")
 
@@ -68,17 +69,19 @@ async def invoke_llm_step_with_recovery(
     prepared: PreparedMultimodalTurn,
     user_message: str,
     bound_atts: list[AttachmentSummary],
+    sampling: SamplingProfile | None = None,
 ) -> tuple[LLMResponse | None, PreparedMultimodalTurn, str | None]:
     """Run one LLM step with multimodal 400 fallback and safe timeout/network error formatting."""
+    sampling_kw = build_supported_sampling_kwargs(llm.chat, sampling) if sampling is not None else {}
     try:
-        resp = await llm.chat(messages=messages, tools=active_tools)
+        resp = await llm.chat(messages=messages, tools=active_tools, **sampling_kw)
         return resp, prepared, None
     except LLMConfigurationError as exc:
         if step == 1 and prepared.direct_fast_path and bound_atts and is_multimodal_tool_error(exc):
             next_prep = await fallback_to_two_stage(db, user_message, bound_atts)
             messages[-1] = {"role": "user", "content": next_prep.augmented_user_text}
             try:
-                resp = await llm.chat(messages=messages, tools=active_tools)
+                resp = await llm.chat(messages=messages, tools=active_tools, **sampling_kw)
                 return resp, next_prep, None
             except (LLMConfigurationError, OSError, RuntimeError, TimeoutError, ValueError) as retry_exc:
                 err_obj = retry_exc if isinstance(retry_exc, LLMConfigurationError) else LLMConfigurationError(str(retry_exc))

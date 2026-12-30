@@ -11,12 +11,14 @@ import { SemanticMemoryActionsBar } from "./SemanticMemoryActionsBar";
 
 interface Props {
   embeddingRole: RoleAssignmentState | null;
+  decisionConfigured?: boolean;
   refreshKey: number;
   embedded?: boolean;
 }
 
 export const SemanticMemoryPanel: React.FC<Props> = ({
   embeddingRole,
+  decisionConfigured = false,
   refreshKey,
   embedded = false,
 }) => {
@@ -57,11 +59,19 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
   }, [loadStatus, refreshKey]);
 
   const handleToggleEnabled = async (nextVal: boolean) => {
+    const turningOn = nextVal && !enabled;
     setEnabled(nextVal);
+    if (turningOn) {
+      setAutoRecallEnabled(true);
+    }
     setSaving(true);
     setFeedback(null);
     try {
-      syncFromStatus(await semanticMemoryApi.updateConfig({ enabled: nextVal }));
+      syncFromStatus(
+        await semanticMemoryApi.updateConfig(
+          turningOn ? { enabled: nextVal, auto_recall_enabled: true } : { enabled: nextVal },
+        ),
+      );
     } catch (err) {
       setFeedback({ text: `切換開關失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
@@ -213,8 +223,15 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-bold text-slate-800 dark:text-slate-200">對話時自動聯想過去記憶（預設關閉）</div>
-              <div className="text-[10px] text-slate-500">開啟後每次提問會自動從過往對話與日記中找出最相關的片段提供夥伴參考</div>
+              <div className="font-bold text-slate-800 dark:text-slate-200 flex flex-wrap items-center gap-1.5">
+                <span>對話時自動聯想過去記憶</span>
+                {decisionConfigured && (
+                  <span className="text-[10px] font-normal text-[var(--wasat-text-muted)]">
+                    · 已由智慧分流把關，純閒聊自動略過
+                  </span>
+                )}
+              </div>
+              <div className="text-[10px] text-slate-500">開啟語意記憶時預設同步啟用，每次提問會自動從過往對話與日記中找出最相關的片段提供夥伴參考</div>
             </div>
             <label className="flex items-center gap-2 font-bold cursor-pointer">
               <input type="checkbox" checked={autoRecallEnabled} onChange={(e) => setAutoRecallEnabled(e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />

@@ -93,6 +93,8 @@ class LLMClient(Protocol):
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
         *,
+        top_p: float | None = None,
+        presence_penalty: float | None = None,
         max_tokens: int | None = None,
         response_format: dict[str, Any] | None = None,
     ) -> LLMResponse:
@@ -104,6 +106,9 @@ class LLMClient(Protocol):
         messages: Sequence[dict[str, Any] | Message],
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
+        *,
+        top_p: float | None = None,
+        presence_penalty: float | None = None,
     ) -> AsyncIterator[LLMChunk]:
         """Stream chat completion chunks asynchronously."""
         ...

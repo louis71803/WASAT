@@ -58,6 +58,7 @@ from app.core.events import (
 from app.core.locks import get_conversation_lock
 from app.decision.service import decide_turn_routing
 from app.llm.factory import create_llm_client
+from app.llm.sampling import select_turn_sampling_profile
 
 MAX_AGENT_STEPS = 6
 
@@ -164,15 +165,13 @@ async def stream_agent_chat(
 
         while step < max_steps:
             step += 1
+            step_sampling = select_turn_sampling_profile(
+                step=step - 1, used_tools_count=len(used_tool_names),
+                active_action_domains_count=len(final_domains), decision_routed=selected_domains is not None,
+            )
             resp, prepared, step_err = await invoke_llm_step_with_recovery(
-                db,
-                llm,
-                step=step,
-                messages=messages,
-                active_tools=active_tools,
-                prepared=prepared,
-                user_message=user_message,
-                bound_atts=bound_atts,
+                db, llm, step=step, messages=messages, active_tools=active_tools,
+                prepared=prepared, user_message=user_message, bound_atts=bound_atts, sampling=step_sampling,
             )
             if step_err is not None or resp is None:
                 had_llm_error = True

@@ -175,13 +175,39 @@ async def delete_profile_fact_by_key(db: aiosqlite.Connection, fact_key: str) ->
     return cur.rowcount > 0
 
 
+_L1_CATEGORY_LABELS: dict[str, str] = {
+    "personal": "個人背景", "finance": "財務與記帳習慣", "schedule": "排程與作息",
+    "preference": "日常偏好", "proactive": "提醒與靜默規則", "health": "健康與運動",
+}
+_L1_CATEGORY_ORDER = ("personal", "finance", "schedule", "preference", "proactive", "health", "other")
+
+
 async def format_l1_profile_markdown(db: aiosqlite.Connection) -> str:
-    """Format active, non-expired L1 user profile facts as a compact pointer block."""
-    facts = await list_profile_facts(db)
+    """Format active, non-expired L1 facts grouped by Chinese life topic while keeping exact keys."""
+    facts = (await list_profile_facts(db))[:30]
     if not facts:
         return ""
-    lines = [f"- [{f.category}] {f.fact_key}: {f.fact_value}" for f in facts[:30]]
-    return "\n".join(lines)
+
+    grouped: dict[str, list[ProfileFactResponse]] = {}
+    for fact in facts:
+        cat = fact.category.strip().lower()
+        grouped.setdefault(cat if cat in _L1_CATEGORY_LABELS else "other", []).append(fact)
+
+    ordered = sorted(
+        grouped.keys(),
+        key=lambda k: (
+            0 if any(f.source == "user_explicit" for f in grouped[k]) else 1,
+            _L1_CATEGORY_ORDER.index(k) if k in _L1_CATEGORY_ORDER else len(_L1_CATEGORY_ORDER),
+        ),
+    )
+    sections = [
+        "\n".join(
+            [f"### {_L1_CATEGORY_LABELS.get(b, '其他備忘')}"]
+            + [f"- {f.fact_value}（鍵：`{f.fact_key}`）" for f in grouped[b]]
+        )
+        for b in ordered
+    ]
+    return "\n\n".join(sections)
 
 
 async def search_conversation_memory(

@@ -15,10 +15,14 @@ from app.llm.base import (
     serialize_messages,
 )
 from app.llm.discovery import resolve_effective_api_key
+from app.llm.sampling import (
+    detect_unsupported_sampling_params,
+    get_unsupported_sampling_params,
+    mark_unsupported_sampling_params,
+)
 from app.llm.text_utils import (
     is_max_tokens_unsupported_error,
     is_response_format_unsupported_error,
-    is_temperature_unsupported_error,
     probe_models_endpoint,
     probe_openai_chat_model,
     strip_think_tags,
@@ -57,16 +61,24 @@ class OpenAICompatibleClient:
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
         *,
+        top_p: float | None = None,
+        presence_penalty: float | None = None,
         max_tokens: int | None = None,
         response_format: dict[str, Any] | None = None,
     ) -> LLMResponse:
-        """Perform non-streaming chat completion with 400 param fallback and <think> stripping."""
+        """Perform non-streaming chat completion with 400 param fallback, cache, and <think> stripping."""
         client = self._get_sdk_client()
+        blocked = get_unsupported_sampling_params(self.base_url, self.model)
         kwargs: dict[str, Any] = {
             "model": self.model,
             "messages": serialize_messages(messages),
-            "temperature": temperature,
         }
+        if "temperature" not in blocked:
+            kwargs["temperature"] = temperature
+        if top_p is not None and "top_p" not in blocked:
+            kwargs["top_p"] = top_p
+        if presence_penalty is not None and "presence_penalty" not in blocked:
+            kwargs["presence_penalty"] = presence_penalty
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
@@ -76,14 +88,21 @@ class OpenAICompatibleClient:
             kwargs["response_format"] = response_format
 
         resp: Any = None
-        for _ in range(4):
+        for _ in range(5):
             try:
                 resp = await client.chat.completions.create(**kwargs)
                 break
             except OpenAIError as exc:
-                if "temperature" in kwargs and is_temperature_unsupported_error(exc):
-                    logger.info("Model '%s' rejected temperature parameter; retrying without it.", self.model)
-                    kwargs.pop("temperature", None)
+                bad_sampling = [p for p in detect_unsupported_sampling_params(exc) if p in kwargs]
+                if bad_sampling:
+                    mark_unsupported_sampling_params(self.base_url, self.model, bad_sampling)
+                    for param_name in bad_sampling:
+                        kwargs.pop(param_name, None)
+                    logger.info(
+                        "Model '%s' rejected sampling params %s; cached and retrying.",
+                        self.model,
+                        bad_sampling,
+                    )
                     continue
                 if "max_tokens" in kwargs and is_max_tokens_unsupported_error(exc):
                     logger.info("Model '%s' rejected max_tokens; retrying with max_completion_tokens.", self.model)
@@ -125,9 +144,18 @@ class OpenAICompatibleClient:
         messages: Sequence[dict[str, Any] | Message],
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
+        *,
+        top_p: float | None = None,
+        presence_penalty: float | None = None,
     ) -> AsyncIterator[LLMChunk]:
         """Yield LLMChunk items from chat completion stream."""
-        response = await self.chat(messages=messages, tools=tools, temperature=temperature)
+        response = await self.chat(
+            messages=messages,
+            tools=tools,
+            temperature=temperature,
+            top_p=top_p,
+            presence_penalty=presence_penalty,
+        )
         if response.content:
             yield LLMChunk(delta_text=response.content, finish_reason=None)
         yield LLMChunk(

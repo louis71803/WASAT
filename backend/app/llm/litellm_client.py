@@ -14,10 +14,14 @@ from app.llm.base import (
     serialize_messages,
 )
 from app.llm.discovery import resolve_effective_api_key
+from app.llm.sampling import (
+    detect_unsupported_sampling_params,
+    get_unsupported_sampling_params,
+    mark_unsupported_sampling_params,
+)
 from app.llm.text_utils import (
     is_max_tokens_unsupported_error,
     is_response_format_unsupported_error,
-    is_temperature_unsupported_error,
     strip_think_tags,
 )
 
@@ -64,21 +68,29 @@ class LiteLLMClient:
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
         *,
+        top_p: float | None = None,
+        presence_penalty: float | None = None,
         max_tokens: int | None = None,
         response_format: dict[str, Any] | None = None,
     ) -> LLMResponse:
-        """Perform async completion via litellm.acompletion."""
+        """Perform async completion via litellm.acompletion with 400 sampling cache."""
         litellm = _load_litellm()
         if not self.secret_val:
             raise LLMConfigurationError("LLM API key is not configured for LiteLLM.")
 
+        blocked = get_unsupported_sampling_params(self.base_url, self.model)
         kwargs: dict[str, Any] = {
             "model": self.model,
             "messages": serialize_messages(messages),
-            "temperature": temperature,
             "api_key": self.secret_val,
             "timeout": self.timeout,
         }
+        if "temperature" not in blocked:
+            kwargs["temperature"] = temperature
+        if top_p is not None and "top_p" not in blocked:
+            kwargs["top_p"] = top_p
+        if presence_penalty is not None and "presence_penalty" not in blocked:
+            kwargs["presence_penalty"] = presence_penalty
         if self.base_url:
             kwargs["api_base"] = self.base_url
         if tools:
@@ -90,13 +102,16 @@ class LiteLLMClient:
             kwargs["response_format"] = response_format
 
         resp: Any = None
-        for _ in range(4):
+        for _ in range(5):
             try:
                 resp = await litellm.acompletion(**kwargs)
                 break
             except Exception as exc:
-                if "temperature" in kwargs and is_temperature_unsupported_error(exc):
-                    kwargs.pop("temperature", None)
+                bad_sampling = [p for p in detect_unsupported_sampling_params(exc) if p in kwargs]
+                if bad_sampling:
+                    mark_unsupported_sampling_params(self.base_url, self.model, bad_sampling)
+                    for param_name in bad_sampling:
+                        kwargs.pop(param_name, None)
                     continue
                 if "max_tokens" in kwargs and is_max_tokens_unsupported_error(exc):
                     tok_val = kwargs.pop("max_tokens")
@@ -136,9 +151,18 @@ class LiteLLMClient:
         messages: Sequence[dict[str, Any] | Message],
         tools: list[dict[str, Any]] | None = None,
         temperature: float = 0.7,
+        *,
+        top_p: float | None = None,
+        presence_penalty: float | None = None,
     ) -> AsyncIterator[LLMChunk]:
         """Yield LLMChunk items using LiteLLM chat response."""
-        response = await self.chat(messages=messages, tools=tools, temperature=temperature)
+        response = await self.chat(
+            messages=messages,
+            tools=tools,
+            temperature=temperature,
+            top_p=top_p,
+            presence_penalty=presence_penalty,
+        )
         if response.content:
             yield LLMChunk(delta_text=response.content, finish_reason=None)
         yield LLMChunk(

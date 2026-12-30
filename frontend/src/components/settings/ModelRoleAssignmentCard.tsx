@@ -159,7 +159,14 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
       );
     }
     if (role === "embedding") {
-      return <SemanticMemoryPanel embedded embeddingRole={roles?.embedding ?? null} refreshKey={refreshKey} />;
+      return (
+        <SemanticMemoryPanel
+          embedded
+          embeddingRole={roles?.embedding ?? null}
+          decisionConfigured={Boolean(roles?.decision?.configured)}
+          refreshKey={refreshKey}
+        />
+      );
     }
     if (role === "vision") {
       return (

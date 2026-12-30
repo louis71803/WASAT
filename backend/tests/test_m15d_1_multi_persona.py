@@ -410,7 +410,7 @@ async def test_4_l2_persona_tags_global_forget_and_persona_delete_cleanup(isolat
         ]
         with patch("app.agent.hybrid_search.search_vectors", AsyncMock(return_value=fake_vec_hits)):
             recall_md = await build_auto_recall_block(db, "上次惠惠推薦哪間拉麵店呢？", cb.id)
-        assert "Chat · 與 惠惠 的對話" in recall_md
+        assert "與 惠惠 聊過" in recall_md
         assert "never mimic their catchphrases" in recall_md
 
         # Global safe forget wipes matching policies across BOTH Persona A and Persona B

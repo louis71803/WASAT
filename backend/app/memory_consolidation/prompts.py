@@ -51,6 +51,7 @@ CRITICAL GUARDRAILS:
 5. TEMPORAL SCOPE: One-off single-day events belong ONLY in `brief_md`, NEVER in permanent L1 `facts`. Short-term plans in L1 MUST set `expires_at` (ISO UTC).
 6. DIARY EXTRACTION: Extract newly mentioned people, aliases, lasting facts, and life highlights from handwritten diaries.
 7. QUALITY: Leave arrays empty `[]` if nothing genuinely new. Do NOT output relationship policies in Layer A.
+8. WEEKLY LIFE RHYTHM: If "Past 7-Day Life Rhythm Summary (For L3 Brief Only)" is present, weave it ONLY as a brief natural life-rhythm trend into `brief_md` (e.g., "上週專注節奏很好、餐飲開銷稍高"). STRICTLY FORBIDDEN to write weekly aggregate statistics or numbers into permanent L1 `facts`!
 """
 
 POLICY_DREAMER_SYSTEM_PROMPT = """You are W.A.S.A.T.'s Layer-B per-persona relationship policy reviewer.
@@ -118,6 +119,7 @@ async def build_dream_input_prompt(
     ref_utc: datetime,
     *,
     new_diaries: list[dict[str, Any]] | None = None,
+    weekly_life_summary: str = "",
 ) -> str:
     """Assemble persona-neutral Layer-A prompt (facts/people/brief/diaries/chats, zero SOUL)."""
     stats = await get_notification_stats(db, days=7, now_utc=ref_utc)
@@ -134,6 +136,12 @@ async def build_dream_input_prompt(
         body = safe_truncate(str(d.get("content") or ""), 1500)
         diary_blocks.append(f"### [{d['entry_date']} | mood={d.get('mood', 'neutral')}] {title}\n{body}")
 
+    weekly_block = (
+        f"## Past 7-Day Life Rhythm Summary (For L3 Brief Only)\n{weekly_life_summary.strip()}\n\n"
+        if weekly_life_summary.strip()
+        else ""
+    )
+
     return (
         "## Active SOUL Summary (Intentionally Omitted for Persona-Neutral Layer A)\nNone\n\n"
         f"## Existing Active L1 Facts (Reuse keys; NEVER duplicate user_explicit)\n{snap['facts_text']}\n\n"
@@ -142,6 +150,7 @@ async def build_dream_input_prompt(
         f"## 7-Day Notification Fulfillment\n"
         f"total={stats.total}, done={stats.done}, dismissed={stats.dismissed}, "
         f"expired={stats.expired}, completion_rate={stats.completion_rate:.0%}\n\n"
+        f"{weekly_block}"
         f"## New / Updated Personal Diaries ({len(diary_blocks)})\n"
         + ("\n\n".join(diary_blocks) if diary_blocks else "None")
         + f"\n\n## New Conversation Messages ({len(msg_lines)})\n"

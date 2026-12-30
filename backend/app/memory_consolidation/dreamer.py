@@ -41,6 +41,11 @@ from app.memory_consolidation.store import (
     save_consolidation_checkpoint,
     save_memory_brief,
 )
+from app.memory_consolidation.weekly_life import (
+    collect_weekly_life_summary,
+    save_weekly_life_week,
+    should_collect_weekly_life_summary,
+)
 
 logger = logging.getLogger("memory_consolidation.dreamer")
 consolidation_lock = CONSOLIDATION_LOCK
@@ -124,11 +129,17 @@ async def run_consolidation(
         new_messages = [dict(r) for r in msg_rows]
         signals = await fetch_unprocessed_signals(db, limit=100)
         new_diaries = await fetch_new_manual_diaries(db, diary_wm, limit=10)
+        needs_weekly_life, target_iso_week = await should_collect_weekly_life_summary(db, now_utc=ref_utc)
+        weekly_summary = (
+            await collect_weekly_life_summary(db, str(cfg["timezone"]), now_utc=ref_utc)
+            if needs_weekly_life
+            else ""
+        )
         new_watermark = max([watermark, *(int(m["id"]) for m in new_messages)])
         new_diary_wm = max([diary_wm, *(str(d["updated_at"]) for d in new_diaries)]) if new_diaries else diary_wm
         now_iso = ref_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-        if not new_messages and not signals and not new_diaries:
+        if not new_messages and not signals and not new_diaries and not weekly_summary:
             if digest_created:
                 await save_consolidation_checkpoint(db, watermark_msg_id=watermark, last_run_at_iso=now_iso)
                 return ConsolidationRunResponse(
@@ -136,7 +147,9 @@ async def run_consolidation(
                 )
             return ConsolidationRunResponse(status="skipped", reason="no_new_activity", new_watermark_message_id=watermark)
 
-        user_prompt = await build_dream_input_prompt(db, new_messages, signals, ref_utc, new_diaries=new_diaries)
+        user_prompt = await build_dream_input_prompt(
+            db, new_messages, signals, ref_utc, new_diaries=new_diaries, weekly_life_summary=weekly_summary
+        )
         try:
             llm = (
                 await get_llm_client_for_provider(db, cfg["worker_provider_id"])
@@ -172,6 +185,9 @@ async def run_consolidation(
             db, brief_md=str(parsed.get("brief_md") or ""), watermark_msg_id=new_watermark,
             signals_processed=len(sig_ids), now_iso=now_iso, tombstones=tombstones,
         )
+
+        if needs_weekly_life:
+            await save_weekly_life_week(db, target_iso_week)
 
         policies_cnt, track_b_err = await run_layer_b_policy_consolidation(
             db, llm, new_messages, signals, ref_utc, tombstones=tombstones

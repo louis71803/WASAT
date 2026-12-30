@@ -132,9 +132,18 @@ async def update_semantic_config(
     payload: SemanticMemoryConfigUpdate,
 ) -> SemanticRuntimeConfig:
     """Persist semantic memory settings while preserving existing secret on masked/empty input."""
+    prev_cfg = await get_semantic_runtime_config(db)
+    auto_recall_val: str | None
+    if payload.auto_recall_enabled is not None:
+        auto_recall_val = "true" if payload.auto_recall_enabled else "false"
+    elif payload.enabled is True and not prev_cfg.enabled:
+        auto_recall_val = "true"
+    else:
+        auto_recall_val = None
+
     updates: dict[str, str | None] = {
         "semantic_memory_enabled": None if payload.enabled is None else ("true" if payload.enabled else "false"),
-        "semantic_auto_recall_enabled": None if payload.auto_recall_enabled is None else ("true" if payload.auto_recall_enabled else "false"),
+        "semantic_auto_recall_enabled": auto_recall_val,
         "semantic_auto_recall_top_k": None if payload.auto_recall_top_k is None else str(payload.auto_recall_top_k),
         "semantic_auto_recall_min_score": None if payload.auto_recall_min_score is None else f"{payload.auto_recall_min_score:.2f}",
         "embedding_source_mode": payload.source_mode,

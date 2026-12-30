@@ -22,6 +22,7 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     from app.decision.avatar_capabilities import clear_avatar_capabilities_cache
     from app.decision.service import clear_recent_traces
     from app.integrations.google.oauth import clear_pending_oauth_states
+    from app.llm.sampling import clear_sampling_capability_cache
     from app.presence.engine import presence_engine
     from app.scheduler.pomodoro import pomodoro_manager
     discord_bot_manager._client = None
@@ -34,6 +35,7 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     clear_avatar_capabilities_cache()
     clear_recent_traces()
     clear_pending_oauth_states()
+    clear_sampling_capability_cache()
     pomodoro_manager.reset()
     presence_engine.reset_runtime()
 
@@ -46,6 +48,7 @@ def isolated_test_env(tmp_path: Path) -> Iterator[Path]:
     finally:
         presence_engine.reset_runtime()
         pomodoro_manager.reset()
+        clear_sampling_capability_cache()
         clear_pending_oauth_states()
         clear_avatar_capabilities_cache()
         clear_recent_traces()
