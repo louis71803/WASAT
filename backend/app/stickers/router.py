@@ -5,7 +5,16 @@ from __future__ import annotations
 from typing import Annotated
 
 import aiosqlite
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+)
 from fastapi.responses import FileResponse
 
 from app.core.database import get_db
@@ -19,11 +28,14 @@ from app.stickers.catalog import (
     update_sticker,
 )
 from app.stickers.config import get_sticker_config, update_sticker_config
+from app.stickers.online_gif import test_online_gif_connection
 from app.stickers.schemas import (
     StickerAssetItem,
     StickerConfigResponse,
     StickerConfigUpdate,
     StickerListResponse,
+    StickerOnlineTestRequest,
+    StickerOnlineTestResponse,
     StickerPatchRequest,
 )
 
@@ -48,6 +60,22 @@ async def api_update_sticker_config(
 ) -> StickerConfigResponse:
     """Update sticker interaction settings, online provider, and 3-tier content filter."""
     return await update_sticker_config(db, payload)
+
+
+@router.post("/test-online", response_model=StickerOnlineTestResponse)
+async def api_test_online_gif(
+    db: DbDep,
+    payload: Annotated[StickerOnlineTestRequest | None, Body()] = None,
+) -> StickerOnlineTestResponse:
+    """Test GIPHY/Klipy connectivity with unsaved form values or saved runtime settings."""
+    req = payload or StickerOnlineTestRequest()
+    return await test_online_gif_connection(
+        db,
+        provider=req.provider,
+        api_key=req.api_key,
+        content_filter=req.content_filter,
+        query=req.query,
+    )
 
 
 @router.get("", response_model=StickerListResponse)

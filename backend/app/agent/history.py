@@ -13,6 +13,7 @@ from app.agent.history_compress import (
 )
 from app.agent.history_sanitize import sanitize_tool_call_sequence
 from app.agent.persona import get_local_now, resolve_active_persona_id
+from app.agent.sticker_hook import load_sticker_history_notes
 from app.core.config import get_settings
 
 HISTORY_MESSAGE_WINDOW = 40
@@ -141,6 +142,7 @@ async def load_history_messages(
     chronological = [dict(r) for r in reversed(rows)]
     user_msg_ids = [int(item["id"]) for item in chronological if str(item["role"]) == "user" and item.get("id") is not None]
     att_tags_by_msg = await _load_attachment_tags_by_message(db, user_msg_ids)
+    sticker_notes = await load_sticker_history_notes(db, chronological)
     preserve_bubble_indices: set[int] = set()
     if bubble_split_on:
         asst_indices = [
@@ -192,7 +194,7 @@ async def load_history_messages(
             asst_content = (
                 content if idx in preserve_bubble_indices else restore_bubble_separators_for_history(content)
             )
-            raw_history.append({"role": "assistant", "content": asst_content})
+            raw_history.append({"role": "assistant", "content": asst_content + (sticker_notes.get(int(row_dict["id"]), "") if row_dict.get("id") is not None else "")})
 
     return compress_historical_tool_messages(sanitize_tool_call_sequence(raw_history))
 

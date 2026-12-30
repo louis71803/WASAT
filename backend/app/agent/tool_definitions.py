@@ -34,6 +34,7 @@ from app.agent.schedule_tools import (
     LIST_SCHEDULES_SCHEMA,
     UPDATE_SCHEDULE_SCHEMA,
 )
+from app.agent.sticker_hook import SEND_STICKER_SCHEMA
 from app.agent.web_tools import READ_WEBPAGE_SCHEMA, WEB_SEARCH_SCHEMA
 
 START_POMODORO_SCHEMA: dict[str, Any] = {
@@ -85,6 +86,7 @@ TOOLS_BY_DOMAIN: dict[str, list[dict[str, Any]]] = {
         PIN_ATTACHMENT_SCHEMA,
         LIST_ATTACHMENTS_SCHEMA,
         SEND_ATTACHMENT_SCHEMA,
+        SEND_STICKER_SCHEMA,
     ],
     "forget": [
         PLAN_FORGET_MEMORY_SCHEMA,
@@ -140,6 +142,7 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     PIN_ATTACHMENT_SCHEMA,
     LIST_ATTACHMENTS_SCHEMA,
     SEND_ATTACHMENT_SCHEMA,
+    SEND_STICKER_SCHEMA,
 ]
 
 __all__ = [

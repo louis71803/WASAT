@@ -6,10 +6,11 @@ import {
   type StickerContentFilter,
   type StickerFrequencyMode,
   type StickerOnlineProvider,
+  type StickerOnlineTestResponse,
 } from "@/api/stickers";
 import { WarmSelect, type WarmSelectOption } from "@/components/common/WarmSelect";
 import { StickerLibraryGrid } from "@/components/settings/StickerLibraryGrid";
-import { CheckCircle, Save, Smile, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, RefreshCw, Save, Smile, XCircle } from "lucide-react";
 
 const FREQUENCY_OPTIONS: WarmSelectOption[] = [
   { value: "adaptive", label: "✨ 自動跟隨我的頻率（預設）" },
@@ -50,6 +51,9 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
   const [stickers, setStickers] = useState<StickerAssetItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [testingOnline, setTestingOnline] = useState(false);
+  const [lastOnlineError, setLastOnlineError] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<StickerOnlineTestResponse | null>(null);
   const [notice, setNotice] = useState<{ text: string; isErr: boolean } | null>(null);
 
   const applyConfig = useCallback(
@@ -63,6 +67,7 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
       setContentFilter(cfg.online_content_filter);
       setEma(cfg.user_ema);
       setEffectiveTier(cfg.effective_tier);
+      setLastOnlineError(cfg.last_online_error ?? null);
       onConfigChange?.(cfg);
     },
     [onConfigChange]
@@ -106,6 +111,24 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
       setNotice({ text: `儲存失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTestOnline = async () => {
+    setTestingOnline(true);
+    setTestResult(null);
+    try {
+      const res = await stickersApi.testOnline({
+        provider: onlineProvider,
+        api_key: apiKeyInput.trim() || undefined,
+        content_filter: contentFilter,
+      });
+      setTestResult(res);
+      if (res.ok) setLastOnlineError(null);
+    } catch (err: unknown) {
+      setTestResult({ ok: false, provider: onlineProvider, latency_ms: 0, sample_url: null, sample_title: "", message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setTestingOnline(false);
     }
   };
 
@@ -195,17 +218,8 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
           {onlineProvider !== "none" && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">
-                  {onlineProvider === "giphy" ? "GIPHY" : "Klipy"} API Key（留空保留原值）
-                </label>
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={apiKeyInput}
-                  onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder={hasApiKey ? `已設定：${apiKeyMasked}（留空不變更）` : "貼上 API Key"}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]"
-                />
+                <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">{onlineProvider === "giphy" ? "GIPHY" : "Klipy"} API Key（留空保留原值）</label>
+                <input type="password" autoComplete="new-password" value={apiKeyInput} onChange={(e) => setApiKeyInput(e.target.value)} placeholder={hasApiKey ? `已設定：${apiKeyMasked}（留空不變更）` : "貼上 API Key"} className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]" />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">內容過濾分級（使用者自控）</label>
@@ -213,9 +227,38 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
               </div>
             </div>
           )}
+
+          {lastOnlineError && (!testResult || !testResult.ok) && (
+            <div className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 text-[11px] flex items-center gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">最近一次線上 GIF 異常：{lastOnlineError}</span>
+            </div>
+          )}
+
+          {testResult && (
+            <div className={`px-3 py-2 rounded-xl border text-[11px] flex items-center justify-between gap-3 ${
+              testResult.ok
+                ? "bg-emerald-50/80 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                : "bg-rose-50/80 text-rose-600 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+            }`}>
+              <div className="flex items-center gap-2 min-w-0">
+                {testResult.ok ? <CheckCircle className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
+                <span className="font-semibold truncate">{testResult.message}</span>
+              </div>
+              {testResult.ok && testResult.sample_url && (
+                <img src={testResult.sample_url} alt={testResult.sample_title || "GIF 測試預覽"} className="w-12 h-12 rounded-lg object-cover border border-emerald-200/80 dark:border-emerald-800 shrink-0" />
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          {onlineProvider !== "none" && (
+            <button type="button" onClick={() => void handleTestOnline()} disabled={testingOnline} className="px-3 py-1.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-[var(--wasat-text)] font-semibold text-xs flex items-center gap-1.5 disabled:opacity-50 transition-colors">
+              <RefreshCw className={`w-3.5 h-3.5 ${testingOnline ? "animate-spin" : ""}`} />
+              <span>{testingOnline ? "測試中…" : "測試線上 GIF"}</span>
+            </button>
+          )}
           <button type="submit" disabled={saving} className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
             <Save className="w-3.5 h-3.5" />
             <span>{saving ? "儲存中…" : "儲存貼圖設定"}</span>

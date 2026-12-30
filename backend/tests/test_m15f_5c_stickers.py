@@ -21,16 +21,25 @@ from app.agent.attachments import (
     set_attachments_dir_override,
 )
 from app.agent.forget_service import execute_forget_plan, plan_forget_memory
+from app.agent.history import ensure_conversation, load_history_messages
 from app.agent.loop import stream_agent_chat
+from app.agent.persona import build_system_prompt
 from app.agent.schemas import ChatResponse
+from app.agent.tool_selector import (
+    build_active_tools_for_turn,
+    collect_active_state_locks,
+)
+from app.agent.tools import dispatch_agent_tool
 from app.agent.vision_bridge import prepare_multimodal_turn
+from app.agent.web_tools import TurnWebSecurityState
 from app.channels.discord.message_handler import handle_discord_message
 from app.channels.discord.reactions import (
     handle_discord_raw_reaction_add,
     is_bot_sticker_message,
 )
 from app.core.database import get_db_connection, init_db
-from app.llm.base import LLMClient, LLMResponse
+from app.finance.client import FireflyUnavailableError
+from app.llm.base import LLMClient, LLMResponse, ToolCall
 from app.llm.factory import set_llm_client_override
 from app.main import app
 from app.stickers.catalog import (
@@ -48,8 +57,12 @@ from app.stickers.ema import (
     update_ema_for_feedback,
     update_ema_for_user_turn,
 )
-from app.stickers.schemas import StickerConfigUpdate
-from app.stickers.selector import search_online_gif
+from app.stickers.schemas import StickerConfigUpdate, StickerPayload
+from app.stickers.selector import (
+    attach_sticker_to_message,
+    search_online_gif,
+    select_reply_sticker,
+)
 from PIL import Image
 
 
@@ -330,3 +343,248 @@ def test_stickers_ast_boundaries_and_forbidden_terms() -> None:
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module:
                 assert not node.module.startswith("app.decision"), f"{py_file.name} imports decision"
+
+
+class _ScriptedLLM(LLMClient):
+    def __init__(self, responses: list[LLMResponse]) -> None:
+        self._responses = list(responses)
+        self.calls = 0
+
+    async def chat(
+        self,
+        messages: list[Any],
+        tools: list[dict[str, Any]] | None = None,
+        temperature: float = 0.7,
+    ) -> LLMResponse:
+        _ = (messages, tools, temperature)
+        idx = min(self.calls, len(self._responses) - 1)
+        self.calls += 1
+        return self._responses[idx]
+
+
+@pytest.mark.asyncio
+async def test_send_sticker_tool_giphy_lock_prompt_no_dup_and_firewall(isolated_test_env: Path) -> None:
+    """send_sticker tool locks attachment domain, informs prompt, avoids duplicate hook & passes post-web firewall."""
+    await init_db(isolated_test_env)
+    async with get_db_connection(isolated_test_env) as db:
+        await update_sticker_config(
+            db,
+            StickerConfigUpdate(
+                enabled=True,
+                online_provider="giphy",
+                online_api_key="giphy-hotfix-key",
+                online_content_filter="medium",
+            ),
+        )
+        conv_id = await ensure_conversation(db, None, "Giphy test", channel="web")
+        user_msg = "你不能透過 Giphy 發一張嗎"
+        locked, hints = await collect_active_state_locks(db, conv_id, [], [], user_message=user_msg)
+        assert "attachment" in locked
+        assert "sticker_request" in hints
+
+        active_tools, _ = await build_active_tools_for_turn(db, set(), locked)
+        active_names = {str(t["function"]["name"]) for t in active_tools}
+        assert "send_sticker" in active_names
+
+        sys_prompt = await build_system_prompt(db, include_firefly_context=False)
+        assert "GIPHY" in sys_prompt and "send_sticker" in sys_prompt
+
+        # Firewall exemption check: send_sticker must NOT be blocked even after web_search in same turn
+        web_sec = TurnWebSecurityState.from_user_message(user_msg)
+        web_sec.record_after_dispatch("web_search")
+        with respx.mock(assert_all_called=True) as mock_fw:
+            mock_fw.get("https://api.giphy.com/v1/gifs/search").mock(
+                return_value=httpx.Response(
+                    200,
+                    json={
+                        "data": [
+                            {
+                                "title": "megumin boom",
+                                "images": {"downsized_medium": {"url": "https://media.giphy.com/megumin.gif"}},
+                            }
+                        ]
+                    },
+                )
+            )
+            fw_outcome = await dispatch_agent_tool(
+                db,
+                "send_sticker",
+                {"query": "megumin explosion", "prefer_online": True},
+                conv_id,
+                "web",
+                user_msg,
+                web_security=web_sec,
+            )
+        assert fw_outcome.data.get("blocked_by_firewall") is None
+        assert fw_outcome.data.get("ok") is True
+
+        # Full SSE turn with LLM invoking send_sticker -> exactly 1 GIPHY request & 1 assistant_sticker
+        scripted = _ScriptedLLM([
+            LLMResponse(
+                content="",
+                tool_calls=[
+                    ToolCall(
+                        id="tc_stk_1",
+                        name="send_sticker",
+                        arguments_json=json.dumps({"query": "megumin explosion", "prefer_online": True}),
+                    )
+                ],
+            ),
+            LLMResponse(content="爆裂魔法來囉！", tool_calls=[]),
+        ])
+        set_llm_client_override(scripted)
+        events: list[tuple[str, dict[str, Any]]] = []
+        with (
+            patch("app.agent.persona.get_finance_options", AsyncMock(side_effect=FireflyUnavailableError("mock offline"))),
+            respx.mock(assert_all_called=True) as mock_sse,
+        ):
+            route = mock_sse.get("https://api.giphy.com/v1/gifs/search").mock(
+                return_value=httpx.Response(
+                    200,
+                    json={
+                        "data": [
+                            {
+                                "title": "megumin explosion",
+                                "images": {"downsized_medium": {"url": "https://media.giphy.com/boom.gif"}},
+                            }
+                        ]
+                    },
+                )
+            )
+            async for frame in stream_agent_chat(db, user_message=user_msg, conversation_id=conv_id):
+                lines = [ln for ln in frame.strip().split("\n") if ln]
+                events.append((lines[0].replace("event: ", "").strip(), json.loads(lines[1].replace("data: ", ""))))
+
+        assert route.call_count == 1
+        assert route.calls[0].request.url.params["q"] == "megumin explosion"
+        stk_events = [payload for name, payload in events if name == "assistant_sticker"]
+        assert len(stk_events) == 1
+        assert stk_events[0]["sticker"]["url"] == "https://media.giphy.com/boom.gif"
+        done_ev = next(payload for name, payload in events if name == "done")
+        assert all(r["tool"] != "send_sticker" for r in done_ev["tool_receipts"])
+
+        # Disabled stickers -> no prompt injection & send_sticker removed from active tools
+        await update_sticker_config(db, StickerConfigUpdate(enabled=False))
+        disabled_tools, _ = await build_active_tools_for_turn(db, None, set())
+        assert "send_sticker" not in {str(t["function"]["name"]) for t in disabled_tools}
+        disabled_prompt = await build_system_prompt(db, include_firefly_context=False)
+        assert "Sticker / GIF Capability" not in disabled_prompt
+        assert "Sticker Capability" not in disabled_prompt
+
+
+@pytest.mark.asyncio
+async def test_cross_turn_sticker_history_memory_read_only(isolated_test_env: Path) -> None:
+    """load_history_messages appends read-only sticker memory marker without mutating SQLite."""
+    await init_db(isolated_test_env)
+    async with get_db_connection(isolated_test_env) as db:
+        conv_id = await ensure_conversation(db, None, "Sticker memory", channel="web")
+        await db.execute("INSERT INTO messages (conversation_id, role, content) VALUES (?, 'user', ?)", (conv_id, "來一張圖"))
+        cur = await db.execute(
+            "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'assistant', ?)",
+            (conv_id, "給你這張超可愛的！"),
+        )
+        asst_id = int(cur.lastrowid or 0)
+        await db.commit()
+        await attach_sticker_to_message(
+            db,
+            asst_id,
+            StickerPayload(
+                sticker_id=None,
+                source="online_gif",
+                title="happy cat dance",
+                url="https://media.giphy.com/cat_dance.gif",
+                mime_type="image/gif",
+            ),
+        )
+
+        history = await load_history_messages(db, conv_id)
+        asst_msgs = [m for m in history if m["role"] == "assistant"]
+        assert len(asst_msgs) == 1
+        assert asst_msgs[0]["content"].endswith("\n[你先前隨附發出的貼圖/動圖：happy cat dance]")
+
+        raw_row = await (await db.execute("SELECT content FROM messages WHERE id = ?", (asst_id,))).fetchone()
+        assert raw_row is not None
+        assert str(raw_row["content"]) == "給你這張超可愛的！"
+
+
+@pytest.mark.asyncio
+async def test_online_gif_test_endpoint_and_mood_query_translation(isolated_test_env: Path) -> None:
+    """POST /api/v1/stickers/test-online reports latency/error; auto-hook translates mood to English."""
+    await init_db(isolated_test_env)
+    async with get_db_connection(isolated_test_env) as db:
+        await update_sticker_config(
+            db,
+            StickerConfigUpdate(
+                enabled=True,
+                online_provider="giphy",
+                online_api_key="test-giphy-key",
+                online_content_filter="medium",
+            ),
+        )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        with respx.mock(assert_all_called=True) as mock_ok:
+            mock_ok.get("https://api.giphy.com/v1/gifs/search").mock(
+                return_value=httpx.Response(
+                    200,
+                    json={
+                        "data": [
+                            {
+                                "title": "funny cat",
+                                "images": {"downsized_medium": {"url": "https://media.giphy.com/funny_cat.gif"}},
+                            }
+                        ]
+                    },
+                )
+            )
+            ok_res = await client.post("/api/v1/stickers/test-online", json={"provider": "giphy", "query": "cat laugh"})
+        assert ok_res.status_code == 200
+        ok_body = ok_res.json()
+        assert ok_body["ok"] is True
+        assert ok_body["sample_url"] == "https://media.giphy.com/funny_cat.gif"
+        assert ok_body["latency_ms"] >= 1
+
+        with respx.mock(assert_all_called=True) as mock_err:
+            mock_err.get("https://api.giphy.com/v1/gifs/search").mock(
+                return_value=httpx.Response(403, json={"message": "Forbidden"})
+            )
+            err_res = await client.post("/api/v1/stickers/test-online", json={"provider": "giphy"})
+        assert err_res.status_code == 200
+        err_body = err_res.json()
+        assert err_body["ok"] is False
+        assert "403" in err_body["message"]
+
+        cfg_res = await client.get("/api/v1/stickers/config")
+        assert cfg_res.status_code == 200
+        assert cfg_res.json()["last_online_error"] is not None
+        assert "403" in cfg_res.json()["last_online_error"]
+
+    # Auto-hook mood translation: smug -> clean English "anime smug" instead of raw Chinese text
+    async with get_db_connection(isolated_test_env) as db:
+        with respx.mock(assert_all_called=True) as mock_mood:
+            mood_route = mock_mood.get("https://api.giphy.com/v1/gifs/search").mock(
+                return_value=httpx.Response(
+                    200,
+                    json={
+                        "data": [
+                            {
+                                "title": "smug anime",
+                                "images": {"fixed_height": {"url": "https://media.giphy.com/smug.gif"}},
+                            }
+                        ]
+                    },
+                )
+            )
+            picked = await select_reply_sticker(
+                db,
+                user_text="你今天看起來怎麼好像有點得意忘形啊哈哈哈要不要發張動圖看看",
+                assistant_reply="哼哼當然啦！",
+                avatar_expression="smug",
+                user_mood_energy="neutral",
+                used_tool_names=[],
+                explicit_request=True,
+            )
+        assert picked is not None
+        assert picked.url == "https://media.giphy.com/smug.gif"
+        assert mood_route.calls[0].request.url.params["q"] == "anime smug"

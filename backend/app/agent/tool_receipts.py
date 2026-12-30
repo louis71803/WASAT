@@ -14,7 +14,7 @@ _QUERY_OR_PASS_THROUGH_TOOLS: frozenset[str] = frozenset({
     "list_schedules", "query_finance", "list_recent_transactions", "get_finance_options",
     "search_memory", "search_diary", "list_attachments", "list_habits",
     "get_pomodoro_status", "plan_forget_memory", "execute_forget_plan", "send_attachment",
-    "web_search", "read_webpage",
+    "send_sticker", "web_search", "read_webpage",
 })
 _CONCISE_TONE_QUERY_TOOLS: frozenset[str] = frozenset({
     "list_schedules", "query_finance", "list_recent_transactions", "search_memory",

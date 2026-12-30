@@ -35,6 +35,7 @@ _SETTING_KEYS: tuple[str, ...] = (
     "sticker_online_provider",
     "sticker_online_api_key",
     "sticker_online_content_filter",
+    "sticker_last_online_error",
 )
 _MASK_ONLY_CHARS = frozenset({"*", "•", "●"})
 
@@ -51,6 +52,7 @@ class StickerRuntimeConfig:
     online_provider: StickerOnlineProvider
     online_api_key: str
     online_content_filter: StickerContentFilter
+    last_online_error: str | None = None
 
 
 def _parse_bool(raw: str | None, default: bool) -> bool:
@@ -147,6 +149,27 @@ async def upsert_sticker_setting(
     )
 
 
+async def is_sticker_enabled(db: aiosqlite.Connection) -> bool:
+    """Return True unless sticker_enabled is explicitly turned off."""
+    try:
+        row = await (
+            await db.execute("SELECT value FROM app_settings WHERE key = 'sticker_enabled'")
+        ).fetchone()
+    except aiosqlite.OperationalError:
+        return True
+    return _parse_bool(str(row["value"]) if row else None, default=True)
+
+
+async def set_sticker_last_online_error(db: aiosqlite.Connection, error_msg: str | None) -> None:
+    """Persist or clear the latest online GIF diagnostic error in app_settings."""
+    cleaned = (error_msg or "").strip()[:240]
+    try:
+        await upsert_sticker_setting(db, "sticker_last_online_error", cleaned)
+        await db.commit()
+    except aiosqlite.Error:
+        return
+
+
 async def is_sticker_auto_collect_enabled(db: aiosqlite.Connection) -> bool:
     """Return True unless sticker_auto_collect_enabled is explicitly turned off."""
     row = await (
@@ -179,6 +202,7 @@ async def get_sticker_config(
         online_provider=_parse_provider(mapping.get("sticker_online_provider")),
         online_api_key=mapping.get("sticker_online_api_key", "").strip(),
         online_content_filter=_parse_filter(mapping.get("sticker_online_content_filter")),
+        last_online_error=mapping.get("sticker_last_online_error", "").strip() or None,
     )
     if include_secret:
         return runtime
@@ -196,6 +220,7 @@ async def get_sticker_config(
         online_api_key_masked=mask_secret(runtime.online_api_key),
         has_online_api_key=bool(runtime.online_api_key),
         online_content_filter=runtime.online_content_filter,
+        last_online_error=runtime.last_online_error,
     )
 
 
@@ -214,8 +239,10 @@ async def update_sticker_config(
         )
     if payload.online_provider is not None:
         await upsert_sticker_setting(db, "sticker_online_provider", _parse_provider(payload.online_provider))
+        await upsert_sticker_setting(db, "sticker_last_online_error", "")
     if payload.online_api_key is not None and not _is_masked_placeholder(payload.online_api_key):
         await upsert_sticker_setting(db, "sticker_online_api_key", payload.online_api_key.strip(), is_secret=True)
+        await upsert_sticker_setting(db, "sticker_last_online_error", "")
     if payload.online_content_filter is not None:
         await upsert_sticker_setting(
             db, "sticker_online_content_filter", _parse_filter(payload.online_content_filter)

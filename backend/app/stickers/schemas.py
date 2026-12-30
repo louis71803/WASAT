@@ -29,6 +29,27 @@ class StickerConfigResponse(BaseModel):
     online_api_key_masked: str = ""
     has_online_api_key: bool = False
     online_content_filter: StickerContentFilter = "medium"
+    last_online_error: str | None = None
+
+
+class StickerOnlineTestRequest(BaseModel):
+    """Optional request payload for POST /api/v1/stickers/test-online."""
+
+    provider: StickerOnlineProvider | None = None
+    api_key: str | None = None
+    content_filter: StickerContentFilter | None = None
+    query: str = "cat laugh"
+
+
+class StickerOnlineTestResponse(BaseModel):
+    """Diagnostic response for POST /api/v1/stickers/test-online."""
+
+    ok: bool
+    provider: str
+    latency_ms: int = 0
+    sample_url: str | None = None
+    sample_title: str = ""
+    message: str = ""
 
 
 class StickerConfigUpdate(BaseModel):

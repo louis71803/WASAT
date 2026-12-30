@@ -17,12 +17,14 @@ from app.agent.tool_definitions import (
 from app.notifications.service import list_recent_pending_notifications
 from app.scheduler.pomodoro import pomodoro_manager
 from app.settings.service import get_runtime_settings
+from app.stickers.config import is_sticker_enabled
 from app.web_radar.config import is_web_radar_enabled
 from app.web_radar.firewall import extract_urls_from_text
 
 _IMPLICIT_COMPLETION_RE = re.compile(
     r"發給|寄給|寄出|傳給|交了|送出|做完|弄好|搞定|處理完|寫完|填完|買好|剛發|剛寄|剛交|已經.*了"
 )
+_STICKER_LOCK_RE = re.compile(r"梗圖|貼圖|表情包|動圖|giphy|klipy|\bgif\b|鬥圖", re.IGNORECASE)
 
 
 def _extract_last_turn_tool_domains(history: list[dict[str, Any]]) -> set[str]:
@@ -152,6 +154,11 @@ async def collect_active_state_locks(
         locked.add("web_search")
         hints.append("user_url_present")
 
+    # Lock 8: Sticker/GIF request with sticker module enabled -> auto-lock attachment domain
+    if user_message and _STICKER_LOCK_RE.search(user_message) and await is_sticker_enabled(db):
+        locked.add("attachment")
+        hints.append("sticker_request")
+
     return locked, hints
 
 
@@ -207,6 +214,7 @@ async def build_active_tools_for_turn(
     else:
         final_domains = (set(selected_domains) | set(locked_domains)) - disabled
 
+    sticker_on = await is_sticker_enabled(db)
     tools: list[dict[str, Any]] = []
     seen_names: set[str] = set()
     for domain, schemas in TOOLS_BY_DOMAIN.items():
@@ -214,6 +222,8 @@ async def build_active_tools_for_turn(
             continue
         for schema in schemas:
             name = str(schema["function"]["name"])
+            if name == "send_sticker" and not sticker_on:
+                continue
             if name not in seen_names:
                 tools.append(schema)
                 seen_names.add(name)

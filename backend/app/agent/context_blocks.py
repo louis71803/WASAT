@@ -113,6 +113,27 @@ async def build_firefly_context_block(
     return "\n".join(lines)
 
 
+async def _build_sticker_capability_line(db: aiosqlite.Connection) -> str | None:
+    """Return a concise 1-line sticker/GIF capability hint when sticker_enabled is on."""
+    try:
+        rows = await (await db.execute(
+            "SELECT key, value FROM app_settings WHERE key IN ('sticker_enabled', 'sticker_online_provider', 'sticker_online_api_key')"
+        )).fetchall()
+    except aiosqlite.OperationalError:
+        return None
+    mapping = {str(r["key"]): str(r["value"] or "").strip() for r in rows}
+    if mapping.get("sticker_enabled", "").lower() in ("0", "false", "no", "off"):
+        return None
+    provider = mapping.get("sticker_online_provider", "").lower()
+    if provider in ("giphy", "klipy") and bool(mapping.get("sticker_online_api_key")):
+        return (
+            f"- Sticker / GIF Capability: ENABLED (local library + online {provider.upper()}). "
+            "When user asks for a meme/GIF/Giphy, call send_sticker with concise English search "
+            "keywords (1-3 words, set prefer_online=true for GIF/Giphy requests). NEVER claim Giphy is unsupported."
+        )
+    return "- Sticker Capability: ENABLED (local meme/sticker library). When user asks for a meme/sticker, call send_sticker."
+
+
 async def build_realtime_status_block(
     db: aiosqlite.Connection,
     *,
@@ -144,6 +165,9 @@ async def build_realtime_status_block(
             f"- Pending Notifications: {summary} "
             "(If user mentions completing or skipping one, call `acknowledge_notification`.)"
         )
+    sticker_line = await _build_sticker_capability_line(db)
+    if sticker_line:
+        live_lines.append(sticker_line)
     return "## Real-time Status\n" + "\n".join(live_lines)
 
 

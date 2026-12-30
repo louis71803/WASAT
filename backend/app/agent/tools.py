@@ -41,6 +41,7 @@ from app.agent.schedule_tools import (
     execute_list_schedules,
     execute_update_schedule,
 )
+from app.agent.sticker_hook import execute_send_sticker
 from app.agent.tool_definitions import AGENT_TOOLS_SCHEMA
 from app.agent.web_tools import (
     TurnWebSecurityState,
@@ -232,6 +233,8 @@ async def dispatch_agent_tool(
             ))
         if tool_name == "send_attachment":
             return StepOutcome(data=await execute_send_attachment(db, args))
+        if tool_name == "send_sticker":
+            return StepOutcome(data=await execute_send_sticker(db, args))
 
         return StepOutcome(data={"error": f"Unknown tool: {tool_name}"})
     except (FireflyNotFoundError, FireflyUnavailableError, FireflyValidationError, ValueError, KeyError) as exc:

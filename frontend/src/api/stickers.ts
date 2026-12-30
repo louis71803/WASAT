@@ -25,6 +25,23 @@ export interface StickerConfigResponse {
   online_api_key_masked: string;
   has_online_api_key: boolean;
   online_content_filter: StickerContentFilter;
+  last_online_error?: string | null;
+}
+
+export interface StickerOnlineTestRequest {
+  provider?: StickerOnlineProvider;
+  api_key?: string;
+  content_filter?: StickerContentFilter;
+  query?: string;
+}
+
+export interface StickerOnlineTestResponse {
+  ok: boolean;
+  provider: string;
+  latency_ms: number;
+  sample_url: string | null;
+  sample_title: string;
+  message: string;
 }
 
 export interface StickerConfigUpdate {
@@ -72,6 +89,12 @@ export const stickersApi = {
     request<StickerConfigResponse>("/api/v1/stickers/config", {
       method: "PUT",
       body: JSON.stringify(payload),
+    }),
+
+  testOnline: (payload?: StickerOnlineTestRequest) =>
+    request<StickerOnlineTestResponse>("/api/v1/stickers/test-online", {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
     }),
 
   listStickers: (source?: string) =>

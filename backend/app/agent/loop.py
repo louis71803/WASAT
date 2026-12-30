@@ -164,6 +164,7 @@ async def stream_agent_chat(
         turn_receipts: list[ToolReceipt] = []
         shared_attachment_ids: list[int] = []
         had_llm_error = False
+        tool_sticker: dict[str, Any] | None = None
         web_sec = TurnWebSecurityState.from_user_message(user_message)
 
         while step < max_steps:
@@ -223,6 +224,7 @@ async def stream_agent_chat(
 
                 yield format_sse_event("tool_result", {"id": tc.id, "tool_name": tc.name, "result": outcome.data})
                 record_shared_attachment_id(shared_attachment_ids, tc.name, outcome.data)
+                tool_sticker = sticker_hook.extract_tool_selected_sticker(tc.name, outcome.data) or tool_sticker
                 if outcome.draft_card is not None:
                     yield format_sse_event("transaction_draft", outcome.draft_card)
 
@@ -267,7 +269,7 @@ async def stream_agent_chat(
         await living_context.persist_turn_mood_residue(db, conv_id, avatar_cue_dict)
         if avatar_cue_dict is not None:
             yield format_sse_event("avatar_cue", avatar_cue_dict)
-        reply_sticker = await sticker_hook.resolve_and_persist_reply_sticker(db, assistant_msg_id=int(asst_msg_id) if asst_msg_id else None, user_text=user_message, assistant_reply=final_reply, avatar_cue_dict=avatar_cue_dict, user_mood_energy=mood_energy, used_tool_names=used_tool_names, explicit_request=want_sticker, user_sent_meme=sent_meme)
+        reply_sticker = await sticker_hook.resolve_and_persist_reply_sticker(db, assistant_msg_id=int(asst_msg_id) if asst_msg_id else None, user_text=user_message, assistant_reply=final_reply, avatar_cue_dict=avatar_cue_dict, user_mood_energy=mood_energy, used_tool_names=used_tool_names, explicit_request=want_sticker, user_sent_meme=sent_meme, tool_selected_sticker=tool_sticker)
         if reply_sticker is not None:
             yield format_sse_event("assistant_sticker", {"sticker": reply_sticker})
         receipt_dicts = [r.model_dump() for r in turn_receipts]
