@@ -6,8 +6,9 @@ import {
   type WebSearchProvider,
 } from "@/api/webRadar";
 import { WarmSelect, type WarmSelectOption } from "@/components/common/WarmSelect";
+import { SettingsAccordionItem } from "@/components/settings/SettingsAccordionItem";
 import { WebInterestSeedsSection } from "@/components/settings/WebInterestSeedsSection";
-import { CheckCircle, ChevronDown, RefreshCw, Save, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle, RefreshCw, Save, ShieldCheck, XCircle } from "lucide-react";
 
 const PROVIDER_OPTIONS: WarmSelectOption[] = [
   { value: "rss_only", label: "免費標準新聞與 RSS（免金鑰，開箱即用）" },
@@ -35,7 +36,6 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
   const [blockedCount, setBlockedCount] = useState(0);
   const [proactiveShareEnabled, setProactiveShareEnabled] = useState(false);
   const [weeklyShareCap, setWeeklyShareCap] = useState(3);
-  const [rssOpen, setRssOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<WebRadarTestResponse | null>(null);
@@ -98,9 +98,11 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
     return <div className="py-4 text-center text-xs text-[var(--wasat-text-muted)]">載入連網搜尋設定中…</div>;
   }
 
+  const rssCount = parseRssLines(rssText).length;
+
   return (
-    <div>
-      <form onSubmit={handleSave} className="space-y-3.5 text-xs">
+    <div className="space-y-3.5 text-xs">
+      <form onSubmit={handleSave} className="space-y-3">
         {saveMsg && (
           <div className={`p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
             saveMsg.isErr
@@ -112,60 +114,42 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
           </div>
         )}
 
-        <div className="space-y-3">
-          <div>
-            <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">搜尋引擎層級</label>
-            <WarmSelect size="sm" ariaLabel="搜尋引擎層級" value={provider} options={PROVIDER_OPTIONS} onChange={(val) => setProvider(val as WebSearchProvider)} />
-          </div>
-
-          {(provider === "tavily" || provider === "brave") && (
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">
-                {provider === "tavily" ? "Tavily API Key" : "Brave Search API Key"}（安全加密儲存，留空保留原值）
-              </label>
-              <input
-                type="password" autoComplete="new-password" value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder={hasApiKey ? `已設定：${apiKeyMasked}（留空不變更）` : "貼上 API Key"}
-                className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]"
-              />
-              <p className="text-[11px] text-[var(--wasat-text-muted)] mt-1">
-                {provider === "tavily"
-                  ? "前往 app.tavily.com 免費註冊即可取得每月 1,000 次全網與社群搜尋額度。"
-                  : "前往 api.search.brave.com 申請免費方案即可取得 API 金鑰。"}
-              </p>
-            </div>
-          )}
-
-          {provider === "searxng" && (
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">SearXNG Base URL</label>
-              <input
-                type="text" value={searxngUrl} onChange={(e) => setSearxngUrl(e.target.value)}
-                placeholder="例如：http://host.docker.internal:8088"
-                className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]"
-              />
-            </div>
-          )}
-
-          <div className="rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]/70">
-            <button type="button" onClick={() => setRssOpen((v) => !v)} className="w-full px-3 py-2 flex items-center justify-between text-[11px] font-semibold text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]">
-              <span>自訂 RSS 訂閱網址（選填，相容自架 RSSHub）</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${rssOpen ? "rotate-180" : ""}`} />
-            </button>
-            {rssOpen && (
-              <div className="px-3 pb-3 pt-1">
-                <textarea
-                  rows={3} value={rssText} onChange={(e) => setRssText(e.target.value)}
-                  placeholder={"每行一個 http(s):// RSS 或 Atom 網址（上限 15 條）\nhttps://www.reddit.com/r/LocalLLaMA/.rss"}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]"
-                />
-              </div>
-            )}
-          </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">搜尋引擎層級</label>
+          <WarmSelect size="sm" ariaLabel="搜尋引擎層級" value={provider} options={PROVIDER_OPTIONS} onChange={(val) => setProvider(val as WebSearchProvider)} />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        {(provider === "tavily" || provider === "brave") && (
+          <div>
+            <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">
+              {provider === "tavily" ? "Tavily API Key" : "Brave Search API Key"}（安全加密儲存，留空保留原值）
+            </label>
+            <input
+              type="password" autoComplete="new-password" value={apiKeyInput}
+              onChange={(e) => setApiKeyInput(e.target.value)}
+              placeholder={hasApiKey ? `已設定：${apiKeyMasked}（留空不變更）` : "貼上 API Key"}
+              className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]"
+            />
+            <p className="text-[11px] text-[var(--wasat-text-muted)] mt-1">
+              {provider === "tavily"
+                ? "前往 app.tavily.com 免費註冊即可取得每月 1,000 次全網與社群搜尋額度。"
+                : "前往 api.search.brave.com 申請免費方案即可取得 API 金鑰。"}
+            </p>
+          </div>
+        )}
+
+        {provider === "searxng" && (
+          <div>
+            <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">SearXNG Base URL</label>
+            <input
+              type="text" value={searxngUrl} onChange={(e) => setSearxngUrl(e.target.value)}
+              placeholder="例如：http://host.docker.internal:8088"
+              className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]"
+            />
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
           <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
             <input
               type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)}
@@ -173,7 +157,7 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
             />
             <span>啟用連網即時查證</span>
           </label>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {testResult && (
               <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
                 testResult.ok
@@ -183,11 +167,11 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
                 {testResult.ok ? `找到 ${testResult.result_count} 筆 · ${testResult.latency_ms}ms` : testResult.message}
               </span>
             )}
-            <button type="button" onClick={() => void handleTest()} disabled={testing} className="px-3.5 py-2 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">
+            <button type="button" onClick={() => void handleTest()} disabled={testing} className="px-3.5 py-1.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 transition-colors">
               <RefreshCw className={`w-3.5 h-3.5 ${testing ? "animate-spin" : ""}`} />
               <span>{testing ? "測試中…" : "測試搜尋"}</span>
             </button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
+            <button type="submit" disabled={saving} className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
               <Save className="w-3.5 h-3.5" />
               <span>{saving ? "儲存中…" : "儲存連網設定"}</span>
             </button>
@@ -202,12 +186,17 @@ export const WebRadarPanel: React.FC<Props> = ({ onConfigChange }) => {
           </span>
         </p>
       </form>
-      <WebInterestSeedsSection
-        webRadarEnabled={enabled}
-        proactiveShareEnabled={proactiveShareEnabled}
-        weeklyShareCap={weeklyShareCap}
-        onConfigUpdated={applyConfig}
-      />
+
+      <div className="space-y-2">
+        <SettingsAccordionItem compact title="自訂 RSS 訂閱網址" badge={rssCount > 0 ? `${rssCount} 條` : "選填"} badgeTone={rssCount > 0 ? "accent" : "muted"}>
+          <textarea
+            rows={3} value={rssText} onChange={(e) => setRssText(e.target.value)}
+            placeholder={"每行一個 http(s):// RSS 或 Atom 網址（上限 15 條，相容自架 RSSHub）\nhttps://www.reddit.com/r/LocalLLaMA/.rss"}
+            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]"
+          />
+        </SettingsAccordionItem>
+        <WebInterestSeedsSection webRadarEnabled={enabled} proactiveShareEnabled={proactiveShareEnabled} weeklyShareCap={weeklyShareCap} onConfigUpdated={applyConfig} />
+      </div>
     </div>
   );
 };

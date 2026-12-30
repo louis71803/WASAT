@@ -10,7 +10,8 @@ import {
 } from "@/api/stickers";
 import { WarmSelect, type WarmSelectOption } from "@/components/common/WarmSelect";
 import { StickerLibraryGrid } from "@/components/settings/StickerLibraryGrid";
-import { AlertTriangle, CheckCircle, RefreshCw, Save, XCircle } from "lucide-react";
+import { StickerOnlineGifDrawer } from "@/components/settings/StickerOnlineGifDrawer";
+import { CheckCircle, Save, XCircle } from "lucide-react";
 
 const FREQUENCY_OPTIONS: WarmSelectOption[] = [
   { value: "adaptive", label: "自動跟隨我的頻率（預設）" },
@@ -18,18 +19,6 @@ const FREQUENCY_OPTIONS: WarmSelectOption[] = [
   { value: "lively", label: "活潑（常常接梗）" },
   { value: "on_demand", label: "僅在我開口要求時" },
   { value: "off", label: "關閉" },
-];
-
-const ONLINE_PROVIDER_OPTIONS: WarmSelectOption[] = [
-  { value: "none", label: "僅使用本機與收錄梗圖（預設）" },
-  { value: "giphy", label: "GIPHY（選配線上 GIF）" },
-  { value: "klipy", label: "Klipy（選配線上 GIF）" },
-];
-
-const CONTENT_FILTER_OPTIONS: WarmSelectOption[] = [
-  { value: "off", label: "不限制 (off)" },
-  { value: "medium", label: "適中 (medium)" },
-  { value: "strict", label: "嚴格 (strict)" },
 ];
 
 interface Props {
@@ -46,8 +35,6 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
   const [apiKeyMasked, setApiKeyMasked] = useState("");
   const [hasApiKey, setHasApiKey] = useState(false);
   const [contentFilter, setContentFilter] = useState<StickerContentFilter>("medium");
-  const [ema, setEma] = useState(0.05);
-  const [effectiveTier, setEffectiveTier] = useState("極低頻");
   const [stickers, setStickers] = useState<StickerAssetItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -64,8 +51,6 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
     setApiKeyMasked(cfg.online_api_key_masked);
     setHasApiKey(cfg.has_online_api_key);
     setContentFilter(cfg.online_content_filter);
-    setEma(cfg.user_ema);
-    setEffectiveTier(cfg.effective_tier);
     setLastOnlineError(cfg.last_online_error ?? null);
     onConfigChange?.(cfg);
   }, [onConfigChange]);
@@ -75,8 +60,6 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
       .then(([cfg, listRes]) => {
         applyConfig(cfg);
         setStickers(listRes.stickers);
-        setEma(listRes.ema);
-        setEffectiveTier(listRes.effective_tier);
       })
       .catch((err: unknown) => console.error(err))
       .finally(() => setLoading(false));
@@ -140,7 +123,7 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
   }
 
   return (
-    <div className="space-y-4 text-xs">
+    <div className="space-y-3.5 text-xs">
       <form onSubmit={handleSave} className="space-y-3">
         {notice && (
           <div className={`p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
@@ -153,61 +136,12 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
-          <div>
-            <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">發圖頻率模式</label>
-            <WarmSelect size="sm" ariaLabel="發圖頻率模式" value={frequencyMode} options={FREQUENCY_OPTIONS} onChange={(v) => setFrequencyMode(v as StickerFrequencyMode)} />
-          </div>
-          <div className="flex items-center justify-between px-3 py-2 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/60 text-[11px]">
-            <span className="text-[var(--wasat-text-muted)]">目前節奏：{effectiveTier}</span>
-            <span className="font-mono font-bold text-[#D97757] dark:text-[#E88D6D]">EMA {ema.toFixed(2)}</span>
-          </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">發圖頻率模式</label>
+          <WarmSelect size="sm" ariaLabel="發圖頻率模式" value={frequencyMode} options={FREQUENCY_OPTIONS} onChange={(v) => setFrequencyMode(v as StickerFrequencyMode)} />
         </div>
 
-        <div className="space-y-2.5">
-          <div>
-            <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">線上 GIF 來源（選配）</label>
-            <WarmSelect size="sm" ariaLabel="線上 GIF 來源" value={onlineProvider} options={ONLINE_PROVIDER_OPTIONS} onChange={(v) => setOnlineProvider(v as StickerOnlineProvider)} />
-          </div>
-
-          {onlineProvider !== "none" && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">{onlineProvider === "giphy" ? "GIPHY" : "Klipy"} API Key（留空保留原值）</label>
-                <input type="password" autoComplete="new-password" value={apiKeyInput} onChange={(e) => setApiKeyInput(e.target.value)} placeholder={hasApiKey ? `已設定：${apiKeyMasked}（留空不變更）` : "貼上 API Key"} className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">內容過濾分級（使用者自控）</label>
-                <WarmSelect size="sm" ariaLabel="內容過濾分級" value={contentFilter} options={CONTENT_FILTER_OPTIONS} onChange={(v) => setContentFilter(v as StickerContentFilter)} />
-              </div>
-            </div>
-          )}
-
-          {lastOnlineError && (!testResult || !testResult.ok) && (
-            <div className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 text-[11px] flex items-center gap-2">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">最近一次線上 GIF 異常：{lastOnlineError}</span>
-            </div>
-          )}
-
-          {testResult && (
-            <div className={`px-3 py-2 rounded-xl border text-[11px] flex items-center justify-between gap-3 ${
-              testResult.ok
-                ? "bg-emerald-50/80 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                : "bg-rose-50/80 text-rose-600 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-            }`}>
-              <div className="flex items-center gap-2 min-w-0">
-                {testResult.ok ? <CheckCircle className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
-                <span className="font-semibold truncate">{testResult.message}</span>
-              </div>
-              {testResult.ok && testResult.sample_url && (
-                <img src={testResult.sample_url} alt={testResult.sample_title || "GIF 測試預覽"} className="w-12 h-12 rounded-lg object-cover border border-emerald-200/80 dark:border-emerald-800 shrink-0" />
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
               <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-4 w-4 accent-[#D97757] rounded cursor-pointer shrink-0" />
@@ -218,21 +152,30 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
               <span>自動收錄聊天梗圖</span>
             </label>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {onlineProvider !== "none" && (
-              <button type="button" onClick={() => void handleTestOnline()} disabled={testingOnline} className="px-3 py-1.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-[var(--wasat-text)] font-semibold text-xs flex items-center gap-1.5 disabled:opacity-50 transition-colors">
-                <RefreshCw className={`w-3.5 h-3.5 ${testingOnline ? "animate-spin" : ""}`} />
-                <span>{testingOnline ? "測試中…" : "測試線上 GIF"}</span>
-              </button>
-            )}
-            <button type="submit" disabled={saving} className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
-              <Save className="w-3.5 h-3.5" />
-              <span>{saving ? "儲存中…" : "儲存貼圖設定"}</span>
-            </button>
-          </div>
+          <button type="submit" disabled={saving} className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
+            <Save className="w-3.5 h-3.5" />
+            <span>{saving ? "儲存中…" : "儲存貼圖設定"}</span>
+          </button>
         </div>
       </form>
-      <StickerLibraryGrid stickers={stickers} uploading={uploading} onUploadFile={(f) => void handleUploadFile(f)} onDeleteSticker={(id) => void handleDelete(id)} />
+
+      <div className="space-y-2">
+        <StickerOnlineGifDrawer
+          onlineProvider={onlineProvider}
+          apiKeyInput={apiKeyInput}
+          apiKeyMasked={apiKeyMasked}
+          hasApiKey={hasApiKey}
+          contentFilter={contentFilter}
+          testingOnline={testingOnline}
+          lastOnlineError={lastOnlineError}
+          testResult={testResult}
+          onProviderChange={setOnlineProvider}
+          onApiKeyChange={setApiKeyInput}
+          onContentFilterChange={setContentFilter}
+          onTestOnline={() => void handleTestOnline()}
+        />
+        <StickerLibraryGrid stickers={stickers} uploading={uploading} onUploadFile={(f) => void handleUploadFile(f)} onDeleteSticker={(id) => void handleDelete(id)} />
+      </div>
     </div>
   );
 };
