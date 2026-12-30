@@ -9,10 +9,12 @@ import { WarmSelect, type WarmSelectOption } from "@/components/common/WarmSelec
 import { ExternalLink, Lock, Plus, Sparkles, Trash2, Volume2, VolumeX } from "lucide-react";
 
 const WEEKLY_CAP_OPTIONS: WarmSelectOption[] = [
-  { value: "1", label: "每週最多 1 次" },
-  { value: "2", label: "每週最多 2 次" },
   { value: "3", label: "每週最多 3 次" },
   { value: "5", label: "每週最多 5 次" },
+  { value: "7", label: "每週最多 7 次（約每日 1 次）" },
+  { value: "14", label: "每週最多 14 次（約每日 2 次）" },
+  { value: "21", label: "每週最多 21 次（約每日 3 次）" },
+  { value: "0", label: "不限次數（僅依空檔冷卻）" },
 ];
 
 interface Props {
@@ -79,7 +81,15 @@ export const WebInterestSeedsSection: React.FC<Props> = ({
   };
 
   const nowMs = Date.now();
-  const capValue = WEEKLY_CAP_OPTIONS.some((o) => o.value === String(weeklyShareCap)) ? String(weeklyShareCap) : "3";
+  const capValue = String(weeklyShareCap);
+  const capOptions: WarmSelectOption[] = WEEKLY_CAP_OPTIONS.some((o) => o.value === capValue)
+    ? WEEKLY_CAP_OPTIONS
+    : [{ value: capValue, label: `每週最多 ${weeklyShareCap} 次` }, ...WEEKLY_CAP_OPTIONS];
+  const shareStatusText = !webRadarEnabled
+    ? "請先於上方開啟「啟用連網即時查證」後再啟用此功能。"
+    : weeklyShareCap === 0
+    ? `近 7 天已主動分享 ${shares7d} 則 · 不限上限（對話即時搜尋不限）`
+    : `近 7 天已主動分享 ${shares7d} / ${weeklyShareCap} 則（對話即時搜尋不限此數）`;
 
   return (
     <div className="pt-4 mt-4 border-t border-[var(--wasat-border)] space-y-3 text-xs">
@@ -96,15 +106,13 @@ export const WebInterestSeedsSection: React.FC<Props> = ({
               <span>空檔主動分享新鮮事（預設關閉，單則自然開聊）</span>
             </div>
             <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
-              {webRadarEnabled
-                ? `近 7 天已分享 ${shares7d} / ${weeklyShareCap} 則 · 嚴守自然空檔與 ≥ 8 分編輯室門檻`
-                : "請先於上方開啟「啟用連網即時查證」後再啟用此功能。"}
+              {shareStatusText}
             </p>
           </div>
         </label>
-        <div className="w-36 shrink-0">
+        <div className="w-52 shrink-0">
           <WarmSelect
-            size="sm" ariaLabel="每週分享上限" value={capValue} options={WEEKLY_CAP_OPTIONS}
+            size="sm" ariaLabel="每週分享上限" value={capValue} options={capOptions}
             onChange={(v) => {
               const parsed = Number.parseInt(v, 10);
               if (!Number.isNaN(parsed)) void runAction(async () => onConfigUpdated(await webRadarApi.updateConfig({ weekly_share_cap: parsed })));

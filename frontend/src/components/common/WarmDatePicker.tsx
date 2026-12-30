@@ -7,6 +7,7 @@ interface WarmDatePickerProps {
   onChange: (ymd: string) => void;
   placeholder?: string;
   allowClear?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
@@ -35,7 +36,7 @@ function getTodayYMD() {
 }
 
 export const WarmDatePicker: React.FC<WarmDatePickerProps> = ({
-  value, onChange, placeholder = "選擇日期", allowClear = false, className = "",
+  value, onChange, placeholder = "選擇日期", allowClear = false, compact = false, className = "",
 }) => {
   const parsed = parseYMD(value);
   const today = getTodayYMD();
@@ -107,7 +108,9 @@ export const WarmDatePicker: React.FC<WarmDatePickerProps> = ({
         onClick={toggleOpen}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-[#E5DDD0] dark:border-[#3A342E] bg-[#F7F3EB] dark:bg-[#2A2622] hover:border-[#D97757]/55 text-xs text-[var(--wasat-text)] transition-colors ${className}`}
+        className={`flex items-center justify-between gap-2 ${
+          compact ? "px-2.5 py-1" : "px-2.5 py-1.5"
+        } rounded-xl border border-[#E5DDD0] dark:border-[#3A342E] bg-[#F7F3EB] dark:bg-[#2A2622] hover:border-[#D97757]/55 text-xs text-[var(--wasat-text)] transition-colors ${className}`}
       >
         <span className="flex items-center gap-1.5 min-w-0 truncate font-mono">
           <Calendar className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D] shrink-0" />

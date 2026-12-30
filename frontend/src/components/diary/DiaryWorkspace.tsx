@@ -7,7 +7,6 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Save,
-  Smile,
   Tag,
   Trash2,
 } from "lucide-react";
@@ -140,36 +139,35 @@ export const DiaryWorkspace: React.FC<Props> = ({
       }`}
     >
       <form onSubmit={handleSave} className="flex flex-col h-full">
-        <div className="p-3 border-b border-[#E6DCCE] dark:border-[#342F2A] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            {onToggleLeftSidebar && (
-              <button
-                type="button"
-                onClick={onToggleLeftSidebar}
-                title={leftSidebarOpen ? "收合左側歷史日記欄" : "展開左側歷史日記欄"}
-                className="hidden md:flex p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:bg-[var(--wasat-surface-muted)] transition-colors shrink-0"
-              >
-                {leftSidebarOpen ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
-              </button>
-            )}
+        <div className="px-4 py-2.5 border-b border-dashed border-[var(--wasat-border)] rounded-t-2xl flex items-center justify-between gap-2 min-w-0">
+          {onToggleLeftSidebar && (
+            <button
+              type="button"
+              onClick={onToggleLeftSidebar}
+              title={leftSidebarOpen ? "收合左側歷史日記欄" : "展開左側歷史日記欄"}
+              aria-label="收合或展開左側歷史日記欄"
+              className="hidden md:inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--wasat-border)] bg-[var(--wasat-surface)]/80 text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:border-[#D97757]/45 transition-colors shrink-0"
+            >
+              {leftSidebarOpen ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
+            </button>
+          )}
 
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <WarmDatePicker
+              compact
               value={entryDate}
               onChange={(ymd) => { if (ymd) setEntryDate(ymd); }}
               className="shrink-0"
             />
 
-            <div className="flex items-center gap-1 shrink-0">
-              <Smile className="w-3.5 h-3.5 text-[var(--wasat-text-muted)] shrink-0" />
-              <WarmSelect
-                size="sm"
-                ariaLabel="日記心情"
-                value={mood}
-                options={MOODS.map((m) => ({ value: m.id, label: m.label }))}
-                onChange={setMood}
-                className="w-28"
-              />
-            </div>
+            <WarmSelect
+              size="sm"
+              ariaLabel="日記心情"
+              value={mood}
+              options={MOODS.map((m) => ({ value: m.id, label: m.label }))}
+              onChange={setMood}
+              className="w-[104px] shrink-0"
+            />
 
             {entry?.source === "auto_digest" && (
               <span className="px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
@@ -178,11 +176,11 @@ export const DiaryWorkspace: React.FC<Props> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setPreview(!preview)}
-              className="p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] shrink-0"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] shrink-0 transition-colors"
               title={preview ? "切換至編輯模式" : "預覽 Markdown"}
             >
               {preview ? <Edit3 className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -192,7 +190,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={handleDelete}
-                className="p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-rose-500 shrink-0"
+                className="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-rose-500 shrink-0 transition-colors"
                 title="刪除日記"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -201,11 +199,12 @@ export const DiaryWorkspace: React.FC<Props> = ({
 
             <button
               type="submit"
+              title="儲存日記"
               disabled={saving || !content.trim()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm disabled:opacity-50 shrink-0 whitespace-nowrap transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm disabled:opacity-50 shrink-0 whitespace-nowrap transition-colors"
             >
               <Save className="w-3.5 h-3.5 shrink-0" />
-              <span>{saving ? "儲存中..." : "儲存日記"}</span>
+              <span>{saving ? "儲存中..." : "儲存"}</span>
             </button>
 
             {onToggleRightSidebar && (
@@ -213,7 +212,8 @@ export const DiaryWorkspace: React.FC<Props> = ({
                 type="button"
                 onClick={onToggleRightSidebar}
                 title={rightSidebarOpen ? "收合右側記憶欄" : "展開右側記憶欄"}
-                className="hidden lg:flex p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:bg-[var(--wasat-surface-muted)] transition-colors shrink-0"
+                aria-label="收合或展開右側記憶欄"
+                className="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--wasat-border)] bg-[var(--wasat-surface)]/80 text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:border-[#D97757]/45 transition-colors shrink-0"
               >
                 {rightSidebarOpen ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
               </button>

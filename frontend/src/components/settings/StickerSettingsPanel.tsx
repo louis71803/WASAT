@@ -10,10 +10,10 @@ import {
 } from "@/api/stickers";
 import { WarmSelect, type WarmSelectOption } from "@/components/common/WarmSelect";
 import { StickerLibraryGrid } from "@/components/settings/StickerLibraryGrid";
-import { AlertTriangle, CheckCircle, RefreshCw, Save, Smile, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, RefreshCw, Save, XCircle } from "lucide-react";
 
 const FREQUENCY_OPTIONS: WarmSelectOption[] = [
-  { value: "adaptive", label: "✨ 自動跟隨我的頻率（預設）" },
+  { value: "adaptive", label: "自動跟隨我的頻率（預設）" },
   { value: "low", label: "低頻（偶爾回應）" },
   { value: "lively", label: "活潑（常常接梗）" },
   { value: "on_demand", label: "僅在我開口要求時" },
@@ -56,40 +56,31 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
   const [testResult, setTestResult] = useState<StickerOnlineTestResponse | null>(null);
   const [notice, setNotice] = useState<{ text: string; isErr: boolean } | null>(null);
 
-  const applyConfig = useCallback(
-    (cfg: StickerConfigResponse) => {
-      setEnabled(cfg.enabled);
-      setFrequencyMode(cfg.frequency_mode);
-      setAutoCollect(cfg.auto_collect_enabled);
-      setOnlineProvider(cfg.online_provider);
-      setApiKeyMasked(cfg.online_api_key_masked);
-      setHasApiKey(cfg.has_online_api_key);
-      setContentFilter(cfg.online_content_filter);
-      setEma(cfg.user_ema);
-      setEffectiveTier(cfg.effective_tier);
-      setLastOnlineError(cfg.last_online_error ?? null);
-      onConfigChange?.(cfg);
-    },
-    [onConfigChange]
-  );
-
-  const loadAll = useCallback(async () => {
-    try {
-      const [cfg, listRes] = await Promise.all([stickersApi.getConfig(), stickersApi.listStickers()]);
-      applyConfig(cfg);
-      setStickers(listRes.stickers);
-      setEma(listRes.ema);
-      setEffectiveTier(listRes.effective_tier);
-    } catch (err: unknown) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [applyConfig]);
+  const applyConfig = useCallback((cfg: StickerConfigResponse) => {
+    setEnabled(cfg.enabled);
+    setFrequencyMode(cfg.frequency_mode);
+    setAutoCollect(cfg.auto_collect_enabled);
+    setOnlineProvider(cfg.online_provider);
+    setApiKeyMasked(cfg.online_api_key_masked);
+    setHasApiKey(cfg.has_online_api_key);
+    setContentFilter(cfg.online_content_filter);
+    setEma(cfg.user_ema);
+    setEffectiveTier(cfg.effective_tier);
+    setLastOnlineError(cfg.last_online_error ?? null);
+    onConfigChange?.(cfg);
+  }, [onConfigChange]);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    Promise.all([stickersApi.getConfig(), stickersApi.listStickers()])
+      .then(([cfg, listRes]) => {
+        applyConfig(cfg);
+        setStickers(listRes.stickers);
+        setEma(listRes.ema);
+        setEffectiveTier(listRes.effective_tier);
+      })
+      .catch((err: unknown) => console.error(err))
+      .finally(() => setLoading(false));
+  }, [applyConfig]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,11 +88,8 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
     setNotice(null);
     try {
       const updated = await stickersApi.updateConfig({
-        enabled,
-        frequency_mode: frequencyMode,
-        auto_collect_enabled: autoCollect,
-        online_provider: onlineProvider,
-        online_api_key: apiKeyInput.trim() || undefined,
+        enabled, frequency_mode: frequencyMode, auto_collect_enabled: autoCollect,
+        online_provider: onlineProvider, online_api_key: apiKeyInput.trim() || undefined,
         online_content_filter: contentFilter,
       });
       setApiKeyInput("");
@@ -109,9 +97,7 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
       setNotice({ text: "貼圖與梗圖互動設定已儲存！", isErr: false });
     } catch (err: unknown) {
       setNotice({ text: `儲存失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   };
 
   const handleTestOnline = async () => {
@@ -119,17 +105,13 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
     setTestResult(null);
     try {
       const res = await stickersApi.testOnline({
-        provider: onlineProvider,
-        api_key: apiKeyInput.trim() || undefined,
-        content_filter: contentFilter,
+        provider: onlineProvider, api_key: apiKeyInput.trim() || undefined, content_filter: contentFilter,
       });
       setTestResult(res);
       if (res.ok) setLastOnlineError(null);
     } catch (err: unknown) {
       setTestResult({ ok: false, provider: onlineProvider, latency_ms: 0, sample_url: null, sample_title: "", message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setTestingOnline(false);
-    }
+    } finally { setTestingOnline(false); }
   };
 
   const handleUploadFile = async (file: File) => {
@@ -141,9 +123,7 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
       setNotice({ text: `已原圖收錄「${created.filename}」！`, isErr: false });
     } catch (err: unknown) {
       setNotice({ text: `上傳失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
-    } finally {
-      setUploading(false);
-    }
+    } finally { setUploading(false); }
   };
 
   const handleDelete = async (id: number) => {
@@ -162,31 +142,6 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
   return (
     <div className="space-y-4 text-xs">
       <form onSubmit={handleSave} className="space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <label className="flex items-start justify-between gap-3 p-3 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] cursor-pointer">
-            <div className="min-w-0">
-              <div className="font-bold text-[var(--wasat-text)] flex items-center gap-1.5">
-                <Smile className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D]" />
-                <span>啟用貼圖與梗圖互動</span>
-              </div>
-              <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
-                讓夥伴依情緒與節奏自然附帶貼圖或梗圖回覆。
-              </p>
-            </div>
-            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="mt-1 h-4 w-4 accent-[#D97757] cursor-pointer shrink-0" />
-          </label>
-
-          <label className="flex items-start justify-between gap-3 p-3 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] cursor-pointer">
-            <div className="min-w-0">
-              <div className="font-bold text-[var(--wasat-text)]">自動收錄我聊天傳的梗圖</div>
-              <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
-                保留原畫質與動圖、零內容審查，自動收入本機庫防過期。
-              </p>
-            </div>
-            <input type="checkbox" checked={autoCollect} onChange={(e) => setAutoCollect(e.target.checked)} className="mt-1 h-4 w-4 accent-[#D97757] cursor-pointer shrink-0" />
-          </label>
-        </div>
-
         {notice && (
           <div className={`p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
             notice.isErr
@@ -252,26 +207,32 @@ export const StickerSettingsPanel: React.FC<Props> = ({ onConfigChange }) => {
           )}
         </div>
 
-        <div className="flex justify-end gap-2">
-          {onlineProvider !== "none" && (
-            <button type="button" onClick={() => void handleTestOnline()} disabled={testingOnline} className="px-3 py-1.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-[var(--wasat-text)] font-semibold text-xs flex items-center gap-1.5 disabled:opacity-50 transition-colors">
-              <RefreshCw className={`w-3.5 h-3.5 ${testingOnline ? "animate-spin" : ""}`} />
-              <span>{testingOnline ? "測試中…" : "測試線上 GIF"}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+              <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-4 w-4 accent-[#D97757] rounded cursor-pointer shrink-0" />
+              <span>啟用貼圖與梗圖互動</span>
+            </label>
+            <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+              <input type="checkbox" checked={autoCollect} onChange={(e) => setAutoCollect(e.target.checked)} className="h-4 w-4 accent-[#D97757] rounded cursor-pointer shrink-0" />
+              <span>自動收錄聊天梗圖</span>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onlineProvider !== "none" && (
+              <button type="button" onClick={() => void handleTestOnline()} disabled={testingOnline} className="px-3 py-1.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-[var(--wasat-text)] font-semibold text-xs flex items-center gap-1.5 disabled:opacity-50 transition-colors">
+                <RefreshCw className={`w-3.5 h-3.5 ${testingOnline ? "animate-spin" : ""}`} />
+                <span>{testingOnline ? "測試中…" : "測試線上 GIF"}</span>
+              </button>
+            )}
+            <button type="submit" disabled={saving} className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? "儲存中…" : "儲存貼圖設定"}</span>
             </button>
-          )}
-          <button type="submit" disabled={saving} className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors">
-            <Save className="w-3.5 h-3.5" />
-            <span>{saving ? "儲存中…" : "儲存貼圖設定"}</span>
-          </button>
+          </div>
         </div>
       </form>
-
-      <StickerLibraryGrid
-        stickers={stickers}
-        uploading={uploading}
-        onUploadFile={(f) => void handleUploadFile(f)}
-        onDeleteSticker={(id) => void handleDelete(id)}
-      />
+      <StickerLibraryGrid stickers={stickers} uploading={uploading} onUploadFile={(f) => void handleUploadFile(f)} onDeleteSticker={(id) => void handleDelete(id)} />
     </div>
   );
 };

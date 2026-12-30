@@ -167,11 +167,11 @@ export const AgentChatArea: React.FC<Props> = ({
       />
 
       <div
-        className={`flex-1 min-h-0 overflow-y-auto p-4 pb-7 ${
+        className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 pb-7 ${
           showDesktopStage ? "md:pl-14" : ""
         }`}
       >
-        <div className="min-h-full flex flex-col">
+        <div className="min-h-full min-w-0 flex flex-col">
           {(!activeConv?.messages || activeConv.messages.length === 0) &&
           !effectiveOptimisticMsg &&
           !hasStreamingContent ? (
@@ -187,7 +187,7 @@ export const AgentChatArea: React.FC<Props> = ({
               </p>
             </div>
           ) : (
-            <div className="mt-auto space-y-4">
+            <div className="mt-auto min-w-0 space-y-4">
               {activeConv?.messages.map((m) => (
                 <ChatMessageBubble
                   key={m.id}

@@ -78,6 +78,22 @@ def test_sanitize_and_format_reply_prefix() -> None:
     assert prepend_reply_prefix("", no_time) == no_time
     assert strip_echoed_timestamps(with_notif) == with_notif
 
+    # Pure GIF / image CDN URLs prettify cleanly to [GIF 動圖]
+    giphy = "https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExXBncTExNGFrYyZlcD12MV9naWZzX3NlYXJjaCZjdD1n/abc123/giphy.gif"
+    tenor = "https://media.tenor.com/abcdef123456AAAAd/funny-cat.gif"
+    klipy = "https://static.klipy.com/ii/xyz/999"
+    webp = "https://cdn.example.com/stickers/happy-wave.webp?size=512"
+    assert sanitize_reply_snippet(giphy) == "[GIF 動圖]"
+    assert sanitize_reply_snippet(tenor) == "[GIF 動圖]"
+    assert sanitize_reply_snippet(klipy) == "[GIF 動圖]"
+    assert sanitize_reply_snippet(webp) == "[GIF 動圖]"
+
+    # Embedded >48-char non-GIF URLs shorten to https://<host>/… while short URLs stay intact
+    embedded = "這篇教學很清楚 https://docs.example.com/guides/2026/12/very-long-article-slug-with-extra-query?ref=chat 可以參考"
+    assert sanitize_reply_snippet(embedded) == "這篇教學很清楚 https://docs.example.com/… 可以參考"
+    short_url = "看這邊 https://example.com/ok"
+    assert sanitize_reply_snippet(short_url) == short_url
+
 
 @pytest.mark.asyncio
 async def test_resolve_web_reply_prefix_bubbles_attachments_and_notification() -> None:

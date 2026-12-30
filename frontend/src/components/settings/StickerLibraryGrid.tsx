@@ -43,7 +43,7 @@ export const StickerLibraryGrid: React.FC<StickerLibraryGridProps> = ({
             className="px-3 py-1 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:bg-[var(--wasat-surface-muted)] text-[11px] font-bold flex items-center gap-1 disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D]" />
-            <span>{uploading ? "上傳中…" : "+ 上傳梗圖"}</span>
+            <span>{uploading ? "上傳中…" : "上傳梗圖"}</span>
           </button>
         </div>
       </div>

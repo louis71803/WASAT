@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Check, MessageSquare, MoreVertical, Pin, Plus, X } from "lucide-react";
+import { Check, MessageSquare, MoreVertical, Pin, Plus, Search, X } from "lucide-react";
 import type { ConversationSummary } from "@/api/agent";
 import { ConversationItemMenu } from "@/components/agent/ConversationItemMenu";
+import { SidebarMemorySearchResults } from "@/components/agent/SidebarMemorySearchResults";
+import { useSidebarMemorySearch } from "@/components/agent/useSidebarMemorySearch";
 
 interface Props {
   conversations: ConversationSummary[];
@@ -18,6 +20,8 @@ interface Props {
   onRenameConv: (c: ConversationSummary, title: string) => Promise<void>;
   onToggleArchive: (c: ConversationSummary) => void;
   onDeleteConv: (c: ConversationSummary) => void;
+  onJumpToMessage?: (conversationId: number, messageId: number) => void;
+  onJumpToDiary?: (diaryId: number) => void;
 }
 
 interface OpenMenuState {
@@ -41,11 +45,14 @@ export const ConversationSidebar: React.FC<Props> = ({
   onRenameConv,
   onToggleArchive,
   onDeleteConv,
+  onJumpToMessage,
+  onJumpToDiary,
 }) => {
   const [menu, setMenu] = useState<OpenMenuState | null>(null);
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [renameBusy, setRenameBusy] = useState(false);
+  const search = useSidebarMemorySearch();
 
   const commitRename = async (c: ConversationSummary) => {
     const trimmed = renameDraft.trim();
@@ -101,6 +108,56 @@ export const ConversationSidebar: React.FC<Props> = ({
           <span>開啟新對話</span>
         </button>
 
+        <div className="pb-2.5 mb-2 border-b border-[var(--wasat-border)]">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[var(--wasat-text-muted)]" />
+            <input
+              type="text"
+              value={search.query}
+              onChange={(e) => search.setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && search.isActive) { e.preventDefault(); search.submitNow(); }
+                else if (e.key === "Escape" && search.query) { e.preventDefault(); search.clear(); }
+              }}
+              placeholder="搜尋對話、日記或夥伴名稱..."
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-[#E5DDD0] dark:border-[#3A342E] bg-[#F7F3EB] dark:bg-[#2A2622] text-xs text-[var(--wasat-text)] placeholder-[var(--wasat-text-muted)] focus:outline-none focus:border-[#D97757]"
+            />
+            {search.query && (
+              <button
+                type="button"
+                onClick={search.clear}
+                aria-label="清除搜尋"
+                title="清除搜尋"
+                className="absolute right-1.5 top-1.5 p-0.5 rounded-md text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)] hover:bg-[var(--wasat-surface)] transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {search.isActive ? (
+          <>
+            <div className="flex items-center justify-between text-[11px] font-bold text-[var(--wasat-text-muted)] px-1 mb-2">
+              <span>{search.searching ? "記憶檢索中" : `搜尋結果 (${search.hits.length})`}</span>
+              <button
+                type="button"
+                onClick={search.clear}
+                className="text-[10px] px-1.5 py-0.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)] transition-colors"
+              >
+                返回會話
+              </button>
+            </div>
+            <SidebarMemorySearchResults
+              query={search.searchedQuery}
+              searching={search.searching}
+              hits={search.hits}
+              onJumpToMessage={onJumpToMessage}
+              onJumpToDiary={onJumpToDiary}
+            />
+          </>
+        ) : (
+        <>
         <div className="flex items-center justify-between text-[11px] font-bold text-[var(--wasat-text-muted)] px-1 mb-2">
           <span>歷史會話</span>
           <button
@@ -212,6 +269,8 @@ export const ConversationSidebar: React.FC<Props> = ({
             })
           )}
         </div>
+        </>
+        )}
       </div>
 
       {menu && (

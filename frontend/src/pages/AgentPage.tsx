@@ -209,6 +209,8 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
             onToggleShowArchived={() => { const next = !showArchived; setShowArchived(next); void loadConversations(next); }}
             onTogglePin={actions.handleTogglePin} onRenameConv={actions.handleRenameConversation}
             onToggleArchive={actions.handleToggleArchive} onDeleteConv={actions.handleDeleteConversation}
+            onJumpToMessage={(cid, mid) => void handleJumpToMessage(cid, mid)}
+            onJumpToDiary={(did) => void handleJumpToDiary(did)}
           />
         )
       )}
@@ -249,8 +251,6 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
         <AgentMemoryPanel
           profileFacts={profileFacts} personas={personas} switchingPersona={switchingPersona}
           onRefresh={loadSideData} onPersonaSwitched={handlePersonaSwitched}
-          onJumpToMessage={(cid, mid) => void handleJumpToMessage(cid, mid)}
-          onJumpToDiary={(did) => void handleJumpToDiary(did)}
           onOpenSettingsWorker={onOpenSettingsWorker}
         />
       )}

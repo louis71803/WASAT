@@ -2,6 +2,7 @@
 
 import re
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlparse
 
 import aiosqlite
 
@@ -11,12 +12,51 @@ from app.core.config import get_settings
 _NESTED_QUOTE_RE = re.compile(r"^\s*\[引用回覆[^\n]*?」\]\s*")
 _NESTED_FALLBACK_RE = re.compile(r"^\s*\[引用回覆[^\n\]]*\]\s*")
 _WHITESPACE_RE = re.compile(r"\s+")
+_URL_RE = re.compile(r"https?://[^\s<>「」\]\)\"']+")
+_GIF_IMAGE_HOSTS = ("giphy.com", "tenor.com", "klipy.com")
+_GIF_IMAGE_EXTS = (".gif", ".webp", ".png", ".apng")
+_LONG_URL_THRESHOLD = 48
 _NOTIF_LOOKBACK_HOURS = 6
 _NOTIF_TIME_MATCH_SEC = 120
 
 
+def _is_gif_or_image_url(url: str) -> bool:
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
+    host = (parsed.hostname or "").lower()
+    if any(host == dom or host.endswith(f".{dom}") for dom in _GIF_IMAGE_HOSTS):
+        return True
+    return (parsed.path or "").lower().endswith(_GIF_IMAGE_EXTS)
+
+
+def _prettify_quote_urls(text: str) -> str:
+    stripped = text.strip()
+    if not stripped:
+        return ""
+    if _URL_RE.fullmatch(stripped) and _is_gif_or_image_url(stripped):
+        return "[GIF 動圖]"
+
+    def _shorten(match: re.Match[str]) -> str:
+        url = match.group(0)
+        if len(url) <= _LONG_URL_THRESHOLD:
+            return url
+        try:
+            parsed = urlparse(url)
+            if parsed.netloc:
+                return f"{parsed.scheme}://{parsed.netloc}/…"
+        except ValueError:
+            pass
+        return url
+
+    return _URL_RE.sub(_shorten, stripped)
+
+
 def sanitize_reply_snippet(text: str, max_len: int = 160) -> str:
-    """Strip nested reply prefixes, flatten separators/newlines, keep emojis, and truncate."""
+    """Strip nested reply prefixes, prettify GIF/long URLs, flatten separators, keep emojis, and truncate."""
     if not text or max_len <= 0:
         return ""
     cleaned = text
@@ -27,6 +67,7 @@ def sanitize_reply_snippet(text: str, max_len: int = 160) -> str:
             break
         cleaned = updated
     cleaned = _WHITESPACE_RE.sub(" ", cleaned.replace("|||", " ")).strip()
+    cleaned = _prettify_quote_urls(cleaned)
     if not cleaned or len(cleaned) <= max_len:
         return cleaned
     return "…" if max_len == 1 else f"{cleaned[: max_len - 1].rstrip()}…"

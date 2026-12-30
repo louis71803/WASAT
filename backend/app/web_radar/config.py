@@ -66,8 +66,10 @@ def _parse_provider(raw: str | None) -> WebSearchProvider:
 
 
 def _parse_int(raw: str | None, default: int = 0) -> int:
+    if raw is None or not str(raw).strip():
+        return default
     try:
-        return max(0, int(str(raw or default).strip()))
+        return max(0, int(str(raw).strip()))
     except ValueError:
         return default
 
@@ -135,7 +137,7 @@ async def get_web_radar_config(
 
     api_key = mapping.get("web_search_api_key", "").strip()
     rss_urls = parse_custom_rss_urls(mapping.get("web_radar_custom_rss_urls", ""))
-    weekly_cap = max(1, min(7, _parse_int(mapping.get("web_radar_weekly_share_cap"), default=3)))
+    weekly_cap = max(0, min(50, _parse_int(mapping.get("web_radar_weekly_share_cap"), default=3)))
     runtime = WebRadarRuntimeConfig(
         enabled=_parse_bool(mapping.get("web_radar_enabled"), default=False),
         provider=_parse_provider(mapping.get("web_search_provider")),
@@ -185,7 +187,7 @@ async def update_web_radar_config(
             is_secret=False,
         )
     if payload.weekly_share_cap is not None:
-        clamped_cap = max(1, min(7, int(payload.weekly_share_cap)))
+        clamped_cap = max(0, min(50, int(payload.weekly_share_cap)))
         await _upsert_setting(db, "web_radar_weekly_share_cap", str(clamped_cap), is_secret=False)
     await db.commit()
     res = await get_web_radar_config(db, include_secret=False)

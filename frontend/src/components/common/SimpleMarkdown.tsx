@@ -279,5 +279,5 @@ export const SimpleMarkdown: React.FC<{
 
   flushList(lines.length);
   flushTable(lines.length);
-  return <div className={className}>{elements}</div>;
+  return <div className={`min-w-0 max-w-full break-words [overflow-wrap:anywhere] ${className}`}>{elements}</div>;
 };

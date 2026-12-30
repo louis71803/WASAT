@@ -87,7 +87,7 @@ export function renderInlineMarkdown(
       result.push(
         <code
           key={tokenKey}
-          className="px-1 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono text-[11px]"
+          className="px-1 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono text-[11px] break-words [overflow-wrap:anywhere]"
         >
           {token.slice(1, -1)}
         </code>
@@ -120,7 +120,7 @@ export function renderInlineMarkdown(
             href={linkMatch[2]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#D97757] dark:text-[#E88D6D] underline hover:opacity-80"
+            className="text-[#D97757] dark:text-[#E88D6D] underline hover:opacity-80 break-all [overflow-wrap:anywhere]"
           >
             {renderInlineMarkdown(linkMatch[1], options, `${tokenKey}-a`, depth + 1)}
           </a>

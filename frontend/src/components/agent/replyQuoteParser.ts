@@ -17,6 +17,44 @@ const NESTED_FALLBACK_RE = /^\s*\[引用回覆[^\n\]]*\]\s*/;
 const REPLY_LINE_RE = /^\[引用回覆 ([^：「\n]+?)：「([^\n]*?)」\](?:\r?\n)?([\s\S]*)$/;
 const NOTIF_RE = /\s*\|\s*通知\s*#(\d+)\s*$/;
 const TIME_RE = /\s+(\d{1,2}:\d{2})$/;
+const SINGLE_URL_RE = /^https?:\/\/[^\s<>「」\]\)"']+$/;
+const URL_IN_TEXT_RE = /https?:\/\/[^\s<>「」\]\)"']+/g;
+const GIF_IMAGE_HOSTS = ["giphy.com", "tenor.com", "klipy.com"] as const;
+const GIF_IMAGE_EXTS = [".gif", ".webp", ".png", ".apng"] as const;
+const LONG_URL_THRESHOLD = 48;
+
+function isGifOrImageUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (GIF_IMAGE_HOSTS.some((dom) => host === dom || host.endsWith(`.${dom}`))) {
+      return true;
+    }
+    const path = parsed.pathname.toLowerCase();
+    return GIF_IMAGE_EXTS.some((ext) => path.endsWith(ext));
+  } catch {
+    return false;
+  }
+}
+
+export function prettifyQuoteSnippet(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (SINGLE_URL_RE.test(trimmed) && isGifOrImageUrl(trimmed)) {
+    return "[GIF 動圖]";
+  }
+  return trimmed.replace(URL_IN_TEXT_RE, (url) => {
+    if (url.length <= LONG_URL_THRESHOLD) return url;
+    try {
+      const parsed = new URL(url);
+      if (parsed.host) return `${parsed.protocol}//${parsed.host}/…`;
+    } catch {
+      return url;
+    }
+    return url;
+  });
+}
 
 export function sanitizeReplySnippet(raw: string, maxLen = 160): string {
   if (!raw || maxLen <= 0) return "";
@@ -26,7 +64,7 @@ export function sanitizeReplySnippet(raw: string, maxLen = 160): string {
     if (next === cleaned) break;
     cleaned = next;
   }
-  cleaned = cleaned.replace(/\|\|\|/g, " ").replace(/\s+/g, " ").trim();
+  cleaned = prettifyQuoteSnippet(cleaned.replace(/\|\|\|/g, " ").replace(/\s+/g, " ").trim());
   if (!cleaned || cleaned.length <= maxLen) return cleaned;
   return maxLen === 1 ? "…" : `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
 }
@@ -44,7 +82,7 @@ export function parseMessageWithReplyQuote(raw: string): { quote: ParsedReplyQuo
   const match = REPLY_LINE_RE.exec(raw);
   if (!match) return { quote: null, body: raw };
   let header = match[1].trim();
-  const snippet = match[2].trim();
+  const snippet = prettifyQuoteSnippet(match[2].trim());
   const body = match[3] ?? "";
 
   let notificationId: number | undefined;

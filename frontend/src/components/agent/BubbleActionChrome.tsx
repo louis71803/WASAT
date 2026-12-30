@@ -11,7 +11,7 @@ export const ReplyQuoteCard: React.FC<ReplyQuoteCardProps> = ({ quote, variant }
   const isUser = variant === "user";
   return (
     <div
-      className={`rounded-lg px-2.5 py-1.5 mb-1.5 border-l-2 text-[11px] leading-snug ${
+      className={`min-w-0 max-w-full overflow-hidden rounded-lg px-2.5 py-1.5 mb-1.5 border-l-2 text-[11px] leading-snug ${
         isUser
           ? "bg-black/15 border-white/80 text-white/95"
           : "bg-[#EFE7DB]/80 dark:bg-[#1E1B18]/80 border-[#D97757] dark:border-[#E88D6D] text-[var(--wasat-text)]"
@@ -40,7 +40,7 @@ export const ReplyQuoteCard: React.FC<ReplyQuoteCardProps> = ({ quote, variant }
         )}
       </div>
       <div
-        className={`line-clamp-2 break-words ${
+        className={`min-w-0 break-all [overflow-wrap:anywhere] line-clamp-2 ${
           isUser ? "text-white/85" : "text-[var(--wasat-text-muted)]"
         }`}
       >

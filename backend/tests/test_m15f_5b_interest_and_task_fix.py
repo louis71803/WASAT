@@ -27,6 +27,7 @@ from app.presence.schemas import BreakConfigUpdate, PresenceHeartbeatRequest
 from app.proactive.interest_feedback import bind_interest_feedback_events
 from app.proactive.interest_share import (
     WEB_RADAR_LAST_SHARE_AT_KEY,
+    compute_share_cooldown_hours,
     evaluate_interest_share_window,
     run_opportunistic_interest_share,
 )
@@ -359,3 +360,72 @@ def test_5_interest_rest_api_and_ast_boundaries(isolated_test_env: Path) -> None
     assert not any(i.startswith(("app.decision", "app.llm")) for i in _imports(app_dir / "presence"))
     for py in (app_dir / "agent").glob("*.py"):
         assert "memory_consolidation" not in py.read_text(encoding="utf-8"), f"Forbidden string in {py.name}"
+
+
+@pytest.mark.asyncio
+async def test_6_unlimited_weekly_cap_and_dynamic_cooldown(isolated_test_env: Path) -> None:
+    """weekly_share_cap=0 skips weekly cap even with >=10 shares; 14/21 shorten cooldown to 8h/5h."""
+    assert compute_share_cooldown_hours(0) == 4
+    assert compute_share_cooldown_hours(3) == 18
+    assert compute_share_cooldown_hours(5) == 18
+    assert compute_share_cooldown_hours(7) == 17
+    assert compute_share_cooldown_hours(14) == 8
+    assert compute_share_cooldown_hours(21) == 5
+    assert compute_share_cooldown_hours(50) == 3
+
+    await init_db(isolated_test_env)
+    now = datetime(2026, 12, 30, 7, 0, tzinfo=UTC)  # 15:00 Asia/Taipei
+    presence_engine.reset_runtime()
+    async with get_db_connection(isolated_test_env) as db:
+        await update_web_radar_config(
+            db, WebRadarConfigUpdate(enabled=True, proactive_share_enabled=True, weekly_share_cap=0)
+        )
+        await record_interest_signal(db, topic="獨立遊戲", source="user_explicit", now_utc=now - timedelta(hours=2))
+        for i in range(11):
+            await record_shared_topic(
+                db, url=f"https://indie.example.com/item-{i}", title=f"獨立遊戲 {i}", topic="獨立遊戲",
+                now_utc=now - timedelta(hours=10 + i),
+            )
+        # 11 shares in last 7 days still allowed when weekly_share_cap == 0
+        ok_unlim, reason_unlim, _ = await evaluate_interest_share_window(db, now_utc=now)
+        assert ok_unlim is True and reason_unlim == "relaxed_window"
+
+        # Dynamic cooldown: weekly_share_cap=14 -> 8h cooldown
+        await update_web_radar_config(
+            db, WebRadarConfigUpdate(enabled=True, proactive_share_enabled=True, weekly_share_cap=14)
+        )
+        await db.execute(
+            "INSERT OR REPLACE INTO app_settings (key, value, is_secret) VALUES (?, ?, 0)",
+            (WEB_RADAR_LAST_SHARE_AT_KEY, (now - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")),
+        )
+        await db.commit()
+        ok_cd6, reason_cd6, _ = await evaluate_interest_share_window(db, now_utc=now)
+        assert not ok_cd6 and reason_cd6 == "share_cooldown"
+
+        await db.execute(
+            "INSERT OR REPLACE INTO app_settings (key, value, is_secret) VALUES (?, ?, 0)",
+            (WEB_RADAR_LAST_SHARE_AT_KEY, (now - timedelta(hours=9)).strftime("%Y-%m-%dT%H:%M:%SZ")),
+        )
+        await db.commit()
+        ok_cd9, reason_cd9, _ = await evaluate_interest_share_window(db, now_utc=now)
+        assert ok_cd9 is True and reason_cd9 == "relaxed_window"
+
+        # Dynamic cooldown: weekly_share_cap=21 -> 5h cooldown
+        await update_web_radar_config(
+            db, WebRadarConfigUpdate(enabled=True, proactive_share_enabled=True, weekly_share_cap=21)
+        )
+        await db.execute(
+            "INSERT OR REPLACE INTO app_settings (key, value, is_secret) VALUES (?, ?, 0)",
+            (WEB_RADAR_LAST_SHARE_AT_KEY, (now - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")),
+        )
+        await db.commit()
+        ok_cd21, reason_cd21, _ = await evaluate_interest_share_window(db, now_utc=now)
+        assert ok_cd21 is True and reason_cd21 == "relaxed_window"
+
+    with TestClient(app) as client:
+        r0 = client.put("/api/v1/web-radar/config", json={"weekly_share_cap": 0})
+        assert r0.status_code == 200 and r0.json()["weekly_share_cap"] == 0
+        r21 = client.put("/api/v1/web-radar/config", json={"weekly_share_cap": 21})
+        assert r21.status_code == 200 and r21.json()["weekly_share_cap"] == 21
+        r_bad = client.put("/api/v1/web-radar/config", json={"weekly_share_cap": 51})
+        assert r_bad.status_code == 422

@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Search, Tag } from "lucide-react";
+import { Plus, Search, Tag, X } from "lucide-react";
 import type { DiaryEntryResponse } from "@/api/diary";
 import { stripMarkdownPreview } from "@/components/common/SimpleMarkdown";
 import { WarmMonthPicker } from "@/components/common/WarmMonthPicker";
@@ -93,8 +93,19 @@ export const DiarySidebar: React.FC<Props> = ({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="搜尋日記關鍵字..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[#E5DDD0] dark:border-[#3A342E] bg-[#F7F3EB] dark:bg-[#2A2622] text-xs text-[var(--wasat-text)] placeholder-[var(--wasat-text-muted)] focus:outline-none focus:border-[#D97757]"
+            className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-[#E5DDD0] dark:border-[#3A342E] bg-[#F7F3EB] dark:bg-[#2A2622] text-xs text-[var(--wasat-text)] placeholder-[var(--wasat-text-muted)] focus:outline-none focus:border-[#D97757]"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange("")}
+              aria-label="清除搜尋"
+              title="清除搜尋"
+              className="absolute right-1.5 top-1.5 p-0.5 rounded-md text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)] hover:bg-[var(--wasat-surface)] transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

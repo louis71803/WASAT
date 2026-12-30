@@ -123,13 +123,13 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
     return (
       <div
         data-message-id={messageId}
-        className={`flex gap-3 justify-end transition-all duration-500 ${
+        className={`flex gap-3 justify-end min-w-0 max-w-full transition-all duration-500 ${
           isHighlighted
             ? "rounded-2xl ring-2 ring-[#D97757]/75 dark:ring-[#E88D6D]/80 bg-[#D97757]/10 dark:bg-[#E88D6D]/12 p-1.5 -m-1.5"
             : ""
         }`}
       >
-        <div className="max-w-[80%] space-y-1.5 flex flex-col items-end">
+        <div className="min-w-0 max-w-[82%] sm:max-w-[78%] space-y-1.5 flex flex-col items-end">
           {hasAttachments && attachments && (
             <BubbleAttachmentList
               variant="user"
@@ -142,18 +142,24 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
             />
           )}
           {showTextCard && (
-            <div
-              onContextMenu={(e) => openSmartContextMenu(e, replyText, cleanBody || replyText)}
-              className="group/bubble relative rounded-2xl p-3.5 text-xs space-y-1 bg-[#D97757] dark:bg-[#C86B4C] text-white rounded-br-none shadow-sm"
-            >
+            <div className="group/bubble relative min-w-0 max-w-full">
               <BubbleHoverToolbar
                 canReply={canReply && Boolean(replyText)}
                 canCopy={Boolean(cleanBody || replyText)}
                 onReply={() => handleReplySnippet(replyText)}
                 onCopy={() => copyToClipboard(cleanBody || replyText)}
               />
-              {parsed.quote && <ReplyQuoteCard quote={parsed.quote} variant="user" />}
-              {cleanBody && <p className="whitespace-pre-wrap leading-relaxed">{parsed.body}</p>}
+              <div
+                onContextMenu={(e) => openSmartContextMenu(e, replyText, cleanBody || replyText)}
+                className="min-w-0 max-w-full overflow-hidden rounded-2xl p-3.5 text-xs space-y-1 bg-[#D97757] dark:bg-[#C86B4C] text-white rounded-br-none shadow-sm"
+              >
+                {parsed.quote && <ReplyQuoteCard quote={parsed.quote} variant="user" />}
+                {cleanBody && (
+                  <p className="min-w-0 whitespace-pre-wrap leading-relaxed break-words [overflow-wrap:anywhere]">
+                    {parsed.body}
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -184,35 +190,37 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
   return (
     <div
       data-message-id={messageId}
-      className={`space-y-1.5 transition-all duration-500 ${
+      className={`min-w-0 max-w-full space-y-1.5 transition-all duration-500 ${
         isHighlighted
           ? "rounded-2xl ring-2 ring-[#D97757]/75 dark:ring-[#E88D6D]/80 bg-[#D97757]/10 dark:bg-[#E88D6D]/12 p-1.5 -m-1.5"
           : ""
       }`}
     >
       {showQuoteOnlyCard && parsed.quote && (
-        <div className="flex justify-start">
-          <div className="max-w-[85%] rounded-2xl p-3 text-xs bg-[#F5EFE6] dark:bg-[#26221F] text-[var(--wasat-text)] rounded-bl-none border border-[#E5DDD0] dark:border-[#342F2A]">
+        <div className="flex justify-start min-w-0 max-w-full">
+          <div className="min-w-0 max-w-[82%] sm:max-w-[78%] overflow-hidden rounded-2xl p-3 text-xs bg-[#F5EFE6] dark:bg-[#26221F] text-[var(--wasat-text)] rounded-bl-none border border-[#E5DDD0] dark:border-[#342F2A]">
             <ReplyQuoteCard quote={parsed.quote} variant="assistant" />
           </div>
         </div>
       )}
       {visibleBubbles.map((bubbleText, idx) => (
-        <div key={idx} className={`flex justify-start ${isRevealing ? "wasat-bubble-in" : ""}`}>
-          <div
-            onContextMenu={(e) => openSmartContextMenu(e, bubbleText)}
-            className={`group/bubble relative max-w-[85%] rounded-2xl p-3.5 text-xs space-y-1 bg-[#F5EFE6] dark:bg-[#26221F] text-[var(--wasat-text)] rounded-bl-none border border-[#E5DDD0] dark:border-[#342F2A] ${
-              isStreaming && idx === visibleBubbles.length - 1 ? "ring-1 ring-[#D97757]/25" : ""
-            }`}
-          >
+        <div key={idx} className={`flex justify-start min-w-0 max-w-full ${isRevealing ? "wasat-bubble-in" : ""}`}>
+          <div className="group/bubble relative min-w-0 max-w-[82%] sm:max-w-[78%]">
             <BubbleHoverToolbar
               canReply={canReply}
               canCopy={Boolean(bubbleText.trim())}
               onReply={() => handleReplySnippet(bubbleText)}
               onCopy={() => copyToClipboard(bubbleText)}
             />
-            {idx === 0 && parsed.quote && <ReplyQuoteCard quote={parsed.quote} variant="assistant" />}
-            <SimpleMarkdown content={bubbleText} />
+            <div
+              onContextMenu={(e) => openSmartContextMenu(e, bubbleText)}
+              className={`min-w-0 max-w-full overflow-hidden rounded-2xl p-3.5 text-xs space-y-1 bg-[#F5EFE6] dark:bg-[#26221F] text-[var(--wasat-text)] rounded-bl-none border border-[#E5DDD0] dark:border-[#342F2A] ${
+                isStreaming && idx === visibleBubbles.length - 1 ? "ring-1 ring-[#D97757]/25" : ""
+              }`}
+            >
+              {idx === 0 && parsed.quote && <ReplyQuoteCard quote={parsed.quote} variant="assistant" />}
+              <SimpleMarkdown content={bubbleText} />
+            </div>
           </div>
         </div>
       ))}

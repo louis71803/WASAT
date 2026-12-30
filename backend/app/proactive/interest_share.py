@@ -54,8 +54,18 @@ _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL | re.IGNORE
 
 __all__ = [
     "WEB_RADAR_LAST_SHARE_AT_KEY", "bind_interest_feedback_events",
-    "evaluate_interest_share_window", "run_opportunistic_interest_share",
+    "compute_share_cooldown_hours", "evaluate_interest_share_window",
+    "run_opportunistic_interest_share",
 ]
+
+
+def compute_share_cooldown_hours(weekly_share_cap: int) -> int:
+    """Compute dynamic inter-share cooldown hours from weekly_share_cap (0 = unlimited)."""
+    if weekly_share_cap <= 0:
+        return 4
+    if weekly_share_cap <= 5:
+        return 18
+    return max(3, min(18, int(120 / weekly_share_cap)))
 
 
 def _parse_editorial_json(raw: str) -> dict[str, Any] | None:
@@ -99,12 +109,13 @@ async def evaluate_interest_share_window(
     now_local, _ = get_local_now(tz_name, now_utc=ref_utc)
     if is_in_quiet_hours(now_local, pro_cfg.quiet_start, pro_cfg.quiet_end):
         return False, "quiet_hours", None
-    if await count_shares_last_7_days(db, now_utc=ref_utc) >= web_cfg.weekly_share_cap:
+    if web_cfg.weekly_share_cap > 0 and await count_shares_last_7_days(db, now_utc=ref_utc) >= web_cfg.weekly_share_cap:
         return False, "weekly_cap_reached", None
 
+    cooldown_hours = compute_share_cooldown_hours(web_cfg.weekly_share_cap)
     last_row = await (await db.execute("SELECT value FROM app_settings WHERE key = ?", (WEB_RADAR_LAST_SHARE_AT_KEY,))).fetchone()
     last_share = _parse_utc(str(last_row["value"])) if last_row else None
-    if last_share and (ref_utc - last_share) < timedelta(hours=SHARE_COOLDOWN_HOURS):
+    if last_share and (ref_utc - last_share) < timedelta(hours=cooldown_hours):
         return False, "share_cooldown", None
 
     notif_row = await (await db.execute("SELECT created_at FROM notifications WHERE source_type IN ('proactive', 'reminder') ORDER BY id DESC LIMIT 1")).fetchone()
@@ -219,7 +230,10 @@ async def run_opportunistic_interest_share(
     notif = await create_notification(db, "proactive", title_label, message, source_id=sid, avatar_mood=avatar_mood, ttl_hours=12, now_utc=ref_utc)
     conv_id, msg_id = await append_proactive_message_to_daily_conversation(db, message, now_utc=ref_utc, persona_id=active_pid)
     shared_row = await record_shared_topic(db, url=chosen.url, title=chosen.title, topic=topic, persona_id=active_pid, notification_id=notif.id, message_id=msg_id, now_utc=ref_utc)
-    await set_interest_seed_cooldown(db, sid, hours=72, now_utc=ref_utc)
+    web_cfg = await get_web_radar_config(db, include_secret=True)
+    assert isinstance(web_cfg, WebRadarRuntimeConfig)
+    seed_cooldown_hours = min(72, max(12, compute_share_cooldown_hours(web_cfg.weekly_share_cap) * 3))
+    await set_interest_seed_cooldown(db, sid, hours=seed_cooldown_hours, now_utc=ref_utc)
     await db.execute(
         "INSERT INTO app_settings (key, value, is_secret, updated_at) VALUES (?, ?, 0, datetime('now')) "
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",

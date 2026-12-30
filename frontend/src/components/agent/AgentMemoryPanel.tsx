@@ -5,7 +5,6 @@ import {
   type ProfileFactResponse,
 } from "@/api/agent";
 import { MemoryDreamingPanel } from "@/components/memory/MemoryDreamingPanel";
-import { MemorySearchTab } from "@/components/agent/MemorySearchTab";
 import { PersonaEditorModal } from "@/components/agent/PersonaEditorModal";
 import { PersonaTabList } from "@/components/agent/PersonaTabList";
 import { ProfileFactCard } from "@/components/agent/ProfileFactCard";
@@ -19,8 +18,6 @@ interface Props {
     persona: PersonaResponse,
     options?: { syncAvatar?: boolean; activateIfNeeded?: boolean }
   ) => Promise<void>;
-  onJumpToMessage?: (conversationId: number, messageId: number) => void;
-  onJumpToDiary?: (diaryId: number) => void;
   onOpenSettingsWorker?: () => void;
 }
 
@@ -30,11 +27,9 @@ export const AgentMemoryPanel: React.FC<Props> = ({
   switchingPersona = false,
   onRefresh,
   onPersonaSwitched,
-  onJumpToMessage,
-  onJumpToDiary,
   onOpenSettingsWorker,
 }) => {
-  const [sideTab, setSideTab] = useState<"profile" | "dreaming" | "search" | "persona">("profile");
+  const [sideTab, setSideTab] = useState<"profile" | "dreaming" | "persona">("profile");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const activePersona = personas.find((p) => p.is_active) || personas[0] || null;
@@ -57,7 +52,6 @@ export const AgentMemoryPanel: React.FC<Props> = ({
             [
               ["profile", "L1 畫像"],
               ["dreaming", "🌙 做夢"],
-              ["search", "記憶檢索"],
               ["persona", "人設"],
             ] as const
           ).map(([key, label]) => (
@@ -103,13 +97,6 @@ export const AgentMemoryPanel: React.FC<Props> = ({
             activePersona={activePersona}
             onMemoryChanged={onRefresh}
             onOpenSettingsWorker={onOpenSettingsWorker}
-          />
-        )}
-
-        {sideTab === "search" && (
-          <MemorySearchTab
-            onJumpToMessage={onJumpToMessage}
-            onJumpToDiary={onJumpToDiary}
           />
         )}
 

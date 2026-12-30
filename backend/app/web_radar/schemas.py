@@ -42,7 +42,7 @@ class WebRadarConfigUpdate(BaseModel):
     searxng_url: str | None = None
     custom_rss_urls: list[str] | None = None
     proactive_share_enabled: bool | None = None
-    weekly_share_cap: int | None = Field(default=None, ge=1, le=7)
+    weekly_share_cap: int | None = Field(default=None, ge=0, le=50)
 
 
 class InterestSeedResponse(BaseModel):
