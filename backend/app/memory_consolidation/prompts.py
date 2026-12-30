@@ -41,7 +41,16 @@ Return STRICT JSON ONLY (no prose outside JSON) with this exact top-level schema
       "notes": "補充細節（選填）"
     }
   ],
-  "brief_md": "近 14 天滾動客觀生活脈絡簡報（<= 600 字，統一使用使用者主要語系）"
+  "brief_md": "近 14 天滾動客觀生活脈絡簡報（<= 600 字，統一使用使用者主要語系）",
+  "new_open_loops": [
+    {
+      "title": "值得事後關心的真實生活懸案短標題（<= 60 字）",
+      "context_note": "1 句背景脈絡（<= 180 字）",
+      "category": "work_study|health|relationship|decision|life",
+      "follow_up_after_hours": 24
+    }
+  ],
+  "resolve_open_loop_ids": []
 }
 CRITICAL GUARDRAILS:
 1. STRICT PERSONA NEUTRALITY: Messages may show different companion names like `assistant(惠惠)`. Extract ONLY objective real-world facts about the USER, real people, and neutral third-person `brief_md`. NEVER copy any companion's catchphrases, self-pronouns (e.g. 吾輩), or roleplay backstory into facts or brief_md. STRICTLY FORBIDDEN in Layer-A `facts`: any single-persona roleplay gags, universe banter, piggyback/teasing jokes, or character-specific addressing/affection preferences (e.g. `*_roleplay`, `megumin_*`, `castor_*`, `pollux_*`) — omit those completely in Layer A so Layer B handles them per `persona_id`.
@@ -52,6 +61,7 @@ CRITICAL GUARDRAILS:
 6. DIARY EXTRACTION: Extract newly mentioned people, aliases, lasting facts, and life highlights from handwritten diaries.
 7. QUALITY: Leave arrays empty `[]` if nothing genuinely new. Do NOT output relationship policies in Layer A.
 8. WEEKLY LIFE RHYTHM: If "Past 7-Day Life Rhythm Summary (For L3 Brief Only)" is present, weave it ONLY as a brief natural life-rhythm trend into `brief_md` (e.g., "上週專注節奏很好、餐飲開銷稍高"). STRICTLY FORBIDDEN to write weekly aggregate statistics or numbers into permanent L1 `facts`!
+9. OPEN LOOPS: Only add genuinely meaningful unresolved real-life matters to `new_open_loops` (e.g., upcoming interview, exam, doctor visit, major pending decision, feeling unwell). NEVER add trivial daily errands (like eating ramen or buying coffee). If an existing active Open-Loop has already concluded in the messages, include its integer id in `resolve_open_loop_ids`.
 """
 
 POLICY_DREAMER_SYSTEM_PROMPT = """You are W.A.S.A.T.'s Layer-B per-persona relationship policy reviewer.
@@ -146,6 +156,7 @@ async def build_dream_input_prompt(
         "## Active SOUL Summary (Intentionally Omitted for Persona-Neutral Layer A)\nNone\n\n"
         f"## Existing Active L1 Facts (Reuse keys; NEVER duplicate user_explicit)\n{snap['facts_text']}\n\n"
         f"## Existing Known People (Merge aliases/details)\n{snap['people_text']}\n\n"
+        f"## Existing Active Open-Loops (Resolve IDs if concluded; avoid duplicates)\n{snap.get('open_loops_text', 'None')}\n\n"
         f"## Previous Life Brief\n{prev_brief}\n\n"
         f"## 7-Day Notification Fulfillment\n"
         f"total={stats.total}, done={stats.done}, dismissed={stats.dismissed}, "

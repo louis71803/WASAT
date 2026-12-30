@@ -5,6 +5,7 @@ from datetime import datetime, time
 
 import aiosqlite
 
+from app.agent.open_loops import list_mature_open_loops, mark_open_loop_followed_up
 from app.agent.persona import get_local_now, resolve_active_persona_id
 from app.core.config import get_settings
 from app.core.events import EventBus, ProactiveMessageEvent, event_bus
@@ -60,7 +61,7 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
             'proactive_enabled', 'feature_proactive_enabled', 'feature_reviews_enabled',
             'proactive_quiet_start', 'proactive_quiet_end', 'worker_provider_id',
             'role_worker_provider_id', 'proactive_desk_whitelist_keywords',
-            'proactive_last_llm_error'
+            'open_loop_opportunistic_care_enabled', 'proactive_last_llm_error'
         )
         """
     )
@@ -73,6 +74,7 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
     ).strip()
     worker_id = int(raw_worker) if raw_worker.isdigit() else None
     desk_wl = cfg.get("proactive_desk_whitelist_keywords", DEFAULT_DESK_WHITELIST_KEYWORDS)
+    open_loop_care_on = parse_bool_setting(cfg.get("open_loop_opportunistic_care_enabled"), True)
     last_err = (cfg.get(PROACTIVE_LAST_LLM_ERROR_KEY) or "").strip() or None
 
     return ProactiveConfigResponse(
@@ -83,6 +85,7 @@ async def get_proactive_config(db: aiosqlite.Connection) -> ProactiveConfigRespo
         quiet_end=cfg.get("proactive_quiet_end") or "08:00",
         worker_provider_id=worker_id,
         desk_whitelist_keywords=desk_wl,
+        open_loop_opportunistic_care_enabled=open_loop_care_on,
         last_llm_error=last_err,
     )
 
@@ -107,6 +110,10 @@ async def update_proactive_config(
         mapping.append(("role_worker_provider_id", w_str))
     if payload.desk_whitelist_keywords is not None:
         mapping.append(("proactive_desk_whitelist_keywords", payload.desk_whitelist_keywords.strip()))
+    if payload.open_loop_opportunistic_care_enabled is not None:
+        mapping.append(
+            ("open_loop_opportunistic_care_enabled", "true" if payload.open_loop_opportunistic_care_enabled else "false")
+        )
 
     for k, v in mapping:
         await db.execute(
@@ -236,7 +243,11 @@ async def trigger_proactive_rule(
         if get_llm_client_for_provider is not llm_factory.get_llm_client_for_provider
         else await get_llm_client_for_role(db, "worker")
     )
-    messages = await assemble_companion_prompt(db, rule, now_local, resolved_tz, persona_id=locked_pid)
+    mature_loops = await list_mature_open_loops(db, now_utc=now_utc, limit=1)
+    selected_loop = mature_loops[0] if mature_loops else None
+    messages = await assemble_companion_prompt(
+        db, rule, now_local, resolved_tz, persona_id=locked_pid, mature_open_loop=selected_loop
+    )
     degraded = False
     try:
         resp = await llm.chat(messages=messages, tools=None, temperature=0.7)
@@ -261,6 +272,8 @@ async def trigger_proactive_rule(
         db, rule, content, now_local, write_to_chat=not degraded,
         avatar_mood=avatar_mood, now_utc=now_utc, persona_id=locked_pid,
     )
+    if selected_loop and not degraded:
+        await mark_open_loop_followed_up(db, int(selected_loop["id"]), now_utc=now_utc)
     await event_bus.publish(
         ProactiveMessageEvent(
             rule_id=rule.id, rule_name=rule.name, conversation_id=conv_id,

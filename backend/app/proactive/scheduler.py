@@ -11,6 +11,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from app.core.config import get_settings
 from app.core.database import get_db_connection
+from app.proactive.open_loop_care import run_opportunistic_open_loop_care
 from app.proactive.schemas import ProactiveRuleResponse
 from app.proactive.service import (
     REVIEW_RULE_TYPES,
@@ -23,6 +24,7 @@ from app.scheduler.engine import scheduler_engine
 logger = logging.getLogger("proactive.scheduler")
 
 JOB_PREFIX = "proactive_rule_"
+OPEN_LOOP_CARE_JOB_ID = "proactive_open_loop_opportunistic_care"
 FALLBACK_OFFSETS: dict[str, int] = {
     "Asia/Taipei": 8,
     "Asia/Tokyo": 9,
@@ -93,12 +95,21 @@ async def _run_scheduled_rule(rule_id: int) -> None:
         logger.warning("Proactive rule %s execution failed: %s", rule_id, exc)
 
 
+async def _run_scheduled_open_loop_care() -> None:
+    """Non-alarm periodic check (every 23m) for opportunistic open-loop care."""
+    try:
+        async with get_db_connection() as db:
+            await run_opportunistic_open_loop_care(db, force=False)
+    except (sqlite3.Error, OSError, RuntimeError, ValueError) as exc:  # pragma: no cover
+        logger.warning("Opportunistic open-loop care check failed: %s", exc)
+
+
 async def sync_proactive_jobs(db: aiosqlite.Connection | None = None) -> int:
     """Synchronize enabled proactive_rules into APScheduler; returns count of scheduled jobs."""
     sched = scheduler_engine.scheduler
 
     for job in list(sched.get_jobs()):
-        if job.id.startswith(JOB_PREFIX):
+        if job.id.startswith(JOB_PREFIX) or job.id == OPEN_LOOP_CARE_JOB_ID:
             sched.remove_job(job.id)
 
     async def _load_and_register(conn: aiosqlite.Connection) -> int:
@@ -126,6 +137,13 @@ async def sync_proactive_jobs(db: aiosqlite.Connection | None = None) -> int:
                 replace_existing=True,
             )
             count += 1
+        if cfg.open_loop_opportunistic_care_enabled:
+            sched.add_job(
+                _run_scheduled_open_loop_care,
+                trigger=IntervalTrigger(minutes=23, timezone=_resolve_tzinfo(tz_name)),
+                id=OPEN_LOOP_CARE_JOB_ID,
+                replace_existing=True,
+            )
         return count
 
     if db is not None:
@@ -134,4 +152,4 @@ async def sync_proactive_jobs(db: aiosqlite.Connection | None = None) -> int:
         return await _load_and_register(conn)
 
 
-__all__ = ["JOB_PREFIX", "UTC", "build_rule_trigger", "sync_proactive_jobs"]
+__all__ = ["JOB_PREFIX", "OPEN_LOOP_CARE_JOB_ID", "UTC", "build_rule_trigger", "sync_proactive_jobs"]

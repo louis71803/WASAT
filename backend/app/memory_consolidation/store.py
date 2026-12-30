@@ -2,10 +2,12 @@
 
 import json
 import logging
+from datetime import datetime
 from typing import Any
 
 import aiosqlite
 
+from app.agent.open_loops import create_open_loop, resolve_open_loop
 from app.agent.tombstones import is_text_blocked_by_hashes, load_tombstone_hashes
 from app.core.l1_hygiene import collect_persona_tokens, detect_persona_specific_l1_fact
 from app.memory_consolidation.context_loader import safe_truncate
@@ -26,6 +28,7 @@ __all__ = [
     "VALID_FACT_TYPES",
     "VALID_POLICY_CATEGORIES",
     "apply_inferred_facts",
+    "apply_inferred_open_loops",
     "apply_inferred_people",
     "apply_inferred_policies",
     "get_memory_overview",
@@ -206,3 +209,52 @@ async def save_memory_brief(
     )
     await db.commit()
     return True
+
+
+async def apply_inferred_open_loops(
+    db: aiosqlite.Connection,
+    new_loops: Any,
+    resolve_ids: Any,
+    *,
+    default_persona_id: int | None = None,
+    tombstones: set[str] | None = None,
+    now_utc: datetime | None = None,
+) -> tuple[int, int]:
+    """Apply optional Track-A open-loop creations and resolutions with tombstone protection."""
+    created_cnt = 0
+    resolved_cnt = 0
+    if isinstance(resolve_ids, list):
+        for raw_id in resolve_ids:
+            if isinstance(raw_id, int) or (isinstance(raw_id, str) and raw_id.strip().isdigit()):
+                res = await resolve_open_loop(db, int(raw_id), "對話中已自然完結", now_utc=now_utc)
+                if res is not None:
+                    resolved_cnt += 1
+
+    if not isinstance(new_loops, list) or not new_loops:
+        return created_cnt, resolved_cnt
+
+    hashes = await _resolve_tombstones(db, tombstones)
+    for item in new_loops[:4]:
+        if not isinstance(item, dict):
+            continue
+        title = safe_truncate(str(item.get("title") or ""), 60)
+        note = safe_truncate(str(item.get("context_note") or ""), 180)
+        if not title or is_text_blocked_by_hashes([title, note], hashes):
+            continue
+        cat = str(item.get("category") or "life").strip().lower()
+        try:
+            delay_h = max(1, min(168, int(item.get("follow_up_after_hours", 24))))
+        except (TypeError, ValueError):
+            delay_h = 24
+        created = await create_open_loop(
+            db,
+            title=title,
+            context_note=note,
+            category=cat,
+            follow_up_after_hours=delay_h,
+            origin_persona_id=default_persona_id,
+            now_utc=now_utc,
+        )
+        if created is not None:
+            created_cnt += 1
+    return created_cnt, resolved_cnt

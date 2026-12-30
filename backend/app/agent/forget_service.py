@@ -30,6 +30,7 @@ _TARGET_TABLES: tuple[tuple[str, str, str], ...] = (
     ("policies", "policy_ids", "relationship_policies"),
     ("embeddings", "embedding_ids", "memory_embeddings"),
     ("briefs", "brief_ids", "memory_briefs"),
+    ("open_loops", "open_loop_ids", "open_loops"),
 )
 
 
@@ -80,6 +81,7 @@ async def _collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dic
         ),
         "embedding_ids": await _scan_matching_ids(db, "memory_embeddings", ("content_preview",), terms),
         "brief_ids": await _scan_matching_ids(db, "memory_briefs", ("brief_md",), terms),
+        "open_loop_ids": await _scan_matching_ids(db, "open_loops", ("title", "context_note"), terms),
         "uncleanable_messages_count": await _count_matching_rows(db, "messages", ("content",), terms),
         "uncleanable_diaries_count": await _count_matching_rows(
             db, "diary_entries", ("title", "content", "agent_feedback"), terms
@@ -88,10 +90,13 @@ async def _collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dic
 
 
 def _format_summary(prefix: str, counts: dict[str, int]) -> str:
-    return (
+    base = (
         f"{prefix} {counts['facts']} 筆事實、{counts['people']} 筆人物、"
         f"{counts['policies']} 筆策略、{counts['embeddings']} 筆向量、{counts['briefs']} 筆簡報"
     )
+    if counts.get("open_loops", 0) > 0:
+        return f"{base}、{counts['open_loops']} 筆惦記事項"
+    return base
 
 
 async def plan_forget_memory(
@@ -124,6 +129,8 @@ async def plan_forget_memory(
         "uncleanable_messages": int(payload["uncleanable_messages_count"]),
         "uncleanable_diaries": int(payload["uncleanable_diaries_count"]),
     }
+    if payload["open_loop_ids"]:
+        counts["open_loops"] = len(payload["open_loop_ids"])
     scope_summary = _format_summary("將撤銷", counts)
 
     await db.execute(
@@ -159,7 +166,8 @@ async def _delete_and_verify(
     for count_key, id_key, table in _TARGET_TABLES:
         ids = [int(i) for i in payload.get(id_key, [])]
         if not ids:
-            deleted[count_key] = 0
+            if count_key != "open_loops":
+                deleted[count_key] = 0
             continue
         ph = ",".join("?" for _ in ids)
         cur = await db.execute(f"DELETE FROM {table} WHERE id IN ({ph})", ids)

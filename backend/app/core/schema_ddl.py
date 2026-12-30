@@ -1,5 +1,6 @@
 """Core business database schema DDL for SQLite state core."""
 
+from app.core.schema_ddl_living import LIVING_COMPANION_SCHEMA_SQL
 from app.core.schema_ddl_memory import (
     ATTACHMENTS_SCHEMA_SQL,
     COMPANION_SCHEMA_SQL,
@@ -225,6 +226,7 @@ ALL_SCHEMA_STATEMENTS = (
     COMPANION_SCHEMA_SQL,
     MEMORY_SCHEMA_SQL,
     ATTACHMENTS_SCHEMA_SQL,
+    LIVING_COMPANION_SCHEMA_SQL,
 )
 SCHEMA_SQL = "\n".join(ALL_SCHEMA_STATEMENTS)
 
@@ -243,6 +245,7 @@ __all__ = [
     "COMPANION_SCHEMA_SQL",
     "DEFAULT_DESK_WHITELIST_KEYWORDS",
     "DEFAULT_PROACTIVE_RULES",
+    "LIVING_COMPANION_SCHEMA_SQL",
     "MEMORY_SCHEMA_SQL",
     "SCHEMA_SQL",
 ]

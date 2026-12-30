@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import aiosqlite
 
+from app.agent.lorebook import seed_official_twins_lore_for_persona
 from app.agent.schemas import OfficialTwinsImportResponse, PersonaResponse
 
 CASTOR_SOUL_MD = """# SOUL — Castor（卡斯托耳）
@@ -107,7 +108,7 @@ async def seed_official_twins_if_empty(db: aiosqlite.Connection) -> None:
     if row and int(row["cnt"]) > 0:
         return
     for preset in OFFICIAL_TWINS_PRESETS:
-        await db.execute(
+        ins = await db.execute(
             "INSERT INTO personas (name, content_md, is_active, avatar_pack_id, updated_at) "
             "VALUES (?, ?, ?, ?, datetime('now'))",
             (
@@ -116,6 +117,9 @@ async def seed_official_twins_if_empty(db: aiosqlite.Connection) -> None:
                 1 if preset.default_active else 0,
                 preset.avatar_pack_id,
             ),
+        )
+        await seed_official_twins_lore_for_persona(
+            db, int(ins.lastrowid or 0), persona_name=preset.name, avatar_pack_id=preset.avatar_pack_id
         )
     await db.commit()
 
@@ -146,7 +150,11 @@ async def import_official_twins_presets(db: aiosqlite.Connection) -> OfficialTwi
             "VALUES (?, ?, ?, ?, datetime('now'))",
             (preset.name, preset.content_md, make_active, preset.avatar_pack_id),
         )
-        created_ids.append(int(ins.lastrowid or 0))
+        pid = int(ins.lastrowid or 0)
+        created_ids.append(pid)
+        await seed_official_twins_lore_for_persona(
+            db, pid, persona_name=preset.name, avatar_pack_id=preset.avatar_pack_id
+        )
 
     if created_ids:
         await db.commit()

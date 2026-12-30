@@ -6,6 +6,7 @@ from typing import Any
 
 import aiosqlite
 
+from app.agent import living_context
 from app.agent.attachments import (
     attach_shared_refs_to_message,
     bind_attachments_to_message,
@@ -142,11 +143,13 @@ async def stream_agent_chat(
         active_tools, final_domains = await build_active_tools_for_turn(db, selected_domains, locked_domains)
         l1_block = await format_l1_profile_markdown(db)
         prev_ctx_block = await build_previous_day_context_block(db, conv_id, current_conv_msg_count)
+        mood_energy = "neutral" if turn_decision.used_fallback else turn_decision.user_mood_energy
+        living_ctx = await living_context.prepare_turn_living_context(db, conversation_id=conv_id, user_text=user_message, current_conv_msg_count=current_conv_msg_count, mood_energy=mood_energy, selected_domains=selected_domains)
         sys_prompt = await build_system_prompt(
             db, l1_profile_block=l1_block, is_first_conversation=is_first_chat,
             recalled_memory_block=recalled_block, previous_context_block=prev_ctx_block,
             tone_hint=tone_guidance, include_firefly_context=("finance" in final_domains),
-            conversation_id=conv_id, elapsed_gap_hint=elapsed_gap_hint,
+            conversation_id=conv_id, elapsed_gap_hint=elapsed_gap_hint, living_context_block=living_ctx,
         )
 
         user_turn: dict[str, Any] = {"role": "user", "content": prepared.augmented_user_text}
@@ -262,11 +265,11 @@ async def stream_agent_chat(
                 yield format_sse_event("assistant_attachments", {"attachments": shared_attachments})
         if asst_msg_id:
             await event_bus.publish(ConversationTurnCompletedEvent(conversation_id=conv_id, message_id=int(asst_msg_id)))
-        mood_energy = "neutral" if turn_decision.used_fallback else turn_decision.user_mood_energy
         avatar_cue_dict = await resolve_avatar_cue_dict(
             db, user_text=user_message, assistant_reply=final_reply,
             tool_names_used=used_tool_names, mood_energy=mood_energy, had_error=had_llm_error,
         )
+        await living_context.persist_turn_mood_residue(db, conv_id, avatar_cue_dict)
         if avatar_cue_dict is not None:
             yield format_sse_event("avatar_cue", avatar_cue_dict)
         receipt_dicts = [r.model_dump() for r in turn_receipts]

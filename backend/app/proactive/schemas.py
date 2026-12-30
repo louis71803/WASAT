@@ -33,6 +33,7 @@ class ProactiveConfigResponse(BaseModel):
     quiet_end: str = "08:00"
     worker_provider_id: int | None = None
     desk_whitelist_keywords: str = DEFAULT_DESK_WHITELIST_KEYWORDS
+    open_loop_opportunistic_care_enabled: bool = True
     last_llm_error: str | None = None
 
 
@@ -44,6 +45,7 @@ class ProactiveConfigUpdate(BaseModel):
     quiet_end: str | None = None
     worker_provider_id: int | None = None
     desk_whitelist_keywords: str | None = Field(default=None, max_length=1000)
+    open_loop_opportunistic_care_enabled: bool | None = None
 
     @field_validator("quiet_start", "quiet_end")
     @classmethod

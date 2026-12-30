@@ -175,6 +175,9 @@ async def delete_persona(db: aiosqlite.Connection, persona_id: int) -> bool:
         raise ValueError("Cannot delete the last remaining persona.")
 
     await db.execute("DELETE FROM relationship_policies WHERE persona_id = ?", (persona_id,))
+    await db.execute("DELETE FROM persona_runtime_state WHERE persona_id = ?", (persona_id,))
+    await db.execute("DELETE FROM persona_lore_entries WHERE persona_id = ?", (persona_id,))
+    await db.execute("UPDATE open_loops SET origin_persona_id = NULL WHERE origin_persona_id = ?", (persona_id,))
     await db.execute("UPDATE interaction_signals SET persona_id = NULL WHERE persona_id = ?", (persona_id,))
     await db.execute(
         "UPDATE conversations SET is_archived = 1 WHERE persona_id = ? AND is_archived = 0",
@@ -232,6 +235,7 @@ async def build_system_prompt(
     persona_id: int | None = None,
     conversation_id: int | None = None,
     elapsed_gap_hint: str = "",
+    living_context_block: str = "",
 ) -> str:
     """Assemble full System Prompt with persona, timezone, Firefly, 5-layer memory, and live status."""
     effective_pid, raw_md = await _resolve_prompt_persona(db, persona_id, conversation_id)
@@ -276,5 +280,8 @@ async def build_system_prompt(
         sections.append(recalled_memory_block.strip())
     if tone_hint.strip():
         sections.append(f"## Turn Guidance\n{tone_hint.strip()}")
+    if living_context_block.strip():
+        clean_living = living_context_block.strip()
+        sections.append(clean_living if clean_living.startswith("## ") else f"## Living Companion Context\n{clean_living}")
     sections.append(await build_realtime_status_block(db, now_utc=now_utc, elapsed_gap_hint=elapsed_gap_hint))
     return "\n\n".join(sections)

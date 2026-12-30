@@ -144,9 +144,31 @@ async def load_existing_memory_snapshot(db: aiosqlite.Connection) -> dict[str, s
         ppl_lines.append(f"- {r['name']}{alias_str} [{rel or '未分類'}] ({r['source']}): {summ}")
     people_text = "\n".join(ppl_lines) or "None"
 
+    loop_lines: list[str] = []
+    try:
+        loop_rows = await (
+            await db.execute(
+                """
+                SELECT id, title, context_note
+                FROM open_loops
+                WHERE status IN ('open', 'followed_up')
+                ORDER BY follow_up_after ASC, id DESC
+                LIMIT 8
+                """
+            )
+        ).fetchall()
+        for r in loop_rows:
+            note = safe_truncate(str(r["context_note"] or ""), 80)
+            suffix = f" ({note})" if note else ""
+            loop_lines.append(f"- [#{int(r['id'])}] {safe_truncate(str(r['title'] or ''), 60)}{suffix}")
+    except aiosqlite.OperationalError:
+        loop_lines = []
+    open_loops_text = "\n".join(loop_lines) or "None"
+
     return {
         "facts_text": facts_text,
         "people_text": people_text,
+        "open_loops_text": open_loops_text,
     }
 
 

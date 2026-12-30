@@ -45,6 +45,7 @@ async def assemble_companion_prompt(
     tz_label: str,
     *,
     persona_id: int | None = None,
+    mature_open_loop: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble life context (Persona, L1 profile, local time, habits, schedule, finance) for Worker LLM."""
     raw_md = await _load_persona_markdown(db, persona_id)
@@ -106,6 +107,22 @@ async def assemble_companion_prompt(
         "嚴禁出現『系統通知』『排程觸發』等生硬字眼，並跟隨使用者慣用語言。"
     )
     user_prompt = "## 當前生活情境\n" + "\n".join(ctx_lines)
+    if mature_open_loop:
+        title = str(mature_open_loop.get("title") or "").strip()
+        note = str(mature_open_loop.get("context_note") or "").strip()
+        orig_pid = mature_open_loop.get("origin_persona_id")
+        orig_name = str(mature_open_loop.get("origin_persona_name") or "").strip()
+        origin_hint = (
+            f"（由 {orig_name} 先前得知，可自然帶一句「聽{orig_name}提起」）"
+            if orig_name and orig_pid is not None and persona_id is not None and int(orig_pid) != int(persona_id)
+            else ""
+        )
+        detail = f"{title}：{note}" if note else title
+        if detail:
+            user_prompt += (
+                "\n\n## Gentle Follow-up Opportunity\n"
+                f"- 若語境自然，可順口輕輕關心一句「{detail}」{origin_hint}，不要生硬盤問。"
+            )
     return [
         {"role": "system", "content": sys_content},
         {"role": "user", "content": user_prompt},

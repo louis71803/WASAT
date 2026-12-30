@@ -36,6 +36,7 @@ from app.memory_consolidation.signals import (
 )
 from app.memory_consolidation.store import (
     apply_inferred_facts,
+    apply_inferred_open_loops,
     apply_inferred_people,
     load_consolidation_config,
     save_consolidation_checkpoint,
@@ -180,6 +181,18 @@ async def run_consolidation(
             db, parsed.get("facts") or [], supersede_keys=supersede_keys, tombstones=tombstones
         )
         people_cnt = await apply_inferred_people(db, parsed.get("people") or [], tombstones=tombstones)
+        latest_pid = next(
+            (int(m["persona_id"]) for m in reversed(new_messages) if m.get("persona_id") is not None),
+            None,
+        )
+        await apply_inferred_open_loops(
+            db,
+            parsed.get("new_open_loops"),
+            parsed.get("resolve_open_loop_ids"),
+            default_persona_id=latest_pid,
+            tombstones=tombstones,
+            now_utc=ref_utc,
+        )
         sig_ids = [int(s["id"]) for s in signals]
         brief_ok = await save_memory_brief(
             db, brief_md=str(parsed.get("brief_md") or ""), watermark_msg_id=new_watermark,

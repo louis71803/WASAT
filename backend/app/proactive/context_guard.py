@@ -172,6 +172,14 @@ async def evaluate_desk_context_guard(
     if pomodoro_manager.get_status().status == "running":
         return False, "pomodoro_running"
 
+    return await evaluate_active_schedule_busy(db, now_utc=now_utc)
+
+
+async def evaluate_active_schedule_busy(
+    db: aiosqlite.Connection,
+    now_utc: datetime | None = None,
+) -> tuple[bool, str | None]:
+    """Return (allowed, busy_reason) for active non-all-day schedules using L1 keywords and Gate 3."""
     tz_row = await (await db.execute("SELECT value FROM app_settings WHERE key = 'timezone'")).fetchone()
     tz_name = (str(tz_row["value"]).strip() if tz_row else "") or get_settings().wasat_timezone
     now_local, _ = get_local_now(tz_name, now_utc=now_utc)

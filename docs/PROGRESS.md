@@ -48,6 +48,8 @@
   - Zero-migration historical `tool_receipts` reconstruction (`agent/conversations.py`); Web `ToolReceiptPills.tsx`, `bubbleSplitter.ts` (aligned w/ `bubbles.py`), `useStaggeredBubbleReveal.ts` + `styles/bubbleReveal.css` (live replies only, `<=1200ms`, reduced-motion safe); Discord `debounce.py` burst merger + `decision/react_gate.py` / `agent/react_only.py` (5 `<1ms` safety locks + System One/Chat JSON/whitelist) + `DiscordRhythmControls.tsx` (`197 passed`).
 - [x] **Milestone 15F-3 (`v0.19.2`) — Memory Impression, Auto-Recall Linkage, Weekly Life Dreaming & 3-Tier Dynamic Sampling**
   - Zero-migration: `agent/recall_format.py` (gentle 30d half-life decay w/ `0.78` floor & natural relative time) + L1 Chinese topic grouping (`agent/memory.py`) + semantic toggle Auto-Recall linkage (`semantic_config.py`, `SemanticMemoryPanel.tsx`); `memory_consolidation/weekly_life.py` (ISO-week 04:00 cursor, 7d Pomodoro/schedule/habits & 3s fail-open multi-currency Firefly); `llm/sampling.py` (3-tier sampling + HTTP 400 capability cache + Mock-safe forwarding) (`202 passed`).
+- [x] **Milestone 15F-4A (`v0.19.3`) — Living Companion Backend: Open-Loops, Opportunistic Care, Mood Residue & 0-Token Lorebook**
+  - Pure-backend 3-table DDL (`core/schema_ddl_living.py`, no hard FK): `agent/open_loops.py` (dedupe, non-`:00` jitter, 2x cap, Track-A zero-extra-call Dreamer + Safe Forget sync), `proactive/open_loop_care.py` (5-gate zero-alarm window, 23m poll, 18h/3h cooldown), `agent/persona_state.py` (Gate 4 & `mood-ping` residue, deterministic life slices), `agent/lorebook.py` (`<=2`/`<=160` chars + twins seed), `living_context.py` & `living_router.py` (`loop.py` 296L, `206 passed`).
 
 ## Key Decisions & Reminders
 
