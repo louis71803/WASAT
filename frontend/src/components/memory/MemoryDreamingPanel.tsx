@@ -57,10 +57,7 @@ export const MemoryDreamingPanel: React.FC<Props> = ({
   return (
     <div className="space-y-3 overflow-y-auto max-h-[calc(100vh-12rem)] pr-1 text-xs">
       {(moodSummary || lifeSlice) && (
-        <div
-          title={moodSummary || lifeSlice}
-          className="px-2.5 py-1.5 rounded-xl bg-[#FAF6F0]/90 dark:bg-[#26221F]/90 border border-[#EAE1D3] dark:border-[#342F2A] text-[10px] text-[var(--wasat-text-muted)] truncate"
-        >
+        <div className="rounded-2xl px-3 py-2 bg-[#FAF6F0]/90 dark:bg-[#26221F]/90 border border-[#EAE1D3] dark:border-[#342F2A] text-xs leading-relaxed text-[var(--wasat-text-muted)] whitespace-normal break-words">
           {moodSummary ? `💭 目前餘韻：${moodSummary}` : `☕ 此刻狀態：${lifeSlice}`}
         </div>
       )}

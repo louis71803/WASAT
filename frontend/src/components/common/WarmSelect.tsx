@@ -153,6 +153,7 @@ export const WarmSelect: React.FC<WarmSelectProps> = ({
   };
 
   const sizeCls = size === "md" ? "px-3 py-1.5 text-sm" : "px-2.5 py-1.5 text-xs";
+  const widthCls = /(?:^|\s)(?:!?)w-/.test(className) ? "" : "w-full";
 
   return (
     <>
@@ -166,7 +167,7 @@ export const WarmSelect: React.FC<WarmSelectProps> = ({
         disabled={disabled}
         onClick={() => (open ? closeMenu() : openMenu())}
         onKeyDown={handleKeyDown}
-        className={`w-full inline-flex items-center justify-between gap-1.5 rounded-xl border border-[#DFD4C4] dark:border-[#3A342E] bg-[#F7F3EB]/85 hover:bg-[#F3EDE2] dark:bg-[#2A2622]/90 dark:hover:bg-[#322D28] text-[var(--wasat-text)] transition-all focus:outline-none focus:ring-2 focus:ring-[#D97757]/25 focus:border-[#D97757]/60 disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`${widthCls} inline-flex items-center justify-between gap-1.5 rounded-xl border border-[#DFD4C4] dark:border-[#3A342E] bg-[#F7F3EB]/85 hover:bg-[#F3EDE2] dark:bg-[#2A2622]/90 dark:hover:bg-[#322D28] text-[var(--wasat-text)] transition-all focus:outline-none focus:ring-2 focus:ring-[#D97757]/25 focus:border-[#D97757]/60 disabled:opacity-50 disabled:cursor-not-allowed ${
           open ? "ring-2 ring-[#D97757]/25 border-[#D97757]/60" : ""
         } ${sizeCls} ${className}`}
       >

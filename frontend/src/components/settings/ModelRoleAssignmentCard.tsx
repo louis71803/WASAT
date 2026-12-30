@@ -8,7 +8,6 @@ import {
 } from "@/api/modelRoles";
 import type { LLMProviderResponse } from "@/api/settings";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
-import { BreakPresencePanel } from "@/components/settings/BreakPresencePanel";
 import { DecisionGatePanel } from "@/components/settings/DecisionGatePanel";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
 import { MemoryMaintenancePanel } from "@/components/settings/MemoryMaintenancePanel";
@@ -139,14 +138,7 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
 
   const renderExpandedContent = (role: ModelRoleName): React.ReactNode => {
     if (role === "chat") {
-      return (
-        <div className="space-y-5">
-          <ProactiveCompanionPanel embedded workerRole={roles?.worker ?? null} />
-          <div className="border-t border-dashed border-[var(--wasat-border)] pt-4">
-            <BreakPresencePanel embedded />
-          </div>
-        </div>
-      );
+      return <ProactiveCompanionPanel embedded />;
     }
     if (role === "worker") {
       return (
@@ -192,15 +184,10 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
 
   const content = (
     <div id="model-role-hub" className="scroll-mt-20 space-y-3.5">
-      <div>
-        <h3 className="text-xs font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">
-          <SlidersHorizontal className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-          模型角色分配（點擊任一列展開對應功能設定）
-        </h3>
-        <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
-          只需設定 1 組供應商即可為全部角色自由分配模型；留空供應商會自動沿用主對話連線
-        </p>
-      </div>
+      <h3 className="text-xs font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">
+        <SlidersHorizontal className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+        模型角色分配（點擊任一列展開對應功能設定）
+      </h3>
 
       {feedback && (
         <div className={`p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 ${feedback.isErr ? "bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800" : "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"}`}>
@@ -241,7 +228,7 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
           className="px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
         >
           <Save className="w-3.5 h-3.5" />
-          <span>{saving ? "儲存中..." : "💾 儲存角色分配"}</span>
+          <span>{saving ? "儲存中..." : "儲存角色分配"}</span>
         </button>
       </div>
     </div>

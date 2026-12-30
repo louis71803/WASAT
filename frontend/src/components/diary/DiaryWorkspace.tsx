@@ -139,7 +139,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
       }`}
     >
       <form onSubmit={handleSave} className="flex flex-col h-full">
-        <div className="px-4 py-2.5 border-b border-dashed border-[var(--wasat-border)] rounded-t-2xl flex items-center justify-between gap-2 min-w-0">
+        <div className="px-3 py-2.5 border-b border-dashed border-[var(--wasat-border)] rounded-t-2xl flex items-center justify-between gap-2 min-w-0">
           {onToggleLeftSidebar && (
             <button
               type="button"
@@ -152,7 +152,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
             </button>
           )}
 
-          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <WarmDatePicker
               compact
               value={entryDate}
@@ -166,7 +166,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
               value={mood}
               options={MOODS.map((m) => ({ value: m.id, label: m.label }))}
               onChange={setMood}
-              className="w-[104px] shrink-0"
+              className="w-[108px] shrink-0"
             />
 
             {entry?.source === "auto_digest" && (

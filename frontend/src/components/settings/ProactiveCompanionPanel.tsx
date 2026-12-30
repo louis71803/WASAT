@@ -1,284 +1,220 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import React, { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, Monitor, Moon, Plus, RefreshCw, Save, Sparkles, XCircle } from "lucide-react";
+import { presenceApi, type BreakType } from "@/api/presence";
 import {
   proactiveApi,
   type ProactiveConfigResponse,
-  type ProactiveConfigUpdate,
   type ProactiveRuleCreate,
   type ProactiveRuleResponse,
+  type ProactiveRuleUpdate,
 } from "@/api/proactive";
-import type { RoleAssignmentState } from "@/api/modelRoles";
-import { useAppStore } from "@/stores/useAppStore";
-import { DOW_OPTIONS, ProactiveRuleForm } from "@/components/settings/ProactiveRuleForm";
-import { AlertTriangle, Sparkles, Plus, Trash2, Zap, Moon, Cpu, CheckCircle2 } from "lucide-react";
+import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import { BreakAdvancedSection } from "@/components/settings/BreakAdvancedSection";
+import { formatRuleSchedule, ProactiveRuleModal } from "@/components/settings/ProactiveRuleModal";
+import { fmtDuration, formatPresenceSource, usePresenceLiveStatus } from "@/hooks/usePresenceLiveStatus";
 
 interface Props {
-  workerRole: RoleAssignmentState | null;
   embedded?: boolean;
 }
 
-export const ProactiveCompanionPanel: React.FC<Props> = ({ workerRole, embedded = false }) => {
-  const { appEnv } = useAppStore();
-  const isDev = appEnv === "development";
-
-  const [config, setConfig] = useState<ProactiveConfigResponse | null>(null);
-  const [rules, setRules] = useState<ProactiveRuleResponse[]>([]);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [triggeringId, setTriggeringId] = useState<number | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
+export const ProactiveCompanionPanel: React.FC<Props> = ({ embedded = false }) => {
+  const { presenceStatus, breakDraft, setBreakDraft, loadPresence, liveSitSec, liveMicroSec } =
+    usePresenceLiveStatus();
+  const [proactiveCfg, setProactiveCfg] = useState<ProactiveConfigResponse | null>(null);
+  const [quietStart, setQuietStart] = useState("23:00");
+  const [quietEnd, setQuietEnd] = useState("08:00");
+  const [opportunisticCare, setOpportunisticCare] = useState(true);
   const [deskKeywords, setDeskKeywords] = useState("");
+  const [rules, setRules] = useState<ProactiveRuleResponse[]>([]);
+  const [modalRule, setModalRule] = useState<ProactiveRuleResponse | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [triggeringBreak, setTriggeringBreak] = useState<BreakType | null>(null);
+  const [notice, setNotice] = useState<{ text: string; isErr: boolean } | null>(null);
 
-  const loadAll = useCallback(async () => {
+  const loadProactive = useCallback(async () => {
     const [cfg, rList] = await Promise.all([
       proactiveApi.getConfig().catch(() => null),
       proactiveApi.listRules().catch(() => []),
     ]);
     if (cfg) {
-      setConfig(cfg);
+      setProactiveCfg(cfg);
+      setQuietStart(cfg.quiet_start);
+      setQuietEnd(cfg.quiet_end);
+      setOpportunisticCare(cfg.open_loop_opportunistic_care_enabled !== false);
       setDeskKeywords(cfg.desk_whitelist_keywords ?? "");
     }
     setRules(rList);
   }, []);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    void loadProactive();
+  }, [loadProactive]);
 
-  const handleSaveConfig = async (patch: ProactiveConfigUpdate) => {
-    const updated = await proactiveApi.updateConfig(patch);
-    setConfig(updated);
-    setDeskKeywords(updated.desk_whitelist_keywords ?? "");
-    setStatusMsg("主動陪伴設定已更新");
-    setTimeout(() => setStatusMsg(null), 2500);
+  const handleSaveAll = async () => {
+    if (!breakDraft || saving) return;
+    setSaving(true);
+    setNotice(null);
+    try {
+      const [updatedProactive, updatedBreak] = await Promise.all([
+        proactiveApi.updateConfig({
+          quiet_start: quietStart,
+          quiet_end: quietEnd,
+          open_loop_opportunistic_care_enabled: opportunisticCare,
+          desk_whitelist_keywords: deskKeywords,
+        }),
+        presenceApi.updateConfig(breakDraft),
+      ]);
+      setProactiveCfg(updatedProactive);
+      setBreakDraft(updatedBreak);
+      await loadPresence(false);
+      setNotice({ text: "已儲存主動陪伴與在席健康設定", isErr: false });
+    } catch (err) {
+      setNotice({ text: `儲存失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleToggleRule = async (rule: ProactiveRuleResponse) => {
-    await proactiveApi.updateRule(rule.id, { enabled: !rule.enabled }); await loadAll();
-  };
-  const handleToggleDeskOnly = async (rule: ProactiveRuleResponse) => {
-    await proactiveApi.updateRule(rule.id, { desk_only: !rule.desk_only }); await loadAll();
-  };
-  const handleDeleteRule = async (rule: ProactiveRuleResponse) => {
-    if (!window.confirm(`確定要刪除規則「${rule.name}」嗎？`)) return;
-    await proactiveApi.deleteRule(rule.id); await loadAll();
-  };
-
-  const handleTriggerNow = async (rule: ProactiveRuleResponse) => {
-    setTriggeringId(rule.id);
-    setStatusMsg(null);
-    try {
-      const res = await proactiveApi.triggerRule(rule.id, true);
-      setStatusMsg(
-        res.status === "triggered"
-          ? `已試跑「${rule.name}」並寫入聊天室：${res.content.slice(0, 36)}...`
-          : `跳過執行：${res.reason}`
-      );
-      await loadAll();
-    } finally {
-      setTriggeringId(null);
-    }
+    const updated = await proactiveApi.updateRule(rule.id, { enabled: !rule.enabled });
+    setRules((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
   };
 
   const handleCreateRule = async (payload: ProactiveRuleCreate) => {
-    await proactiveApi.createRule(payload); setShowAdd(false); await loadAll();
+    await proactiveApi.createRule(payload);
+    await loadProactive();
   };
 
-  const formatScheduleDesc = (r: ProactiveRuleResponse) => {
-    if (r.trigger_type === "interval") return `每 ${r.interval_minutes ?? 60} 分鐘`;
-    if (r.trigger_type === "daily") return `每日 ${r.time_of_day ?? "15:00"}`;
-    if (r.trigger_type === "weekly") {
-      const dow = DOW_OPTIONS.find((d) => d.value === r.day_of_week)?.label ?? r.day_of_week;
-      return `每${dow} ${r.time_of_day ?? "20:30"}`;
-    }
-    if (r.trigger_type === "monthly") return `每月 ${r.day_of_month ?? 1} 日 ${r.time_of_day ?? "20:00"}`;
-    return `Cron: ${r.cron_expr}`;
+  const handleUpdateRule = async (id: number, payload: ProactiveRuleUpdate) => {
+    await proactiveApi.updateRule(id, payload);
+    await loadProactive();
   };
+
+  const handleDeleteRule = async (id: number) => {
+    await proactiveApi.deleteRule(id);
+    await loadProactive();
+  };
+
+  const handleTriggerRule = async (rule: ProactiveRuleResponse) => {
+    const res = await proactiveApi.triggerRule(rule.id, true);
+    setNotice({
+      text: res.status === "triggered" ? `已試跑「${rule.name}」：${res.content.slice(0, 36)}…` : `跳過執行：${res.reason}`,
+      isErr: false,
+    });
+    await loadProactive();
+  };
+
+  const handleTriggerBreak = async (breakType: BreakType) => {
+    setTriggeringBreak(breakType);
+    setNotice(null);
+    try {
+      await presenceApi.triggerBreak(breakType);
+      await loadPresence(false);
+      setNotice({ text: `已觸發${breakType === "long" ? "長休息" : "微休息"}提醒`, isErr: false });
+    } catch (err) {
+      setNotice({ text: `試跑失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
+    } finally {
+      setTriggeringBreak(null);
+    }
+  };
+
+  const breakMasterOn = Boolean(breakDraft && (breakDraft.break_engine_enabled || breakDraft.presence_host_enabled));
 
   const content = (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">
-            <Sparkles className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-            主動陪伴與定期回顧
-          </h2>
-          <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
-            定時結合夥伴個性、個人偏好、今日習慣與排程送上溫暖問候，並同步推送至 HoloCubic
-          </p>
+    <div className="space-y-3.5">
+      <h2 className="text-sm font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">
+        <Sparkles className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+        <span>主動陪伴與在席健康</span>
+      </h2>
+
+      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#4F8A6E]/10 dark:bg-[#6EB08F]/12 border border-[#4F8A6E]/25 dark:border-[#6EB08F]/25 text-xs">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+          <span className="font-bold text-[#3D6E56] dark:text-[#86C4A4] shrink-0">{formatPresenceSource(presenceStatus)}</span>
+          <span className="font-mono text-[11px] text-[var(--wasat-text)]">
+            久坐 {fmtDuration(liveSitSec)} · 下次護眼 {fmtDuration(liveMicroSec)}
+          </span>
+          {presenceStatus?.paused_reason && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#EFEAE0] dark:bg-[#2E2925] text-[var(--wasat-text-muted)]">
+              暫停：{presenceStatus.paused_reason}
+            </span>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAdd((v) => !v)}
-          className="px-3 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>新增陪伴規則</span>
+        <button type="button" onClick={() => void loadPresence(false)} title="刷新在席狀態" aria-label="刷新在席狀態" className="p-1.5 rounded-lg text-[#4F8A6E] dark:text-[#6EB08F] hover:bg-[#4F8A6E]/15 transition-colors shrink-0">
+          <RefreshCw className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {config?.last_llm_error && (
-        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-          <div className="min-w-0">
-            <div className="font-bold">最近一次主動陪伴背景模型呼叫失敗，已改為純通知提醒：</div>
-            <div className="font-mono text-[11px] break-all opacity-90 mt-0.5">{config.last_llm_error}</div>
-          </div>
+      {proactiveCfg?.last_llm_error && (
+        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/70 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="min-w-0 font-mono text-[11px] break-all">背景模型最近一次呼叫失敗：{proactiveCfg.last_llm_error}</div>
         </div>
       )}
 
-      {statusMsg && (
-        <div className="p-2.5 rounded-xl bg-[#4F8A6E]/12 border border-[#4F8A6E]/30 text-[#4F8A6E] dark:text-[#6EB08F] text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span className="truncate">{statusMsg}</span>
+      <div className="p-3.5 rounded-xl bg-[#FAF6F0] dark:bg-[#26221F] border border-[#E6DCCE] dark:border-[#3A342E] space-y-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <Moon className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D] shrink-0" />
+          <span className="font-bold text-[var(--wasat-text)]">免打擾時段</span>
+          <input type="time" value={quietStart} onChange={(e) => setQuietStart(e.target.value)} className="px-2 py-1 rounded-lg border border-[#DFD4C4] dark:border-[#3A342E] bg-[#FFFDF9] dark:bg-[#191614] font-mono text-[var(--wasat-text)]" />
+          <span className="text-[var(--wasat-text-muted)]">至</span>
+          <input type="time" value={quietEnd} onChange={(e) => setQuietEnd(e.target.value)} className="px-2 py-1 rounded-lg border border-[#DFD4C4] dark:border-[#3A342E] bg-[#FFFDF9] dark:bg-[#191614] font-mono text-[var(--wasat-text)]" />
         </div>
-      )}
-
-      {config && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-xl bg-[#FAF6F0] dark:bg-[#26221F] border border-[#E6DCCE] dark:border-[#3A342E] text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <Moon className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-            <span className="font-bold text-[var(--wasat-text)]">免打擾時段 (依使用者時區):</span>
-            <input
-              type="time"
-              value={config.quiet_start}
-              onChange={(e) => void handleSaveConfig({ quiet_start: e.target.value })}
-              className="px-2 py-1 rounded-lg border border-[#DFD4C4] dark:border-[#3A342E] bg-[#FFFDF9] dark:bg-[#1B1816] font-mono text-[var(--wasat-text)]"
-            />
-            <span>至</span>
-            <input
-              type="time"
-              value={config.quiet_end}
-              onChange={(e) => void handleSaveConfig({ quiet_end: e.target.value })}
-              className="px-2 py-1 rounded-lg border border-[#DFD4C4] dark:border-[#3A342E] bg-[#FFFDF9] dark:bg-[#1B1816] font-mono text-[var(--wasat-text)]"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#FFFDF9] dark:bg-[#1B1816] border border-[#E6DCCE] dark:border-[#3A342E]">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Cpu className="w-3.5 h-3.5 text-[#4F8A6E] dark:text-[#6EB08F] shrink-0" />
-              <span className="font-bold text-[var(--wasat-text-muted)]">目前背景模型：</span>
-              <span className="font-mono font-semibold text-[#D97757] dark:text-[#E88D6D] truncate">
-                {workerRole?.effective_model || "跟隨主對話"}
-              </span>
-              {workerRole?.inherits_chat && (
-                <span className="text-[10px] text-[var(--wasat-text-muted)] shrink-0">(跟隨主對話)</span>
-              )}
-            </div>
-          </div>
-
-          <div className="md:col-span-2 pt-2.5 border-t border-dashed border-[#E6DCCE] dark:border-[#3A342E] space-y-1">
-            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={config.open_loop_opportunistic_care_enabled !== false}
-                onChange={(e) => void handleSaveConfig({ open_loop_opportunistic_care_enabled: e.target.checked })}
-                className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer"
-              />
-              <span className="font-bold text-[var(--wasat-text)]">
-                🫧 空檔自然關心未完結事項（拒絕定時鬧鐘）
-              </span>
-            </label>
-            <p className="text-[10px] text-[var(--wasat-text-muted)] pl-6 leading-relaxed">
-              當有未完結的生活近況（如面試、考試、看醫生）時，綜合日曆、滑鼠停頓與番茄鐘空檔自動找輕鬆時刻順口關心一句（每日最多 1 次）。
-            </p>
-          </div>
-
-          <div className="md:col-span-2 pt-2.5 border-t border-dashed border-[#E6DCCE] dark:border-[#3A342E] space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-bold text-[var(--wasat-text)]">🖥️ 桌前行程白名單關鍵字:</span>
-              <input
-                type="text"
-                value={deskKeywords}
-                onChange={(e) => setDeskKeywords(e.target.value)}
-                placeholder="寫程式,讀書,辦公,自習,coding,study,work,focus"
-                className="flex-1 min-w-[220px] px-2.5 py-1 rounded-lg border border-[#DFD4C4] dark:border-[#3A342E] bg-[#FFFDF9] dark:bg-[#1B1816] text-[var(--wasat-text)]"
-              />
-              <button
-                type="button"
-                onClick={() => void handleSaveConfig({ desk_whitelist_keywords: deskKeywords })}
-                className="px-3 py-1 rounded-lg bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold transition-colors"
-              >
-                儲存
-              </button>
-            </div>
-            <p className="text-[10px] text-[var(--wasat-text-muted)]">
-              勾選「僅桌前空檔提醒」的規則在進行中行程符合關鍵字時仍會提醒，其餘外出／會議行程自動靜默；也可以直接跟夥伴說記成個人規則（例：「行程寫圖書館我也算在電腦前」或「行程寫羽球不要打擾」）。
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 border-t border-dashed border-[#E6DCCE] dark:border-[#3A342E]">
+          <label className="inline-flex items-center gap-2 font-bold text-[var(--wasat-text)] cursor-pointer select-none">
+            <input type="checkbox" checked={breakMasterOn} disabled={!breakDraft} onChange={(e) => { const on = e.target.checked; setBreakDraft((prev) => (prev ? { ...prev, break_engine_enabled: on, presence_host_enabled: on } : prev)); }} className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer" />
+            <span>20-20-20 護眼與在席偵測</span>
+          </label>
+          <label className="inline-flex items-center gap-2 font-bold text-[var(--wasat-text)] cursor-pointer select-none">
+            <input type="checkbox" checked={opportunisticCare} onChange={(e) => setOpportunisticCare(e.target.checked)} className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer" />
+            <span>空檔自然關心未完結事項</span>
+          </label>
         </div>
-      )}
-
-      {showAdd && <ProactiveRuleForm onCreate={handleCreateRule} />}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {rules.map((r) => (
-          <div
-            key={r.id}
-            className="p-3.5 rounded-xl border border-[#E6DCCE] dark:border-[#3A342E] flex flex-col justify-between gap-2.5 bg-[#FAF6F0]/60 dark:bg-[#211E1B]"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-extrabold text-[var(--wasat-text)]">{r.name}</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#EFEAE0] dark:bg-[#2E2925] text-[var(--wasat-text-muted)] font-mono">
-                    {formatScheduleDesc(r)}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--wasat-text-muted)] mt-1 line-clamp-2">
-                  {r.prompt_hint || "依目前生活上下文自然問候"}
-                </p>
-                <label className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--wasat-text-muted)] cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(r.desk_only)}
-                    onChange={() => void handleToggleDeskOnly(r)}
-                    className="w-3.5 h-3.5 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer"
-                  />
-                  <span>🖥️ 僅桌前空檔提醒（忙碌行程／番茄鐘中自動靜默）</span>
-                </label>
-              </div>
-              <input
-                type="checkbox"
-                checked={r.enabled}
-                onChange={() => void handleToggleRule(r)}
-                title="啟用或停用此規則"
-                className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer shrink-0 mt-0.5"
-              />
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-dashed border-[#E6DCCE] dark:border-[#342F2A] text-[11px]">
-              <span className="text-[var(--wasat-text-muted)] font-mono">
-                {r.last_triggered_at ? `上次觸發: ${r.last_triggered_at.slice(0, 16)}` : "尚未觸發"}
-              </span>
-              <div className="flex items-center gap-1.5">
-                {isDev && (
-                  <button
-                    type="button"
-                    onClick={() => void handleTriggerNow(r)}
-                    disabled={triggeringId === r.id}
-                    className="px-2.5 py-1 rounded-lg bg-[#D97757]/12 hover:bg-[#D97757]/20 text-[#D97757] dark:text-[#E88D6D] border border-[#D97757]/30 font-bold flex items-center gap-1"
-                  >
-                    <Zap className="w-3 h-3" />
-                    <span>{triggeringId === r.id ? "生成中..." : "⚡ 立即試跑"}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteRule(r)}
-                  className="p-1 rounded-lg text-[var(--wasat-text-muted)] hover:text-[#B84A39] dark:hover:text-[#E07A6B]"
-                  title="刪除規則"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
       </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-[var(--wasat-text)]">定期陪伴規則</span>
+          <button type="button" onClick={() => { setModalRule(null); setModalOpen(true); }} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm transition-colors">
+            <Plus className="w-3.5 h-3.5" />
+            <span>新增陪伴規則</span>
+          </button>
+        </div>
+        <div className="space-y-1.5">
+          {rules.map((r) => (
+            <div key={r.id} role="button" tabIndex={0} onClick={() => { setModalRule(r); setModalOpen(true); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setModalRule(r); setModalOpen(true); } }} className="flex items-center justify-between gap-3 rounded-xl border border-[#E6DCCE] dark:border-[#3A342E] bg-[#FAF6F0]/75 dark:bg-[#211E1B] px-3.5 py-2.5 cursor-pointer transition-colors hover:border-[#D97757]/45">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-bold text-[var(--wasat-text)] truncate">{r.name}</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#EFEAE0] dark:bg-[#2E2925] text-[#8C6E58] dark:text-[#C5B4A3] font-mono shrink-0">{formatRuleSchedule(r)}</span>
+                {r.desk_only && <span title="僅桌前空檔提醒" aria-label="僅桌前空檔提醒" className="text-[var(--wasat-text-muted)] shrink-0"><Monitor className="w-3 h-3" /></span>}
+              </div>
+              <input type="checkbox" checked={r.enabled} aria-label={`啟用規則 ${r.name}`} onClick={(e) => e.stopPropagation()} onChange={() => void handleToggleRule(r)} className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer shrink-0" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {breakDraft && (
+        <BreakAdvancedSection draft={breakDraft} deskKeywords={deskKeywords} triggeringBreak={triggeringBreak} onBreakChange={(patch) => setBreakDraft((prev) => (prev ? { ...prev, ...patch } : prev))} onDeskKeywordsChange={setDeskKeywords} onTriggerBreak={handleTriggerBreak} />
+      )}
+
+      {notice && (
+        <div className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.isErr ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800" : "bg-[#4F8A6E]/12 text-[#4F8A6E] dark:text-[#6EB08F] border border-[#4F8A6E]/30"}`}>
+          {notice.isErr ? <XCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+          <span className="truncate">{notice.text}</span>
+        </div>
+      )}
+
+      <div className="flex justify-end pt-0.5">
+        <button type="button" disabled={saving || !breakDraft} onClick={() => void handleSaveAll()} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm disabled:opacity-50 transition-colors">
+          <Save className="w-3.5 h-3.5" />
+          <span>{saving ? "儲存中..." : "儲存設定"}</span>
+        </button>
+      </div>
+
+      <ProactiveRuleModal open={modalOpen} rule={modalRule} onClose={() => setModalOpen(false)} onCreate={handleCreateRule} onUpdate={handleUpdateRule} onDelete={handleDeleteRule} onTrigger={handleTriggerRule} />
     </div>
   );
 
-  if (embedded) return content;
-
-  return <WarmInteractiveCard glowTone="terracotta" padding="md">{content}</WarmInteractiveCard>;
+  return embedded ? content : <WarmInteractiveCard glowTone="terracotta" padding="md">{content}</WarmInteractiveCard>;
 };
