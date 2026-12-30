@@ -42,9 +42,9 @@ export const LiteLLMYamlImporter: React.FC<Props> = ({ onImported, onError }) =>
   };
 
   return (
-    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-indigo-200 dark:border-indigo-800 space-y-3">
+    <div className="p-4 rounded-xl bg-[#FAF6F0] dark:bg-[#26221F] border border-[#D97757]/35 space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+        <span className="text-xs font-bold text-[#B8593B] dark:text-[#E88D6D]">
           匯入 LiteLLM config.yaml（自動解析 model_list 並建立命名供應商）
         </span>
         <input type="file" accept=".yaml,.yml" onChange={handleFileUpload} className="text-[11px]" />
@@ -76,7 +76,7 @@ export const LiteLLMYamlImporter: React.FC<Props> = ({ onImported, onError }) =>
         type="button"
         disabled={importing || !yamlText.trim()}
         onClick={handleImport}
-        className="px-4 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-50"
+        className="px-4 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white text-xs font-bold disabled:opacity-50 transition-colors"
       >
         {importing ? "解析匯入中..." : "解析 YAML 並建立供應商"}
       </button>

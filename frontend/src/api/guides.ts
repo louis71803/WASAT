@@ -1,7 +1,14 @@
 export type GuideSlug =
   | "firefly-setup"
   | "discord-setup"
-  | "google-oauth-setup";
+  | "google-oauth-setup"
+  | "ai-models-setup"
+  | "presence-setup"
+  | "role-chat"
+  | "role-worker"
+  | "role-embedding"
+  | "role-vision"
+  | "role-decision";
 
 export type GuideLang = "zh-TW" | "en";
 

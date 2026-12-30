@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import type { PersonaResponse } from "@/api/agent";
+import type { GuideSlug } from "@/api/guides";
 import {
   modelRolesApi,
   type ModelRoleName,
@@ -10,6 +11,7 @@ import type { LLMProviderResponse } from "@/api/settings";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { DecisionGatePanel } from "@/components/settings/DecisionGatePanel";
 import { FeatureModulesPanel } from "@/components/settings/FeatureModulesPanel";
+import { GuideDocModal } from "@/components/settings/GuideDocModal";
 import { MemoryMaintenancePanel } from "@/components/settings/MemoryMaintenancePanel";
 import {
   ModelRoleAccordionRow,
@@ -18,7 +20,8 @@ import {
 } from "@/components/settings/ModelRoleAccordionRow";
 import { ProactiveCompanionPanel } from "@/components/settings/ProactiveCompanionPanel";
 import { SemanticMemoryPanel } from "@/components/settings/SemanticMemoryPanel";
-import { CheckCircle2, Eye, Pin, Save, SlidersHorizontal, XCircle } from "lucide-react";
+import { VisionRolePanel } from "@/components/settings/VisionRolePanel";
+import { CheckCircle2, Save, SlidersHorizontal, XCircle } from "lucide-react";
 
 interface Props {
   providers: LLMProviderResponse[];
@@ -35,9 +38,17 @@ const ROLE_META: ReadonlyArray<RoleMetaItem> = [
   { key: "chat", label: "💬 主對話 (Chat)", desc: "日常聊天、排程管理與記帳（點擊展開陪伴與護眼設定）", emptyModelLabel: "使用供應商預設模型" },
   { key: "worker", label: "⚡ 背景任務 (Worker)", desc: "主動陪伴、護眼提醒、日記批註、月報與夜間記憶整理（點擊展開功能開關）", emptyModelLabel: "跟隨主對話模型" },
   { key: "embedding", label: "🧠 語意記憶 (Embedding)", desc: "跨對話語意記憶（點擊展開語意搜尋與索引設定）", emptyModelLabel: "未指派（請選擇 Embedding 模型）" },
-  { key: "vision", label: "👁️ 視覺閱讀 (Vision)", desc: "圖片與 PDF 內容辨識（點擊查看閱讀與保留說明）", emptyModelLabel: "跟隨主對話模型" },
+  { key: "vision", label: "👁️ 視覺閱讀 (Vision)", desc: "圖片、PDF、貼圖與梗圖辨識（點擊展開清理工具與手冊）", emptyModelLabel: "跟隨主對話模型" },
   { key: "decision", label: "🎯 智慧分流 (Decision)", desc: "訊息自動分類與安全確認（支援 System One / OpenAI）", emptyModelLabel: "未啟用（留空）" },
 ];
+
+const ROLE_GUIDES: Record<ModelRoleName, { slug: GuideSlug; title: string }> = {
+  chat: { slug: "role-chat", title: "主對話 — 你的專屬日常夥伴" },
+  worker: { slug: "role-worker", title: "背景任務 — 幕後整理小幫手" },
+  embedding: { slug: "role-embedding", title: "語意記憶 — 幫夥伴記住長遠往事" },
+  vision: { slug: "role-vision", title: "視覺閱讀 — 看懂照片、PDF 與梗圖" },
+  decision: { slug: "role-decision", title: "智慧分流 — 秒速判斷的省電小腦" },
+};
 
 const EMPTY_DRAFT: Record<ModelRoleName, RoleDraft> = {
   chat: { provider_id: null, model: "" },
@@ -72,6 +83,7 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
   const [testResults, setTestResults] = useState<Partial<Record<ModelRoleName, RoleConnectionTestResponse>>>({});
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; isErr: boolean } | null>(null);
+  const [activeGuide, setActiveGuide] = useState<{ slug: GuideSlug; title: string } | null>(null);
 
   useEffect(() => {
     if (!roles) return;
@@ -161,23 +173,7 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
       );
     }
     if (role === "vision") {
-      return (
-        <div className="p-3.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] space-y-2 text-xs text-[var(--wasat-text)]">
-          <div className="font-extrabold flex items-center gap-2">
-            <Eye className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-            <span>圖片與 PDF 內容辨識說明</span>
-          </div>
-          <ul className="space-y-1.5 text-[11px] text-[var(--wasat-text-muted)] leading-relaxed list-disc pl-4">
-            <li>上傳照片或收據時會自動校正方向並智慧縮圖，辨識後可直接交由夥伴記帳或記錄排程。</li>
-            <li>大份 PDF 文件會自動拆批閱讀並整合重點摘錄，避免超過單次閱讀上限。</li>
-            <li>
-              未釘選的原檔在滿 30 天後會自動清理以節省空間，文字摘錄將永久保留；重要檔案可在聊天室點擊
-              <Pin className="w-3 h-3 inline mx-1 text-[#D97757]" />
-              永久保護不被清除。
-            </li>
-          </ul>
-        </div>
-      );
+      return <VisionRolePanel onOpenGuide={() => setActiveGuide(ROLE_GUIDES.vision)} />;
     }
     return <DecisionGatePanel embedded refreshKey={refreshKey} />;
   };
@@ -214,6 +210,7 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
             onChangeDraft={(patch) => updateRoleDraft(meta.key, patch)}
             onChangeManualMode={(manual) => setManualMode((prev) => ({ ...prev, [meta.key]: manual }))}
             onTest={() => void handleTestRole(meta.key)}
+            onOpenGuide={() => setActiveGuide(ROLE_GUIDES[meta.key])}
           >
             {renderExpandedContent(meta.key)}
           </ModelRoleAccordionRow>
@@ -231,6 +228,13 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
           <span>{saving ? "儲存中..." : "儲存角色分配"}</span>
         </button>
       </div>
+
+      <GuideDocModal
+        open={activeGuide !== null}
+        slug={activeGuide?.slug ?? "role-chat"}
+        title={activeGuide?.title ?? ""}
+        onClose={() => setActiveGuide(null)}
+      />
     </div>
   );
 

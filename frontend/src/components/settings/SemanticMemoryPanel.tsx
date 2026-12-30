@@ -1,23 +1,18 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Brain, CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle, Brain, CheckCircle2, ChevronDown, ChevronRight, XCircle } from "lucide-react";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import type { RoleAssignmentState } from "@/api/modelRoles";
-import {
-  semanticMemoryApi,
-  type SemanticMemoryStatusResponse,
-  type SemanticTestResponse,
-} from "@/api/semanticMemory";
+import { semanticMemoryApi, type SemanticMemoryStatusResponse } from "@/api/semanticMemory";
 import { SemanticMemoryActionsBar } from "./SemanticMemoryActionsBar";
 
 interface Props {
-  embeddingRole: RoleAssignmentState | null;
+  embeddingRole?: RoleAssignmentState | null;
   decisionConfigured?: boolean;
   refreshKey: number;
   embedded?: boolean;
 }
 
 export const SemanticMemoryPanel: React.FC<Props> = ({
-  embeddingRole,
   decisionConfigured = false,
   refreshKey,
   embedded = false,
@@ -25,15 +20,13 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
   const [status, setStatus] = useState<SemanticMemoryStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [reindexing, setReindexing] = useState(false);
   const [clearing, setClearing] = useState(false);
-
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [autoRecallEnabled, setAutoRecallEnabled] = useState(false);
   const [autoRecallTopK, setAutoRecallTopK] = useState(3);
   const [autoRecallMinScore, setAutoRecallMinScore] = useState(0.55);
-  const [testResult, setTestResult] = useState<SemanticTestResponse | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; isErr: boolean } | null>(null);
 
   const syncFromStatus = (res: SemanticMemoryStatusResponse) => {
@@ -55,22 +48,20 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
   }, []);
 
   useEffect(() => {
-    loadStatus();
+    void loadStatus();
   }, [loadStatus, refreshKey]);
 
   const handleToggleEnabled = async (nextVal: boolean) => {
     const turningOn = nextVal && !enabled;
     setEnabled(nextVal);
-    if (turningOn) {
-      setAutoRecallEnabled(true);
-    }
+    if (turningOn) setAutoRecallEnabled(true);
     setSaving(true);
     setFeedback(null);
     try {
       syncFromStatus(
         await semanticMemoryApi.updateConfig(
-          turningOn ? { enabled: nextVal, auto_recall_enabled: true } : { enabled: nextVal },
-        ),
+          turningOn ? { enabled: nextVal, auto_recall_enabled: true } : { enabled: nextVal }
+        )
       );
     } catch (err) {
       setFeedback({ text: `切換開關失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
@@ -91,23 +82,11 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
         auto_recall_min_score: autoRecallMinScore,
       });
       syncFromStatus(updated);
-      setFeedback({ text: "語意向量記憶設定已儲存！", isErr: false });
+      setFeedback({ text: "語意記憶設定已儲存！", isErr: false });
     } catch (err) {
       setFeedback({ text: `儲存失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleTest = async () => {
-    setTesting(true);
-    setTestResult(null);
-    try {
-      setTestResult(await semanticMemoryApi.testConnection());
-    } catch (err) {
-      setTestResult({ ok: false, dimensions: null, latency_ms: 0, message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setTesting(false);
     }
   };
 
@@ -146,55 +125,28 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
   };
 
   if (loading) {
-    if (embedded) {
-      return <div className="text-xs text-[var(--wasat-text-muted)] py-2">載入長期語意記憶設定中...</div>;
-    }
-    return (
-      <WarmInteractiveCard glowTone="neutral" padding="md" className="text-xs text-[var(--wasat-text-muted)]">
-        載入長期語意記憶設定中...
-      </WarmInteractiveCard>
-    );
+    const body = <div className="text-xs text-[var(--wasat-text-muted)] py-2">載入長期語意記憶設定中...</div>;
+    return embedded ? body : <WarmInteractiveCard glowTone="neutral" padding="md">{body}</WarmInteractiveCard>;
   }
 
-  const routeLabel = embeddingRole?.configured
-    ? `${embeddingRole.effective_provider_name} · ${embeddingRole.effective_model}`
-    : "尚未指派語意模型";
+  const rowCls =
+    "flex items-center justify-between gap-3 rounded-xl border border-[#E6DCCE] dark:border-[#3A342E] bg-[#FAF6F0]/75 dark:bg-[#211E1B] px-3.5 py-2.5 cursor-pointer hover:border-[#D97757]/45 transition-colors select-none";
+  const inputCls =
+    "w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-[#DFD4C4] dark:border-[#3A342E] bg-[#FFFDF9] dark:bg-[#191614] text-[var(--wasat-text)]";
 
   const content = (
-    <div className="space-y-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!embedded && (
-              <h2 className="text-sm font-extrabold flex items-center gap-2">
-                <Brain className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-                長期語意記憶
-              </h2>
-            )}
-            {status?.sqlite_vec_available ? (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">
-                ⚡ 高速向量引擎
-              </span>
-            ) : (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 font-bold">
-                🪶 內建向量引擎
-              </span>
-            )}
-          </div>
-          <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
-            結合關鍵字與語意搜尋，讓夥伴能跨對話與日記想起過去聊過的內容（目前模型：{routeLabel}）
-          </p>
-        </div>
-        <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-          <input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => handleToggleEnabled(e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
-          <span>啟用長期語意記憶</span>
-        </label>
-      </div>
+    <form onSubmit={(e) => void handleSave(e)} className="space-y-3 text-xs">
+      {!embedded && (
+        <h2 className="text-sm font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">
+          <Brain className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+          <span>長期語意記憶</span>
+        </h2>
+      )}
 
       {status && status.mismatched_count > 0 && (
-        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
+        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-[11px] flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>偵測到 {status.mismatched_count} 筆向量索引與目前模型「{status.embedding_model || "未設定"}」不符，建議點擊「重建全部索引」以確保維度對齊。</span>
+          <span>偵測到 {status.mismatched_count} 筆索引與目前模型「{status.embedding_model || "未設定"}」不符，建議點擊「重建」對齊維度。</span>
         </div>
       )}
 
@@ -205,72 +157,62 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
         </div>
       )}
 
-      {testResult && (
-        <div className={`p-2.5 rounded-xl text-xs font-mono flex items-center gap-2 ${testResult.ok ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-600 border border-rose-200"}`}>
-          {testResult.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <XCircle className="w-4 h-4 shrink-0" />}
-          <span>{testResult.message}</span>
-        </div>
-      )}
+      <div className="space-y-1.5">
+        <label className={rowCls}>
+          <span className="font-bold text-[var(--wasat-text)]">啟用長期語意記憶</span>
+          <input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => void handleToggleEnabled(e.target.checked)} className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer shrink-0" />
+        </label>
+
+        <label className={rowCls}>
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="font-bold text-[var(--wasat-text)] truncate">對話時自動聯想過去記憶</span>
+            {decisionConfigured && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#EFEAE0] dark:bg-[#2E2925] text-[var(--wasat-text-muted)] shrink-0">智慧分流把關</span>
+            )}
+          </span>
+          <input type="checkbox" checked={autoRecallEnabled} onChange={(e) => setAutoRecallEnabled(e.target.checked)} className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer shrink-0" />
+        </label>
+      </div>
+
+      <div className="rounded-xl border border-[#E6DCCE] dark:border-[#3A342E] bg-[#FAF6F0]/50 dark:bg-[#211E1B]/70 overflow-hidden">
+        <button type="button" onClick={() => setShowAdvanced((v) => !v)} className="w-full px-3.5 py-2 flex items-center gap-1.5 text-[11px] font-bold text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] transition-colors">
+          {showAdvanced ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+          <span>進階搜尋參數（參考 {autoRecallTopK} 筆 · 門檻 {autoRecallMinScore.toFixed(2)}）</span>
+        </button>
+
+        {showAdvanced && (
+          <div className="px-3.5 pb-3 pt-2 border-t border-dashed border-[#E6DCCE] dark:border-[#3A342E] grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">每次參考記憶筆數（1 – 5）</label>
+              <input type="number" min={1} max={5} value={autoRecallTopK} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setAutoRecallTopK(Math.max(1, Math.min(5, n))); }} className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">相關程度門檻（0.30 – 0.90）</label>
+              <input type="number" min={0.3} max={0.9} step={0.05} value={autoRecallMinScore} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setAutoRecallMinScore(Math.max(0.3, Math.min(0.9, n))); }} className={inputCls} />
+            </div>
+          </div>
+        )}
+      </div>
 
       {feedback && (
-        <div className={`p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 ${feedback.isErr ? "bg-rose-50 text-rose-600 border border-rose-200" : "bg-emerald-50 text-emerald-600 border border-emerald-200"}`}>
-          {feedback.isErr ? <XCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+        <div className={`px-3 py-2 rounded-xl text-[11px] font-semibold flex items-center gap-2 border ${feedback.isErr ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border-rose-200 dark:border-rose-800" : "bg-[#4F8A6E]/12 text-[#3D6E56] dark:text-[#86C4A4] border-[#4F8A6E]/30"}`}>
+          {feedback.isErr ? <XCircle className="w-3.5 h-3.5 shrink-0" /> : <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
           <span>{feedback.text}</span>
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-4 text-xs">
-        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="font-bold text-slate-800 dark:text-slate-200 flex flex-wrap items-center gap-1.5">
-                <span>對話時自動聯想過去記憶</span>
-                {decisionConfigured && (
-                  <span className="text-[10px] font-normal text-[var(--wasat-text-muted)]">
-                    · 已由智慧分流把關，純閒聊自動略過
-                  </span>
-                )}
-              </div>
-              <div className="text-[10px] text-slate-500">開啟語意記憶時預設同步啟用，每次提問會自動從過往對話與日記中找出最相關的片段提供夥伴參考</div>
-            </div>
-            <label className="flex items-center gap-2 font-bold cursor-pointer">
-              <input type="checkbox" checked={autoRecallEnabled} onChange={(e) => setAutoRecallEnabled(e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
-              <span>啟用自動聯想</span>
-            </label>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">每次參考記憶筆數（1 – 5，預設 3）</label>
-              <input type="number" min={1} max={5} value={autoRecallTopK} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setAutoRecallTopK(Math.max(1, Math.min(5, n))); }} className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">相關程度門檻（0.30 – 0.90，預設 0.55）</label>
-              <input type="number" min={0.3} max={0.9} step={0.05} value={autoRecallMinScore} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setAutoRecallMinScore(Math.max(0.3, Math.min(0.9, n))); }} className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
-            </div>
-          </div>
-        </div>
-
-        <SemanticMemoryActionsBar
-          indexedMessages={status?.indexed_messages ?? 0}
-          indexedDiaries={status?.indexed_diaries ?? 0}
-          lastIndexedAt={status?.last_indexed_at ?? null}
-          saving={saving}
-          testing={testing}
-          reindexing={reindexing}
-          clearing={clearing}
-          onTest={handleTest}
-          onReindex={handleReindex}
-          onClear={handleClear}
-        />
-      </form>
-    </div>
+      <SemanticMemoryActionsBar
+        indexedMessages={status?.indexed_messages ?? 0}
+        indexedDiaries={status?.indexed_diaries ?? 0}
+        sqliteVecAvailable={Boolean(status?.sqlite_vec_available)}
+        saving={saving}
+        reindexing={reindexing}
+        clearing={clearing}
+        onReindex={(rebuild) => void handleReindex(rebuild)}
+        onClear={() => void handleClear()}
+      />
+    </form>
   );
 
-  if (embedded) return content;
-
-  return (
-    <WarmInteractiveCard glowTone="sage" padding="md">
-      {content}
-    </WarmInteractiveCard>
-  );
+  return embedded ? content : <WarmInteractiveCard glowTone="sage" padding="md">{content}</WarmInteractiveCard>;
 };

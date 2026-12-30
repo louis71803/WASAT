@@ -53,7 +53,7 @@ export const GoogleSyncConfigFields: React.FC<Props> = ({
             type="checkbox"
             checked={bidirectionalEnabled}
             onChange={(e) => onChangeBidirectionalEnabled(e.target.checked)}
-            className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+            className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer"
           />
         </label>
 

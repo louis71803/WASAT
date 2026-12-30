@@ -155,7 +155,7 @@ export const DismissibleNoticeBanner: React.FC<DismissibleNoticeBannerProps> = (
             type="checkbox"
             checked={dismissed}
             onChange={(e) => setDismissed(e.target.checked)}
-            className="w-3.5 h-3.5 rounded text-indigo-600 cursor-pointer"
+            className="w-3.5 h-3.5 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer"
           />
           <span>{dismissLabel}</span>
         </label>

@@ -233,11 +233,11 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
         <label className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between cursor-pointer">
           <span className="font-bold">同步行程至 Google 日曆</span>
-          <input type="checkbox" checked={syncCalendar} disabled={saving} onChange={(e) => handleToggle("sync_calendar", e.target.checked)} className="w-4 h-4 rounded text-indigo-600" />
+          <input type="checkbox" checked={syncCalendar} disabled={saving} onChange={(e) => handleToggle("sync_calendar", e.target.checked)} className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer" />
         </label>
         <label className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between cursor-pointer">
           <span className="font-bold">同步待辦、提醒與帶截止日習慣至 Google Tasks</span>
-          <input type="checkbox" checked={syncTasks} disabled={saving} onChange={(e) => handleToggle("sync_tasks", e.target.checked)} className="w-4 h-4 rounded text-indigo-600" />
+          <input type="checkbox" checked={syncTasks} disabled={saving} onChange={(e) => handleToggle("sync_tasks", e.target.checked)} className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer" />
         </label>
       </div>
 
@@ -271,7 +271,7 @@ export const GoogleSyncPanel: React.FC<Props> = ({ embedded = false, onStatusCha
           leftSlot={
             <>
               <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-                <input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => handleToggle("enabled", e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
+                <input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => handleToggle("enabled", e.target.checked)} className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer" />
                 <span>啟用 Google 同步</span>
               </label>
               {noticeDismissed && <NoticeFooterTriggers onOpenGuide={() => setGuideOpen(true)} onReopenNotice={() => setNoticeDismissed(false)} />}

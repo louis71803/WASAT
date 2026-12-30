@@ -13,6 +13,7 @@ import {
 } from "@/api/settings";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { ExternalIntegrationsSection } from "@/components/settings/ExternalIntegrationsSection";
+import { GuideDocModal } from "@/components/settings/GuideDocModal";
 import { LlmProviderPanel } from "@/components/settings/LlmProviderPanel";
 import { ModelRoleAssignmentCard } from "@/components/settings/ModelRoleAssignmentCard";
 import { SettingsAccordionItem } from "@/components/settings/SettingsAccordionItem";
@@ -20,7 +21,7 @@ import { SettingsAppearanceBar } from "@/components/settings/SettingsAppearanceB
 import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCard";
 import { useAppStore } from "@/stores/useAppStore";
 import { useAvatarStore } from "@/stores/useAvatarStore";
-import { Bot, KeyRound, Palette, Settings } from "lucide-react";
+import { BookOpen, Bot, KeyRound, Palette, Settings } from "lucide-react";
 
 interface SettingsPageProps {
   defaultExpandedRole?: ModelRoleName | null;
@@ -41,6 +42,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ defaultExpandedRole 
   const [webRadarConfig, setWebRadarConfig] = useState<WebRadarConfigResponse | null>(null);
   const [stickerConfig, setStickerConfig] = useState<StickerConfigResponse | null>(null);
   const [hubRefreshKey, setHubRefreshKey] = useState(0);
+  const [aiGuideOpen, setAiGuideOpen] = useState(false);
 
   const loadModelHub = useCallback(async () => {
     const [provList, rolesRes] = await Promise.all([
@@ -148,9 +150,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ defaultExpandedRole 
 
       {/* 大分類 2：AI 供應商連線設定 */}
       <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-4">
-        <div className="flex items-center gap-2">
-          <Bot className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
-          <h2 className="text-sm font-extrabold text-[var(--wasat-text)]">AI 供應商連線設定</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Bot className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
+            <h2 className="text-sm font-extrabold text-[var(--wasat-text)]">AI 供應商連線設定</h2>
+            <button
+              type="button"
+              title="查看 AI 模型設定手冊"
+              aria-label="查看 AI 模型設定手冊"
+              onClick={() => setAiGuideOpen(true)}
+              className="p-1 rounded-lg text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:bg-[var(--wasat-accent-soft)] transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         <SettingsAccordionItem
@@ -177,6 +190,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ defaultExpandedRole 
       <div id="cubic-simulator">
         <CubicSimulatorCard />
       </div>
+
+      <GuideDocModal
+        open={aiGuideOpen}
+        slug="ai-models-setup"
+        title="AI 供應商與五角色模型設定手冊"
+        onClose={() => setAiGuideOpen(false)}
+      />
     </div>
   );
 };

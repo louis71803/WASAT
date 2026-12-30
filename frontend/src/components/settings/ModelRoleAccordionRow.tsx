@@ -2,7 +2,7 @@ import React from "react";
 import type { ModelRoleName, RoleConnectionTestResponse } from "@/api/modelRoles";
 import type { LLMProviderResponse } from "@/api/settings";
 import { WarmSelect } from "@/components/common/WarmSelect";
-import { ChevronDown, RotateCw } from "lucide-react";
+import { BookOpen, ChevronDown, RotateCw } from "lucide-react";
 
 export interface RoleDraft {
   provider_id: number | null;
@@ -33,6 +33,7 @@ interface Props {
   onChangeDraft: (patch: Partial<RoleDraft>) => void;
   onChangeManualMode: (manual: boolean) => void;
   onTest: () => void;
+  onOpenGuide?: () => void;
   children: React.ReactNode;
 }
 
@@ -51,6 +52,7 @@ export const ModelRoleAccordionRow: React.FC<Props> = ({
   onChangeDraft,
   onChangeManualMode,
   onTest,
+  onOpenGuide,
   children,
 }) => {
   const emptyModelText =
@@ -87,7 +89,23 @@ export const ModelRoleAccordionRow: React.FC<Props> = ({
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
           <div className="lg:col-span-4 min-w-0">
-            <div className="text-xs font-extrabold text-[var(--wasat-text)]">{meta.label}</div>
+            <div className="flex items-center gap-1 min-w-0">
+              <span className="text-xs font-extrabold text-[var(--wasat-text)] truncate">{meta.label}</span>
+              {onOpenGuide && (
+                <button
+                  type="button"
+                  title="查看說明手冊"
+                  aria-label={`查看 ${meta.label} 說明手冊`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenGuide();
+                  }}
+                  className="p-1 rounded-lg text-[var(--wasat-text-muted)] hover:text-[#D97757] dark:hover:text-[#E88D6D] hover:bg-[var(--wasat-accent-soft)] transition-colors shrink-0"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
             <div className="text-[11px] text-[var(--wasat-text-muted)] truncate">{meta.desc}</div>
           </div>
 

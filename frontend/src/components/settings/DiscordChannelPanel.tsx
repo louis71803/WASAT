@@ -235,7 +235,7 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-              <input type="checkbox" checked={enabled} disabled={!installed || saving} onChange={(e) => handleToggleEnabled(e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
+              <input type="checkbox" checked={enabled} disabled={!installed || saving} onChange={(e) => handleToggleEnabled(e.target.checked)} className="w-4 h-4 rounded accent-[#D97757] dark:accent-[#E88D6D] cursor-pointer" />
               <span>啟用 Discord 機器人</span>
             </label>
             <button type="button" onClick={loadStatus} className="p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757]" title="重新整理連線狀態">
