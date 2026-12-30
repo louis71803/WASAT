@@ -107,6 +107,7 @@ class DiscordBotManager:
                 burst.target_message,
                 merged_content=burst.merged_text,
                 merged_attachments=burst.merged_attachments,
+                merged_stickers=burst.stickers,
                 reference_message=burst.reference_message,
             )
 
@@ -123,12 +124,15 @@ class DiscordBotManager:
             if not accepted:
                 return
             raw_atts = list(getattr(message, "attachments", None) or [])
-            if not clean_text and not raw_atts:
+            raw_stickers = list(getattr(message, "stickers", None) or [])
+            if not clean_text and not raw_atts and not raw_stickers:
                 return
             key = (str(getattr(message.channel, "id", "")), str(getattr(message.author, "id", "")))
             await debouncer.enqueue(
                 key,
-                BufferedDiscordMessage(message=message, clean_text=clean_text, attachments=raw_atts),
+                BufferedDiscordMessage(
+                    message=message, clean_text=clean_text, attachments=raw_atts, stickers=raw_stickers
+                ),
                 debounce_ms=cfg.debounce_ms,
             )
 

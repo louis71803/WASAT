@@ -38,6 +38,7 @@ from app.channels.discord.reactions import (
 )
 from app.channels.discord.reply_context import extract_discord_reply_prefix
 from app.channels.discord.sticker_delivery import send_reply_sticker_to_channel
+from app.channels.discord.sticker_intake import collect_discord_stickers_and_gifs
 from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
 from app.core.database import get_db_connection
 from app.core.events import UserRepliedEvent, event_bus
@@ -201,9 +202,10 @@ async def handle_discord_message(
     *,
     merged_content: str | None = None,
     merged_attachments: list[Any] | None = None,
+    merged_stickers: list[Any] | None = None,
     reference_message: Any | None = None,
 ) -> None:
-    """Route incoming Discord message with #notify silence, react_only, daily thread, bubbles, and drafts."""
+    """Route incoming Discord message with #notify silence, stickers/GIFs, react_only, bubbles, and drafts."""
     if not client.user or message.author.id == client.user.id:
         return
 
@@ -219,7 +221,10 @@ async def handle_discord_message(
     effective_raw_atts = (
         list(merged_attachments) if merged_attachments is not None else list(getattr(message, "attachments", None) or [])
     )
-    if not clean_text and not effective_raw_atts:
+    effective_stickers = (
+        list(merged_stickers) if merged_stickers is not None else list(getattr(message, "stickers", None) or [])
+    )
+    if not clean_text and not effective_raw_atts and not effective_stickers:
         return
 
     async with get_db_connection() as db:
@@ -229,6 +234,15 @@ async def handle_discord_message(
         attachment_ids, att_warnings = await _ingest_discord_attachments(
             db, message, conv_id, raw_attachments=effective_raw_atts
         )
+        sticker_att_ids, clean_text, had_visual_media = await collect_discord_stickers_and_gifs(
+            db,
+            message=message,
+            raw_text=clean_text,
+            stickers=effective_stickers,
+            conv_id=conv_id,
+            remaining_slots=max(0, MAX_STANDALONE_ATTACHMENTS - len(attachment_ids)),
+        )
+        attachment_ids.extend(sticker_att_ids)
         if not clean_text and not attachment_ids:
             if att_warnings:
                 await message.reply("\n".join(att_warnings), mention_author=False)
@@ -240,7 +254,7 @@ async def handle_discord_message(
             db,
             conversation_id=conv_id,
             user_text=clean_text,
-            has_attachments=bool(attachment_ids or effective_raw_atts),
+            has_attachments=bool(attachment_ids or effective_raw_atts or had_visual_media),
             has_reply_prefix=bool(reply_prefix),
         )
         if react_verdict.react_only and react_verdict.emoji and await _try_add_discord_reaction(message, react_verdict.emoji):
@@ -255,42 +269,24 @@ async def handle_discord_message(
         effective_text = prepend_reply_prefix(clean_text, reply_prefix)
         async with message.channel.typing():
             chat_resp = await run_agent_chat_sync(
-                db,
-                user_message=effective_text,
-                conversation_id=conv_id,
-                channel="discord",
-                attachment_ids=attachment_ids,
+                db, user_message=effective_text, conversation_id=conv_id, channel="discord", attachment_ids=attachment_ids,
             )
 
-    bubbles = chat_resp.bubbles if chat_resp.bubbles else [chat_resp.reply]
-    if att_warnings:
-        bubbles = [*att_warnings, *bubbles]
+    bubbles = [*att_warnings, *(chat_resp.bubbles if chat_resp.bubbles else [chat_resp.reply])]
     drafts = chat_resp.transaction_drafts or []
     asst_id = chat_resp.assistant_message_id
     pid = chat_resp.persona_id or daily_conv.persona_id
     shared_attachments = list(chat_resp.attachments or [])
     reply_sticker = getattr(chat_resp, "sticker", None)
-
-    if drafts:
-        notify_target = await _resolve_dedicated_notify_channel(client, cfg, current_channel_id)
-        if notify_target is not None:
-            await _send_bubbles_to_channel(
-                message, bubbles, attach_drafts_inline=None, assistant_msg_id=asst_id, persona_id=pid
-            )
-            if shared_attachments:
-                await send_shared_attachments_to_channel(message.channel, shared_attachments)
-            if reply_sticker:
-                await send_reply_sticker_to_channel(message.channel, reply_sticker, assistant_msg_id=asst_id, persona_id=pid)
-            for draft in drafts:
-                embed = build_draft_embed(draft)
-                view = create_draft_confirm_view(draft)
-                await notify_target.send(embed=embed, view=view)
-            return
+    notify_target = await _resolve_dedicated_notify_channel(client, cfg, current_channel_id) if drafts else None
 
     await _send_bubbles_to_channel(
-        message, bubbles, attach_drafts_inline=drafts, assistant_msg_id=asst_id, persona_id=pid
+        message, bubbles, attach_drafts_inline=None if notify_target else drafts, assistant_msg_id=asst_id, persona_id=pid
     )
     if shared_attachments:
         await send_shared_attachments_to_channel(message.channel, shared_attachments)
     if reply_sticker:
         await send_reply_sticker_to_channel(message.channel, reply_sticker, assistant_msg_id=asst_id, persona_id=pid)
+    if notify_target is not None:
+        for draft in drafts:
+            await notify_target.send(embed=build_draft_embed(draft), view=create_draft_confirm_view(draft))

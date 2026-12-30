@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
@@ -84,8 +84,65 @@ def guess_initial_category(kind: str, filename: str) -> str:
     return "other"
 
 
+_ANIMATED_FORMAT_INFO: dict[str, tuple[str, str]] = {
+    "GIF": ("image/gif", ".gif"),
+    "WEBP": ("image/webp", ".webp"),
+    "PNG": ("image/png", ".png"),
+}
+
+
+def _frame_visual_metrics(frame: Image.Image) -> tuple[float, float]:
+    """Compute (opaque_ratio, grayscale_stddev) on a 32x32 thumbnail to spot blank frames."""
+    rgba = frame.convert("RGBA").resize((32, 32), Image.Resampling.BILINEAR)
+    alpha_bytes = rgba.getchannel("A").tobytes()
+    opaque_ratio = sum(1 for a in alpha_bytes if a > 16) / max(1, len(alpha_bytes))
+    gray = rgba.convert("L")
+    stddev = float(ImageStat.Stat(gray).stddev[0]) if gray.size[0] else 0.0
+    return opaque_ratio, stddev
+
+
+def select_representative_frame(img: Image.Image) -> Image.Image:
+    """Pick a non-blank representative frame for animated GIF/APNG/WebP (zero cost for static)."""
+    n_frames = int(getattr(img, "n_frames", 1) or 1)
+    if not getattr(img, "is_animated", False) or n_frames <= 1:
+        return img
+
+    raw_indices = [0, min(n_frames // 4, n_frames - 1), min(n_frames // 2, n_frames - 1), min((3 * n_frames) // 4, n_frames - 1), n_frames - 1]
+    sample_indices = list(dict.fromkeys(raw_indices))[:5]
+
+    best_frame: Image.Image | None = None
+    best_score = -1.0
+    for idx in sample_indices:
+        img.seek(idx)
+        cur = img.convert("RGBA")
+        opaque_ratio, stddev = _frame_visual_metrics(cur)
+        is_blank = opaque_ratio < 0.10 or stddev < 8.0
+        if idx == 0 and not is_blank:
+            return cur
+        score = stddev if opaque_ratio >= 0.10 else stddev * opaque_ratio
+        if best_frame is None or score > best_score:
+            best_score = score
+            best_frame = cur
+    return best_frame if best_frame is not None else img.convert("RGBA")
+
+
+def _encode_image_to_jpeg_bytes(img: Image.Image) -> bytes:
+    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+        rgba = img.convert("RGBA")
+        bg = Image.new("RGB", rgba.size, (255, 255, 255))
+        bg.paste(rgba, mask=rgba.split()[3])
+        rgb_img = bg
+    else:
+        rgb_img = img.convert("RGB")
+    if max(rgb_img.size) > MAX_IMAGE_LONG_EDGE:
+        rgb_img.thumbnail((MAX_IMAGE_LONG_EDGE, MAX_IMAGE_LONG_EDGE), Image.Resampling.LANCZOS)
+    buf = BytesIO()
+    rgb_img.save(buf, format="JPEG", quality=JPEG_QUALITY, optimize=True)
+    return buf.getvalue()
+
+
 def process_image_bytes(raw_bytes: bytes) -> tuple[bytes, str, str]:
-    """EXIF-transpose, downscale to long edge <= 1600px, and encode as quality-85 JPEG."""
+    """Preserve animated GIF/APNG/WebP intact; otherwise EXIF-transpose, resize <= 1600px, JPEG-85."""
     if not raw_bytes:
         raise ValueError("上傳的圖片檔案為空，請重新選擇圖片。")
     if len(raw_bytes) > MAX_IMAGE_RAW_BYTES:
@@ -93,21 +150,12 @@ def process_image_bytes(raw_bytes: bytes) -> tuple[bytes, str, str]:
 
     try:
         with Image.open(BytesIO(raw_bytes)) as opened:
+            fmt = (opened.format or "").upper()
+            if getattr(opened, "is_animated", False) and int(getattr(opened, "n_frames", 1) or 1) > 1 and fmt in _ANIMATED_FORMAT_INFO:
+                anim_mime, anim_ext = _ANIMATED_FORMAT_INFO[fmt]
+                return raw_bytes, anim_mime, anim_ext
             img = ImageOps.exif_transpose(opened)
-            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-                rgba = img.convert("RGBA")
-                bg = Image.new("RGB", rgba.size, (255, 255, 255))
-                bg.paste(rgba, mask=rgba.split()[3])
-                rgb_img = bg
-            else:
-                rgb_img = img.convert("RGB")
-
-            if max(rgb_img.size) > MAX_IMAGE_LONG_EDGE:
-                rgb_img.thumbnail((MAX_IMAGE_LONG_EDGE, MAX_IMAGE_LONG_EDGE), Image.Resampling.LANCZOS)
-
-            buf = BytesIO()
-            rgb_img.save(buf, format="JPEG", quality=JPEG_QUALITY, optimize=True)
-            return buf.getvalue(), "image/jpeg", ".jpg"
+            return _encode_image_to_jpeg_bytes(img), "image/jpeg", ".jpg"
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise ValueError(f"Invalid or corrupted image file: {exc}") from exc
 
@@ -119,8 +167,17 @@ def bytes_to_data_uri(data: bytes, mime_type: str = "image/jpeg") -> str:
 
 
 def encode_image_file_as_data_uri(file_path: Path, mime_type: str = "image/jpeg") -> str:
-    """Read an image file from disk and return a base64 data URI."""
-    return bytes_to_data_uri(file_path.read_bytes(), mime_type=mime_type)
+    """Read an image file from disk; for animated images, render a representative non-blank JPEG frame."""
+    raw = file_path.read_bytes()
+    if mime_type in ("image/gif", "image/webp", "image/png") or file_path.suffix.lower() in (".gif", ".webp", ".png"):
+        try:
+            with Image.open(BytesIO(raw)) as opened:
+                if getattr(opened, "is_animated", False) and int(getattr(opened, "n_frames", 1) or 1) > 1:
+                    rep = select_representative_frame(opened)
+                    return bytes_to_data_uri(_encode_image_to_jpeg_bytes(rep), mime_type="image/jpeg")
+        except (UnidentifiedImageError, OSError, ValueError):
+            pass
+    return bytes_to_data_uri(raw, mime_type=mime_type)
 
 
 def extract_pdf_payload(

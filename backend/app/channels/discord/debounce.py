@@ -22,6 +22,7 @@ class BufferedDiscordMessage:
     message: Any
     clean_text: str
     attachments: list[Any] = field(default_factory=list)
+    stickers: list[Any] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -32,6 +33,7 @@ class MergedDiscordBurst:
     merged_text: str
     merged_attachments: list[Any]
     reference_message: Any | None = None
+    stickers: list[Any] = field(default_factory=list)
 
 
 def merge_discord_burst(
@@ -39,7 +41,7 @@ def merge_discord_burst(
     *,
     max_attachments: int = MAX_MERGED_ATTACHMENTS,
 ) -> MergedDiscordBurst:
-    """Combine a non-empty burst into one message text, ordered attachments, and first reply target."""
+    """Combine a non-empty burst into one message text, ordered attachments, stickers, and reply target."""
     if not messages:
         raise ValueError("Cannot merge an empty Discord message burst.")
 
@@ -47,13 +49,16 @@ def merge_discord_burst(
     merged_text = "\n".join(m.clean_text.strip() for m in messages if m.clean_text and m.clean_text.strip())
 
     merged_atts: list[Any] = []
+    merged_stickers: list[Any] = []
     for item in messages:
         for att in item.attachments:
             if len(merged_atts) >= max_attachments:
                 break
             merged_atts.append(att)
-        if len(merged_atts) >= max_attachments:
-            break
+        for stk in item.stickers:
+            if len(merged_stickers) >= max_attachments:
+                break
+            merged_stickers.append(stk)
 
     reference_message: Any | None = None
     for item in messages:
@@ -66,6 +71,7 @@ def merge_discord_burst(
         merged_text=merged_text,
         merged_attachments=merged_atts,
         reference_message=reference_message,
+        stickers=merged_stickers,
     )
 
 
@@ -116,6 +122,8 @@ class DiscordMessageDebouncer:
         debounce_ms: int = 2500,
     ) -> None:
         """Buffer an incoming Discord message and either flush immediately or reset the burst timer."""
+        if not item.clean_text.strip() and not item.attachments and not item.stickers:
+            return
         buf = self._buffers.setdefault(key, [])
         buf.append(item)
         self._cancel_timer(key)

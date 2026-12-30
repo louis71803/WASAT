@@ -25,6 +25,17 @@ _IMPLICIT_COMPLETION_RE = re.compile(
     r"發給|寄給|寄出|傳給|交了|送出|做完|弄好|搞定|處理完|寫完|填完|買好|剛發|剛寄|剛交|已經.*了"
 )
 _STICKER_LOCK_RE = re.compile(r"梗圖|貼圖|表情包|動圖|giphy|klipy|\bgif\b|鬥圖", re.IGNORECASE)
+_GIF_CDN_URL_RE = re.compile(
+    r"^https?://(?:(?:media\d*|c|static)\.)?"
+    r"(?:tenor\.com|giphy\.com|klipy\.com|media\.discordapp\.net|cdn\.discordapp\.com)/",
+    re.IGNORECASE,
+)
+
+
+def _has_non_gif_web_url(text: str) -> bool:
+    """Return True if text contains at least one URL that is not a pure GIF picker / image CDN link."""
+    urls = extract_urls_from_text(text)
+    return any(not _GIF_CDN_URL_RE.match(u.strip()) for u in urls)
 
 
 def _extract_last_turn_tool_domains(history: list[dict[str, Any]]) -> set[str]:
@@ -149,8 +160,8 @@ async def collect_active_state_locks(
         if short_titles:
             hints.append(f"Pending todos: [{'; '.join(short_titles)}]")
 
-    # Lock 7: Explicit user URL with Web Radar enabled -> auto-lock web_search domain
-    if user_message and extract_urls_from_text(user_message) and await is_web_radar_enabled(db):
+    # Lock 7: Explicit user URL with Web Radar enabled -> auto-lock web_search domain (skip pure GIF CDN links)
+    if user_message and _has_non_gif_web_url(user_message) and await is_web_radar_enabled(db):
         locked.add("web_search")
         hints.append("user_url_present")
 
