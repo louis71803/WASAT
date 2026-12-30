@@ -5,6 +5,7 @@ import {
   NoticeFooterTriggers,
   useDismissibleNotice,
 } from "@/components/settings/DismissibleNoticeBanner";
+import { DiscordRhythmControls } from "@/components/settings/DiscordRhythmControls";
 import { GuideDocModal } from "@/components/settings/GuideDocModal";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { MessageSquare, ShieldAlert, CheckCircle2, XCircle, Save, Send, RefreshCw } from "lucide-react";
@@ -26,6 +27,8 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
   const [allowedUserId, setAllowedUserId] = useState("");
   const [notifyChannelId, setNotifyChannelId] = useState("");
   const [chatChannelId, setChatChannelId] = useState("");
+  const [debounceMs, setDebounceMs] = useState(2500);
+  const [reactOnlyEnabled, setReactOnlyEnabled] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useDismissibleNotice("discord_intent_notice");
   const handshakeTimersRef = useRef<number[]>([]);
@@ -45,6 +48,8 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
       setAllowedUserId(res.config.allowed_user_id);
       setNotifyChannelId(res.config.notify_channel_id);
       setChatChannelId(res.config.chat_channel_id);
+      setDebounceMs(res.config.debounce_ms ?? 2500);
+      setReactOnlyEnabled(res.config.react_only_enabled ?? true);
       onStatusChange?.(res);
 
       if (pollIfConnecting && res.config.enabled && !res.running && !res.last_error) {
@@ -68,18 +73,13 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
       const res = await discordApi.getStatus();
       syncFromResponse(res);
     } catch (err) {
-      setFeedback({
-        text: `讀取 Discord 狀態失敗：${err instanceof Error ? err.message : String(err)}`,
-        isErr: true,
-      });
+      setFeedback({ text: `讀取 Discord 狀態失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
       setLoading(false);
     }
   }, [syncFromResponse]);
 
-  useEffect(() => {
-    loadStatus();
-  }, [loadStatus]);
+  useEffect(() => { loadStatus(); }, [loadStatus]);
 
   const handleToggleEnabled = async (nextVal: boolean) => {
     setEnabled(nextVal);
@@ -88,15 +88,9 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
     try {
       const res = await discordApi.updateConfig({ enabled: nextVal });
       syncFromResponse(res, nextVal);
-      setFeedback({
-        text: nextVal ? "已啟用 Discord Bot 並嘗試背景連線" : "已停用 Discord Bot 連線",
-        isErr: false,
-      });
+      setFeedback({ text: nextVal ? "已啟用 Discord Bot 並嘗試背景連線" : "已停用 Discord Bot 連線", isErr: false });
     } catch (err) {
-      setFeedback({
-        text: `切換開關失敗：${err instanceof Error ? err.message : String(err)}`,
-        isErr: true,
-      });
+      setFeedback({ text: `切換開關失敗：${err instanceof Error ? err.message : String(err)}`, isErr: true });
     } finally {
       setSaving(false);
     }
@@ -113,6 +107,8 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
         allowed_user_id: allowedUserId,
         notify_channel_id: notifyChannelId,
         chat_channel_id: chatChannelId,
+        debounce_ms: debounceMs,
+        react_only_enabled: reactOnlyEnabled,
       });
       syncFromResponse(res, enabled);
       setFeedback({ text: "Discord 設定已儲存並即時套用！", isErr: false });
@@ -228,41 +224,31 @@ export const DiscordChannelPanel: React.FC<Props> = ({ embedded = false, onStatu
           </div>
         </div>
 
+        <DiscordRhythmControls
+          debounceMs={debounceMs}
+          reactOnlyEnabled={reactOnlyEnabled}
+          disabled={saving}
+          onChangeDebounceMs={setDebounceMs}
+          onChangeReactOnlyEnabled={setReactOnlyEnabled}
+        />
+
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={enabled}
-                disabled={!installed || saving}
-                onChange={(e) => handleToggleEnabled(e.target.checked)}
-                className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
-              />
+              <input type="checkbox" checked={enabled} disabled={!installed || saving} onChange={(e) => handleToggleEnabled(e.target.checked)} className="w-4 h-4 rounded text-indigo-600 cursor-pointer" />
               <span>啟用 Discord 機器人</span>
             </label>
-            <button
-              type="button"
-              onClick={loadStatus}
-              className="p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757]"
-              title="重新整理連線狀態"
-            >
+            <button type="button" onClick={loadStatus} className="p-1.5 rounded-lg border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:text-[#D97757]" title="重新整理連線狀態">
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
             {embedded && !installed && (
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">
-                ⚠️ 尚未安裝 Discord 套件
-              </span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-bold">⚠️ 尚未安裝 Discord 套件</span>
             )}
             {embedded && running && status?.bot_user && (
-              <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
-                ({status.bot_user})
-              </span>
+              <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300">({status.bot_user})</span>
             )}
             {noticeDismissed && (
-              <NoticeFooterTriggers
-                onOpenGuide={() => setGuideOpen(true)}
-                onReopenNotice={() => setNoticeDismissed(false)}
-              />
+              <NoticeFooterTriggers onOpenGuide={() => setGuideOpen(true)} onReopenNotice={() => setNoticeDismissed(false)} />
             )}
           </div>
 

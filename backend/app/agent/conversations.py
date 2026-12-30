@@ -1,5 +1,8 @@
 """Conversation thread CRUD: listing, archiving, renaming, and L1-safe deletion."""
 
+import json
+from typing import Any
+
 import aiosqlite
 
 from app.agent.attachments import (
@@ -11,7 +14,9 @@ from app.agent.schemas import (
     ConversationPatchRequest,
     ConversationSummary,
     MessageItem,
+    ToolReceipt,
 )
+from app.agent.tool_receipts import build_tool_receipt
 from app.core.events import MemoryDeleteRequestedEvent, event_bus
 
 
@@ -71,17 +76,77 @@ async def get_conversation_detail(
     raw_msgs = [dict(r) for r in await msg_cursor.fetchall()]
     att_by_msg = await get_attachments_by_message_ids(db, [int(m["id"]) for m in raw_msgs])
 
-    # Filter out internal tool result records (role == 'tool') and empty intermediate assistant messages
+    # Filter out internal tool records while reconstructing per-turn ToolReceipts (zero DB migration)
     filtered_msgs: list[MessageItem] = []
+    call_args_map: dict[str, tuple[str, dict[str, Any]]] = {}
+    pending_receipts: list[ToolReceipt] = []
+
     for m in raw_msgs:
         role = str(m.get("role", ""))
         content = str(m.get("content") or "").strip()
+        tc_raw = m.get("tool_calls_json")
+
+        if role == "user":
+            pending_receipts.clear()
+            call_args_map.clear()
+            msg_id = int(m["id"])
+            filtered_msgs.append(MessageItem(**m, attachments=att_by_msg.get(msg_id, [])))
+            continue
+
+        if role == "assistant" and tc_raw:
+            try:
+                tc_list = json.loads(str(tc_raw))
+                if isinstance(tc_list, list):
+                    for tc in tc_list:
+                        if not isinstance(tc, dict):
+                            continue
+                        tc_id = str(tc.get("id") or "")
+                        fn = tc.get("function") if isinstance(tc.get("function"), dict) else {}
+                        t_name = str(fn.get("name") or "")
+                        raw_args = fn.get("arguments")
+                        parsed_args: dict[str, Any] = {}
+                        if isinstance(raw_args, str) and raw_args.strip():
+                            try:
+                                loaded = json.loads(raw_args)
+                                if isinstance(loaded, dict):
+                                    parsed_args = loaded
+                            except json.JSONDecodeError:
+                                parsed_args = {}
+                        elif isinstance(raw_args, dict):
+                            parsed_args = raw_args
+                        if tc_id and t_name:
+                            call_args_map[tc_id] = (t_name, parsed_args)
+            except (json.JSONDecodeError, TypeError):
+                pass
+            if not content:
+                continue
+
         if role == "tool":
+            t_name, t_args = "", {}
+            if tc_raw:
+                try:
+                    meta = json.loads(str(tc_raw))
+                    if isinstance(meta, dict):
+                        tc_id = str(meta.get("tool_call_id") or "")
+                        mapped_name, mapped_args = call_args_map.get(tc_id, ("", {}))
+                        t_name = str(meta.get("name") or mapped_name or "")
+                        t_args = mapped_args
+                except (json.JSONDecodeError, TypeError):
+                    pass
+            if t_name:
+                receipt = build_tool_receipt(t_name, t_args, str(m.get("content") or ""))
+                if receipt is not None:
+                    pending_receipts.append(receipt)
             continue
-        if role == "assistant" and not content and m.get("tool_calls_json"):
-            continue
+
         msg_id = int(m["id"])
-        filtered_msgs.append(MessageItem(**m, attachments=att_by_msg.get(msg_id, [])))
+        attached_receipts = list(pending_receipts) if role == "assistant" else []
+        if role == "assistant":
+            pending_receipts.clear()
+            call_args_map.clear()
+        filtered_msgs.append(
+            MessageItem(**m, attachments=att_by_msg.get(msg_id, []), tool_receipts=attached_receipts)
+        )
 
     return ConversationDetailResponse(**dict(conv), messages=filtered_msgs)
 

@@ -14,9 +14,15 @@ from app.channels.discord.config import (
     get_masked_discord_config,
     parse_allowed_user_ids,
 )
+from app.channels.discord.debounce import (
+    BufferedDiscordMessage,
+    DiscordMessageDebouncer,
+    MergedDiscordBurst,
+)
 from app.channels.discord.message_handler import (
     handle_discord_message,
     handle_discord_raw_reaction_add,
+    should_accept_discord_message,
     split_message_content,
 )
 from app.channels.discord.notify_dispatch import dispatch_proactive_to_discord
@@ -43,6 +49,7 @@ class DiscordBotManager:
         self._task: asyncio.Task[None] | None = None
         self._last_error: str | None = None
         self._event_bus_bound: bool = False
+        self._debouncer: DiscordMessageDebouncer | None = None
 
     @property
     def is_running(self) -> bool:
@@ -94,9 +101,36 @@ class DiscordBotManager:
             except (discord.DiscordException, OSError) as exc:  # pragma: no cover
                 logger.warning("Discord slash command sync warning: %s", exc)
 
+        async def _flush_burst(burst: MergedDiscordBurst) -> None:
+            await handle_discord_message(
+                client,
+                burst.target_message,
+                merged_content=burst.merged_text,
+                merged_attachments=burst.merged_attachments,
+                reference_message=burst.reference_message,
+            )
+
+        debouncer = DiscordMessageDebouncer(_flush_burst)
+        self._debouncer = debouncer
+
         @client.event
         async def on_message(message: Any) -> None:
-            await handle_discord_message(client, message)
+            if not client.user or message.author.id == client.user.id:
+                return
+            async with get_db_connection() as db:
+                cfg = await get_discord_runtime_config(db)
+            accepted, clean_text = should_accept_discord_message(client, message, cfg)
+            if not accepted:
+                return
+            raw_atts = list(getattr(message, "attachments", None) or [])
+            if not clean_text and not raw_atts:
+                return
+            key = (str(getattr(message.channel, "id", "")), str(getattr(message.author, "id", "")))
+            await debouncer.enqueue(
+                key,
+                BufferedDiscordMessage(message=message, clean_text=clean_text, attachments=raw_atts),
+                debounce_ms=cfg.debounce_ms,
+            )
 
         @client.event
         async def on_raw_reaction_add(payload: Any) -> None:
@@ -142,6 +176,9 @@ class DiscordBotManager:
 
     async def stop(self) -> None:
         """Gracefully close Discord connection and cancel the background task."""
+        if self._debouncer is not None:
+            self._debouncer.cancel_all()
+            self._debouncer = None
         if self._client:
             discord = importlib.import_module("discord")
             try:

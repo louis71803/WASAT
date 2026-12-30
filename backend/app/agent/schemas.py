@@ -102,6 +102,7 @@ class MessageItem(BaseModel):
     tool_calls_json: str | None = None
     created_at: str
     attachments: list[AttachmentSummary] = Field(default_factory=list)
+    tool_receipts: list[ToolReceipt] = Field(default_factory=list)
 
 
 class ConversationSummary(BaseModel):

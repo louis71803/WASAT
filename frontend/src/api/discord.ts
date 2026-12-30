@@ -7,6 +7,8 @@ export interface DiscordConfigMasked {
   allowed_user_id: string;
   notify_channel_id: string;
   chat_channel_id: string;
+  debounce_ms: number;
+  react_only_enabled: boolean;
 }
 
 export interface DiscordConfigUpdate {
@@ -15,6 +17,8 @@ export interface DiscordConfigUpdate {
   allowed_user_id?: string;
   notify_channel_id?: string;
   chat_channel_id?: string;
+  debounce_ms?: number;
+  react_only_enabled?: boolean;
 }
 
 export interface DiscordStatusResponse {

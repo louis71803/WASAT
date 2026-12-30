@@ -15,6 +15,7 @@ from app.agent.attachments import (
 )
 from app.agent.daily_rotation import get_active_daily_conversation
 from app.agent.loop import run_agent_chat_sync
+from app.agent.react_only import evaluate_discord_react_only
 from app.agent.reply_context import prepend_reply_prefix
 from app.channels.discord.config import (
     DiscordRuntimeConfig,
@@ -38,6 +39,7 @@ from app.channels.discord.reactions import (
 from app.channels.discord.reply_context import extract_discord_reply_prefix
 from app.channels.discord.views import build_draft_embed, create_draft_confirm_view
 from app.core.database import get_db_connection
+from app.core.events import UserRepliedEvent, event_bus
 
 logger = logging.getLogger("channels.discord.messages")
 
@@ -50,6 +52,7 @@ __all__ = [
     "lookup_notify_message",
     "record_bot_message",
     "record_notify_message",
+    "should_accept_discord_message",
     "split_message_content",
 ]
 
@@ -121,9 +124,11 @@ async def _ingest_discord_attachments(
     db: aiosqlite.Connection,
     message: Any,
     conv_id: int,
+    *,
+    raw_attachments: list[Any] | None = None,
 ) -> tuple[list[int], list[str]]:
     """Download supported Discord images/PDFs within size/count limits and save them."""
-    raw_atts = list(getattr(message, "attachments", None) or [])
+    raw_atts = list(raw_attachments if raw_attachments is not None else (getattr(message, "attachments", None) or []))
     if not raw_atts:
         return [], []
     saved_ids: list[int] = []
@@ -155,53 +160,106 @@ async def _ingest_discord_attachments(
     return saved_ids, warnings
 
 
-async def handle_discord_message(client: Any, message: Any) -> None:
-    """Route incoming Discord message with #notify silence, per-persona daily thread, and draft routing."""
+def should_accept_discord_message(
+    client: Any,
+    message: Any,
+    cfg: DiscordRuntimeConfig,
+) -> tuple[bool, str]:
+    """Validate bot self-ignore, allowlist, #notify silence, and channel routing; return (ok, clean_text)."""
+    if not client.user or message.author.id == client.user.id:
+        return False, ""
+    if not is_user_allowed(message.author.id, cfg.allowed_user_id):
+        return False, ""
+    current_channel_id = str(getattr(message.channel, "id", ""))
+    if _is_dedicated_notify_channel(current_channel_id, cfg):
+        return False, ""
+    is_dm = bool(getattr(message.channel, "type", None) and str(message.channel.type) == "private")
+    is_designated = bool(cfg.chat_channel_id and current_channel_id == cfg.chat_channel_id)
+    is_mentioned = client.user in getattr(message, "mentions", [])
+    if not (is_dm or is_designated or is_mentioned):
+        return False, ""
+    clean_text = str(message.content or "").replace(f"<@{client.user.id}>", "").strip()
+    return True, clean_text
+
+
+async def _try_add_discord_reaction(message: Any, emoji: str) -> bool:
+    add_fn = getattr(message, "add_reaction", None)
+    if not callable(add_fn):
+        return False
+    try:
+        await add_fn(emoji)
+        return True
+    except Exception as exc:  # noqa: BLE001 — fall back to normal text reply on permission/API error
+        logger.debug("Discord add_reaction(%s) failed, falling back to text reply: %s", emoji, exc)
+        return False
+
+
+async def handle_discord_message(
+    client: Any,
+    message: Any,
+    *,
+    merged_content: str | None = None,
+    merged_attachments: list[Any] | None = None,
+    reference_message: Any | None = None,
+) -> None:
+    """Route incoming Discord message with #notify silence, react_only, daily thread, bubbles, and drafts."""
     if not client.user or message.author.id == client.user.id:
         return
 
     async with get_db_connection() as db:
         cfg = await get_discord_runtime_config(db)
 
-    if not is_user_allowed(message.author.id, cfg.allowed_user_id):
+    accepted, default_clean = should_accept_discord_message(client, message, cfg)
+    if not accepted:
         return
 
     current_channel_id = str(getattr(message.channel, "id", ""))
-    if _is_dedicated_notify_channel(current_channel_id, cfg):
+    clean_text = merged_content.strip() if merged_content is not None else default_clean
+    effective_raw_atts = (
+        list(merged_attachments) if merged_attachments is not None else list(getattr(message, "attachments", None) or [])
+    )
+    if not clean_text and not effective_raw_atts:
         return
 
-    is_dm = bool(getattr(message.channel, "type", None) and str(message.channel.type) == "private")
-    is_designated = bool(cfg.chat_channel_id and current_channel_id == cfg.chat_channel_id)
-    is_mentioned = client.user in getattr(message, "mentions", [])
-
-    if not (is_dm or is_designated or is_mentioned):
-        return
-
-    clean_text = str(message.content or "").replace(f"<@{client.user.id}>", "").strip()
-    has_raw_attachments = bool(getattr(message, "attachments", None))
-    if not clean_text and not has_raw_attachments:
-        return
-
-    async with message.channel.typing(), get_db_connection() as db:
+    async with get_db_connection() as db:
         daily_conv = await get_active_daily_conversation(db, create_if_missing=True)
         assert daily_conv is not None
         conv_id = daily_conv.id
-        attachment_ids, att_warnings = await _ingest_discord_attachments(db, message, conv_id)
+        attachment_ids, att_warnings = await _ingest_discord_attachments(
+            db, message, conv_id, raw_attachments=effective_raw_atts
+        )
         if not clean_text and not attachment_ids:
             if att_warnings:
                 await message.reply("\n".join(att_warnings), mention_author=False)
             return
         reply_prefix = await extract_discord_reply_prefix(
-            db, message, getattr(client.user, "id", None)
+            db, reference_message or message, getattr(client.user, "id", None)
         )
-        effective_text = prepend_reply_prefix(clean_text, reply_prefix)
-        chat_resp = await run_agent_chat_sync(
+        react_verdict = await evaluate_discord_react_only(
             db,
-            user_message=effective_text,
             conversation_id=conv_id,
-            channel="discord",
-            attachment_ids=attachment_ids,
+            user_text=clean_text,
+            has_attachments=bool(attachment_ids or effective_raw_atts),
+            has_reply_prefix=bool(reply_prefix),
         )
+        if react_verdict.react_only and react_verdict.emoji and await _try_add_discord_reaction(message, react_verdict.emoji):
+            await db.execute(
+                "INSERT INTO messages (conversation_id, role, content) VALUES (?, 'user', ?)",
+                (conv_id, clean_text),
+            )
+            await db.execute("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?", (conv_id,))
+            await db.commit()
+            await event_bus.publish(UserRepliedEvent(channel="discord", conversation_id=conv_id))
+            return
+        effective_text = prepend_reply_prefix(clean_text, reply_prefix)
+        async with message.channel.typing():
+            chat_resp = await run_agent_chat_sync(
+                db,
+                user_message=effective_text,
+                conversation_id=conv_id,
+                channel="discord",
+                attachment_ids=attachment_ids,
+            )
 
     bubbles = chat_resp.bubbles if chat_resp.bubbles else [chat_resp.reply]
     if att_warnings:

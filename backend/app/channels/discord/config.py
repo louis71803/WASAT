@@ -18,7 +18,11 @@ DISCORD_SETTING_KEYS = (
     "discord_allowed_user_id",
     "discord_notify_channel_id",
     "discord_chat_channel_id",
+    "discord_debounce_ms",
+    "discord_react_only_enabled",
 )
+DEFAULT_DISCORD_DEBOUNCE_MS = 2500
+MAX_DISCORD_DEBOUNCE_MS = 6000
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +34,18 @@ class DiscordRuntimeConfig:
     allowed_user_id: str
     notify_channel_id: str
     chat_channel_id: str
+    debounce_ms: int = DEFAULT_DISCORD_DEBOUNCE_MS
+    react_only_enabled: bool = True
+
+
+def _parse_debounce_ms(raw: str | None) -> int:
+    if raw is None or not str(raw).strip():
+        return DEFAULT_DISCORD_DEBOUNCE_MS
+    try:
+        val = int(str(raw).strip())
+    except ValueError:
+        return DEFAULT_DISCORD_DEBOUNCE_MS
+    return max(0, min(MAX_DISCORD_DEBOUNCE_MS, val))
 
 
 def _parse_bool(raw: str, default: bool = False) -> bool:
@@ -79,6 +95,8 @@ async def get_discord_runtime_config(db: aiosqlite.Connection) -> DiscordRuntime
         allowed_user_id=mapping.get("discord_allowed_user_id", "").strip(),
         notify_channel_id=mapping.get("discord_notify_channel_id", "").strip(),
         chat_channel_id=mapping.get("discord_chat_channel_id", "").strip(),
+        debounce_ms=_parse_debounce_ms(mapping.get("discord_debounce_ms")),
+        react_only_enabled=_parse_bool(mapping.get("discord_react_only_enabled", "true"), default=True),
     )
 
 
@@ -92,6 +110,8 @@ async def get_masked_discord_config(db: aiosqlite.Connection) -> DiscordConfigMa
         allowed_user_id=rt.allowed_user_id,
         notify_channel_id=rt.notify_channel_id,
         chat_channel_id=rt.chat_channel_id,
+        debounce_ms=rt.debounce_ms,
+        react_only_enabled=rt.react_only_enabled,
     )
 
 
@@ -142,6 +162,18 @@ async def update_discord_config(
     for key, val in field_map:
         if val is not None:
             await _upsert_setting(db, key, val.strip(), is_secret=False)
+
+    if payload.debounce_ms is not None:
+        clamped = max(0, min(MAX_DISCORD_DEBOUNCE_MS, int(payload.debounce_ms)))
+        await _upsert_setting(db, "discord_debounce_ms", str(clamped), is_secret=False)
+
+    if payload.react_only_enabled is not None:
+        await _upsert_setting(
+            db,
+            "discord_react_only_enabled",
+            "true" if payload.react_only_enabled else "false",
+            is_secret=False,
+        )
 
     await db.commit()
     return await get_masked_discord_config(db)

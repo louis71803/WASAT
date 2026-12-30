@@ -6,6 +6,7 @@ import {
   type ProfileFactResponse,
   type PersonaResponse,
   type ToolExecutionCard,
+  type ToolReceipt,
 } from "@/api/agent";
 import { financeApi, type TransactionDraftResponse, type FinanceOptionsResponse } from "@/api/finance";
 import type { AttachmentSummary } from "@/api/attachments";
@@ -42,6 +43,8 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
   const [optimisticUserMsg, setOptimisticUserMsg] = useState<string | null>(null);
   const [streamingDelta, setStreamingDelta] = useState("");
   const [streamingAttachments, setStreamingAttachments] = useState<AttachmentSummary[]>([]);
+  const [streamingReceipts, setStreamingReceipts] = useState<ToolReceipt[]>([]);
+  const [revealingMessageId, setRevealingMessageId] = useState<number | null>(null);
   const [liveTools, setLiveTools] = useState<ToolExecutionCard[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const { leftOpen, rightOpen, toggleLeft, toggleRight } = useAgentPaneLayout();
@@ -116,7 +119,8 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
     activeConvId, inputMsg, replyTarget, isStreaming, isUploading: attState.isUploading,
     pendingAttachments: attState.pendingAttachments, abortRef, sendingRef, streamingConvIdRef,
     setInputMsg, setReplyTarget, setHighlightedMessageId, clearPending: attState.clearPending,
-    setOptimisticUserMsg, setStreamingDelta, setStreamingAttachments, setLiveTools, setIsStreaming,
+    setOptimisticUserMsg, setStreamingDelta, setStreamingAttachments, setStreamingReceipts,
+    setRevealingMessageId, setLiveTools, setIsStreaming,
     setActiveConvId, setActiveConv, loadDraftsAndOptions, loadConversations, loadSideData,
   });
 
@@ -149,7 +153,7 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
   }, [isStreaming]);
 
   useEffect(() => () => { abortRef.current?.abort(); }, []);
-  useEffect(() => { setReplyTarget(null); }, [activeConvId, activePersona?.id]);
+  useEffect(() => { setReplyTarget(null); setRevealingMessageId(null); }, [activeConvId, activePersona?.id]);
 
   const handleReplyBubble = useCallback((target: ReplyTarget) => {
     setReplyTarget(target);
@@ -218,6 +222,8 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
         <AgentChatArea
           activeConv={activeConv} optimisticUserMsg={optimisticUserMsg}
           streamingDelta={streamingDelta} streamingAttachments={streamingAttachments}
+          streamingReceipts={streamingReceipts} revealingMessageId={revealingMessageId}
+          onClearRevealing={() => setRevealingMessageId(null)}
           isStreaming={isStreaming} appEnv={appEnv} liveTools={liveTools}
           pendingDrafts={pendingDrafts} financeOpts={financeOpts}
           inputMsg={inputMsg} textareaRef={textareaRef} messagesEndRef={messagesEndRef}

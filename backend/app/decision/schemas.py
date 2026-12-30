@@ -101,7 +101,7 @@ class DecisionConfigUpdate(BaseModel):
 class DecisionTraceItem(BaseModel):
     """Sanitized in-memory diagnostic trace entry (never stores raw sensitive user chats)."""
 
-    gate: Literal["turn_router", "forget_gate", "schedule_guard", "avatar_director"]
+    gate: Literal["turn_router", "forget_gate", "schedule_guard", "avatar_director", "discord_react_only"]
     latency_ms: int
     summary: str
     fallback: bool

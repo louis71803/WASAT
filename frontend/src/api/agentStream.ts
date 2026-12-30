@@ -3,6 +3,13 @@ import type { AttachmentSummary } from "./attachments";
 import type { AvatarCuePayload } from "./decision";
 import type { TransactionDraftResponse } from "./finance";
 
+export interface ToolReceipt {
+  tool: string;
+  status: "ok" | "error";
+  label: string;
+  detail: string;
+}
+
 export interface StreamChatPayload {
   message: string;
   conversation_id?: number;
@@ -18,6 +25,7 @@ export interface StreamChatDonePayload {
   steps_used: number;
   bubbles?: string[];
   attachments?: AttachmentSummary[];
+  tool_receipts?: ToolReceipt[];
   avatar_cue?: AvatarCuePayload | null;
   persona_id?: number | null;
 }
@@ -29,6 +37,7 @@ export interface StreamChatCallbacks {
   onToolResult?: (data: { id: string; tool_name: string; result: unknown }) => void;
   onDraft?: (draft: TransactionDraftResponse) => void;
   onAssistantAttachments?: (attachments: AttachmentSummary[]) => void;
+  onToolReceipts?: (receipts: ToolReceipt[]) => void;
   onAvatarCue?: (cue: AvatarCuePayload) => void;
   onDone?: (data: StreamChatDonePayload) => void;
   onError?: (err: Error) => void;
@@ -75,7 +84,7 @@ export async function streamAgentChat(
 
   const dispatchFrame = (
     part: string,
-    flags: { avatarCueDelivered: boolean; attachmentsDelivered: boolean }
+    flags: { avatarCueDelivered: boolean; attachmentsDelivered: boolean; receiptsDelivered: boolean }
   ) => {
     const lines = part.split("\n").map((l) => l.trim()).filter(Boolean);
     let eventType = "";
@@ -113,6 +122,11 @@ export async function streamAgentChat(
           flags.attachmentsDelivered = true;
           callbacks.onAssistantAttachments?.(parsed.attachments as AttachmentSummary[]);
         }
+      } else if (eventType === "tool_receipts") {
+        if (Array.isArray(parsed.receipts) && parsed.receipts.length > 0) {
+          flags.receiptsDelivered = true;
+          callbacks.onToolReceipts?.(parsed.receipts as ToolReceipt[]);
+        }
       } else if (eventType === "avatar_cue") {
         flags.avatarCueDelivered = true;
         callbacks.onAvatarCue?.(parsed as unknown as AvatarCuePayload);
@@ -121,6 +135,10 @@ export async function streamAgentChat(
         if (!flags.attachmentsDelivered && Array.isArray(doneData.attachments) && doneData.attachments.length > 0) {
           flags.attachmentsDelivered = true;
           callbacks.onAssistantAttachments?.(doneData.attachments);
+        }
+        if (!flags.receiptsDelivered && Array.isArray(doneData.tool_receipts) && doneData.tool_receipts.length > 0) {
+          flags.receiptsDelivered = true;
+          callbacks.onToolReceipts?.(doneData.tool_receipts);
         }
         if (!flags.avatarCueDelivered && doneData.avatar_cue) {
           flags.avatarCueDelivered = true;
@@ -135,7 +153,7 @@ export async function streamAgentChat(
   };
 
   try {
-    const flags = { avatarCueDelivered: false, attachmentsDelivered: false };
+    const flags = { avatarCueDelivered: false, attachmentsDelivered: false, receiptsDelivered: false };
     const res = await fetch("/api/v1/agent/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

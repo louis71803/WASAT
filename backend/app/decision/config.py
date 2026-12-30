@@ -47,7 +47,7 @@ def _parse_protocol(raw: str | None) -> DecisionApiProtocol:
 
 
 def record_trace(
-    gate: Literal["turn_router", "forget_gate", "schedule_guard", "avatar_director"],
+    gate: Literal["turn_router", "forget_gate", "schedule_guard", "avatar_director", "discord_react_only"],
     latency_ms: int,
     summary: str,
     *,

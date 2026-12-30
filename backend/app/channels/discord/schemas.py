@@ -12,6 +12,8 @@ class DiscordConfigMasked(BaseModel):
     allowed_user_id: str = ""
     notify_channel_id: str = ""
     chat_channel_id: str = ""
+    debounce_ms: int = 2500
+    react_only_enabled: bool = True
 
 
 class DiscordConfigUpdate(BaseModel):
@@ -22,6 +24,8 @@ class DiscordConfigUpdate(BaseModel):
     allowed_user_id: str | None = Field(default=None, max_length=256)
     notify_channel_id: str | None = Field(default=None, max_length=64)
     chat_channel_id: str | None = Field(default=None, max_length=64)
+    debounce_ms: int | None = Field(default=None, ge=0, le=6000)
+    react_only_enabled: bool | None = None
 
 
 class DiscordStatusResponse(BaseModel):

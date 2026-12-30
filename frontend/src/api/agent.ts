@@ -8,6 +8,7 @@ import {
   type StreamChatCallbacks,
   type StreamChatDonePayload,
   type StreamChatPayload,
+  type ToolReceipt,
 } from "./agentStream";
 
 export {
@@ -16,6 +17,7 @@ export {
   type StreamChatCallbacks,
   type StreamChatDonePayload,
   type StreamChatPayload,
+  type ToolReceipt,
 };
 
 export interface ToolExecutionCard {
@@ -31,6 +33,7 @@ export interface ChatResponse {
   bubbles?: string[];
   steps_used: number;
   tool_cards: ToolExecutionCard[];
+  tool_receipts?: ToolReceipt[];
   transaction_drafts: TransactionDraftResponse[];
   attachments?: AttachmentSummary[];
   avatar_cue?: AvatarCuePayload | null;
@@ -45,6 +48,8 @@ export interface MessageItem {
   tool_calls_json?: string | null;
   created_at: string;
   attachments?: AttachmentSummary[];
+  tool_receipts?: ToolReceipt[];
+  bubbles?: string[];
 }
 
 export interface ConversationSummary {
@@ -127,6 +132,7 @@ export interface SseEventMap {
   tool_result?: { id: string; tool_name: string; result: unknown };
   transaction_draft?: TransactionDraftResponse;
   assistant_attachments?: { attachments: AttachmentSummary[] };
+  tool_receipts?: { receipts: ToolReceipt[] };
   avatar_cue?: AvatarCuePayload;
   done?: StreamChatDonePayload;
 }

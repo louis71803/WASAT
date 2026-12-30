@@ -1,6 +1,6 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect } from "react";
 import { Loader2, Sparkles } from "lucide-react";
-import type { ConversationDetailResponse, PersonaResponse, ToolExecutionCard } from "@/api/agent";
+import type { ConversationDetailResponse, PersonaResponse, ToolExecutionCard, ToolReceipt } from "@/api/agent";
 import type { AttachmentSummary } from "@/api/attachments";
 import type {
   TransactionDraftResponse,
@@ -20,6 +20,9 @@ interface Props {
   optimisticUserMsg: string | null;
   streamingDelta: string;
   streamingAttachments: AttachmentSummary[];
+  streamingReceipts?: ToolReceipt[];
+  revealingMessageId?: number | null;
+  onClearRevealing?: () => void;
   isStreaming: boolean;
   appEnv: string;
   liveTools: ToolExecutionCard[];
@@ -62,6 +65,9 @@ export const AgentChatArea: React.FC<Props> = ({
   optimisticUserMsg,
   streamingDelta,
   streamingAttachments,
+  streamingReceipts,
+  revealingMessageId = null,
+  onClearRevealing,
   isStreaming,
   appEnv,
   liveTools,
@@ -102,6 +108,10 @@ export const AgentChatArea: React.FC<Props> = ({
   const activePack = useAvatarStore((s) => s.activePack);
   const chatStageExpanded = useAvatarStore((s) => s.chatStageExpanded);
   const setChatStageExpanded = useAvatarStore((s) => s.setChatStageExpanded);
+
+  const handleRevealProgress = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messagesEndRef]);
 
   useEffect(() => {
     if (!highlightedMessageId || !activeConv) return;
@@ -181,12 +191,17 @@ export const AgentChatArea: React.FC<Props> = ({
                   messageId={m.id}
                   role={m.role}
                   content={m.content}
+                  bubbles={m.bubbles}
+                  toolReceipts={m.tool_receipts}
                   speakerName={displayName}
                   createdAt={m.created_at}
+                  isRevealing={revealingMessageId === m.id}
                   isHighlighted={highlightedMessageId === m.id}
                   attachments={m.attachments}
                   onTogglePinAttachment={onTogglePinAttachment}
                   onReplyBubble={onReplyBubble}
+                  onRevealProgress={handleRevealProgress}
+                  onRevealComplete={onClearRevealing}
                 />
               ))}
 
@@ -209,6 +224,7 @@ export const AgentChatArea: React.FC<Props> = ({
                   role="assistant"
                   content={streamingDelta}
                   attachments={streamingAttachments}
+                  toolReceipts={streamingReceipts}
                   onTogglePinAttachment={onTogglePinAttachment}
                   isStreaming
                 />
