@@ -31,7 +31,7 @@ export const TimelineTodoList: React.FC<Props> = ({
 
   return (
     <>
-      <WarmInteractiveCard glowTone="sage" padding="md">
+      <WarmInteractiveCard glowTone="sage" padding="md" dataTourId="timeline-todos">
         <div className="space-y-3">
           <h2 className="text-sm font-extrabold text-[var(--wasat-text)] flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />

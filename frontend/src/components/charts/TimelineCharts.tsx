@@ -98,7 +98,7 @@ export const TimelineCharts: React.FC<Props> = ({ stats }) => {
   }));
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div data-tour-id="timeline-charts" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <WarmInteractiveCard glowTone="sage" padding="md">
         <div className="flex flex-col justify-between h-full">
           <h2 className="text-sm font-extrabold text-[var(--wasat-text)] flex items-center gap-2">

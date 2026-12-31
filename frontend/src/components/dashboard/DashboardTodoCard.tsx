@@ -73,7 +73,7 @@ export const DashboardTodoCard: React.FC<Props> = ({
 
   return (
     <>
-      <WarmInteractiveCard glowTone="sage" padding="md">
+      <WarmInteractiveCard glowTone="sage" padding="md" dataTourId="dashboard-todos">
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold text-[var(--wasat-text)] flex items-center gap-2">

@@ -26,6 +26,7 @@ interface Props {
   revealingMessageId?: number | null;
   onClearRevealing?: () => void;
   isStreaming: boolean;
+  demoLocked?: boolean;
   appEnv: string;
   liveTools: ToolExecutionCard[];
   pendingDrafts: TransactionDraftResponse[];
@@ -72,6 +73,7 @@ export const AgentChatArea: React.FC<Props> = ({
   revealingMessageId = null,
   onClearRevealing,
   isStreaming,
+  demoLocked = false,
   appEnv,
   liveTools,
   pendingDrafts,
@@ -146,6 +148,7 @@ export const AgentChatArea: React.FC<Props> = ({
     <div
       data-chat-card="true"
       data-mascot-rail="chat-top"
+      data-tour-id="agent-main-stage"
       className={`relative wasat-pane rounded-2xl flex flex-col min-w-0 ${
         isPureChatMode ? "w-full max-w-3xl mx-auto" : "flex-1"
       }`}
@@ -265,6 +268,7 @@ export const AgentChatArea: React.FC<Props> = ({
       <AgentChatInput
         inputMsg={inputMsg}
         isStreaming={isStreaming}
+        demoLocked={demoLocked}
         textareaRef={textareaRef}
         onChange={onChangeInput}
         onKeyDown={onKeyDown}

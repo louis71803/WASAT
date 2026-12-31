@@ -125,7 +125,7 @@ export const QuickExpenseForm: React.FC<Props> = ({
   }));
 
   return (
-    <WarmInteractiveCard glowTone="terracotta" padding="md" className="h-full">
+    <WarmInteractiveCard glowTone="terracotta" padding="md" className="h-full" dataTourId="dashboard-quick-expense">
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">

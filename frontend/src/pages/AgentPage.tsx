@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   agentApi,
   type ConversationSummary,
@@ -8,13 +8,14 @@ import {
   type ToolExecutionCard,
   type ToolReceipt,
 } from "@/api/agent";
-import { financeApi, type TransactionDraftResponse, type FinanceOptionsResponse } from "@/api/finance";
+import type { TransactionDraftResponse, FinanceOptionsResponse } from "@/api/finance";
 import type { AttachmentSummary } from "@/api/attachments";
 import type { MessageSticker } from "@/api/stickers";
 import { AgentMemoryPanel } from "@/components/agent/AgentMemoryPanel";
 import { ConversationSidebar } from "@/components/agent/ConversationSidebar";
 import { AgentChatArea } from "@/components/agent/AgentChatArea";
 import type { ReplyTarget } from "@/components/agent/replyQuoteParser";
+import { useAgentBootstrap } from "@/components/agent/useAgentBootstrap";
 import { useAgentChatStream } from "@/components/agent/useAgentChatStream";
 import { useAgentExternalSync } from "@/components/agent/useAgentExternalSync";
 import { useAgentPaneLayout } from "@/components/agent/useAgentPaneLayout";
@@ -26,6 +27,7 @@ import { DiaryWorkspace } from "@/components/diary/DiaryWorkspace";
 import { useAgentDiary } from "@/components/diary/useAgentDiary";
 import { useAppStore } from "@/stores/useAppStore";
 import { useAvatarStore } from "@/stores/useAvatarStore";
+import { mergeDemoConversation, useOnboardingDemoStore } from "@/stores/useOnboardingDemoStore";
 import { buildAppPath, pushAppRoute, type AgentSubTab } from "@/utils/navigation";
 
 interface AgentPageProps {
@@ -85,46 +87,24 @@ export const AgentPage: React.FC<AgentPageProps> = ({
   const attState = usePendingAttachments(activeConvId);
   const diary = useAgentDiary(featureDiaryEnabled);
   const activePersona = personas.find((p) => p.is_active) ?? personas[0] ?? null;
+  const demoActive = useOnboardingDemoStore((s) => s.active);
+  const demoTypingText = useOnboardingDemoStore((s) => s.typingText);
+  const demoIsThinking = useOnboardingDemoStore((s) => s.isThinking);
+  const demoMessages = useOnboardingDemoStore((s) => s.demoMessages);
+  const demoRevealingId = useOnboardingDemoStore((s) => s.revealingMessageId);
 
-  const loadConversations = useCallback(
-    async (includeArch = showArchived) => {
-      const [list, daily] = await Promise.all([
-        agentApi.getConversations(includeArch).catch(() => []),
-        !initializedRef.current ? agentApi.getDailyConversation().catch(() => null) : Promise.resolve(null),
-      ]);
-      setConversations(list);
-      if (!initializedRef.current) {
-        initializedRef.current = true;
-        if (daily && !sendingRef.current) setActiveConvId(daily.id);
-      }
-    },
-    [showArchived]
-  );
-
-  const loadDraftsAndOptions = useCallback(
-    async (convId = activeConvId) => {
-      const optsPromise = financeApi.getOptions().catch(() => null);
-      if (convId === null) {
-        setPendingDrafts([]);
-        const opts = await optsPromise;
-        if (opts) setFinanceOpts(opts);
-        return;
-      }
-      const [drafts, opts] = await Promise.all([financeApi.listDrafts("pending", convId).catch(() => []), optsPromise]);
-      setPendingDrafts(drafts);
-      if (opts) setFinanceOpts(opts);
-    },
-    [activeConvId]
-  );
-
-  const loadSideData = useCallback(async () => {
-    const [facts, personList] = await Promise.all([
-      agentApi.getMemoryProfile().catch(() => []),
-      agentApi.getPersonas().catch(() => []),
-    ]);
-    setProfileFacts(facts);
-    setPersonas(personList);
-  }, []);
+  const {
+    loadConversations,
+    loadDraftsAndOptions,
+    loadSideData,
+    handleJumpToMessage,
+    handleJumpToDiary,
+  } = useAgentBootstrap({
+    showArchived, activeConvId, featureDiaryEnabled, initializedRef, sendingRef,
+    setConversations, setActiveConvId, setActiveConv, setHighlightedMessageId,
+    setPendingDrafts, setFinanceOpts, setProfileFacts, setPersonas,
+    setActiveTab, openDiaryById: diary.openDiaryById,
+  });
 
   const { handlePersonaSwitched, switchingPersona } = usePersonaSwitch({
     activeConvId, setActiveConvId, setActiveConv, setPendingDrafts,
@@ -161,19 +141,34 @@ export const AgentPage: React.FC<AgentPageProps> = ({
   }, [activeConvId, loadDraftsAndOptions]);
 
   useAgentExternalSync({
-    activeConvId, isStreaming, sendingRef, setActiveConv, loadDraftsAndOptions, loadConversations,
+    activeConvId,
+    isStreaming,
+    disabled: demoActive,
+    sendingRef,
+    setActiveConv,
+    loadDraftsAndOptions,
+    loadConversations,
   });
+
+  const effectiveConv = useMemo(
+    () => (demoActive ? mergeDemoConversation(activeConv, demoMessages) : activeConv),
+    [demoActive, activeConv, demoMessages]
+  );
+  const effectiveInputMsg = demoActive && demoTypingText !== null ? demoTypingText : inputMsg;
+  const effectiveStreaming = demoActive ? demoIsThinking : isStreaming;
+  const effectiveRevealingId = demoActive ? demoRevealingId : revealingMessageId;
 
   useEffect(() => {
     if (!highlightedMessageId) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [activeConv?.messages, streamingDelta, streamingAttachments, liveTools, optimisticUserMsg, highlightedMessageId]);
+  }, [effectiveConv?.messages, streamingDelta, streamingAttachments, liveTools, optimisticUserMsg, highlightedMessageId]);
 
   useEffect(() => {
+    if (demoActive) return;
     useAvatarStore.getState().setAgentThinking(isStreaming);
     return () => useAvatarStore.getState().setAgentThinking(false);
-  }, [isStreaming]);
+  }, [isStreaming, demoActive]);
 
   useEffect(() => () => { abortRef.current?.abort(); }, []);
   useEffect(() => { setReplyTarget(null); setRevealingMessageId(null); }, [activeConvId, activePersona?.id]);
@@ -190,26 +185,8 @@ export const AgentPage: React.FC<AgentPageProps> = ({
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   }, []);
 
-  const handleJumpToMessage = useCallback(async (conversationId: number, messageId: number) => {
-    if (sendingRef.current) return;
-    setActiveTab("chat");
-    const detail = await agentApi.getConversationDetail(conversationId).catch(() => null);
-    if (!detail) return;
-    setActiveConvId(conversationId);
-    setActiveConv(detail);
-    setHighlightedMessageId(messageId);
-  }, []);
-
-  const handleJumpToDiary = useCallback(
-    async (diaryId: number) => {
-      if (!featureDiaryEnabled) return;
-      setActiveTab("diary");
-      await diary.openDiaryById(diaryId);
-    },
-    [diary, featureDiaryEnabled]
-  );
-
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (demoActive) return;
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "Escape" && replyTarget) { e.preventDefault(); setReplyTarget(null); return; }
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); executeSend(); }
@@ -252,14 +229,16 @@ export const AgentPage: React.FC<AgentPageProps> = ({
         />
       ) : (
         <AgentChatArea
-          activeConv={activeConv} optimisticUserMsg={optimisticUserMsg}
-          streamingDelta={streamingDelta} streamingAttachments={streamingAttachments}
-          streamingReceipts={streamingReceipts} streamingSticker={streamingSticker} revealingMessageId={revealingMessageId}
-          onClearRevealing={() => setRevealingMessageId(null)}
-          isStreaming={isStreaming} appEnv={appEnv} liveTools={liveTools}
-          pendingDrafts={pendingDrafts} financeOpts={financeOpts}
-          inputMsg={inputMsg} textareaRef={textareaRef} messagesEndRef={messagesEndRef}
-          onChangeInput={setInputMsg} onKeyDown={handleKeyDown} onSend={executeSend}
+          activeConv={effectiveConv} optimisticUserMsg={demoActive ? null : optimisticUserMsg}
+          streamingDelta={demoActive ? "" : streamingDelta} streamingAttachments={demoActive ? [] : streamingAttachments}
+          streamingReceipts={demoActive ? [] : streamingReceipts} streamingSticker={demoActive ? null : streamingSticker}
+          revealingMessageId={effectiveRevealingId}
+          onClearRevealing={() => { if (!demoActive) setRevealingMessageId(null); }}
+          isStreaming={effectiveStreaming} demoLocked={demoActive} appEnv={appEnv} liveTools={demoActive ? [] : liveTools}
+          pendingDrafts={demoActive ? [] : pendingDrafts} financeOpts={financeOpts}
+          inputMsg={effectiveInputMsg} textareaRef={textareaRef} messagesEndRef={messagesEndRef}
+          onChangeInput={(v) => { if (!demoActive) setInputMsg(v); }} onKeyDown={handleKeyDown}
+          onSend={() => { if (!demoActive) executeSend(); }}
           onConfirmDraft={actions.handleConfirmDraft} onCancelDraft={actions.handleCancelDraft}
           pendingAttachments={attState.pendingAttachments} uploadProgress={attState.uploadProgress}
           uploadError={attState.uploadError} isUploading={attState.isUploading}

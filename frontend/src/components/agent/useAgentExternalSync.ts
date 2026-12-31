@@ -5,6 +5,7 @@ import { useCubicStore } from "@/stores/useCubicStore";
 interface UseAgentExternalSyncArgs {
   activeConvId: number | null;
   isStreaming: boolean;
+  disabled?: boolean;
   sendingRef: React.RefObject<boolean>;
   setActiveConv: React.Dispatch<React.SetStateAction<ConversationDetailResponse | null>>;
   loadDraftsAndOptions: (convId?: number | null) => Promise<void>;
@@ -26,6 +27,7 @@ function sameMessagesSignature(
 export function useAgentExternalSync({
   activeConvId,
   isStreaming,
+  disabled = false,
   sendingRef,
   setActiveConv,
   loadDraftsAndOptions,
@@ -43,7 +45,7 @@ export function useAgentExternalSync({
     prevNotifyRef.current = lastNotifyAt;
     prevFinanceRef.current = lastFinanceAt;
 
-    if (isStreaming || sendingRef.current) return;
+    if (disabled || isStreaming || sendingRef.current) return;
     void loadDraftsAndOptions(activeConvId);
     if (activeConvId !== null) {
       void agentApi
@@ -55,6 +57,7 @@ export function useAgentExternalSync({
     }
   }, [
     activeConvId,
+    disabled,
     isStreaming,
     lastFinanceAt,
     lastNotifyAt,
@@ -65,7 +68,7 @@ export function useAgentExternalSync({
   ]);
 
   useEffect(() => {
-    if (activeConvId === null || isStreaming) return;
+    if (disabled || activeConvId === null || isStreaming) return;
 
     const syncQuietly = () => {
       if (document.visibilityState !== "visible" || sendingRef.current) return;
@@ -87,5 +90,5 @@ export function useAgentExternalSync({
       window.removeEventListener("focus", syncQuietly);
       document.removeEventListener("visibilitychange", syncQuietly);
     };
-  }, [activeConvId, isStreaming, loadDraftsAndOptions, sendingRef, setActiveConv]);
+  }, [activeConvId, disabled, isStreaming, loadDraftsAndOptions, sendingRef, setActiveConv]);
 }

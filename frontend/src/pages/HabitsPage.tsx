@@ -11,6 +11,11 @@ import { HabitCard } from "@/components/habits/HabitCard";
 import { HabitStatsGrid } from "@/components/habits/HabitStatsGrid";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { useAvatarStore } from "@/stores/useAvatarStore";
+import {
+  mergeDemoHabits,
+  mergeDemoHeatmap,
+  useOnboardingDemoStore,
+} from "@/stores/useOnboardingDemoStore";
 import { Plus, Sparkles } from "lucide-react";
 
 export const HabitsPage: React.FC = () => {
@@ -19,6 +24,10 @@ export const HabitsPage: React.FC = () => {
   const [heatmap, setHeatmap] = useState<HeatmapResponse | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitResponse | null>(null);
+  const demoActive = useOnboardingDemoStore((s) => s.active);
+  const demoHabit = useOnboardingDemoStore((s) => s.demoHabit);
+  const demoHeatmapDate = useOnboardingDemoStore((s) => s.demoHeatmapDate);
+  const triggerDemoHabitCheckin = useOnboardingDemoStore((s) => s.triggerDemoHabitCheckin);
 
   const loadData = useCallback(async () => {
     try {
@@ -37,14 +46,24 @@ export const HabitsPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
+  const effectiveHabits = useMemo(
+    () => (demoActive ? mergeDemoHabits(habits, demoHabit) : habits),
+    [demoActive, habits, demoHabit]
+  );
+
+  const effectiveHeatmap = useMemo(
+    () => (demoActive ? mergeDemoHeatmap(heatmap, demoHabit, demoHeatmapDate) : heatmap),
+    [demoActive, heatmap, demoHabit, demoHeatmapDate]
+  );
+
   const activeHabit = useMemo(
-    () => habits.find((h) => h.id === selectedHabitId) ?? null,
-    [habits, selectedHabitId]
+    () => effectiveHabits.find((h) => h.id === selectedHabitId) ?? null,
+    [effectiveHabits, selectedHabitId]
   );
 
   const stats = useMemo(() => {
-    const dailyHabits = habits.filter((h) => h.frequency_type !== "weekly");
-    const weeklyHabits = habits.filter((h) => h.frequency_type === "weekly");
+    const dailyHabits = effectiveHabits.filter((h) => h.frequency_type !== "weekly");
+    const weeklyHabits = effectiveHabits.filter((h) => h.frequency_type === "weekly");
 
     const totalDaily = dailyHabits.length;
     const completedDaily = dailyHabits.filter((h) => h.today_count >= h.target_per_day).length;
@@ -55,9 +74,13 @@ export const HabitsPage: React.FC = () => {
     const weeklyRate = totalWeekly > 0 ? Math.round((completedWeekly / totalWeekly) * 100) : 0;
 
     return { totalDaily, completedDaily, dailyRate, totalWeekly, completedWeekly, weeklyRate };
-  }, [habits]);
+  }, [effectiveHabits]);
 
   const handleQuickLog = async (habitId: number) => {
+    if (habitId < 0) {
+      triggerDemoHabitCheckin();
+      return;
+    }
     try {
       const targetHabit = habits.find((h) => h.id === habitId);
       const logRes = await habitsApi.logCheckin(habitId, { count: 1 });
@@ -78,10 +101,12 @@ export const HabitsPage: React.FC = () => {
   };
 
   const handleUndoLog = async (logId: number) => {
+    if (logId < 0) return;
     try { await habitsApi.undoLog(logId); await loadData(); } catch { /* ignore */ }
   };
 
   const handleDeleteHabit = async (habitId: number) => {
+    if (habitId < 0) return;
     try {
       await habitsApi.remove(habitId);
       if (selectedHabitId === habitId) setSelectedHabitId(null);
@@ -90,6 +115,7 @@ export const HabitsPage: React.FC = () => {
   };
 
   const handleToggleArchive = async (habit: HabitResponse) => {
+    if (habit.id < 0) return;
     try { await habitsApi.update(habit.id, { archived: !habit.archived }); await loadData(); } catch { /* ignore */ }
   };
 
@@ -113,6 +139,7 @@ export const HabitsPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            data-tour-id="habits-create-btn"
             onClick={() => { setEditingHabit(null); setModalOpen(true); }}
             className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-xs font-bold shadow-sm transition-all"
           >
@@ -124,8 +151,8 @@ export const HabitsPage: React.FC = () => {
 
       <HabitStatsGrid
         stats={stats}
-        activeDays={heatmap?.active_days ?? 0}
-        maxStreak={heatmap?.max_streak ?? 0}
+        activeDays={effectiveHeatmap?.active_days ?? 0}
+        maxStreak={effectiveHeatmap?.max_streak ?? 0}
       />
 
       <WarmInteractiveCard glowTone="sage" padding="md" mascotRail="habits-heatmap" dataTourId="habits-heatmap">
@@ -143,7 +170,7 @@ export const HabitsPage: React.FC = () => {
             >
               全部習慣
             </button>
-            {habits.map((h) => (
+            {effectiveHabits.map((h) => (
               <button
                 type="button"
                 key={h.id}
@@ -166,18 +193,18 @@ export const HabitsPage: React.FC = () => {
         </div>
 
         <HabitHeatmap
-          cells={heatmap?.cells ?? []}
+          cells={effectiveHeatmap?.cells ?? []}
           accentColor={activeHabit?.color ?? "#4F8A6E"}
         />
         </div>
       </WarmInteractiveCard>
 
-      <div className="space-y-3">
+      <div data-tour-id="habits-list" className="space-y-3">
         <div className="flex items-center justify-between px-1">
-          <h2 className="text-base font-extrabold">追蹤中習慣 ({habits.length})</h2>
+          <h2 className="text-base font-extrabold">追蹤中習慣 ({effectiveHabits.length})</h2>
         </div>
 
-        {habits.length === 0 ? (
+        {effectiveHabits.length === 0 ? (
           <WarmInteractiveCard glowTone="neutral" padding="md">
             <div className="py-8 text-center space-y-3">
               <Sparkles className="w-8 h-8 text-[#D97757] dark:text-[#E88D6D] mx-auto" />
@@ -189,13 +216,13 @@ export const HabitsPage: React.FC = () => {
           </WarmInteractiveCard>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {habits.map((habit) => (
+            {effectiveHabits.map((habit) => (
               <HabitCard
                 key={habit.id}
                 habit={habit}
                 onQuickLog={handleQuickLog}
                 onUndoLog={handleUndoLog}
-                onEdit={(h) => { setEditingHabit(h); setModalOpen(true); }}
+                onEdit={(h) => { if (h.id < 0) return; setEditingHabit(h); setModalOpen(true); }}
                 onToggleArchive={handleToggleArchive}
                 onDelete={handleDeleteHabit}
               />

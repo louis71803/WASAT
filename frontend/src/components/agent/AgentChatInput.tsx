@@ -9,6 +9,7 @@ import { useAvatarStore } from "@/stores/useAvatarStore";
 interface Props {
   inputMsg: string;
   isStreaming: boolean;
+  demoLocked?: boolean;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   onChange: (val: string) => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
@@ -28,6 +29,7 @@ interface Props {
 export const AgentChatInput: React.FC<Props> = ({
   inputMsg,
   isStreaming,
+  demoLocked = false,
   textareaRef,
   onChange,
   onKeyDown,
@@ -45,6 +47,7 @@ export const AgentChatInput: React.FC<Props> = ({
 }) => {
   const setUserTyping = useAvatarStore((s) => s.setUserTyping);
   const canSend =
+    !demoLocked &&
     !isStreaming &&
     !isUploading &&
     (Boolean(inputMsg.trim()) || pendingAttachments.length > 0);
@@ -79,9 +82,11 @@ export const AgentChatInput: React.FC<Props> = ({
           rows={1}
           placeholder="請指示記帳、習慣打卡或排程，或直接貼上/拖曳發票與 PDF..."
           value={inputMsg}
-          onFocus={() => setUserTyping(true)}
-          onBlur={() => setUserTyping(false)}
+          readOnly={demoLocked}
+          onFocus={() => { if (!demoLocked) setUserTyping(true); }}
+          onBlur={() => { if (!demoLocked) setUserTyping(false); }}
           onChange={(e) => {
+            if (demoLocked) return;
             setUserTyping(true);
             onChange(e.target.value);
           }}

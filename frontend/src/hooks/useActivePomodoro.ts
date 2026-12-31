@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { schedulerApi, type PomodoroStatusResponse } from "@/api/scheduler";
 import { useCubicStore } from "@/stores/useCubicStore";
+import { toActivePomodoroState, useOnboardingDemoStore } from "@/stores/useOnboardingDemoStore";
 
 export interface ActivePomodoroState {
   active: boolean;
@@ -42,6 +43,8 @@ export function formatPomodoroClock(seconds: number): string {
 export function useActivePomodoro(): ActivePomodoroState {
   const cubicState = useCubicStore((s) => s.state);
   const pomodoroPayload = useCubicStore((s) => s.pomodoroPayload);
+  const demoActive = useOnboardingDemoStore((s) => s.active);
+  const demoPomoRaw = useOnboardingDemoStore((s) => s.demoPomodoro);
   const [pomo, setPomo] = useState<ActivePomodoroState>(IDLE_STATE);
 
   useEffect(() => {
@@ -89,6 +92,11 @@ export function useActivePomodoro(): ActivePomodoroState {
     }, 1000);
     return () => window.clearInterval(tick);
   }, [pomo.status]);
+
+  if (demoActive && demoPomoRaw) {
+    const demoState = toActivePomodoroState(demoPomoRaw);
+    if (demoState) return demoState;
+  }
 
   return pomo;
 }

@@ -1,9 +1,25 @@
 import { create } from "zustand";
+import type { NavTab } from "@/components/layout/Sidebar";
 
 const STORAGE_KEY = "wasat_onboarding_v1";
-const ALL_TOUR_PAGES = ["dashboard", "settings", "agent", "timeline", "habits"] as const;
+export const ALL_TOUR_PAGES: readonly NavTab[] = [
+  "dashboard",
+  "settings",
+  "agent",
+  "timeline",
+  "habits",
+];
+
+export const TOUR_PAGE_LABELS: Record<NavTab, string> = {
+  dashboard: "總覽",
+  settings: "系統設定",
+  agent: "對話與日記",
+  timeline: "時間線",
+  habits: "習慣追蹤",
+};
 
 interface PersistedOnboarding {
+  active: boolean;
   dismissedAll: boolean;
   completedPages: Record<string, boolean>;
 }
@@ -11,9 +27,11 @@ interface PersistedOnboarding {
 function loadPersisted(): PersistedOnboarding {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { dismissedAll: false, completedPages: {} };
+    if (!raw) return { active: false, dismissedAll: false, completedPages: {} };
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return { dismissedAll: false, completedPages: {} };
+    if (!parsed || typeof parsed !== "object") {
+      return { active: false, dismissedAll: false, completedPages: {} };
+    }
     const rec = parsed as Record<string, unknown>;
     const completedPages: Record<string, boolean> = {};
     if (rec.completedPages && typeof rec.completedPages === "object") {
@@ -21,9 +39,13 @@ function loadPersisted(): PersistedOnboarding {
         if (typeof v === "boolean") completedPages[k] = v;
       }
     }
-    return { dismissedAll: Boolean(rec.dismissedAll), completedPages };
+    return {
+      active: Boolean(rec.active),
+      dismissedAll: Boolean(rec.dismissedAll),
+      completedPages,
+    };
   } catch {
-    return { dismissedAll: false, completedPages: {} };
+    return { active: false, dismissedAll: false, completedPages: {} };
   }
 }
 
@@ -35,8 +57,19 @@ function savePersisted(data: PersistedOnboarding): void {
   }
 }
 
-function areAllPagesCompleted(completedPages: Record<string, boolean>): boolean {
+export function areAllPagesCompleted(completedPages: Record<string, boolean>): boolean {
   return ALL_TOUR_PAGES.every((page) => Boolean(completedPages[page]));
+}
+
+export function getNextIncompletePage(
+  currentPage: NavTab,
+  completedPages: Record<string, boolean>,
+  featureHabitsEnabled: boolean
+): NavTab | null {
+  const candidates = ALL_TOUR_PAGES.filter(
+    (p) => p !== currentPage && (p !== "habits" || featureHabitsEnabled)
+  );
+  return candidates.find((p) => !completedPages[p]) ?? null;
 }
 
 interface OnboardingState {
@@ -44,35 +77,54 @@ interface OnboardingState {
   dismissedAll: boolean;
   completedPages: Record<string, boolean>;
   currentStepIndex: number;
-  currentPageKey: string;
+  currentPageKey: NavTab;
   initialEvaluated: boolean;
+  hasConfiguredProvider: boolean;
   evaluateInitialOnboarding: (providerCount: number) => void;
-  syncPage: (pageKey: string) => void;
-  startTour: (pageKey?: string) => void;
-  nextStep: (totalSteps: number, pageKey: string) => void;
+  syncPage: (pageKey: NavTab) => void;
+  startTour: (pageKey?: NavTab) => void;
+  focusPageStep: (pageKey: NavTab, stepIndex?: number) => void;
+  jumpToStep: (stepIndex: number) => void;
+  nextStep: (totalSteps: number, pageKey: NavTab) => void;
   prevStep: () => void;
-  skipCurrentPage: (pageKey: string) => void;
+  completeCurrentPage: (pageKey: NavTab) => void;
+  skipCurrentPage: (pageKey: NavTab) => void;
   dismissAll: () => void;
 }
 
 const initial = loadPersisted();
 
 export const useOnboardingStore = create<OnboardingState>((set, get) => ({
-  active: false,
+  active: initial.dismissedAll ? false : initial.active,
   dismissedAll: initial.dismissedAll,
   completedPages: initial.completedPages,
   currentStepIndex: 0,
   currentPageKey: "dashboard",
   initialEvaluated: false,
+  hasConfiguredProvider: false,
 
   evaluateInitialOnboarding: (providerCount) => {
     const state = get();
-    if (state.initialEvaluated) return;
-    const shouldActivate = !state.dismissedAll && providerCount === 0;
+    const hasProvider = providerCount > 0;
+    if (state.initialEvaluated) {
+      if (state.hasConfiguredProvider !== hasProvider) {
+        set({ hasConfiguredProvider: hasProvider });
+      }
+      return;
+    }
+    if (state.dismissedAll || areAllPagesCompleted(state.completedPages)) {
+      set({ initialEvaluated: true, hasConfiguredProvider: hasProvider, active: false });
+      return;
+    }
+    const nextActive = state.active || providerCount === 0;
+    if (nextActive !== state.active) {
+      savePersisted({ active: nextActive, dismissedAll: false, completedPages: state.completedPages });
+    }
     set({
       initialEvaluated: true,
-      active: shouldActivate ? true : state.active,
-      currentStepIndex: shouldActivate ? 0 : state.currentStepIndex,
+      hasConfiguredProvider: hasProvider,
+      active: nextActive,
+      currentStepIndex: nextActive ? 0 : state.currentStepIndex,
     });
   },
 
@@ -82,7 +134,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   },
 
   startTour: (pageKey) => {
-    savePersisted({ dismissedAll: false, completedPages: {} });
+    savePersisted({ active: true, dismissedAll: false, completedPages: {} });
     set((s) => ({
       active: true,
       dismissedAll: false,
@@ -93,30 +145,53 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
     }));
   },
 
+  focusPageStep: (pageKey, stepIndex = 0) => {
+    const state = get();
+    const nextCompleted = { ...state.completedPages };
+    delete nextCompleted[pageKey];
+    savePersisted({ active: true, dismissedAll: false, completedPages: nextCompleted });
+    set({
+      active: true,
+      dismissedAll: false,
+      completedPages: nextCompleted,
+      currentPageKey: pageKey,
+      currentStepIndex: Math.max(0, stepIndex),
+      initialEvaluated: true,
+    });
+  },
+
+  jumpToStep: (stepIndex) => set({ currentStepIndex: Math.max(0, stepIndex) }),
+
   nextStep: (totalSteps, pageKey) => {
     const state = get();
     if (state.currentStepIndex + 1 < totalSteps) {
       set({ currentStepIndex: state.currentStepIndex + 1 });
       return;
     }
-    const nextCompleted = { ...state.completedPages, [pageKey]: true };
-    const allDone = areAllPagesCompleted(nextCompleted);
-    savePersisted({ dismissedAll: allDone, completedPages: nextCompleted });
-    set({ completedPages: nextCompleted, currentStepIndex: 0, dismissedAll: allDone, active: allDone ? false : state.active });
+    get().completeCurrentPage(pageKey);
   },
 
   prevStep: () => set((s) => ({ currentStepIndex: Math.max(0, s.currentStepIndex - 1) })),
 
-  skipCurrentPage: (pageKey) => {
+  completeCurrentPage: (pageKey) => {
     const state = get();
     const nextCompleted = { ...state.completedPages, [pageKey]: true };
     const allDone = areAllPagesCompleted(nextCompleted);
-    savePersisted({ dismissedAll: allDone, completedPages: nextCompleted });
-    set({ completedPages: nextCompleted, currentStepIndex: 0, dismissedAll: allDone, active: allDone ? false : state.active });
+    const nextActive = allDone ? false : state.active;
+    savePersisted({ active: nextActive, dismissedAll: false, completedPages: nextCompleted });
+    set({
+      completedPages: nextCompleted,
+      currentStepIndex: 0,
+      active: nextActive,
+    });
+  },
+
+  skipCurrentPage: (pageKey) => {
+    get().completeCurrentPage(pageKey);
   },
 
   dismissAll: () => {
-    savePersisted({ dismissedAll: true, completedPages: get().completedPages });
+    savePersisted({ active: false, dismissedAll: true, completedPages: get().completedPages });
     set({ active: false, dismissedAll: true, currentStepIndex: 0 });
   },
 }));

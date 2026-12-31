@@ -23,7 +23,7 @@ export const SidebarTooltip: React.FC<Props> = ({
     <div
       role="tooltip"
       style={{ top, left }}
-      className="fixed z-[60] pointer-events-none wasat-tooltip-in"
+      className="fixed z-[86] pointer-events-none wasat-tooltip-in"
     >
       <div className="px-3.5 py-1.5 rounded-full bg-[#2C2621] text-[#FFFDF9] dark:bg-[#F2ECE4] dark:text-[#211E1B] shadow-lg shadow-black/15 border border-black/5 dark:border-white/10 flex items-center gap-1.5 whitespace-nowrap">
         <span className="text-xs font-bold tracking-wide">{label}</span>

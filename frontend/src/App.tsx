@@ -2,7 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { AmbientDotWave } from "./components/layout/AmbientDotWave";
 import { FloatingCompanionStage } from "./components/layout/FloatingCompanionStage";
 import { MascotOverlay } from "./components/mascot/MascotOverlay";
+import { DemoControlBar } from "./components/onboarding/DemoControlBar";
 import { SpotlightTour } from "./components/onboarding/SpotlightTour";
+import { useDemoDirector } from "./components/onboarding/useDemoDirector";
 import { Sidebar, type NavTab } from "./components/layout/Sidebar";
 import { NotificationDrawer } from "./components/layout/NotificationDrawer";
 import { ProactiveToast } from "./components/layout/ProactiveToast";
@@ -15,12 +17,13 @@ import { agentApi } from "./api/agent";
 import { cubicWsClient } from "./api/cubicWs";
 import type { ModelRoleName } from "./api/modelRoles";
 import { notificationsApi } from "./api/notifications";
-import { presenceApi } from "./api/presence";
 import { settingsApi } from "./api/settings";
+import { useBrowserPresenceHeartbeat } from "./hooks/useBrowserPresenceHeartbeat";
 import { applyPersonaAvatarIfBound } from "./components/agent/usePersonaSwitch";
 import { useCubicStore } from "./stores/useCubicStore";
 import { useAppStore } from "./stores/useAppStore";
 import { useAvatarStore } from "./stores/useAvatarStore";
+import { useOnboardingDemoStore } from "./stores/useOnboardingDemoStore";
 import { useOnboardingStore } from "./stores/useOnboardingStore";
 import {
   buildAppPath,
@@ -48,10 +51,12 @@ export function App() {
     tickTtl,
   } = useCubicStore();
   const { featureHabitsEnabled, setAppEnv, syncFeatureToggles } = useAppStore();
+  const demoActive = useOnboardingDemoStore((s) => s.active);
+  const demoHighlightTarget = useOnboardingDemoStore((s) => s.highlightTarget);
   const initAvatarPacks = useAvatarStore((s) => s.initAvatarPacks);
-  const lastActivityRef = useRef<number>(Date.now());
   const prevCubicStateRef = useRef(cubicState);
   const prevNotifyAtRef = useRef(lastNotifyAt);
+  useBrowserPresenceHeartbeat();
 
   useEffect(() => {
     void (async () => {
@@ -143,11 +148,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!featureHabitsEnabled && activeTab === "habits") {
+    if (!featureHabitsEnabled && !demoActive && activeTab === "habits") {
       pushAppRoute("/", true);
       setActiveTab("dashboard");
     }
-  }, [featureHabitsEnabled, activeTab]);
+  }, [featureHabitsEnabled, demoActive, activeTab]);
 
   useEffect(() => {
     cubicWsClient.connect(
@@ -165,59 +170,7 @@ export function App() {
     };
   }, [setUpdate, setConnected, tickTtl]);
 
-  useEffect(() => {
-    const touch = () => {
-      lastActivityRef.current = Date.now();
-      useAvatarStore.getState().setIdleStage("awake");
-    };
-    window.addEventListener("pointermove", touch, { passive: true });
-    window.addEventListener("keydown", touch, { passive: true });
-    window.addEventListener("click", touch, { passive: true });
-
-    const checkIdleSleep = () => {
-      const idleMin = (Date.now() - lastActivityRef.current) / 60000;
-      const setIdle = useAvatarStore.getState().setIdleStage;
-      if (idleMin >= 15) setIdle("sleepy_doze");
-      else if (idleMin >= 10) setIdle("sleepy_yawn");
-      else if (idleMin >= 5) setIdle("sleepy");
-      else setIdle("awake");
-    };
-
-    const pingBrowserPresence = async () => {
-      try {
-        const status = await presenceApi.getStatus();
-        if (!status.config.break_engine_enabled && !status.config.presence_host_enabled) return;
-        const idleSec = Math.max(0, Math.floor((Date.now() - lastActivityRef.current) / 1000));
-        await presenceApi.sendHeartbeat({
-          device_id: "web-browser",
-          os_type: "browser",
-          idle_sec: idleSec,
-          is_fullscreen: Boolean(document.fullscreenElement),
-          source: "browser",
-        });
-      } catch {
-        // ignore transient network failure
-      }
-    };
-
-    const initialHbTimer = window.setTimeout(() => {
-      void pingBrowserPresence();
-    }, 1500);
-    const sleepTimer = window.setInterval(checkIdleSleep, 15000);
-    const hbTimer = window.setInterval(() => {
-      void pingBrowserPresence();
-    }, 25000);
-    return () => {
-      clearTimeout(initialHbTimer);
-      clearInterval(sleepTimer);
-      clearInterval(hbTimer);
-      window.removeEventListener("pointermove", touch);
-      window.removeEventListener("keydown", touch);
-      window.removeEventListener("click", touch);
-    };
-  }, []);
-
-  const handleSelectTab = (tab: NavTab) => {
+  const navigateTab = (tab: NavTab) => {
     if (tab !== "settings") setSettingsDefaultRole(null);
     const sub =
       tab === "timeline"
@@ -227,6 +180,17 @@ export function App() {
         : undefined;
     pushAppRoute(buildAppPath(tab, sub));
     setActiveTab(tab);
+  };
+
+  const { startDemo, stopDemo, nextAct } = useDemoDirector({
+    onNavigateTab: navigateTab,
+    onForceAgentChat: () => setAgentSubTab("chat"),
+    onForceTimelineMain: () => setTimelineSubTab("timeline"),
+  });
+
+  const handleSelectTab = (tab: NavTab) => {
+    if (demoActive) stopDemo(false);
+    navigateTab(tab);
   };
 
   return (
@@ -269,7 +233,7 @@ export function App() {
               }}
             />
           )}
-          {activeTab === "habits" && featureHabitsEnabled && <HabitsPage />}
+          {activeTab === "habits" && (featureHabitsEnabled || demoActive) && <HabitsPage />}
           {activeTab === "settings" && <SettingsPage defaultExpandedRole={settingsDefaultRole} />}
         </main>
         <FloatingCompanionStage activeTab={activeTab} />
@@ -277,7 +241,14 @@ export function App() {
       </div>
       <NotificationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <ProactiveToast />
-      <SpotlightTour activeTab={activeTab} onNavigateTab={handleSelectTab} />
+      <SpotlightTour
+        activeTab={activeTab}
+        onNavigateTab={navigateTab}
+        demoActive={demoActive}
+        demoHighlightTarget={demoHighlightTarget}
+        onStartDemo={startDemo}
+      />
+      <DemoControlBar onNextAct={nextAct} onStopDemo={stopDemo} />
     </div>
   );
 }

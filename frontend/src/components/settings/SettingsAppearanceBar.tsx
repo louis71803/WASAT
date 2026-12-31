@@ -3,6 +3,7 @@ import { Sun, Moon, Radio, Terminal, Sparkles, Compass } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
 import { useMascotStore, type MascotColorMode } from "@/stores/useMascotStore";
+import { useOnboardingDemoStore } from "@/stores/useOnboardingDemoStore";
 import { useOnboardingStore } from "@/stores/useOnboardingStore";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { WarmSelect, type WarmSelectOption } from "@/components/common/WarmSelect";
@@ -29,6 +30,7 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJum
     setColorMode: setMascotColorMode,
   } = useMascotStore();
   const startTour = useOnboardingStore((s) => s.startTour);
+  const requestStartDemo = useOnboardingDemoStore((s) => s.requestStartDemo);
 
   const handleCubicClick = () => {
     if (onJumpToCubic) {
@@ -42,7 +44,7 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJum
   };
 
   const barContent = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div data-tour-id="settings-appearance-bar" className="flex flex-wrap items-center justify-between gap-3">
       {/* Appearance Mode Segmented Switch */}
       <div className="flex flex-wrap items-center gap-3">
         {!embedded && (
@@ -121,6 +123,16 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJum
         >
           <Compass className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D]" />
           <span>新手引導</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={requestStartDemo}
+          title="免 API Key 體驗 30 秒跨頁互動示範（零寫入真實資料）"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#4F8A6E]/[0.12] hover:bg-[#4F8A6E]/20 dark:bg-[#6EB08F]/[0.16] border border-[#4F8A6E]/25 text-[#3B6D55] dark:text-[#8FC9AA] transition-colors"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>互動示範</span>
         </button>
       </div>
 

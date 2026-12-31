@@ -62,7 +62,7 @@ export const BubbleContextMenu: React.FC<BubbleContextMenuProps> = ({
       ref={menuRef}
       role="menu"
       style={{ left, top }}
-      className="fixed z-[75] w-[164px] rounded-xl border border-[#E5DDD0] dark:border-[#3A342E] bg-[#FFFDF9]/95 dark:bg-[#26221F]/95 backdrop-blur-md shadow-lg p-1 text-xs text-[var(--wasat-text)]"
+      className="fixed z-[86] w-[164px] rounded-xl border border-[#E5DDD0] dark:border-[#3A342E] bg-[#FFFDF9]/95 dark:bg-[#26221F]/95 backdrop-blur-md shadow-lg p-1 text-xs text-[var(--wasat-text)]"
     >
       {canReply && (
         <button

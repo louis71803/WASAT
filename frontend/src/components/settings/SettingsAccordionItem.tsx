@@ -44,7 +44,7 @@ export const SettingsAccordionItem: React.FC<Props> = ({
   children,
 }) => {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
-  const isOpen = open !== undefined ? open : internalOpen;
+  const isOpen = forceOpen || (open !== undefined ? open : internalOpen);
 
   useEffect(() => {
     if (forceOpen && open === undefined) {

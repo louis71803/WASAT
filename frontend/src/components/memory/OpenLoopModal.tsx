@@ -85,7 +85,7 @@ export const OpenLoopModal: React.FC<Props> = ({ open, item, onClose, onCreate, 
   const inputCls = "w-full px-3 py-2 rounded-xl border border-[#DFD4C4] dark:border-[#3A342E] bg-[#FAF6F0] dark:bg-[#191614] text-xs text-[var(--wasat-text)] focus:outline-none focus:border-[#D97757] dark:focus:border-[#E88D6D]";
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#151311]/55 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[65] flex items-center justify-center p-4 bg-[#151311]/55 backdrop-blur-sm" onClick={onClose}>
       <div className="w-full max-w-md rounded-2xl bg-[#FFFDF9] dark:bg-[#211E1B] border border-[#DFD4C4] dark:border-[#3A342E] shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-3.5 border-b border-dashed border-[var(--wasat-border)] flex items-center justify-between bg-[#FAF6F0]/80 dark:bg-[#1C1917]">
           <h3 className="text-sm font-bold text-[var(--wasat-text)]">{item ? "🫧 惦記事項詳情" : "🫧 新增惦記事項"}</h3>

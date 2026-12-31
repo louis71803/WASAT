@@ -52,7 +52,7 @@ export const ConversationItemMenu: React.FC<ConversationItemMenuProps> = ({
       ref={menuRef}
       role="menu"
       style={{ left, top, width: MENU_WIDTH }}
-      className="fixed z-[75] rounded-xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#FFFDF9]/95 dark:bg-[#211E1B]/95 backdrop-blur-md shadow-xl p-1"
+      className="fixed z-[86] rounded-xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#FFFDF9]/95 dark:bg-[#211E1B]/95 backdrop-blur-md shadow-xl p-1"
     >
       <button type="button" role="menuitem" onClick={() => { onTogglePin(); onClose(); }} className={itemCls}>
         {isPinned ? (

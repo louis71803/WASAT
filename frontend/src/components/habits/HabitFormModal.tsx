@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { HabitCreate, HabitResponse } from "@/api/habits";
 import { WarmDatePicker } from "@/components/common/WarmDatePicker";
+import { HabitAppearanceFields } from "@/components/habits/HabitAppearanceFields";
 
 interface Props {
   open: boolean;
@@ -10,11 +12,6 @@ interface Props {
   onSubmit: (payload: HabitCreate) => Promise<void>;
 }
 
-const PRESET_ICONS = ["💪", "📚", "💧", "🧘", "🏃", "🍎", "💤", "🎸", "✍️", "✨"];
-const PRESET_COLORS = [
-  "#22C55E", "#10B981", "#3B82F6", "#6366F1",
-  "#A855F7", "#EC4899", "#F97316", "#EAB308",
-];
 const PRESET_UNITS = ["次", "分鐘", "杯", "頁", "公里"];
 
 export const HabitFormModal: React.FC<Props> = ({
@@ -57,7 +54,7 @@ export const HabitFormModal: React.FC<Props> = ({
     setError(null);
   }, [initialHabit, open]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,8 +83,13 @@ export const HabitFormModal: React.FC<Props> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={initialHabit ? "編輯習慣設定" : "新增追蹤習慣"}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+    >
       <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
           <h2 className="text-base font-extrabold">
@@ -123,55 +125,12 @@ export const HabitFormModal: React.FC<Props> = ({
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="font-bold text-slate-700 dark:text-slate-300">
-              代表圖示 (Emoji)
-            </label>
-            <div className="flex items-center gap-2 flex-wrap">
-              {PRESET_ICONS.map((em) => (
-                <button
-                  key={em}
-                  type="button"
-                  onClick={() => setIcon(em)}
-                  className={`w-8 h-8 rounded-xl text-base flex items-center justify-center border transition-all ${
-                    icon === em
-                      ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950/80 scale-105"
-                      : "border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  {em}
-                </button>
-              ))}
-              <input
-                type="text"
-                value={icon}
-                onChange={(e) => setIcon(e.target.value)}
-                maxLength={4}
-                className="w-14 px-2 py-1.5 text-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="font-bold text-slate-700 dark:text-slate-300">
-              熱力圖主題色系
-            </label>
-            <div className="flex items-center gap-2 flex-wrap">
-              {PRESET_COLORS.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  onClick={() => setColor(hex)}
-                  className={`w-7 h-7 rounded-full border-2 transition-transform ${
-                    color.toUpperCase() === hex
-                      ? "border-slate-900 dark:border-white scale-110"
-                      : "border-transparent"
-                  }`}
-                  style={{ backgroundColor: hex }}
-                />
-              ))}
-            </div>
-          </div>
+          <HabitAppearanceFields
+            icon={icon}
+            color={color}
+            onChangeIcon={setIcon}
+            onChangeColor={setColor}
+          />
 
           <div className="space-y-1.5">
             <label className="font-bold text-slate-700 dark:text-slate-300">目標頻率模式</label>
@@ -291,6 +250,7 @@ export const HabitFormModal: React.FC<Props> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

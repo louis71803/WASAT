@@ -1,0 +1,40 @@
+/* Spotlight onboarding & interactive sandbox demo micro-animations */
+
+@keyframes wasat-spotlight-ring-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 4px rgba(217, 119, 87, 0.2),
+      0 0 24px -4px rgba(217, 119, 87, 0.28);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px rgba(217, 119, 87, 0.28),
+      0 0 30px -2px rgba(217, 119, 87, 0.36);
+  }
+}
+
+.wasat-spotlight-ring {
+  animation: wasat-spotlight-ring-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes wasat-spotlight-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.wasat-spotlight-card-in {
+  animation: wasat-spotlight-card-in 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wasat-spotlight-ring,
+  .wasat-spotlight-card-in {
+    animation: none;
+  }
+}

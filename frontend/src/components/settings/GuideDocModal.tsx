@@ -61,7 +61,7 @@ export const GuideDocModal: React.FC<Props> = ({ open, slug, title, onClose }) =
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[78] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}

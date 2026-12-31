@@ -134,6 +134,7 @@ export const DiaryWorkspace: React.FC<Props> = ({
   return (
     <div
       data-diary-card="true"
+      data-tour-id="agent-main-stage"
       className={`relative wasat-pane rounded-2xl flex flex-col min-w-0 h-full ${
         isPureWritingMode ? "w-full max-w-3xl mx-auto" : "flex-1"
       }`}

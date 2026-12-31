@@ -18,7 +18,7 @@ interface Props {
 
 export const HabitStatsGrid: React.FC<Props> = ({ stats, activeDays, maxStreak }) => {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div data-tour-id="habits-stats" className="grid grid-cols-2 sm:grid-cols-4 gap-4">
       <WarmInteractiveCard glowTone="sage" padding="md">
         <span className="text-[11px] text-[var(--wasat-text-muted)] font-semibold">
           今日每日習慣完成率

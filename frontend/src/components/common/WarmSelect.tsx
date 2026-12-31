@@ -183,7 +183,7 @@ export const WarmSelect: React.FC<WarmSelectProps> = ({
           role="listbox"
           onKeyDown={handleKeyDown}
           style={{ left: pos.left, minWidth: pos.minWidth, maxWidth: "min(360px, calc(100vw - 16px))", top: pos.top, bottom: pos.bottom }}
-          className="fixed z-[70] rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#231F1C]/95 backdrop-blur-md border border-[#DFD4C4] dark:border-[#3A342E] shadow-[0_12px_32px_-8px_rgba(44,38,33,0.18)] dark:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.55)] wasat-select-in overflow-hidden"
+          className="fixed z-[82] rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#231F1C]/95 backdrop-blur-md border border-[#DFD4C4] dark:border-[#3A342E] shadow-[0_12px_32px_-8px_rgba(44,38,33,0.18)] dark:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.55)] wasat-select-in overflow-hidden"
         >
           {showSearch && (
             <div className="p-1.5 border-b border-[var(--wasat-border)]">

@@ -94,7 +94,7 @@ export const ProactiveToast: React.FC = () => {
     typeof activeNotify?.notification_id === "number" && activeNotify.notification_id > 0;
 
   return (
-    <div className="fixed bottom-5 right-5 z-[45] flex flex-col items-end gap-2.5 pointer-events-none">
+    <div className="fixed bottom-5 right-5 z-[42] flex flex-col items-end gap-2.5 pointer-events-none">
       <div className="pointer-events-auto">
         <BreakCompanionToast />
       </div>

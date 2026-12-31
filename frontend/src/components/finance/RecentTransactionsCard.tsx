@@ -38,7 +38,7 @@ export const RecentTransactionsCard: React.FC<Props> = ({
 
   return (
     <>
-      <WarmInteractiveCard glowTone="sage" padding="md" className="h-full">
+      <WarmInteractiveCard glowTone="sage" padding="md" className="h-full" dataTourId="dashboard-recent-tx">
         <div className="flex flex-col h-full space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold text-[var(--wasat-text)] flex items-center gap-2">
