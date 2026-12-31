@@ -110,6 +110,7 @@ export const ExternalIntegrationsSection: React.FC<ExternalIntegrationsSectionPr
         badgeTone={hasActivePack ? "accent" : "muted"}
         dataTourId="settings-companion"
         forceOpen={autoExpandSection === "companion"}
+        keepMounted
       >
         <div className="space-y-4">
           <PersonalProfileBar

@@ -20,6 +20,7 @@ interface UseSpotlightGeometryArgs {
 
 export interface SpotlightGeometryResult {
   box: SpotlightBox | null;
+  cardBox: SpotlightBox | null;
   secondaryBox: SpotlightBox | null;
   isTall: boolean;
   hasBlockingModal: boolean;
@@ -42,6 +43,7 @@ export function useSpotlightGeometry({
   onTargetMissing,
 }: UseSpotlightGeometryArgs): SpotlightGeometryResult {
   const [box, setBox] = useState<SpotlightBox | null>(null);
+  const [cardBox, setCardBox] = useState<SpotlightBox | null>(null);
   const [secondaryBox, setSecondaryBox] = useState<SpotlightBox | null>(null);
   const [isTall, setIsTall] = useState(false);
   const [hasBlockingModal, setHasBlockingModal] = useState(false);
@@ -60,6 +62,7 @@ export function useSpotlightGeometry({
       if (!enabled || !targetId) {
         targetElRef.current = null;
         setBox(null);
+        setCardBox(null);
         setSecondaryBox(null);
         return null;
       }
@@ -67,6 +70,7 @@ export function useSpotlightGeometry({
       if (!el) {
         targetElRef.current = null;
         setBox(null);
+        setCardBox(null);
         setSecondaryBox(null);
         return null;
       }
@@ -74,6 +78,7 @@ export function useSpotlightGeometry({
       if (rect.width <= 0 || rect.height <= 0) {
         targetElRef.current = null;
         setBox(null);
+        setCardBox(null);
         setSecondaryBox(null);
         return null;
       }
@@ -83,13 +88,26 @@ export function useSpotlightGeometry({
       setIsTall(tall);
       setSidebarRight(measureSidebarRight());
 
+      let scrollDeltaY = 0;
       if (allowScroll && scrolledKeyRef.current !== stepKey) {
         scrolledKeyRef.current = stepKey;
-        scrollSettledAtRef.current = Date.now() + 420;
+        const maxScrollY = Math.max(0, document.documentElement.scrollHeight - vh);
+        let desiredScrollY = window.scrollY;
         if (tall) {
-          window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - 24), behavior: "smooth" });
+          desiredScrollY = Math.max(0, Math.min(maxScrollY, window.scrollY + rect.top - 24));
         } else if (rect.top < 24 || rect.bottom > vh - 24) {
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          desiredScrollY = Math.max(
+            0,
+            Math.min(maxScrollY, window.scrollY + rect.top - (vh - rect.height) / 2)
+          );
+        }
+        scrollDeltaY = desiredScrollY - window.scrollY;
+        if (Math.abs(scrollDeltaY) >= 4) {
+          scrollSettledAtRef.current = Date.now() + 480;
+          window.scrollTo({ top: desiredScrollY, behavior: "smooth" });
+        } else {
+          scrollDeltaY = 0;
+          scrollSettledAtRef.current = 0;
         }
       }
 
@@ -115,13 +133,19 @@ export function useSpotlightGeometry({
       }
 
       const isAvatarDock = targetId === "sidebar-avatar-dock";
-      setBox({
+      const liveBox: SpotlightBox = {
         top: boxTop,
         left: boxLeft,
         width: boxRight - boxLeft,
         height: boxBottom - boxTop,
         radius: isAvatarDock ? Math.round((boxRight - boxLeft) / 2) : 16,
-      });
+      };
+      setBox(liveBox);
+      if (scrollDeltaY !== 0) {
+        setCardBox({ ...liveBox, top: liveBox.top - scrollDeltaY });
+      } else if (Date.now() >= scrollSettledAtRef.current) {
+        setCardBox(liveBox);
+      }
 
       if (secondaryTargetId) {
         const secEl = document.querySelector<HTMLElement>(`[data-tour-id="${secondaryTargetId}"]`);
@@ -258,5 +282,5 @@ export function useSpotlightGeometry({
     };
   }, [enabled, lockScroll, hasBlockingModal, box, isTall]);
 
-  return { box, secondaryBox, isTall, hasBlockingModal, sidebarRight, isStepTransition };
+  return { box, cardBox, secondaryBox, isTall, hasBlockingModal, sidebarRight, isStepTransition };
 }

@@ -49,20 +49,22 @@ export const SpotlightCard: React.FC<Props> = ({
 
   const isLast = stepIndex >= totalSteps - 1;
   const pos = computeCardStyle(box, isTall, sidebarRight);
-  const posStyle: React.CSSProperties = {
-    left: `${pos.left}px`,
-    ...(pos.top !== undefined ? { top: `${pos.top}px` } : {}),
-    ...(pos.bottom !== undefined ? { bottom: `${pos.bottom}px` } : {}),
-  };
+  const targetLeft = Math.round(pos.left);
+  const targetTop = Math.round(pos.top);
+  const minLeft = Math.max(CARD_PAD, sidebarRight + 16);
+  const minTop = Math.max(CARD_PAD, window.innerHeight - 58);
 
   if (minimized) {
     return (
       <div
         data-spotlight-portal="true"
+        data-mascot-rail="tour-card"
+        data-demo-target-x={minLeft}
+        data-demo-target-y={minTop}
         role="dialog"
         aria-label={`新手引導：${step.title}`}
-        style={{ left: `${Math.max(CARD_PAD, sidebarRight + 16)}px`, bottom: "16px" }}
-        className={`fixed z-[46] max-w-[calc(100vw-28px)] rounded-full px-3.5 py-2 flex items-center gap-2.5 ${GLASS_CLASS}`}
+        style={{ left: `${minLeft}px`, top: `${minTop}px` }}
+        className={`fixed z-[46] max-w-[calc(100vw-28px)] rounded-full px-3.5 py-2 flex items-center gap-2.5 transition-[top,left] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${GLASS_CLASS}`}
       >
         <Compass className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D] shrink-0" />
         <span className="text-[11px] font-bold truncate max-w-[200px]">
@@ -91,11 +93,16 @@ export const SpotlightCard: React.FC<Props> = ({
   return (
     <div
       data-spotlight-portal="true"
+      data-mascot-rail="tour-card"
+      data-demo-target-x={targetLeft}
+      data-demo-target-y={targetTop}
       role="dialog"
       aria-label={`新手引導：${step.title}`}
-      style={posStyle}
-      className={`fixed z-[46] w-[344px] max-w-[calc(100vw-28px)] rounded-2xl p-4 wasat-spotlight-card-in ${GLASS_CLASS} ${
-        isStepTransition ? "transition-[top,left,bottom] duration-200 ease-out" : ""
+      style={{ left: `${targetLeft}px`, top: `${targetTop}px` }}
+      className={`fixed z-[46] w-[344px] max-w-[calc(100vw-28px)] rounded-2xl p-4 ${GLASS_CLASS} ${
+        isStepTransition
+          ? "transition-[top,left] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          : "transition-[top,left] duration-300 ease-out"
       }`}
     >
       <div className="flex items-center justify-between gap-2 mb-2">

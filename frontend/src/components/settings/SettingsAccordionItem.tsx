@@ -13,6 +13,7 @@ interface Props {
   defaultOpen?: boolean;
   open?: boolean;
   forceOpen?: boolean;
+  keepMounted?: boolean;
   dataTourId?: string;
   onToggle?: (nextOpen: boolean) => void;
   children: React.ReactNode;
@@ -39,6 +40,7 @@ export const SettingsAccordionItem: React.FC<Props> = ({
   defaultOpen = false,
   open,
   forceOpen = false,
+  keepMounted = false,
   dataTourId,
   onToggle,
   children,
@@ -105,11 +107,18 @@ export const SettingsAccordionItem: React.FC<Props> = ({
         </div>
       </button>
 
-      {isOpen && (
+      {(isOpen || keepMounted) && (
         <div
-          className={`border-t border-dashed border-[var(--wasat-border)] ${
-            compact ? "px-3.5 py-3 bg-[var(--wasat-surface-muted)]/25" : "px-4 py-4 bg-[var(--wasat-surface-muted)]/35"
-          }`}
+          aria-hidden={!isOpen}
+          className={
+            isOpen
+              ? `border-t border-dashed border-[var(--wasat-border)] ${
+                  compact
+                    ? "px-3.5 py-3 bg-[var(--wasat-surface-muted)]/25"
+                    : "px-4 py-4 bg-[var(--wasat-surface-muted)]/35"
+                }`
+              : "h-0 overflow-hidden invisible pointer-events-none select-none"
+          }
         >
           {children}
         </div>

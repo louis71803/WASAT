@@ -12,6 +12,7 @@ export interface MascotRail {
 
 const RAIL_WEIGHTS: Readonly<Record<string, number>> = {
   "demo-card": 100,
+  "tour-card": 100,
   "chat-divider": 75,
   "chat-top": 25,
   "dashboard-finance": 48,
@@ -55,19 +56,22 @@ export function collectVisibleMascotRails(): MascotRail[] {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
 
-  const demoCardEl = document.querySelector<HTMLElement>('[data-mascot-rail="demo-card"]');
-  if (demoCardEl) {
-    const r = demoCardEl.getBoundingClientRect();
-    const rawX = Number(demoCardEl.dataset.demoTargetX);
-    const rawY = Number(demoCardEl.dataset.demoTargetY);
+  const guideCardEl =
+    document.querySelector<HTMLElement>('[data-mascot-rail="demo-card"]') ??
+    document.querySelector<HTMLElement>('[data-mascot-rail="tour-card"]');
+  if (guideCardEl) {
+    const railId = guideCardEl.dataset.mascotRail || "demo-card";
+    const r = guideCardEl.getBoundingClientRect();
+    const rawX = Number(guideCardEl.dataset.demoTargetX);
+    const rawY = Number(guideCardEl.dataset.demoTargetY);
     const left = Number.isFinite(rawX) ? rawX : r.left;
     const top = Number.isFinite(rawY) ? rawY : r.top;
-    const width = r.width > 0 ? r.width : 352;
+    const width = r.width > 0 ? r.width : 344;
     if (width >= MIN_RAIL_WIDTH && top >= MASCOT_SIZE_PX - 12) {
       const minX = Math.max(8, Math.round(left + CARD_CORNER_INSET));
       const maxX = Math.min(vw - 8, Math.round(left + width - CARD_CORNER_INSET));
       if (maxX - minX >= MIN_RAIL_WIDTH) {
-        return [{ id: "demo-card", element: demoCardEl, minX, maxX, y: Math.round(top), weight: 100 }];
+        return [{ id: railId, element: guideCardEl, minX, maxX, y: Math.round(top), weight: 100 }];
       }
     }
   }
@@ -126,8 +130,8 @@ export function collectVisibleMascotRails(): MascotRail[] {
 
 export function pickPreferredRail(rails: MascotRail[], activeTab: NavTab): MascotRail | null {
   if (rails.length === 0) return null;
-  const demoRail = rails.find((r) => r.id === "demo-card");
-  if (demoRail) return demoRail;
+  const guideRail = rails.find((r) => r.id === "demo-card" || r.id === "tour-card");
+  if (guideRail) return guideRail;
   const preferredOrder: Record<NavTab, readonly string[]> = {
     agent: ["chat-divider", "chat-top", "window-bottom"],
     dashboard: ["dashboard-finance", "dashboard-cubic", "window-bottom"],

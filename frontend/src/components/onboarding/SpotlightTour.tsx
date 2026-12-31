@@ -78,7 +78,7 @@ export const SpotlightTour: React.FC<Props> = ({
     setPausedMissingPage(activeTab);
   }, [demoActive, regularTourActive, safeIndex, steps, jumpToStep, activeTab]);
 
-  const { box, secondaryBox, isTall, hasBlockingModal, sidebarRight, isStepTransition } =
+  const { box, cardBox, secondaryBox, isTall, hasBlockingModal, sidebarRight, isStepTransition } =
     useSpotlightGeometry({
       enabled: Boolean(targetId),
       targetId,
@@ -155,7 +155,7 @@ export const SpotlightTour: React.FC<Props> = ({
 
       {demoActive && !hasBlockingModal && onNextDemoAct && onStopDemo && (
         <DemoControlBar
-          box={box}
+          box={cardBox ?? box}
           isTall={isTall}
           sidebarRight={sidebarRight}
           isStepTransition={isStepTransition}
@@ -169,7 +169,7 @@ export const SpotlightTour: React.FC<Props> = ({
           step={step}
           stepIndex={safeIndex}
           totalSteps={steps.length}
-          box={box}
+          box={cardBox ?? box}
           isTall={isTall}
           sidebarRight={sidebarRight}
           isStepTransition={isStepTransition}

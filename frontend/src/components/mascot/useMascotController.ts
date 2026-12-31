@@ -56,10 +56,12 @@ export function useMascotController({
     if (simRef.current.facing !== next) { simRef.current.facing = next; setFacing(next); }
   }, []);
 
+  const isGuideRail = (id: string) => id === "demo-card" || id === "tour-card";
+
   const startHopTo = useCallback((targetRail: MascotRail, durationSec = HOP_DURATION_SEC) => {
     const s = simRef.current;
     const desiredX =
-      targetRail.id === "demo-card"
+      isGuideRail(targetRail.id)
         ? clampRailX(targetRail, (targetRail.minX + targetRail.maxX - MASCOT_SIZE_PX) * 0.72)
         : clampRailX(targetRail, s.x + randRange(-80, 80));
     Object.assign(s, {
@@ -90,8 +92,8 @@ export function useMascotController({
       const targetY = railFootTopY(target.y);
       const targetMidX = clampRailX(target, (target.minX + target.maxX - MASCOT_SIZE_PX) * 0.72);
       const movedFar = Math.hypot(targetMidX - s.x, targetY - s.y) > 28;
-      if (s.ready && !reducedMotion && s.rail && (s.rail.id !== target.id || (target.id === "demo-card" && movedFar))) {
-        startHopTo(target, target.id === "demo-card" ? 0.78 : HOP_DURATION_SEC);
+      if (s.ready && !reducedMotion && s.rail && (s.rail.id !== target.id || (isGuideRail(target.id) && movedFar))) {
+        startHopTo(target, isGuideRail(target.id) ? 0.78 : HOP_DURATION_SEC);
       } else {
         placeOnRail(target, false);
       }
@@ -100,9 +102,15 @@ export function useMascotController({
     if (s.mode === "hop" && s.hopTargetRail) {
       const freshTarget = findFreshRail(rails, s.hopTargetRail.id) ?? pickPreferredRail(rails, activeTabRef.current);
       if (freshTarget) {
+        const nextToX = isGuideRail(freshTarget.id)
+          ? clampRailX(freshTarget, (freshTarget.minX + freshTarget.maxX - MASCOT_SIZE_PX) * 0.72)
+          : clampRailX(freshTarget, s.hopToX);
+        const nextToY = railFootTopY(freshTarget.y);
         s.hopTargetRail = freshTarget;
-        s.hopToX = clampRailX(freshTarget, s.hopToX);
-        s.hopToY = railFootTopY(freshTarget.y);
+        if (!isGuideRail(freshTarget.id) || Math.hypot(nextToX - s.hopToX, nextToY - s.hopToY) > 18) {
+          s.hopToX = nextToX;
+          s.hopToY = nextToY;
+        }
       }
       return;
     }
@@ -110,7 +118,7 @@ export function useMascotController({
     if (fresh) {
       const nextX = clampRailX(fresh, s.x);
       const nextY = railFootTopY(fresh.y);
-      if (fresh.id === "demo-card" && !reducedMotion && Math.hypot(nextX - s.x, nextY - s.y) > 28) {
+      if (isGuideRail(fresh.id) && !reducedMotion && Math.hypot(nextX - s.x, nextY - s.y) > 28) {
         startHopTo(fresh, 0.78);
         return;
       }
@@ -119,8 +127,12 @@ export function useMascotController({
       });
       paintTransform(s.x, s.y);
     } else {
-      const fallback = findFreshRail(rails, "demo-card") ?? findFreshRail(rails, "window-bottom") ?? rails[0];
-      startHopTo(fallback, fallback.id === "demo-card" ? 0.78 : HOP_DURATION_SEC);
+      const fallback =
+        findFreshRail(rails, "demo-card") ??
+        findFreshRail(rails, "tour-card") ??
+        findFreshRail(rails, "window-bottom") ??
+        rails[0];
+      startHopTo(fallback, isGuideRail(fallback.id) ? 0.78 : HOP_DURATION_SEC);
     }
   }, [paintTransform, placeOnRail, reducedMotion, startHopTo]);
 

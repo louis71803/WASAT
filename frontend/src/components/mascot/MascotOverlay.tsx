@@ -9,6 +9,7 @@ import { useAppStore } from "@/stores/useAppStore";
 import { useAvatarStore } from "@/stores/useAvatarStore";
 import { resolveMascotPaletteKey, useMascotStore } from "@/stores/useMascotStore";
 import { useOnboardingDemoStore } from "@/stores/useOnboardingDemoStore";
+import { useOnboardingStore } from "@/stores/useOnboardingStore";
 
 interface Props {
   activeTab: NavTab;
@@ -27,6 +28,11 @@ const MascotOverlayInner: React.FC<Props> = ({ activeTab }) => {
   const demoAct = useOnboardingDemoStore((s) => s.act);
   const demoTarget = useOnboardingDemoStore((s) => s.highlightTarget);
   const demoSecTarget = useOnboardingDemoStore((s) => s.secondaryHighlightTarget);
+  const tourActive = useOnboardingStore((s) => s.active);
+  const tourDismissed = useOnboardingStore((s) => s.dismissedAll);
+  const tourCompletedPage = useOnboardingStore((s) => Boolean(s.completedPages[activeTab]));
+  const tourStepIndex = useOnboardingStore((s) => s.currentStepIndex);
+  const guideElevated = demoActive || (tourActive && !tourDismissed && !tourCompletedPage);
   const reducedMotion = usePrefersReducedMotion();
 
   const paletteKey = resolveMascotPaletteKey(colorMode, activePackId, botName);
@@ -39,15 +45,15 @@ const MascotOverlayInner: React.FC<Props> = ({ activeTab }) => {
       reducedMotion,
       isAgentThinking,
       celebrationSeq,
-      layoutHint: `${chatStageExpanded}-${stageDockedAt}-${activePackId}-${demoActive}-${demoAct}-${demoTarget}-${demoSecTarget}`,
+      layoutHint: `${chatStageExpanded}-${stageDockedAt}-${activePackId}-${demoActive}-${demoAct}-${demoTarget}-${demoSecTarget}-${guideElevated}-${tourStepIndex}`,
     });
 
   const overlayNode = (
     <div
-      data-spotlight-portal={demoActive ? "true" : undefined}
+      data-spotlight-portal={guideElevated ? "true" : undefined}
       aria-hidden="false"
       className={`fixed inset-0 pointer-events-none overflow-hidden ${
-        demoActive ? "z-[48]" : "z-[32]"
+        guideElevated ? "z-[48]" : "z-[32]"
       }`}
     >
       <button
@@ -77,7 +83,7 @@ const MascotOverlayInner: React.FC<Props> = ({ activeTab }) => {
     </div>
   );
 
-  if (demoActive && typeof document !== "undefined") {
+  if (guideElevated && typeof document !== "undefined") {
     return createPortal(overlayNode, document.body);
   }
   return overlayNode;

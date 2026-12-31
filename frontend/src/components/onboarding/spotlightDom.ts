@@ -80,18 +80,34 @@ export function computeCardStyle(
   box: SpotlightBox,
   isTall: boolean,
   sidebarRight: number
-): CardPositionStyle {
+): { top: number; left: number } {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const width = Math.min(CARD_W, vw - CARD_PAD * 2);
   const clampX = (x: number) => Math.max(CARD_PAD, Math.min(x, vw - width - CARD_PAD));
   const clampY = (y: number) => Math.max(CARD_PAD, Math.min(y, vh - CARD_H - CARD_PAD));
+  const bottomDockedY = Math.max(CARD_PAD, vh - CARD_H - 18);
 
-  if (isTall) {
-    return { left: clampX(Math.max(CARD_PAD, sidebarRight + 16)), bottom: 16 };
-  }
   const boxBottom = box.top + box.height;
   const boxRight = box.left + box.width;
+  const boxCenterY = box.top + box.height / 2;
+  const centeredY = clampY(boxCenterY - CARD_H / 2);
+
+  if (isTall) {
+    // Right-side tall column (e.g. agent-right-panel): hug directly left, vertically centered
+    if (box.left > vw * 0.45 && box.left - GAP >= width) {
+      return { top: centeredY, left: Math.max(CARD_PAD, box.left - width - GAP) };
+    }
+    // Left-side tall column (e.g. agent-left-sidebar) or center pane with right room
+    if (vw - boxRight - GAP >= width) {
+      return { top: centeredY, left: boxRight + GAP };
+    }
+    if (box.left - GAP >= width) {
+      return { top: centeredY, left: Math.max(CARD_PAD, box.left - width - GAP) };
+    }
+    // Full-width tall panel (e.g. Settings accordions): bottom-left to avoid bottom-right Save buttons
+    return { top: bottomDockedY, left: clampX(Math.max(CARD_PAD, sidebarRight + 16)) };
+  }
   if (vh - boxBottom - GAP >= CARD_H) {
     return { top: Math.max(CARD_PAD, boxBottom + GAP), left: clampX(box.left) };
   }
@@ -99,12 +115,12 @@ export function computeCardStyle(
     return { top: Math.max(CARD_PAD, box.top - CARD_H - GAP), left: clampX(box.left) };
   }
   if (vw - boxRight - GAP >= width) {
-    return { top: clampY(box.top), left: boxRight + GAP };
+    return { top: centeredY, left: boxRight + GAP };
   }
   if (box.left - GAP >= width) {
-    return { top: clampY(box.top), left: Math.max(CARD_PAD, box.left - width - GAP) };
+    return { top: centeredY, left: Math.max(CARD_PAD, box.left - width - GAP) };
   }
-  return { left: clampX(Math.max(CARD_PAD, sidebarRight + 16)), bottom: 16 };
+  return { top: bottomDockedY, left: clampX(Math.max(CARD_PAD, sidebarRight + 16)) };
 }
 
 const DEMO_W = 352;
