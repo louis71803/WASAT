@@ -114,15 +114,16 @@ export function computeDemoCardStyle(
   box: SpotlightBox | null,
   isTall: boolean,
   sidebarRight: number
-): CardPositionStyle {
+): { top: number; left: number } {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const width = Math.min(DEMO_W, vw - CARD_PAD * 2);
   const clampX = (x: number) => Math.max(CARD_PAD, Math.min(x, vw - width - CARD_PAD));
   const clampY = (y: number) => Math.max(CARD_PAD, Math.min(y, vh - DEMO_H - CARD_PAD));
+  const bottomDockedY = Math.max(CARD_PAD, vh - DEMO_H - 18);
 
   if (!box) {
-    return { top: 20, left: clampX((vw - width) / 2) };
+    return { top: 24, left: clampX((vw - width) / 2) };
   }
 
   const boxCenterX = box.left + box.width / 2;
@@ -144,7 +145,7 @@ export function computeDemoCardStyle(
   if (isTall) {
     if (vw - boxRight - GAP >= width) return { top: centeredY, left: boxRight + GAP };
     if (box.left - GAP >= width) return { top: centeredY, left: Math.max(CARD_PAD, box.left - width - GAP) };
-    return { left: clampX(Math.max(CARD_PAD, sidebarRight + 16)), bottom: 16 };
+    return { top: bottomDockedY, left: clampX(Math.max(CARD_PAD, sidebarRight + 16)) };
   }
   // Lower-half box (e.g. chat input at bottom): hug directly above, centered on the bright box
   if (boxCenterY >= vh * 0.48 && box.top - GAP >= DEMO_H) {
@@ -159,5 +160,5 @@ export function computeDemoCardStyle(
   }
   if (vw - boxRight - GAP >= width) return { top: centeredY, left: boxRight + GAP };
   if (box.left - GAP >= width) return { top: centeredY, left: Math.max(CARD_PAD, box.left - width - GAP) };
-  return { left: clampX(Math.max(CARD_PAD, sidebarRight + 16)), bottom: 16 };
+  return { top: bottomDockedY, left: clampX(Math.max(CARD_PAD, sidebarRight + 16)) };
 }

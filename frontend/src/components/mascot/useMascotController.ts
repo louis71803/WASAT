@@ -6,7 +6,13 @@ import {
   clampRailX, collectVisibleMascotRails, findFreshRail,
   pickPreferredRail, railFootTopY, type MascotRail,
 } from "@/components/mascot/mascotRails";
-import { createInitialSim, randRange, stepMascotSim, type MascotSimState } from "@/components/mascot/mascotTick";
+import {
+  createInitialSim,
+  HOP_DURATION_SEC,
+  randRange,
+  stepMascotSim,
+  type MascotSimState,
+} from "@/components/mascot/mascotTick";
 
 interface UseMascotControllerArgs {
   enabled: boolean;
@@ -50,12 +56,16 @@ export function useMascotController({
     if (simRef.current.facing !== next) { simRef.current.facing = next; setFacing(next); }
   }, []);
 
-  const startHopTo = useCallback((targetRail: MascotRail) => {
+  const startHopTo = useCallback((targetRail: MascotRail, durationSec = HOP_DURATION_SEC) => {
     const s = simRef.current;
-    const desiredX = clampRailX(targetRail, s.x + randRange(-80, 80));
+    const desiredX =
+      targetRail.id === "demo-card"
+        ? clampRailX(targetRail, (targetRail.minX + targetRail.maxX - MASCOT_SIZE_PX) * 0.72)
+        : clampRailX(targetRail, s.x + randRange(-80, 80));
     Object.assign(s, {
       hopFromX: s.x, hopFromY: s.y, hopToX: desiredX, hopToY: railFootTopY(targetRail.y),
-      hopElapsed: 0, hopTargetRail: targetRail, nextHopAt: Date.now() + randRange(35000, 65000),
+      hopElapsed: 0, hopDuration: durationSec, hopTargetRail: targetRail,
+      nextHopAt: Date.now() + randRange(35000, 65000),
     });
     if (Math.abs(desiredX - s.x) > 4) setDir(desiredX >= s.x ? "right" : "left");
     setMode("hop");
@@ -77,8 +87,14 @@ export function useMascotController({
     if (!s.ready || !s.rail || preferTabRail || reducedMotion) {
       const target = pickPreferredRail(rails, activeTabRef.current);
       if (!target) return;
-      if (s.ready && !reducedMotion && s.rail && s.rail.id !== target.id) startHopTo(target);
-      else placeOnRail(target, false);
+      const targetY = railFootTopY(target.y);
+      const targetMidX = clampRailX(target, (target.minX + target.maxX - MASCOT_SIZE_PX) * 0.72);
+      const movedFar = Math.hypot(targetMidX - s.x, targetY - s.y) > 28;
+      if (s.ready && !reducedMotion && s.rail && (s.rail.id !== target.id || (target.id === "demo-card" && movedFar))) {
+        startHopTo(target, target.id === "demo-card" ? 0.78 : HOP_DURATION_SEC);
+      } else {
+        placeOnRail(target, false);
+      }
       return;
     }
     if (s.mode === "hop" && s.hopTargetRail) {
@@ -92,12 +108,19 @@ export function useMascotController({
     }
     const fresh = findFreshRail(rails, s.rail.id);
     if (fresh) {
+      const nextX = clampRailX(fresh, s.x);
+      const nextY = railFootTopY(fresh.y);
+      if (fresh.id === "demo-card" && !reducedMotion && Math.hypot(nextX - s.x, nextY - s.y) > 28) {
+        startHopTo(fresh, 0.78);
+        return;
+      }
       Object.assign(s, {
-        rail: fresh, x: clampRailX(fresh, s.x), targetX: clampRailX(fresh, s.targetX), y: railFootTopY(fresh.y),
+        rail: fresh, x: nextX, targetX: clampRailX(fresh, s.targetX), y: nextY,
       });
       paintTransform(s.x, s.y);
     } else {
-      startHopTo(findFreshRail(rails, "window-bottom") ?? rails[0]);
+      const fallback = findFreshRail(rails, "demo-card") ?? findFreshRail(rails, "window-bottom") ?? rails[0];
+      startHopTo(fallback, fallback.id === "demo-card" ? 0.78 : HOP_DURATION_SEC);
     }
   }, [paintTransform, placeOnRail, reducedMotion, startHopTo]);
 

@@ -58,11 +58,16 @@ export function collectVisibleMascotRails(): MascotRail[] {
   const demoCardEl = document.querySelector<HTMLElement>('[data-mascot-rail="demo-card"]');
   if (demoCardEl) {
     const r = demoCardEl.getBoundingClientRect();
-    if (r.width >= MIN_RAIL_WIDTH && r.height > 0 && r.top >= MASCOT_SIZE_PX) {
-      const minX = Math.max(8, Math.round(r.left + CARD_CORNER_INSET));
-      const maxX = Math.min(vw - 8, Math.round(r.right - CARD_CORNER_INSET));
+    const rawX = Number(demoCardEl.dataset.demoTargetX);
+    const rawY = Number(demoCardEl.dataset.demoTargetY);
+    const left = Number.isFinite(rawX) ? rawX : r.left;
+    const top = Number.isFinite(rawY) ? rawY : r.top;
+    const width = r.width > 0 ? r.width : 352;
+    if (width >= MIN_RAIL_WIDTH && top >= MASCOT_SIZE_PX - 12) {
+      const minX = Math.max(8, Math.round(left + CARD_CORNER_INSET));
+      const maxX = Math.min(vw - 8, Math.round(left + width - CARD_CORNER_INSET));
       if (maxX - minX >= MIN_RAIL_WIDTH) {
-        return [{ id: "demo-card", element: demoCardEl, minX, maxX, y: Math.round(r.top), weight: 100 }];
+        return [{ id: "demo-card", element: demoCardEl, minX, maxX, y: Math.round(top), weight: 100 }];
       }
     }
   }

@@ -25,6 +25,7 @@ export interface MascotSimState {
   hopToX: number;
   hopToY: number;
   hopElapsed: number;
+  hopDuration: number;
   hopTargetRail: MascotRail | null;
 }
 
@@ -50,7 +51,7 @@ export function createInitialSim(): MascotSimState {
     ready: false, rail: null, x: 140, y: 200, targetX: 140, speed: 30,
     mode: "idle", facing: "right", modeTimer: 3.5, nextHopAt: Date.now() + 45000,
     mouseCooldownUntil: 0, hopFromX: 0, hopFromY: 0, hopToX: 0, hopToY: 0,
-    hopElapsed: 0, hopTargetRail: null,
+    hopElapsed: 0, hopDuration: HOP_DURATION_SEC, hopTargetRail: null,
   };
 }
 
@@ -65,12 +66,15 @@ export function stepMascotSim(s: MascotSimState, ctx: MascotTickContext): void {
 
   if (s.mode === "hop") {
     s.hopElapsed += ctx.dt;
-    const t = Math.min(1, s.hopElapsed / HOP_DURATION_SEC);
+    const dur = Math.max(0.2, s.hopDuration || HOP_DURATION_SEC);
+    const t = Math.min(1, s.hopElapsed / dur);
+    const easeT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const span = Math.hypot(s.hopToX - s.hopFromX, s.hopToY - s.hopFromY);
     const arcLift =
       Math.sin(t * Math.PI) *
-      Math.min(52, Math.max(24, Math.abs(s.hopToY - s.hopFromY) * 0.25 + 26));
-    s.x = s.hopFromX + (s.hopToX - s.hopFromX) * t;
-    s.y = s.hopFromY + (s.hopToY - s.hopFromY) * t - arcLift;
+      Math.min(78, Math.max(28, span * 0.18 + 26));
+    s.x = s.hopFromX + (s.hopToX - s.hopFromX) * easeT;
+    s.y = s.hopFromY + (s.hopToY - s.hopFromY) * easeT - arcLift;
     ctx.paint(s.x, s.y);
     if (t >= 1) {
       if (s.hopTargetRail) s.rail = s.hopTargetRail;

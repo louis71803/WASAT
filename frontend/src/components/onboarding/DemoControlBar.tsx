@@ -29,21 +29,24 @@ export const DemoControlBar: React.FC<Props> = ({
   if (!active) return null;
 
   const pos = computeDemoCardStyle(box, isTall, sidebarRight);
+  const targetLeft = Math.round(pos.left);
+  const targetTop = Math.round(pos.top);
   const posStyle: React.CSSProperties = {
-    left: `${pos.left}px`,
-    ...(pos.top !== undefined ? { top: `${pos.top}px` } : {}),
-    ...(pos.bottom !== undefined ? { bottom: `${pos.bottom}px` } : {}),
+    left: `${targetLeft}px`,
+    top: `${targetTop}px`,
   };
 
   return (
     <div
       data-spotlight-portal="true"
       data-mascot-rail="demo-card"
+      data-demo-target-x={targetLeft}
+      data-demo-target-y={targetTop}
       role="status"
       aria-live="polite"
       style={posStyle}
-      className={`fixed z-[47] w-[352px] max-w-[calc(100vw-28px)] rounded-2xl p-3.5 bg-[#FFFDF9]/[0.78] dark:bg-[#231F1C]/[0.84] backdrop-blur-2xl backdrop-saturate-150 border border-[#D97757]/50 dark:border-[#E88D6D]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_20px_48px_-12px_rgba(21,19,17,0.34)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-12px_rgba(0,0,0,0.62)] text-[var(--wasat-text)] wasat-spotlight-card-in ${
-        isStepTransition ? "transition-[top,left,bottom] duration-200 ease-out" : ""
+      className={`fixed z-[47] w-[352px] max-w-[calc(100vw-28px)] rounded-2xl p-3.5 bg-[#FFFDF9]/[0.78] dark:bg-[#231F1C]/[0.84] backdrop-blur-2xl backdrop-saturate-150 border border-[#D97757]/50 dark:border-[#E88D6D]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_20px_48px_-12px_rgba(21,19,17,0.34)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-12px_rgba(0,0,0,0.62)] text-[var(--wasat-text)] transition-[top,left] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        isStepTransition ? "wasat-spotlight-card-in" : ""
       }`}
     >
       <div className="flex items-center justify-between gap-2 mb-1.5">
