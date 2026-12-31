@@ -13,7 +13,7 @@
 **W**orkflow, **A**ccounting, **S**chedule & **A**mbient **T**erminal
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-D97757?style=flat-square)
-![Version: v0.21.0](https://img.shields.io/badge/Version-v0.21.0-4F8A6E?style=flat-square)
+![Version: v0.22.1](https://img.shields.io/badge/Version-v0.22.1-4F8A6E?style=flat-square)
 ![Backend: FastAPI | Python 3.11](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11-3776AB?style=flat-square)
 ![Frontend: React 18 | TypeScript](https://img.shields.io/badge/Frontend-React%2018%20%7C%20TypeScript-3178C6?style=flat-square)
 ![2.5D Avatar: zeikar/iki (WebGL2)](https://img.shields.io/badge/2.5D%20Avatar-zeikar%2Fiki%20(WebGL2)-B45309?style=flat-square)
@@ -24,11 +24,12 @@
 
 ---
 
-## 核心亮點（`v0.21.0`）
+## 核心亮點（`v0.22.1`）
 
-### 1. 暖陽書房介面與 2.5D 互動夥伴（Warm Companion UI & 2.5D Avatars）
-- **暖陽書房 / 暖炭咖啡雙主題：** 純 MIT `<canvas>` 水彩互動圓點波背景、無界可收合側邊欄、單屏 Bento 財務總覽（每日折線／累計預算／分類橫柱三視圖＋點框彈窗編輯），以及極簡對話與手寫日記工作區。
+### 1. 暖陽書房介面、官方品牌識別、邊框像素小精靈與 2.5D 互動夥伴
+- **暖陽書房 / 暖炭咖啡雙主題與官方品牌視覺：** 純 MIT `<canvas>` 水彩互動圓點波背景、無界可收合側邊欄與真實 History API 網址路由（`/` · `/timeline` · `/timeline/reports` · `/habits` · `/agent` · `/agent/diary` · `/settings`）、L8 摺紙雙翼方徽＋M2 全鏡像字標、單屏 Bento 財務總覽（每日折線／累計預算／分類橫柱三視圖＋點框彈窗編輯），以及極簡對話與手寫日記工作區。
 - **WebGL2 單實例浮動 2.5D 頭像（`zeikar/iki`）：** 圓形夥伴頭像於側邊欄與聊天室／日記頁邊平滑飛移，附帶頭像外緣極細番茄鐘進度環、滑鼠視線追蹤與戳臉互動彩蛋。
+- **多軌道像素小精靈（Mascot）：** 輕量 `16×16` 銳利 SVG 像素夥伴於側邊欄、2.5D 頭像與引導／示範卡頂緣巡邏，支援拋物線跨軌跳躍、滑鼠微互動、待機打盹，以及記帳／習慣打卡慶祝連動（可於系統設定自由開關）。
 - **官方開源雙胞胎 Castor & Pollux：** 內建 26/28 組細緻表情，透過獨立 `assets-twins-v1` Release 一鍵腳本下載（`scripts/download-official-avatars.bat`／`tools/download_official_avatars.py`），與個人自訂 `custom/` 資料夾徹底隔離。
 
 <!-- 📸 TODO Screenshot: ![官方開源雙胞胎 Castor 與 Pollux 展示](docs/guides/images/twins-showcase.png) -->
@@ -46,9 +47,11 @@
 
 <!-- 📸 TODO Screenshot: ![W.A.S.A.T. Discord 機器人對話、貼圖與單行 Emoji 核銷](docs/guides/images/readme-discord-bot.png) -->
 
-### 4. 生活核心、多模態與統一五角色 AI 中心
+### 4. 生活核心、熱備份、新手互動示範與統一五角色 AI 中心
 - **Firefly III 零侵入多幣別複式記帳：** 嚴格按幣別統計、HITL 兩步驟確認、事後修改已入帳交易標籤／欄位與一鍵刪錯帳。
-- **排程、習慣、在席健康與五態 HoloCubic：** 跨時區排程與番茄鐘、**Google Calendar & Tasks** 雙向增量同步（與通知核銷聯動）、每日／ISO 每週習慣熱力圖、零依賴宿主機在席偵測（`tools/presence_agent.py`）＋ **20-20-20 護眼微休息**，以及與未來實體硬體共用 `/ws/cubic` 五態協議（`IDLE` / `FINANCE_POPUP` / `POMODORO` / `AGENT_NOTIFY` / `BREAK_COMPANION`）之 68×46 mm 網頁模擬器。
+- **排程、習慣、在席健康與五態 HoloCubic：** 跨時區排程與番茄鐘、時間線與待辦點框即編輯、零成本智慧行程分類（含分類圖表事件明細 Tooltip）、**Google Calendar & Tasks** 雙向增量同步（與通知核銷聯動）、每日／ISO 每週習慣熱力圖、零依賴宿主機在席偵測（`tools/presence_agent.py`）＋ **20-20-20 護眼微休息**，以及與未來實體硬體共用 `/ws/cubic` 五態協議（`IDLE` / `FINANCE_POPUP` / `POMODORO` / `AGENT_NOTIFY` / `BREAK_COMPANION`）之 68×46 mm 網頁模擬器。
+- **SQLite WAL 熱備份與安全還原：** 線上無鎖熱備份（`sqlite3.backup()`），支援可選機密脫敏、SHA-256 Zip 匯出、每日 04:15 自動保留 7 份快照，以及多重防護還原（Zip-Slip 檢查、完整性驗證、還原前自動備份與 Fernet 金鑰相容確認）。
+- **聚光燈新手引導與四幕零寫入互動沙盒示範：** 單一 SVG `<mask>` 圓角挖空暗幕、真磨砂引導卡與雙模捲動鎖定，搭配零寫入跨頁互動示範（對話與工具回執 → 習慣打卡與熱力圖 → 番茄鐘綠環倒數 → 三拍無痕清空並交棒至設定頁）及小精靈拋物線跳躍；可隨時於 **系統設定** 一鍵重播（詳見 [`docs/ONBOARDING_AND_DEMO_GUIDE.md`](docs/ONBOARDING_AND_DEMO_GUIDE.md)）。
 - **統一供應商連線池 ＋ 五角色模型分配：** 單一連線池（OpenAI / Gemini 相容 / 本機 Ollama 免 Key / LiteLLM Proxy）集中分派 `Chat / Worker / Embedding / Vision / Decision`，支援單輪 **10 檔圖片／PDF 混傳**與瀏覽器端 `pdf-lib` 大檔拆批、夥伴主動回傳附件，以及原生 **System One (`/v1/systemone`)** / **OpenAI Chat JSON** 雙協議 10 域智慧分流（Gate 1–4，嚴格 Fail-Open）。
 
 <!-- 📸 TODO Screenshot: ![W.A.S.A.T. 系統設定與五角色 AI 模型中心](docs/guides/images/readme-settings-model-hub.png) -->
@@ -114,14 +117,14 @@ docker compose -f infra/docker-compose.yml --profile with-firefly up -d
 | **Discord 機器人** | [Discord Bot 整合指南](docs/guides/zh-TW/discord-setup.md) | Developer Portal 權限、白名單、`#notify` Emoji 核銷、`#chat` 貼圖／GIF／引用回覆與 6 顆零 Token 指令。 |
 | **Google 雙向同步** | [Google OAuth 整合指南](docs/guides/zh-TW/google-oauth-setup.md) | Calendar & Tasks API、3 組 Redirect URI、切換 Production 防 7 天過期與零迴圈雙向同步。 |
 | **在席與 20-20-20 微休息** | [宿主機在席與微休息指引](docs/guides/zh-TW/presence-setup.md) | 透明隱私聲明、`start-wasat.bat` / `setup-presence-autostart.bat` 一鍵啟動、20-20-20 節奏與 `BREAK_COMPANION`。 |
-| **架構與補圖清單** | [系統架構設計書](docs/ARCHITECTURE.md) · [截圖與 Icon 補圖總地圖](docs/guides/images/README.md) | 模組依賴矩陣、SQLite Schema、`/ws/cubic` 協議，以及全站 Icon 與教學截圖清單。 |
+| **架構與開發文件** | [系統架構設計書](docs/ARCHITECTURE.md) · [新手引導與互動示範手冊](docs/ONBOARDING_AND_DEMO_GUIDE.md) · [截圖與 Icon 補圖總地圖](docs/guides/images/README.md) | 模組依賴矩陣、SQLite Schema、Spotlight 引導與四幕示範架構、`/ws/cubic` 協議與全站視覺資產清單。 |
 
 ---
 
 ## 開發路線圖（Roadmap）
 
-- [x] **`v0.1.0` – `v0.21.0`（237+ 項自動化測試全綠）：** 生活核心基建（Firefly III、排程、番茄鐘、習慣熱力圖、Google 雙向同步、日記月報、Discord Bot）、暖陽書房介面與 Bento 總覽、`zeikar/iki` 2.5D 官方雙胞胎、多人格雙層記憶與 L4 雙軌做夢、擬人化 Phase 1–5（Open-Loops、安全連網與三層反向防火牆、動態興趣雷達、自適應貼圖梗圖）、設定頁極簡重塑、真實網址路由、時間線點框編輯與零成本智慧行程分類。
-- [ ] **開源清掃與介面細磨（`M15G`）：** 清理舊測試／範例去個人化、其餘頁面微互動精修、選配邊框像素小貓與雙胞胎手動拌嘴。
+- [x] **`v0.1.0` – `v0.22.1`（242 項後端自動化測試全綠）：** 生活核心基建（Firefly III、排程、番茄鐘、習慣熱力圖、Google 雙向同步、日記月報、Discord Bot）、暖陽書房介面與官方品牌識別（L8 方徽／M2 鏡像字標）、Bento 總覽、`zeikar/iki` 2.5D 官方雙胞胎、多軌道邊框像素小精靈、多人格雙層記憶與 L4 雙軌做夢、擬人化 Phase 1–5（Open-Loops、安全連網與三層反向防火牆、動態興趣雷達、自適應貼圖梗圖）、設定頁極簡重塑、真實網址路由、時間線點框編輯、零成本智慧行程分類、SQLite WAL 熱備份與每日快照還原，以及聚光燈新手引導與四幕零寫入互動沙盒示範。
+- [ ] **開源清掃與介面細磨（`M15G`）：** 清理舊測試／範例去個人化、其餘頁面微互動精修與選配雙胞胎手動拌嘴。
 - [ ] **Phase 2B（實體硬體終端）：** 實體 68×46mm HoloCubic Lua + LVGL App（`holocubic/`），共用 `/ws/cubic` 五態協議。
 - [ ] **`v1.0.0` 正式開源封版（`M16`）：** 全站 `react-i18next` 多語系語料提取（`zh-TW` / `en`）與正式釋出。
 

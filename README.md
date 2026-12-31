@@ -13,7 +13,7 @@
 **W**orkflow, **A**ccounting, **S**chedule & **A**mbient **T**erminal
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-D97757?style=flat-square)
-![Version: v0.21.0](https://img.shields.io/badge/Version-v0.21.0-4F8A6E?style=flat-square)
+![Version: v0.22.1](https://img.shields.io/badge/Version-v0.22.1-4F8A6E?style=flat-square)
 ![Backend: FastAPI | Python 3.11](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11-3776AB?style=flat-square)
 ![Frontend: React 18 | TypeScript](https://img.shields.io/badge/Frontend-React%2018%20%7C%20TypeScript-3178C6?style=flat-square)
 ![2.5D Avatar: zeikar/iki (WebGL2)](https://img.shields.io/badge/2.5D%20Avatar-zeikar%2Fiki%20(WebGL2)-B45309?style=flat-square)
@@ -24,11 +24,12 @@ An open-source, self-hosted, warm-hearted personal life companion platform unify
 
 ---
 
-## Core Highlights (`v0.21.0`)
+## Core Highlights (`v0.22.1`)
 
-### 1. Warm Companion UI & 2.5D Interactive Avatars
-- **Warm Study & Espresso Themes:** Dual warm light/dark palette, pure MIT `<canvas>` ambient watercolor dot-wave backdrop, borderless collapsible sidebar, single-screen Bento finance overview (daily line / cumulative budget / category bar views with click-to-edit modals), and minimalist chat + handwritten diary workspaces.
+### 1. Warm Companion UI, Official Brand, Pixel Mascot & 2.5D Interactive Avatars
+- **Warm Study & Espresso Themes + Official Brand Identity:** Dual warm light/dark palette, pure MIT `<canvas>` ambient watercolor dot-wave backdrop, borderless collapsible sidebar with real History API URL routing (`/` · `/timeline` · `/timeline/reports` · `/habits` · `/agent` · `/agent/diary` · `/settings`), L8 origami brand icon + M2 mirrored wordmark, single-screen Bento finance overview (daily line / cumulative budget / category bar views with click-to-edit modals), and minimalist chat + handwritten diary workspaces.
 - **Single-Instance WebGL2 2.5D Companion (`zeikar/iki`):** Smooth floating circular avatar gliding between the sidebar and chat/diary stages with an ultra-thin outer Pomodoro progress ring, mouse eye tracking, and interactive poke reactions.
+- **Multi-Rail Pixel Mascot:** Lightweight `16×16` crisp SVG pixel companion patrolling across sidebar, 2.5D avatar, and onboarding/demo cards with parabolic rail hops, hover micro-reactions, idle sleep, and expense/habit celebration sync (toggleable in Settings).
 - **Official Open-Source Twins (Castor & Pollux):** 26/28 expressive facial states distributed via the standalone `assets-twins-v1` release downloader (`scripts/download-official-avatars.bat` / `tools/download_official_avatars.py`), cleanly isolated from your private `custom/` avatars.
 
 <!-- 📸 TODO Screenshot: ![Official Twins Castor & Pollux Showcase](docs/guides/images/twins-showcase.png) -->
@@ -46,9 +47,11 @@ An open-source, self-hosted, warm-hearted personal life companion platform unify
 
 <!-- 📸 TODO Screenshot: ![W.A.S.A.T. Discord Bot Companion, Stickers & Emoji Ack](docs/guides/images/readme-discord-bot.png) -->
 
-### 4. Accounting, Time, Multimodal & Unified 5-Role AI Hub
+### 4. Accounting, Time, Safety Backups, Onboarding & Unified 5-Role AI Hub
 - **Zero-Intrusion Firefly III Accounting:** Multi-currency isolation (`TWD`, `USD`, `EUR`, etc.), HITL two-step confirmation cards, post-entry editing of tags/fields, and one-click delete.
-- **Schedule, Habits, Presence & 5-State HoloCubic:** Cross-timezone scheduling & Pomodoro, bidirectional incremental **Google Calendar & Tasks** sync (linked with notification acks), daily & ISO weekly habit heatmaps, zero-dependency host presence (`tools/presence_agent.py`) + **20-20-20 micro-break engine**, and a built-in **68×46 mm Virtual HoloCubic Simulator** sharing `/ws/cubic` (`IDLE`, `FINANCE_POPUP`, `POMODORO`, `AGENT_NOTIFY`, `BREAK_COMPANION`).
+- **Schedule, Habits, Presence & 5-State HoloCubic:** Cross-timezone scheduling & Pomodoro, click-to-edit timeline & todos, zero-cost smart schedule categorization (with top-event chart tooltips), bidirectional incremental **Google Calendar & Tasks** sync (linked with notification acks), daily & ISO weekly habit heatmaps, zero-dependency host presence (`tools/presence_agent.py`) + **20-20-20 micro-break engine**, and a built-in **68×46 mm Virtual HoloCubic Simulator** sharing `/ws/cubic` (`IDLE`, `FINANCE_POPUP`, `POMODORO`, `AGENT_NOTIFY`, `BREAK_COMPANION`).
+- **WAL Hot Backup & Restore:** Safe online SQLite WAL backups (`sqlite3.backup()`) with optional secret scrubbing, SHA-256 zip export, automatic daily 04:15 7-snapshot retention, and guarded restore (Zip-Slip check, integrity verification, pre-restore snapshot, and Fernet key check).
+- **Spotlight Onboarding & 4-Act Zero-Write Interactive Demo:** Contextual per-page tour with rounded SVG `<mask>` cutout, frosted-glass cards, dual-mode scroll lock, and a zero-write cross-page interactive sandbox demo (chat & tool receipts → habit check-in & heatmap → Pomodoro green ring → staged clean teardown & seamless Settings handoff) with parabolic mascot hops. Replay anytime from **Settings** (see [`docs/ONBOARDING_AND_DEMO_GUIDE.md`](docs/ONBOARDING_AND_DEMO_GUIDE.md)).
 - **Unified Provider Pool & 5-Role AI Hub:** Configure one provider pool (OpenAI / Gemini-compatible / keyless local Ollama / LiteLLM Proxy) to route `Chat` / `Worker` / `Embedding` / `Vision` / `Decision`. Supports up to **10 mixed image/PDF files** per turn with browser-side `pdf-lib` splitting, partner attachment replies, and dual-protocol **System One (`/v1/systemone`)** / **OpenAI Chat JSON** 10-domain routing (Gates 1–4, strict Fail-Open).
 
 <!-- 📸 TODO Screenshot: ![W.A.S.A.T. Settings & Unified Five-Role AI Hub](docs/guides/images/readme-settings-model-hub.png) -->
@@ -114,14 +117,14 @@ Detailed walkthroughs live in `docs/guides/en/` (and are also readable directly 
 | **Discord Bot** | [Discord Bot Integration Guide](docs/guides/en/discord-setup.md) | Developer Portal intents, allowlist, `#notify` Emoji ack, `#chat` stickers/GIFs/Reply quotes, debounce & 6 zero-token slash commands. |
 | **Google Sync** | [Google OAuth Setup Guide](docs/guides/en/google-oauth-setup.md) | Calendar & Tasks APIs, 3 Redirect URIs, Production mode (no 7-day expiry) & anti-loop bidirectional sync. |
 | **Host Presence** | [Host Presence & 20-20-20 Guide](docs/guides/en/presence-setup.md) | Privacy guarantee, `start-wasat.bat` / `setup-presence-autostart.bat`, 20-20-20 rhythm & `BREAK_COMPANION`. |
-| **Architecture & Media** | [Architecture Spec](docs/ARCHITECTURE.md) · [Screenshots & Icons Map](docs/guides/images/README.md) | System architecture, SQLite schemas, `/ws/cubic` protocol, and visual asset / screenshot checklist. |
+| **Architecture & Guides** | [Architecture Spec](docs/ARCHITECTURE.md) · [Onboarding & Demo Guide](docs/ONBOARDING_AND_DEMO_GUIDE.md) · [Screenshots & Icons Map](docs/guides/images/README.md) | System architecture, SQLite schemas, Spotlight Tour & 4-act demo handbook, `/ws/cubic` protocol, and visual asset checklist. |
 
 ---
 
 ## Roadmap
 
-- [x] **`v0.1.0` – `v0.21.0` (237+ Automated Tests Passing):** Core life infrastructure (Firefly III, Scheduler, Pomodoro, Habits, Google 2-Way Sync, Diary, Monthly Reports, Discord Bot), Warm Study UI & Bento Dashboard, `zeikar/iki` 2.5D Official Twins, Multi-Persona Layered Memory & L4 Dual-Track Dreaming, Humanization Phases 1–5 (Open-Loops, Safe Web Radar & 3-Layer Firewall, Dynamic Interests, Adaptive Stickers/Memes), Minimalist Settings Overhaul, History API URL Routing, Click-to-Edit Timeline & Zero-Cost Smart Schedule Categories.
-- [ ] **Open-Source Polish & UI Refinements (`M15G`):** Full de-personalization sweep for sample/test fixtures, remaining page micro-interactions, optional border pixel cat sprite, and optional manual twin banter.
+- [x] **`v0.1.0` – `v0.22.1` (242 Automated Backend Tests Passing):** Core life infrastructure (Firefly III, Scheduler, Pomodoro, Habits, Google 2-Way Sync, Diary, Monthly Reports, Discord Bot), Warm Study UI & Official Brand Identity (L8 icon / M2 wordmark), Bento Dashboard, `zeikar/iki` 2.5D Official Twins, Multi-Rail Pixel Mascot, Multi-Persona Layered Memory & L4 Dual-Track Dreaming, Humanization Phases 1–5 (Open-Loops, Safe Web Radar & 3-Layer Firewall, Dynamic Interests, Adaptive Stickers/Memes), Minimalist Settings Overhaul, History API URL Routing, Click-to-Edit Timeline, Smart Schedule Categories, WAL Hot Backup/Restore (daily 7-snapshot retention), and Spotlight Onboarding with a 4-Act Zero-Write Interactive Sandbox Demo.
+- [ ] **Open-Source Polish & UI Refinements (`M15G`):** Full de-personalization sweep for sample/test fixtures, remaining page micro-interactions, and optional manual twin banter.
 - [ ] **Phase 2B (Physical Hardware):** Native 68×46 mm HoloCubic Lua + LVGL app (`holocubic/`) sharing the 5-state `/ws/cubic` protocol.
 - [ ] **`v1.0.0` Official Open-Source Release (`M16`):** Complete `react-i18next` multi-language UI extraction (`en` / `zh-TW`) and formal `v1.0.0` release.
 
