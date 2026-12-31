@@ -179,7 +179,7 @@ export const ModelRoleAssignmentCard: React.FC<Props> = ({
   };
 
   const content = (
-    <div id="model-role-hub" className="scroll-mt-20 space-y-3.5">
+    <div id="model-role-hub" data-tour-id="settings-model-roles" className="scroll-mt-20 space-y-3.5">
       <h3 className="text-xs font-extrabold flex items-center gap-2 text-[var(--wasat-text)]">
         <SlidersHorizontal className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />
         模型角色分配（點擊任一列展開對應功能設定）

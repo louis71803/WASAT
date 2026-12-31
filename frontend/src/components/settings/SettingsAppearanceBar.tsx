@@ -1,8 +1,9 @@
 import React from "react";
-import { Sun, Moon, Radio, Terminal, Sparkles } from "lucide-react";
+import { Sun, Moon, Radio, Terminal, Sparkles, Compass } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
 import { useMascotStore, type MascotColorMode } from "@/stores/useMascotStore";
+import { useOnboardingStore } from "@/stores/useOnboardingStore";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { WarmSelect, type WarmSelectOption } from "@/components/common/WarmSelect";
 
@@ -27,6 +28,7 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJum
     setEnabled: setMascotEnabled,
     setColorMode: setMascotColorMode,
   } = useMascotStore();
+  const startTour = useOnboardingStore((s) => s.startTour);
 
   const handleCubicClick = () => {
     if (onJumpToCubic) {
@@ -110,6 +112,16 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJum
             />
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => startTour("settings")}
+          title="重新啟動分頁互動式新手引導"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--wasat-surface-muted)] hover:bg-[var(--wasat-accent-soft)] border border-[var(--wasat-border)] text-[var(--wasat-text)] hover:text-[#D97757] dark:hover:text-[#E88D6D] transition-colors"
+        >
+          <Compass className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D]" />
+          <span>新手引導</span>
+        </button>
       </div>
 
       {/* Right: HoloCubic Live Badge + Dev Environment Info */}

@@ -9,6 +9,7 @@ __pycache__/
 data/
 data/attachments/
 data/stickers/
+data/backups/
 *.db
 *.db-shm
 *.db-wal

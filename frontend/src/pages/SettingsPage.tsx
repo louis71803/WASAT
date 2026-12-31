@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { agentApi, type PersonaResponse } from "@/api/agent";
+import { backupApi, type BackupStatusResponse } from "@/api/backup";
 import { discordApi, type DiscordStatusResponse } from "@/api/discord";
 import { googleApi, type GoogleStatusResponse } from "@/api/google";
 import { modelRolesApi, type ModelRoleName, type ModelRolesResponse } from "@/api/modelRoles";
@@ -19,8 +20,10 @@ import { ModelRoleAssignmentCard } from "@/components/settings/ModelRoleAssignme
 import { SettingsAccordionItem } from "@/components/settings/SettingsAccordionItem";
 import { SettingsAppearanceBar } from "@/components/settings/SettingsAppearanceBar";
 import { CubicSimulatorCard } from "@/components/virtual-cubic/CubicSimulatorCard";
+import { getActiveAutoExpandSection } from "@/components/onboarding/tourSteps";
 import { useAppStore } from "@/stores/useAppStore";
 import { useAvatarStore } from "@/stores/useAvatarStore";
+import { useOnboardingStore } from "@/stores/useOnboardingStore";
 import { BookOpen, Bot, KeyRound, Palette, Settings } from "lucide-react";
 
 interface SettingsPageProps {
@@ -41,8 +44,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ defaultExpandedRole 
   const [googleStatus, setGoogleStatus] = useState<GoogleStatusResponse | null>(null);
   const [webRadarConfig, setWebRadarConfig] = useState<WebRadarConfigResponse | null>(null);
   const [stickerConfig, setStickerConfig] = useState<StickerConfigResponse | null>(null);
+  const [backupStatus, setBackupStatus] = useState<BackupStatusResponse | null>(null);
   const [hubRefreshKey, setHubRefreshKey] = useState(0);
   const [aiGuideOpen, setAiGuideOpen] = useState(false);
+  const onboardingActive = useOnboardingStore((s) => s.active);
+  const onboardingDismissed = useOnboardingStore((s) => s.dismissedAll);
+  const onboardingCompleted = useOnboardingStore((s) => s.completedPages);
+  const onboardingStep = useOnboardingStore((s) => s.currentStepIndex);
+  const autoExpandSection = getActiveAutoExpandSection(
+    "settings",
+    onboardingActive,
+    onboardingDismissed,
+    onboardingCompleted,
+    onboardingStep
+  );
 
   const loadModelHub = useCallback(async () => {
     const [provList, rolesRes] = await Promise.all([
@@ -66,17 +81,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ defaultExpandedRole 
   }, [syncFeatureToggles]);
 
   const loadExternalSummaries = useCallback(async () => {
-    const [dc, gg, wr, st, personas] = await Promise.all([
+    const [dc, gg, wr, st, bk, personas] = await Promise.all([
       discordApi.getStatus().catch(() => null),
       googleApi.getStatus().catch(() => null),
       webRadarApi.getConfig().catch(() => null),
       stickersApi.getConfig().catch(() => null),
+      backupApi.getStatus().catch(() => null),
       agentApi.getPersonas().catch(() => []),
     ]);
     if (dc) setDiscordStatus(dc);
     if (gg) setGoogleStatus(gg);
     if (wr) setWebRadarConfig(wr);
     if (st) setStickerConfig(st);
+    if (bk) setBackupStatus(bk);
     const found = personas.find((p) => p.is_active) ?? personas[0] ?? null;
     if (found) setActivePersona(found);
   }, []);
@@ -138,13 +155,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ defaultExpandedRole 
           googleStatus={googleStatus}
           webRadarConfig={webRadarConfig}
           stickerConfig={stickerConfig}
+          backupStatus={backupStatus}
           hasGoogleOAuthCallback={hasGoogleOAuthCallback}
+          autoExpandSection={autoExpandSection}
           onSettingsUpdated={handleSettingsUpdated}
           onFireflyProbe={setFireflyProbe}
           onDiscordStatus={setDiscordStatus}
           onGoogleStatus={setGoogleStatus}
           onWebRadarConfig={setWebRadarConfig}
           onStickerConfig={setStickerConfig}
+          onBackupStatus={setBackupStatus}
         />
       </WarmInteractiveCard>
 
@@ -171,6 +191,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ defaultExpandedRole 
           icon={<KeyRound className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />}
           badge={providerBadge}
           badgeTone={activeProvider ? "success" : "muted"}
+          dataTourId="settings-llm-provider"
+          forceOpen={autoExpandSection === "providers"}
         >
           <LlmProviderPanel embedded providers={providers} onProvidersChanged={handleModelHubChanged} />
         </SettingsAccordionItem>

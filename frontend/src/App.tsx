@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { AmbientDotWave } from "./components/layout/AmbientDotWave";
 import { FloatingCompanionStage } from "./components/layout/FloatingCompanionStage";
 import { MascotOverlay } from "./components/mascot/MascotOverlay";
+import { SpotlightTour } from "./components/onboarding/SpotlightTour";
 import { Sidebar, type NavTab } from "./components/layout/Sidebar";
 import { NotificationDrawer } from "./components/layout/NotificationDrawer";
 import { ProactiveToast } from "./components/layout/ProactiveToast";
@@ -20,6 +21,7 @@ import { applyPersonaAvatarIfBound } from "./components/agent/usePersonaSwitch";
 import { useCubicStore } from "./stores/useCubicStore";
 import { useAppStore } from "./stores/useAppStore";
 import { useAvatarStore } from "./stores/useAvatarStore";
+import { useOnboardingStore } from "./stores/useOnboardingStore";
 import {
   buildAppPath,
   parseAppRoute,
@@ -100,6 +102,20 @@ export function App() {
     settingsApi
       .getSettings()
       .then((res) => syncFeatureToggles(res))
+      .catch(() => null);
+    settingsApi
+      .listProviders()
+      .then((list) => {
+        const configured = list.filter(
+          (p) =>
+            !(
+              p.name === "Default Provider" &&
+              !p.api_key_masked.trim() &&
+              p.base_url.trim() === "https://api.openai.com/v1"
+            )
+        ).length;
+        useOnboardingStore.getState().evaluateInitialOnboarding(configured);
+      })
       .catch(() => null);
   }, [setAppEnv, syncFeatureToggles]);
 
@@ -201,23 +217,25 @@ export function App() {
     };
   }, []);
 
+  const handleSelectTab = (tab: NavTab) => {
+    if (tab !== "settings") setSettingsDefaultRole(null);
+    const sub =
+      tab === "timeline"
+        ? timelineSubTab
+        : tab === "agent"
+        ? agentSubTab
+        : undefined;
+    pushAppRoute(buildAppPath(tab, sub));
+    setActiveTab(tab);
+  };
+
   return (
     <div className="relative min-h-screen bg-[var(--wasat-canvas)] text-[var(--wasat-text)] transition-colors duration-200">
       <AmbientDotWave />
       <div className="relative z-10 flex min-h-screen">
         <Sidebar
           activeTab={activeTab}
-          onTabChange={(tab) => {
-            if (tab !== "settings") setSettingsDefaultRole(null);
-            const sub =
-              tab === "timeline"
-                ? timelineSubTab
-                : tab === "agent"
-                ? agentSubTab
-                : undefined;
-            pushAppRoute(buildAppPath(tab, sub));
-            setActiveTab(tab);
-          }}
+          onTabChange={handleSelectTab}
           onOpenNotifications={() => setDrawerOpen(true)}
         />
         <main
@@ -259,6 +277,7 @@ export function App() {
       </div>
       <NotificationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <ProactiveToast />
+      <SpotlightTour activeTab={activeTab} onNavigateTab={handleSelectTab} />
     </div>
   );
 }

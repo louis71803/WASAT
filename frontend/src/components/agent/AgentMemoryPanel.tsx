@@ -46,7 +46,7 @@ export const AgentMemoryPanel: React.FC<Props> = ({
 
   return (
     <>
-      <div className="w-72 shrink-0 wasat-pane rounded-2xl p-3.5 flex flex-col hidden lg:flex space-y-3">
+      <div data-tour-id="agent-right-panel" className="w-72 shrink-0 wasat-pane rounded-2xl p-3.5 flex flex-col hidden lg:flex space-y-3">
         <div className="flex rounded-xl bg-[var(--wasat-surface-muted)] p-1 text-[11px] font-bold">
           {(
             [

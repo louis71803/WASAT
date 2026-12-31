@@ -20,6 +20,7 @@ data/*.db-shm
 data/*.sqlite*
 data/attachments/
 data/stickers/
+data/backups/
 logs/
 *.log
 npm-debug.log*

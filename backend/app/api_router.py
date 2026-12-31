@@ -6,6 +6,7 @@ from app.agent.attachment_router import router as attachment_router
 from app.agent.living_router import router as living_router
 from app.agent.router import router as agent_router
 from app.agent.semantic_router import router as semantic_memory_router
+from app.backup.router import router as backup_router
 from app.channels.discord.router import router as discord_router
 from app.cubic_gateway.router import router as cubic_router
 from app.decision.router import router as decision_router
@@ -51,5 +52,6 @@ def register_routers(application: FastAPI) -> None:
         web_radar_router,
         web_interest_router,
         stickers_router,
+        backup_router,
     ):
         application.include_router(rtr)

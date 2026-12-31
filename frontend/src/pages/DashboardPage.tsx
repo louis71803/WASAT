@@ -74,13 +74,15 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Primary Viewport */}
         <div className="lg:col-span-8 flex flex-col gap-4">
-          <FinanceOverviewCard
-            currency={currency}
-            currencies={currencies}
-            summary={summary}
-            fireflyBaseUrl={fireflyBaseUrl}
-            onCurrencyChange={setCurrency}
-          />
+          <div data-tour-id="dashboard-finance">
+            <FinanceOverviewCard
+              currency={currency}
+              currencies={currencies}
+              summary={summary}
+              fireflyBaseUrl={fireflyBaseUrl}
+              onCurrencyChange={setCurrency}
+            />
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
             <QuickExpenseForm
@@ -99,7 +101,7 @@ export const DashboardPage: React.FC = () => {
 
         {/* Right Ambient Info Column */}
         <div className="lg:col-span-4 flex flex-col gap-4">
-          <WarmInteractiveCard glowTone="neutral" padding="sm" mascotRail="dashboard-cubic">
+          <WarmInteractiveCard glowTone="neutral" padding="sm" mascotRail="dashboard-cubic" dataTourId="dashboard-cubic">
             <div className="flex flex-col items-center">
               <h2 className="text-sm font-extrabold text-[var(--wasat-text)] mb-2.5 self-start flex items-center gap-2">
                 <Cpu className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />

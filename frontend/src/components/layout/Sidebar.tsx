@@ -175,6 +175,7 @@ export const Sidebar: React.FC<Props> = ({
       <div className="flex flex-col gap-2">
         <button
           type="button"
+          data-tour-id="sidebar-settings"
           onClick={() => onTabChange("settings")}
           onMouseEnter={(e) => showHoverTip("設定", e.currentTarget)}
           onMouseLeave={clearHoverTip}

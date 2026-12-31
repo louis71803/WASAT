@@ -211,15 +211,17 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
 
               <TimelineCharts stats={timeline?.category_stats || []} />
 
-              <TimelineEventList
-                events={timeline?.events || []}
-                loading={loading}
-                onRefresh={loadData}
-              />
+              <div data-tour-id="timeline-events">
+                <TimelineEventList
+                  events={timeline?.events || []}
+                  loading={loading}
+                  onRefresh={loadData}
+                />
+              </div>
             </div>
 
             <div className="space-y-4">
-              <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-3.5" mascotRail="timeline-pomo">
+              <WarmInteractiveCard glowTone="terracotta" padding="md" contentClassName="space-y-3.5" mascotRail="timeline-pomo" dataTourId="timeline-pomodoro">
                 <h2 className="text-sm font-extrabold flex items-center gap-2">
                   <Timer className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" /> 專注番茄鐘控制器
                 </h2>

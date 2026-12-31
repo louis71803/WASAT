@@ -11,6 +11,7 @@ interface Props {
   glowTone?: WarmGlowTone;
   padding?: WarmCardPadding;
   mascotRail?: string;
+  dataTourId?: string;
 }
 
 interface CardRipple {
@@ -63,6 +64,7 @@ export const WarmInteractiveCard: React.FC<Props> = ({
   glowTone = "terracotta",
   padding = "md",
   mascotRail,
+  dataTourId,
 }) => {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const nextIdRef = useRef(1);
@@ -120,6 +122,7 @@ export const WarmInteractiveCard: React.FC<Props> = ({
       id={id}
       ref={cardRef}
       data-mascot-rail={mascotRail}
+      data-tour-id={dataTourId}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}

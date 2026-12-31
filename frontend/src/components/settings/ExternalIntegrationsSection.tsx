@@ -1,10 +1,13 @@
 import React, { useState } from "react";
+import type { BackupStatusResponse } from "@/api/backup";
 import type { DiscordStatusResponse } from "@/api/discord";
 import type { GoogleStatusResponse } from "@/api/google";
 import type { AppSettingsResponse, ConnectionTestResponse } from "@/api/settings";
 import type { StickerConfigResponse } from "@/api/stickers";
 import type { WebRadarConfigResponse, WebSearchProvider } from "@/api/webRadar";
+import type { SettingsExpandSection } from "@/components/onboarding/tourSteps";
 import { AvatarPreviewPanel } from "@/components/settings/AvatarPreviewPanel";
+import { BackupRestorePanel, formatBackupBytes } from "@/components/settings/BackupRestorePanel";
 import { DiscordChannelPanel } from "@/components/settings/DiscordChannelPanel";
 import { FireflySettingsPanel } from "@/components/settings/FireflySettingsPanel";
 import { GoogleSyncPanel } from "@/components/settings/GoogleSyncPanel";
@@ -12,7 +15,7 @@ import { PersonalProfileBar } from "@/components/settings/PersonalProfileBar";
 import { SettingsAccordionItem } from "@/components/settings/SettingsAccordionItem";
 import { StickerSettingsPanel } from "@/components/settings/StickerSettingsPanel";
 import { WebRadarPanel } from "@/components/settings/WebRadarPanel";
-import { CalendarCheck, Flame, Globe, MessageSquare, Save, Smile, Sparkles } from "lucide-react";
+import { CalendarCheck, Flame, Globe, HardDriveDownload, MessageSquare, Save, Smile, Sparkles } from "lucide-react";
 
 const PERSONAL_FORM_ID = "wasat-personal-profile-form";
 const WEB_PROVIDER_LABELS: Record<WebSearchProvider, string> = {
@@ -32,13 +35,16 @@ interface ExternalIntegrationsSectionProps {
   googleStatus: GoogleStatusResponse | null;
   webRadarConfig: WebRadarConfigResponse | null;
   stickerConfig: StickerConfigResponse | null;
+  backupStatus: BackupStatusResponse | null;
   hasGoogleOAuthCallback: boolean;
+  autoExpandSection?: SettingsExpandSection | null;
   onSettingsUpdated: (updated: AppSettingsResponse) => void;
   onFireflyProbe: (res: ConnectionTestResponse) => void;
   onDiscordStatus: (status: DiscordStatusResponse) => void;
   onGoogleStatus: (status: GoogleStatusResponse) => void;
   onWebRadarConfig: (cfg: WebRadarConfigResponse) => void;
   onStickerConfig: (cfg: StickerConfigResponse) => void;
+  onBackupStatus: (status: BackupStatusResponse) => void;
 }
 
 export const ExternalIntegrationsSection: React.FC<ExternalIntegrationsSectionProps> = ({
@@ -51,13 +57,16 @@ export const ExternalIntegrationsSection: React.FC<ExternalIntegrationsSectionPr
   googleStatus,
   webRadarConfig,
   stickerConfig,
+  backupStatus,
   hasGoogleOAuthCallback,
+  autoExpandSection = null,
   onSettingsUpdated,
   onFireflyProbe,
   onDiscordStatus,
   onGoogleStatus,
   onWebRadarConfig,
   onStickerConfig,
+  onBackupStatus,
 }) => {
   const [personalSaving, setPersonalSaving] = useState(false);
 
@@ -88,6 +97,10 @@ export const ExternalIntegrationsSection: React.FC<ExternalIntegrationsSectionPr
       ? `${stickerConfig.effective_tier} · EMA ${stickerConfig.user_ema.toFixed(2)}`
       : "已關閉";
 
+  const backupBadge = backupStatus
+    ? `${formatBackupBytes(backupStatus.db_size_bytes)} · ${backupStatus.snapshots.length} 份快照`
+    : "載入中";
+
   return (
     <div className="space-y-2.5">
       <SettingsAccordionItem
@@ -95,6 +108,8 @@ export const ExternalIntegrationsSection: React.FC<ExternalIntegrationsSectionPr
         icon={<Sparkles className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />}
         badge={personalBadge}
         badgeTone={hasActivePack ? "accent" : "muted"}
+        dataTourId="settings-companion"
+        forceOpen={autoExpandSection === "companion"}
       >
         <div className="space-y-4">
           <PersonalProfileBar
@@ -124,6 +139,7 @@ export const ExternalIntegrationsSection: React.FC<ExternalIntegrationsSectionPr
         </div>
       </SettingsAccordionItem>
 
+      <div data-tour-id="settings-external-integrations" className="space-y-2.5">
       <SettingsAccordionItem
         title="Firefly III 記帳連線"
         icon={<Flame className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />}
@@ -190,6 +206,18 @@ export const ExternalIntegrationsSection: React.FC<ExternalIntegrationsSectionPr
         }
       >
         <StickerSettingsPanel onConfigChange={onStickerConfig} />
+      </SettingsAccordionItem>
+      </div>
+
+      <SettingsAccordionItem
+        title="資料備份與還原"
+        icon={<HardDriveDownload className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />}
+        badge={backupBadge}
+        badgeTone={backupStatus && backupStatus.snapshots.length > 0 ? "success" : "muted"}
+        dataTourId="settings-backup"
+        forceOpen={autoExpandSection === "backup"}
+      >
+        <BackupRestorePanel status={backupStatus} onStatusChange={onBackupStatus} />
       </SettingsAccordionItem>
     </div>
   );

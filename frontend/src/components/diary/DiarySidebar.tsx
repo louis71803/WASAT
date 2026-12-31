@@ -40,7 +40,7 @@ export const DiarySidebar: React.FC<Props> = ({
   selectedMonth,
   onMonthChange,
 }) => (
-  <div className="w-64 shrink-0 wasat-pane rounded-2xl p-3 flex flex-col justify-between hidden md:flex">
+  <div data-tour-id="agent-left-sidebar" className="w-64 shrink-0 wasat-pane rounded-2xl p-3 flex flex-col justify-between hidden md:flex">
     <div className="flex flex-col h-full overflow-hidden">
       {showDiaryTab && onTabChange && (
         <div className="grid grid-cols-2 gap-1 p-1 bg-[var(--wasat-surface-muted)] rounded-xl mb-3 text-xs font-bold">

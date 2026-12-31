@@ -116,6 +116,8 @@ def test_anti_secret_and_db_leak_rules() -> None:
         "data/wasat.db-shm",
         "data/attachments/2026-12/sample.jpg",
         "data/stickers/collected/2026-12/meme.webp",
+        "data/backups/wasat-auto-20261231.db",
+        "data/backups/pre-restore-20261231-120000.db",
         "local.sqlite3",
     ]
 
@@ -148,6 +150,7 @@ def test_anti_secret_and_db_leak_rules() -> None:
             assert ".sqlite" not in name, f"Tracked sqlite file: {path_str}"
             assert not path_str.startswith("data/attachments/"), f"Tracked attachment file: {path_str}"
             assert not path_str.startswith("data/stickers/"), f"Tracked sticker file: {path_str}"
+            assert not path_str.startswith("data/backups/"), f"Tracked backup file: {path_str}"
             assert not name.endswith(".iki"), f"Tracked .iki binary model: {path_str}"
             assert name != "mykey.py", f"Tracked mykey.py: {path_str}"
 

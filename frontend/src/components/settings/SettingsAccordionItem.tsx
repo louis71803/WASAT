@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 export type AccordionBadgeTone = "success" | "accent" | "muted" | "warning";
@@ -12,6 +12,8 @@ interface Props {
   compact?: boolean;
   defaultOpen?: boolean;
   open?: boolean;
+  forceOpen?: boolean;
+  dataTourId?: string;
   onToggle?: (nextOpen: boolean) => void;
   children: React.ReactNode;
 }
@@ -36,11 +38,19 @@ export const SettingsAccordionItem: React.FC<Props> = ({
   compact = false,
   defaultOpen = false,
   open,
+  forceOpen = false,
+  dataTourId,
   onToggle,
   children,
 }) => {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const isOpen = open !== undefined ? open : internalOpen;
+
+  useEffect(() => {
+    if (forceOpen && open === undefined) {
+      setInternalOpen(true);
+    }
+  }, [forceOpen, open]);
 
   const handleToggle = () => {
     const next = !isOpen;
@@ -50,6 +60,7 @@ export const SettingsAccordionItem: React.FC<Props> = ({
 
   return (
     <div
+      data-tour-id={dataTourId}
       className={`rounded-xl border border-[var(--wasat-border)] overflow-hidden transition-colors ${
         compact ? "bg-[var(--wasat-surface)]" : "bg-[var(--wasat-surface)]/75"
       }`}

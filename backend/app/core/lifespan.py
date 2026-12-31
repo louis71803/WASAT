@@ -13,6 +13,10 @@ from app.agent.attachments import (
 from app.agent.daily_rotation import archive_stale_daily_conversations
 from app.agent.persona import ensure_default_persona
 from app.agent.vector_memory import bind_vector_memory_events
+from app.backup.scheduler import (
+    check_and_run_startup_snapshot,
+    register_backup_scheduler,
+)
 from app.channels.discord.config import get_discord_runtime_config
 from app.channels.discord.manager import discord_bot_manager, is_discord_installed
 from app.core.database import get_db_connection, init_db
@@ -72,9 +76,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     register_monthly_report_scheduler()
     register_consolidation_scheduler(tz_name=db_timezone)
     register_attachment_cleanup_scheduler(tz_name=db_timezone)
+    register_backup_scheduler(scheduler_engine.scheduler, tz_name=db_timezone)
     asyncio.create_task(check_and_run_missed_monthly_report())
     asyncio.create_task(check_and_run_startup_consolidation())
     asyncio.create_task(run_scheduled_attachment_cleanup())
+    asyncio.create_task(check_and_run_startup_snapshot(tz_name=db_timezone))
     async with get_db_connection() as db:
         await sync_proactive_jobs(db)
         await reload_google_pull_scheduler(db)
