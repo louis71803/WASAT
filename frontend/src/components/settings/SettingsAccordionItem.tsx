@@ -47,12 +47,23 @@ export const SettingsAccordionItem: React.FC<Props> = ({
 }) => {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const isOpen = forceOpen || (open !== undefined ? open : internalOpen);
+  const [preloadReady, setPreloadReady] = useState(defaultOpen || forceOpen);
 
   useEffect(() => {
     if (forceOpen && open === undefined) {
       setInternalOpen(true);
     }
   }, [forceOpen, open]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setPreloadReady(true);
+      return;
+    }
+    if (!keepMounted || preloadReady) return;
+    const timer = window.setTimeout(() => setPreloadReady(true), 950);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, keepMounted, preloadReady]);
 
   const handleToggle = () => {
     const next = !isOpen;
@@ -107,7 +118,7 @@ export const SettingsAccordionItem: React.FC<Props> = ({
         </div>
       </button>
 
-      {(isOpen || keepMounted) && (
+      {(isOpen || (keepMounted && preloadReady)) && (
         <div
           aria-hidden={!isOpen}
           className={

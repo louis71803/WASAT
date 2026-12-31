@@ -17,6 +17,7 @@ import {
 interface UseMascotControllerArgs {
   enabled: boolean;
   activeTab: NavTab;
+  guideMode?: boolean;
   reducedMotion: boolean;
   isAgentThinking: boolean;
   celebrationSeq: number;
@@ -24,7 +25,7 @@ interface UseMascotControllerArgs {
 }
 
 export function useMascotController({
-  enabled, activeTab, reducedMotion, isAgentThinking, celebrationSeq, layoutHint,
+  enabled, activeTab, guideMode = false, reducedMotion, isAgentThinking, celebrationSeq, layoutHint,
 }: UseMascotControllerArgs) {
   const actorRef = useRef<HTMLButtonElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -37,11 +38,13 @@ export function useMascotController({
   const lastActivityRef = useRef<number>(Date.now());
   const thinkingRef = useRef(isAgentThinking);
   const activeTabRef = useRef(activeTab);
+  const guideModeRef = useRef(guideMode);
   const prevCelebrationRef = useRef(celebrationSeq);
   const simRef = useRef<MascotSimState>(createInitialSim());
 
   thinkingRef.current = isAgentThinking;
   activeTabRef.current = activeTab;
+  guideModeRef.current = guideMode;
 
   const paintTransform = useCallback((x: number, y: number) => {
     const el = actorRef.current;
@@ -86,6 +89,11 @@ export function useMascotController({
     const rails = collectVisibleMascotRails();
     if (rails.length === 0) return;
     const s = simRef.current;
+    const hasGuideRail = rails.some((r) => isGuideRail(r.id));
+    // During brief guide card handoff (e.g. Demo -> Settings loading), hold steady instead of hopping to window-bottom
+    if (guideModeRef.current && !hasGuideRail && s.ready && s.rail && isGuideRail(s.rail.id)) {
+      return;
+    }
     if (!s.ready || !s.rail || preferTabRail || reducedMotion) {
       const target = pickPreferredRail(rails, activeTabRef.current);
       if (!target) return;
@@ -132,7 +140,7 @@ export function useMascotController({
         findFreshRail(rails, "tour-card") ??
         findFreshRail(rails, "window-bottom") ??
         rails[0];
-      startHopTo(fallback, isGuideRail(fallback.id) ? 0.78 : HOP_DURATION_SEC);
+      startHopTo(fallback, isGuideRail(fallback.id) ? 0.78 : 0.66);
     }
   }, [paintTransform, placeOnRail, reducedMotion, startHopTo]);
 

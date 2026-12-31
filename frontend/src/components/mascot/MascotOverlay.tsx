@@ -42,13 +42,16 @@ const MascotOverlayInner: React.FC<Props> = ({ activeTab }) => {
     useMascotController({
       enabled: true,
       activeTab,
+      guideMode: guideElevated,
       reducedMotion,
       isAgentThinking,
       celebrationSeq,
       layoutHint: `${chatStageExpanded}-${stageDockedAt}-${activePackId}-${demoActive}-${demoAct}-${demoTarget}-${demoSecTarget}-${guideElevated}-${tourStepIndex}`,
     });
 
-  const overlayNode = (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       data-spotlight-portal={guideElevated ? "true" : undefined}
       aria-hidden="false"
@@ -80,13 +83,9 @@ const MascotOverlayInner: React.FC<Props> = ({ activeTab }) => {
           reactBurstKey={reactBurstKey}
         />
       </button>
-    </div>
+    </div>,
+    document.body
   );
-
-  if (guideElevated && typeof document !== "undefined") {
-    return createPortal(overlayNode, document.body);
-  }
-  return overlayNode;
 };
 
 export const MascotOverlay: React.FC<Props> = ({ activeTab }) => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { NavTab } from "@/components/layout/Sidebar";
+import { runDemoSettingsHandoff } from "@/components/onboarding/demoHandoff";
 import {
   buildDemoAssistantMessage,
   buildDemoPomodoroFrame,
@@ -74,15 +75,24 @@ export function useDemoDirector({
 
   const stopDemo = useCallback(
     (handoffToSettings = false) => {
-      runTokenRef.current += 1;
+      const token = ++runTokenRef.current;
       restoreAvatarStage();
-      useOnboardingDemoStore.getState().resetDemoState();
-      if (handoffToSettings) {
+      if (!handoffToSettings) {
+        useOnboardingDemoStore.getState().resetDemoState();
+        return;
+      }
+      if (!useOnboardingDemoStore.getState().active) {
         navRef.current.onNavigateTab("settings");
         useOnboardingStore.getState().focusPageStep("settings", 0);
+        return;
       }
+      void runDemoSettingsHandoff({
+        isCancelled: () => runTokenRef.current !== token,
+        sleep: (ms) => sleep(ms, token),
+        onNavigateSettings: () => navRef.current.onNavigateTab("settings"),
+      });
     },
-    [restoreAvatarStage]
+    [restoreAvatarStage, sleep]
   );
 
   const runFromAct = useCallback(
@@ -225,9 +235,22 @@ export function useDemoDirector({
         act: 4,
         highlightTarget: null,
         secondaryHighlightTarget: null,
-        caption: "無痕清空全部示範資料，立即交棒至設定頁！",
+        caption: "正在無痕清除示範番茄鐘與時間軸紀錄…",
+        demoPomodoro: null,
+        demoTimelineEvent: null,
+        demoFocusBonusMin: 0,
       });
-      if (!(await sleep(900, token))) return;
+      if (!(await sleep(850, token))) return;
+      patch({
+        caption: "已清空全部示範資料，畫面已完全復原！",
+        demoHabit: null,
+        demoHeatmapDate: null,
+        demoMessages: [],
+        revealingMessageId: null,
+      });
+      if (!(await sleep(950, token))) return;
+      patch({ caption: "準備前往系統設定，貼上 API Key 即可開始 ✨" });
+      if (!(await sleep(850, token))) return;
       stopDemo(true);
     },
     [sleep, waitWithBuffer, stopDemo]

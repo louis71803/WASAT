@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { NavTab } from "@/components/layout/Sidebar";
 import { DemoControlBar } from "@/components/onboarding/DemoControlBar";
@@ -89,6 +89,14 @@ export const SpotlightTour: React.FC<Props> = ({
       onTargetMissing: handleTargetMissing,
     });
 
+  const lastDemoBoxRef = useRef<typeof box>(null);
+  if (demoActive && (cardBox ?? box)) {
+    lastDemoBoxRef.current = cardBox ?? box;
+  } else if (!demoActive) {
+    lastDemoBoxRef.current = null;
+  }
+  const demoAnchorBox = cardBox ?? box ?? lastDemoBoxRef.current;
+
   if (typeof document === "undefined") return null;
   if (!demoActive && (!targetId || !box)) return null;
 
@@ -155,7 +163,7 @@ export const SpotlightTour: React.FC<Props> = ({
 
       {demoActive && !hasBlockingModal && onNextDemoAct && onStopDemo && (
         <DemoControlBar
-          box={cardBox ?? box}
+          box={demoAnchorBox}
           isTall={isTall}
           sidebarRight={sidebarRight}
           isStepTransition={isStepTransition}
