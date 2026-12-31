@@ -15,7 +15,7 @@
 
 | 用途 | 檔案路徑 / 對應元件 | 建議尺寸與格式 | 目前狀態 / 備註 |
 | :--- | :--- | :--- | :--- |
-| **README 頂部專案橫幅與方徽** | `docs/guides/images/wasat-banner-{light,dark}.png` ＋ `wasat-logo.svg` | `1113×292` HiDPI 透明底 PNG（雙主題 `<picture>` `width="460"`）＋ `512×512` L8 純向量 SVG | ✅ 已就位 — L8 摺紙雙翼方徽＋M2 Georgia 12° 全鏡像字標，已於 `README.md` 與 `README.zh-TW.md` 啟用 |
+| **README 頂部專案橫幅與方徽** | `docs/guides/images/wasat-banner-{light,dark}.png` ＋ `wasat-logo.svg` | `1019×238` HiDPI 透明底 PNG（雙主題 `<picture>` `width="420"`）＋ `512×512` L8 純向量 SVG | ✅ 已就位 — L8 摺紙雙翼方徽＋M2 Georgia 12° 全鏡像字標（無副標緊裁版），已於 `README.md` 與 `README.zh-TW.md` 啟用 |
 | **瀏覽器頁籤 Favicon** | `frontend/public/favicon.svg`（由 `frontend/index.html` 第 5 行引用） | L8 向量 SVG（`64×64` viewBox，頂端純實心暖金星確保 `16px` 銳利無雜點） | ✅ 已就位 — 已替換為 L8 摺紙雙翼方徽純淨獨立 SVG |
 | **側邊欄品牌 Icon 與字標** | `frontend/src/components/common/WasatBrandMark.tsx` ＋ `frontend/src/components/layout/Sidebar.tsx` | `<WasatLogoIcon size={36} />`（L8）＋ `<WasatWordmark height={22} />`（M2 12° 鏡像） | ✅ 已就位 — 收合顯示 `36px` L8 方徽，展開並列 M2 雙主題自適應鏡像字標 |
 | **無 2.5D 頭像時之預設徽章（Fallback）** | `frontend/src/components/common/CompanionAvatar.tsx`（第 75–81 行暖漸層 `Sparkles` 圓形徽章） | 圓形 SVG / PNG | 當未載入 `.iki` 模型或 WebGL 停用時顯示之暖光預設頭像 |
@@ -27,7 +27,7 @@
 
 | 狀態 | 檔名（放於 `docs/guides/images/`） | 建議尺寸與主題 | 建議裁切與構圖重點 | 對應引用檔案 |
 | :---: | :--- | :--- | :--- | :--- |
-| ✅ 已就位 | `wasat-banner-{light,dark}.png` ＋ `wasat-logo.svg` | `1113×292` HiDPI 透明底 PNG ＋ `512×512` SVG | L8 摺紙雙翼方徽 ＋ M2 Georgia 12° 鏡像字標，透過 `<picture>` 隨 GitHub 深淺主題自動切換 | `README.md`, `README.zh-TW.md` |
+| ✅ 已就位 | `wasat-banner-{light,dark}.png` ＋ `wasat-logo.svg` | `1019×238` HiDPI 透明底 PNG ＋ `512×512` SVG | L8 摺紙雙翼方徽 ＋ M2 Georgia 12° 鏡像字標（無副標緊裁版），透過 `<picture>` 隨 GitHub 深淺主題自動切換 | `README.md`, `README.zh-TW.md` |
 | 📸 TODO | `readme-hero-dashboard.png` | `1440×900` 暖陽淺色主題 | 主視覺全螢幕：左側無界側邊欄（含 2.5D 頭像）＋ 單屏 Bento 財務總覽圖表 ＋ 乾淨示例帳目（務必遮蔽個人真實餘額） | `README.md`, `README.zh-TW.md` |
 | 📸 TODO | `twins-showcase.png` | `1280×640` 暖色底 | 官方開源雙胞胎 Castor & Pollux 並排展示（可標註表情數與 CC BY-NC-SA 4.0） | `README.md`, `README.zh-TW.md` |
 | 📸 TODO | `readme-chat-25d-avatar.png` | `1440×900` 暖陽或暖炭主題 | 極簡對話工作區：右側浮動 2.5D 頭像（帶番茄鐘細環更佳）＋ 工具回執膠囊 ＋ 分段氣泡 ＋ 仿 Discord 引用回覆卡片 | `README.md`, `README.zh-TW.md` |

@@ -44,7 +44,6 @@ export const WasatLogoIcon: React.FC<WasatLogoIconProps> = ({
 
 export interface WasatWordmarkProps {
   height?: number;
-  showSubtitle?: boolean;
   className?: string;
 }
 
@@ -57,14 +56,12 @@ const SERIF_FONT_STACK =
  */
 export const WasatWordmark: React.FC<WasatWordmarkProps> = ({
   height = 22,
-  showSubtitle = false,
   className = "",
 }) => {
   const maskId = `wasat-star-s-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const starWidth = Number(((height * 44) / 46).toFixed(2));
   const gap = Number((height * 0.087).toFixed(2));
   const starShiftY = Number((height * 0.043).toFixed(2));
-  const subFontSize = Math.max(9, Number((height * 0.24).toFixed(1)));
   const glyphBase: React.CSSProperties = {
     display: "inline-block",
     transformOrigin: "center bottom",
@@ -72,74 +69,56 @@ export const WasatWordmark: React.FC<WasatWordmarkProps> = ({
 
   return (
     <span
-      className={`inline-flex flex-col items-start select-none ${className}`.trim()}
+      className={`inline-flex items-center whitespace-nowrap leading-none font-semibold not-italic select-none ${className}`.trim()}
       aria-label="W.A.S.A.T."
+      style={{ fontFamily: SERIF_FONT_STACK, fontSize: `${height}px`, letterSpacing: "0.08em" }}
     >
       <span
-        className="inline-flex items-center whitespace-nowrap leading-none font-semibold not-italic"
-        style={{ fontFamily: SERIF_FONT_STACK, fontSize: `${height}px`, letterSpacing: "0.08em" }}
+        className="text-[#4F8A6E] dark:text-[#6EB08F]"
+        style={{ ...glyphBase, transform: "skewX(-12deg) scaleX(-1)", marginRight: `${gap}px` }}
       >
-        <span
-          className="text-[#4F8A6E] dark:text-[#6EB08F]"
-          style={{ ...glyphBase, transform: "skewX(-12deg) scaleX(-1)", marginRight: `${gap}px` }}
-        >
-          W
-        </span>
-        <span
-          className="text-[#1F1B18] dark:text-[#F2ECE4]"
-          style={{ ...glyphBase, transform: "skewX(-12deg)", marginRight: `${gap}px` }}
-        >
-          A
-        </span>
-        <svg
-          width={starWidth}
-          height={height}
-          viewBox="0 0 44 46"
-          fill="none"
-          aria-hidden="true"
-          className="shrink-0 overflow-visible text-[#E5A93C] dark:text-[#F2C166]"
-          style={{ margin: `0 ${gap}px`, transform: `translateY(${starShiftY}px)` }}
-        >
-          <defs>
-            <mask id={maskId}>
-              <rect x="0" y="0" width="44" height="46" fill="white" />
-              <path d="M 36.5 14.2 C 29.5 14.8, 22.6 15.6, 18.4 17.8" fill="none" stroke="black" strokeWidth="3.8" strokeLinecap="round" />
-              <path d="M 7.5 31.8 C 14.5 31.2, 21.4 30.4, 25.6 28.2" fill="none" stroke="black" strokeWidth="3.8" strokeLinecap="round" />
-            </mask>
-          </defs>
-          <path
-            d="M 22.0 2.0 Q 24.8 19.8 42.0 23.0 Q 24.8 26.2 22.0 44.0 Q 19.2 26.2 2.0 23.0 Q 19.2 19.8 22.0 2.0 Z"
-            fill="currentColor"
-            mask={`url(#${maskId})`}
-          />
-        </svg>
-        <span
-          className="text-[#1F1B18] dark:text-[#F2ECE4]"
-          style={{ ...glyphBase, transform: "skewX(12deg) scaleX(-1)", marginLeft: `${gap}px` }}
-        >
-          A
-        </span>
-        <span
-          className="text-[#D97757] dark:text-[#E88D6D]"
-          style={{ ...glyphBase, transform: "skewX(12deg)", marginLeft: `${gap}px`, letterSpacing: 0 }}
-        >
-          T
-        </span>
+        W
       </span>
-
-      {showSubtitle && (
-        <span
-          className="uppercase font-semibold whitespace-nowrap text-[var(--wasat-text-muted)]"
-          style={{
-            marginTop: `${Math.max(4, Number((height * 0.2).toFixed(1)))}px`,
-            fontSize: `${subFontSize}px`,
-            letterSpacing: "0.22em",
-            lineHeight: 1.2,
-          }}
-        >
-          WARM PERSONAL LIFE COMPANION
-        </span>
-      )}
+      <span
+        className="text-[#1F1B18] dark:text-[#F2ECE4]"
+        style={{ ...glyphBase, transform: "skewX(-12deg)", marginRight: `${gap}px` }}
+      >
+        A
+      </span>
+      <svg
+        width={starWidth}
+        height={height}
+        viewBox="0 0 44 46"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0 overflow-visible text-[#E5A93C] dark:text-[#F2C166]"
+        style={{ margin: `0 ${gap}px`, transform: `translateY(${starShiftY}px)` }}
+      >
+        <defs>
+          <mask id={maskId}>
+            <rect x="0" y="0" width="44" height="46" fill="white" />
+            <path d="M 36.5 14.2 C 29.5 14.8, 22.6 15.6, 18.4 17.8" fill="none" stroke="black" strokeWidth="3.8" strokeLinecap="round" />
+            <path d="M 7.5 31.8 C 14.5 31.2, 21.4 30.4, 25.6 28.2" fill="none" stroke="black" strokeWidth="3.8" strokeLinecap="round" />
+          </mask>
+        </defs>
+        <path
+          d="M 22.0 2.0 Q 24.8 19.8 42.0 23.0 Q 24.8 26.2 22.0 44.0 Q 19.2 26.2 2.0 23.0 Q 19.2 19.8 22.0 2.0 Z"
+          fill="currentColor"
+          mask={`url(#${maskId})`}
+        />
+      </svg>
+      <span
+        className="text-[#1F1B18] dark:text-[#F2ECE4]"
+        style={{ ...glyphBase, transform: "skewX(12deg) scaleX(-1)", marginLeft: `${gap}px` }}
+      >
+        A
+      </span>
+      <span
+        className="text-[#D97757] dark:text-[#E88D6D]"
+        style={{ ...glyphBase, transform: "skewX(12deg)", marginLeft: `${gap}px`, letterSpacing: 0 }}
+      >
+        T
+      </span>
     </span>
   );
 };
