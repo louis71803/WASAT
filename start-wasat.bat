@@ -40,7 +40,7 @@ timeout /t 2 /nobreak >nul
 exit /b 0
 
 :start_presence
-powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*presence_agent.py*' }; if ($p) { exit 0 } else { exit 1 }" >nul 2>&1
+powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process -Filter \"Name LIKE 'python%' OR Name LIKE 'py%'\" | Where-Object { $_.CommandLine -like '*presence_agent.py*' }; if ($p) { exit 0 } else { exit 1 }" >nul 2>&1
 if not errorlevel 1 (
     echo     在席偵測代理已在背景執行中，略過重複啟動。
     exit /b 0
@@ -60,8 +60,9 @@ if not defined PYW_EXE if exist "%USERPROFILE%\miniconda3\envs\wasat\pythonw.exe
 if not defined PYW_EXE if exist "%USERPROFILE%\anaconda3\envs\wasat\pythonw.exe" set "PYW_EXE=%USERPROFILE%\anaconda3\envs\wasat\pythonw.exe"
 
 if defined PYW_EXE (
-    start "" /B "%PYW_EXE%" "%~dp0tools\presence_agent.py"
+    start "" "%PYW_EXE%" "%~dp0tools\presence_agent.py"
     echo     已於背景靜默啟動在席偵測代理（無黑窗）。
+    echo     Python 路徑：%PYW_EXE%
 ) else (
     echo     未偵測到 Python，將以網頁版運作（不影響基本使用）。
 )

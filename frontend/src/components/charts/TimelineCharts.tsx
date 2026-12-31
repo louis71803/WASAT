@@ -16,21 +16,85 @@ import type { TimelineCategoryStat } from "@/api/scheduler";
 import { useAppStore } from "@/stores/useAppStore";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { getWarmChartTheme } from "@/components/common/warmChartTheme";
+import { formatScheduleCategory } from "@/utils/scheduleCategories";
 
 interface Props {
   stats: TimelineCategoryStat[];
 }
 
+interface ChartDatum {
+  name: string;
+  minutes: number;
+  count: number;
+  pct: number;
+  color: string;
+  topTitles: string[];
+}
+
+interface TooltipPayloadEntry {
+  payload?: ChartDatum;
+}
+
+interface CategoryTooltipProps {
+  active?: boolean;
+  payload?: TooltipPayloadEntry[];
+  darkMode: boolean;
+}
+
+const CategoryBreakdownTooltip: React.FC<CategoryTooltipProps> = ({
+  active,
+  payload,
+  darkMode,
+}) => {
+  const datum = payload?.[0]?.payload;
+  if (!active || !datum) return null;
+
+  return (
+    <div
+      className={`rounded-xl border px-3 py-2 shadow-lg max-w-[240px] ${
+        darkMode
+          ? "bg-[#211E1B]/96 border-[#342F2A] text-[#F2ECE4]"
+          : "bg-[#FFFDF9]/96 border-[#E5DDD0] text-[#2C2621]"
+      }`}
+    >
+      <div className="flex items-center gap-1.5 text-xs font-bold">
+        <span
+          className="w-2 h-2 rounded-full shrink-0"
+          style={{ backgroundColor: datum.color }}
+        />
+        <span className="truncate">{datum.name}</span>
+        <span className="font-mono text-[11px] font-semibold opacity-85 shrink-0">
+          · {datum.minutes} 分鐘（{datum.pct}%）
+        </span>
+      </div>
+
+      {datum.topTitles.length > 0 && (
+        <ul className="mt-1.5 pt-1.5 border-t border-dashed border-[#DFD4C4]/70 dark:border-[#3A342E] space-y-0.5">
+          {datum.topTitles.slice(0, 3).map((title, idx) => (
+            <li
+              key={`${idx}-${title}`}
+              className="text-[11px] leading-snug text-[var(--wasat-text-muted)] truncate"
+            >
+              • {title}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
 export const TimelineCharts: React.FC<Props> = ({ stats }) => {
   const darkMode = useAppStore((s) => s.darkMode);
   const theme = getWarmChartTheme(darkMode);
 
-  const chartData = stats.map((c, i) => ({
-    name: c.category,
+  const chartData: ChartDatum[] = stats.map((c, i) => ({
+    name: formatScheduleCategory(c.category),
     minutes: c.total_minutes,
     count: c.count,
     pct: c.pct,
     color: theme.palette[i % theme.palette.length],
+    topTitles: c.top_titles ?? [],
   }));
 
   return (
@@ -59,12 +123,7 @@ export const TimelineCharts: React.FC<Props> = ({ stats }) => {
                       <Cell key={`c-${idx}`} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip
-                    formatter={(val) => [`${Number(val) || 0} 分鐘`, "耗時"]}
-                    contentStyle={theme.tooltipContentStyle}
-                    itemStyle={theme.tooltipItemStyle}
-                    labelStyle={theme.tooltipLabelStyle}
-                  />
+                  <Tooltip content={<CategoryBreakdownTooltip darkMode={darkMode} />} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
@@ -99,10 +158,7 @@ export const TimelineCharts: React.FC<Props> = ({ stats }) => {
                   />
                   <Tooltip
                     cursor={theme.barCursor}
-                    formatter={(val) => [`${Number(val) || 0} 分鐘`, "耗時"]}
-                    contentStyle={theme.tooltipContentStyle}
-                    itemStyle={theme.tooltipItemStyle}
-                    labelStyle={theme.tooltipLabelStyle}
+                    content={<CategoryBreakdownTooltip darkMode={darkMode} />}
                   />
                   <Bar dataKey="minutes" radius={[8, 8, 0, 0]} maxBarSize={42}>
                     {chartData.map((entry, idx) => (

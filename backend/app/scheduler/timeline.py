@@ -95,6 +95,7 @@ async def get_timeline_view(
     events: list[TimelineEventItem] = []
     cat_minutes: dict[str, int] = defaultdict(int)
     cat_counts: dict[str, int] = defaultdict(int)
+    cat_title_durations: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     total_focus_min = 0
     completed_cnt = 0
 
@@ -105,8 +106,10 @@ async def get_timeline_view(
         duration_min, is_all_day = _compute_item_duration(kind, start_at, end_at)
 
         cat = str(r["category"] or "general")
+        title_str = str(r["title"])
         if duration_min > 0:
             cat_minutes[cat] += duration_min
+            cat_title_durations[cat][title_str] += duration_min
         cat_counts[cat] += 1
         if r["status"] == "done":
             completed_cnt += 1
@@ -118,7 +121,7 @@ async def get_timeline_view(
             TimelineEventItem(
                 id=int(r["id"]),
                 source_type=kind,  # type: ignore[arg-type]
-                title=str(r["title"]),
+                title=title_str,
                 category=cat,
                 status=str(r["status"]),
                 start_at=start_at or r["remind_at"] or r["created_at"],
@@ -131,9 +134,12 @@ async def get_timeline_view(
 
     for p in pomo_rows:
         pomo_min = int(p["elapsed_sec"] // 60)
+        pomo_title = str(p["task_title"])
         total_focus_min += pomo_min
         cat_minutes["focus"] += pomo_min
         cat_counts["focus"] += 1
+        if pomo_min > 0:
+            cat_title_durations["focus"][pomo_title] += pomo_min
         if p["status"] == "completed":
             completed_cnt += 1
 
@@ -141,7 +147,7 @@ async def get_timeline_view(
             TimelineEventItem(
                 id=int(p["id"]),
                 source_type="pomodoro",
-                title=str(p["task_title"]),
+                title=pomo_title,
                 category="focus",
                 status=str(p["status"]),
                 start_at=p["started_at"],
@@ -152,15 +158,24 @@ async def get_timeline_view(
         )
 
     total_min = sum(cat_minutes.values()) or 1
-    stats: list[TimelineCategoryStat] = [
-        TimelineCategoryStat(
-            category=k,
-            total_minutes=v,
-            count=cat_counts[k],
-            pct=min(100, int((v / total_min) * 100)),
+    stats: list[TimelineCategoryStat] = []
+    for k, v in sorted(cat_minutes.items(), key=lambda kv: kv[1], reverse=True):
+        ranked_titles = [
+            title
+            for title, _dur in sorted(
+                cat_title_durations[k].items(),
+                key=lambda item: (-item[1], item[0]),
+            )[:3]
+        ]
+        stats.append(
+            TimelineCategoryStat(
+                category=k,
+                total_minutes=v,
+                count=cat_counts[k],
+                pct=min(100, int((v / total_min) * 100)),
+                top_titles=ranked_titles,
+            )
         )
-        for k, v in sorted(cat_minutes.items(), key=lambda kv: kv[1], reverse=True)
-    ]
 
     return TimelineResponse(
         view=view,  # type: ignore[arg-type]

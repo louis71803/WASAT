@@ -8,6 +8,7 @@ import aiosqlite
 import httpx
 
 from app.core.database import get_db_connection
+from app.core.schedule_categories import infer_schedule_category
 from app.integrations.google.calendar_client import (
     SyncTokenExpiredError,
     list_events_incremental,
@@ -108,9 +109,16 @@ async def pull_google_calendar_incremental(
 
         if link:
             local_id = int(link["local_item_id"])
+            existing = await get_schedule_item(db, local_id)
+            next_category = infer_schedule_category(
+                summary,
+                description,
+                existing.category if existing else None,
+            )
             patch = ScheduleItemUpdate(
                 title=summary,
                 description=description,
+                category=next_category,
                 start_at=start_at,
                 end_at=end_at,
                 status=target_status,  # type: ignore[arg-type]
@@ -123,6 +131,7 @@ async def pull_google_calendar_incremental(
                 kind="schedule",
                 title=summary,
                 description=description,
+                category=infer_schedule_category(summary, description, None),
                 start_at=start_at,
                 end_at=end_at,
                 status=target_status,  # type: ignore[arg-type]
@@ -192,10 +201,16 @@ async def pull_google_tasks_incremental(
                 existing_start_at=existing.start_at if existing else None,
                 existing_remind_at=existing.remind_at if existing else None,
             )
+            next_category = infer_schedule_category(
+                title,
+                notes,
+                existing.category if existing else None,
+            )
             if (
                 existing is not None
                 and existing.title == title
                 and (existing.description or "") == notes
+                and existing.category == next_category
                 and existing.start_at == effective_start
                 and existing.status == target_status
             ):
@@ -204,6 +219,7 @@ async def pull_google_tasks_incremental(
             patch = ScheduleItemUpdate(
                 title=title,
                 description=notes,
+                category=next_category,
                 start_at=effective_start,
                 status=target_status,  # type: ignore[arg-type]
             )
@@ -218,6 +234,7 @@ async def pull_google_tasks_incremental(
                 kind="todo",
                 title=title,
                 description=notes,
+                category=infer_schedule_category(title, notes, None),
                 start_at=normalize_google_task_due(due_raw),
                 status=target_status,  # type: ignore[arg-type]
             )

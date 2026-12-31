@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Plus, CheckCircle2, Pencil } from "lucide-react";
+import { Plus, CheckCircle2 } from "lucide-react";
 import type { ScheduleItemResponse } from "@/api/scheduler";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { TodoEditModal } from "@/components/dashboard/TodoEditModal";
+import { formatScheduleCategory } from "@/utils/scheduleCategories";
 
 interface Props {
   todos: ScheduleItemResponse[];
@@ -56,9 +57,39 @@ export const TimelineTodoList: React.FC<Props> = ({
             {actionableTodos.map((t) => (
               <div
                 key={t.id}
-                className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--wasat-surface-muted)]/85 border border-[var(--wasat-border)] text-xs hover:border-[#4F8A6E]/45 transition-colors"
+                role={onRefresh ? "button" : undefined}
+                tabIndex={onRefresh ? 0 : undefined}
+                title={onRefresh ? "點擊編輯或刪除此項待辦" : undefined}
+                aria-label={onRefresh ? `編輯或刪除待辦「${t.title}」` : undefined}
+                onClick={() => {
+                  if (onRefresh) setEditingItem(t);
+                }}
+                onKeyDown={(e) => {
+                  if (onRefresh && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    setEditingItem(t);
+                  }
+                }}
+                className={`flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--wasat-surface-muted)]/85 border border-[var(--wasat-border)] text-xs transition-colors ${
+                  onRefresh
+                    ? "cursor-pointer hover:border-[#4F8A6E]/45 hover:bg-[#4F8A6E]/[0.04] focus:outline-none focus:ring-2 focus:ring-[#4F8A6E]/30"
+                    : ""
+                }`}
               >
-                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void onToggleTodo(t.id);
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    title="標記已完成"
+                    aria-label={`標記「${t.title}」為已完成`}
+                    className="p-0.5 text-[var(--wasat-text-muted)] hover:text-[#4F8A6E] dark:hover:text-[#6EB08F] transition-colors shrink-0"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                  </button>
                   <span className="truncate font-medium text-[var(--wasat-text)]">{t.title}</span>
                   {t.synced_providers && t.synced_providers.length > 0 && (
                     <span className="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-[#4F8A6E]/15 text-[#4F8A6E] dark:bg-[#6EB08F]/15 dark:text-[#6EB08F]">
@@ -70,26 +101,9 @@ export const TimelineTodoList: React.FC<Props> = ({
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {onRefresh && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingItem(t)}
-                      title="編輯項目"
-                      className="p-1 text-[#756B61]/70 dark:text-[#A3988C]/70 hover:text-[#D97757] dark:hover:text-[#E88D6D] transition-colors"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void onToggleTodo(t.id)}
-                    title="標記已完成"
-                    className="p-1 text-[#756B61]/70 dark:text-[#A3988C]/70 hover:text-[#4F8A6E] dark:hover:text-[#6EB08F] transition-colors"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                  </button>
-                </div>
+                <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-md bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] font-bold">
+                  {formatScheduleCategory(t.category)}
+                </span>
               </div>
             ))}
           </div>

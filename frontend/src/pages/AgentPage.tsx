@@ -26,14 +26,35 @@ import { DiaryWorkspace } from "@/components/diary/DiaryWorkspace";
 import { useAgentDiary } from "@/components/diary/useAgentDiary";
 import { useAppStore } from "@/stores/useAppStore";
 import { useAvatarStore } from "@/stores/useAvatarStore";
+import { buildAppPath, pushAppRoute, type AgentSubTab } from "@/utils/navigation";
 
 interface AgentPageProps {
+  subTab?: AgentSubTab;
+  onSubTabChange?: (next: AgentSubTab) => void;
   onOpenSettingsWorker?: () => void;
 }
 
-export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) => {
+export const AgentPage: React.FC<AgentPageProps> = ({
+  subTab,
+  onSubTabChange,
+  onOpenSettingsWorker,
+}) => {
   const { appEnv, featureDiaryEnabled } = useAppStore();
-  const [activeTab, setActiveTab] = useState<"chat" | "diary">("chat");
+  const [localTab, setLocalTab] = useState<AgentSubTab>(subTab ?? "chat");
+  const activeTab: AgentSubTab = subTab ?? localTab;
+  const activeTabRef = useRef<AgentSubTab>(activeTab);
+  activeTabRef.current = activeTab;
+
+  const setActiveTab: React.Dispatch<React.SetStateAction<AgentSubTab>> = useCallback(
+    (next) => {
+      const resolved = typeof next === "function" ? next(activeTabRef.current) : next;
+      activeTabRef.current = resolved;
+      setLocalTab(resolved);
+      if (onSubTabChange) onSubTabChange(resolved);
+      else pushAppRoute(buildAppPath("agent", resolved));
+    },
+    [onSubTabChange]
+  );
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [activeConvId, setActiveConvId] = useState<number | null>(null);
@@ -156,6 +177,13 @@ export const AgentPage: React.FC<AgentPageProps> = ({ onOpenSettingsWorker }) =>
 
   useEffect(() => () => { abortRef.current?.abort(); }, []);
   useEffect(() => { setReplyTarget(null); setRevealingMessageId(null); }, [activeConvId, activePersona?.id]);
+  useEffect(() => {
+    if (!featureDiaryEnabled && activeTab === "diary") {
+      pushAppRoute("/agent", true);
+      setLocalTab("chat");
+      onSubTabChange?.("chat");
+    }
+  }, [featureDiaryEnabled, activeTab, onSubTabChange]);
 
   const handleReplyBubble = useCallback((target: ReplyTarget) => {
     setReplyTarget(target);

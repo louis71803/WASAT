@@ -3,6 +3,7 @@ import { Calendar, CalendarCheck2, CheckCircle2 } from "lucide-react";
 import type { ScheduleItemResponse } from "@/api/scheduler";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { TodoEditModal } from "@/components/dashboard/TodoEditModal";
+import { formatScheduleCategory } from "@/utils/scheduleCategories";
 
 interface Props {
   items: ScheduleItemResponse[];
@@ -142,7 +143,7 @@ export const DashboardTodoCard: React.FC<Props> = ({
                       </span>
 
                       <span className="text-[10px] px-2 py-0.5 rounded-md bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] font-bold shrink-0 whitespace-nowrap">
-                        {item.category}
+                        {formatScheduleCategory(item.category)}
                       </span>
                     </div>
                   </div>

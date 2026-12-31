@@ -7,6 +7,7 @@ import aiosqlite
 
 from app.core.config import get_settings
 from app.core.events import ScheduleChangedEvent, ScheduleDeletedEvent, event_bus
+from app.core.schedule_categories import infer_schedule_category
 from app.scheduler.schemas import (
     ScheduleItemCreate,
     ScheduleItemResponse,
@@ -39,6 +40,7 @@ async def create_schedule_item(
 ) -> ScheduleItemResponse:
     """Insert a new schedule, todo, or reminder item into SQLite."""
     clean_end_at = _sanitize_end_at(item.kind, item.start_at, item.end_at)
+    resolved_category = infer_schedule_category(item.title, item.description, item.category)
     cursor = await db.execute(
         """
         INSERT INTO schedule_items (kind, title, description, category, start_at, end_at, status, remind_at, max_delay_hours)
@@ -48,7 +50,7 @@ async def create_schedule_item(
             item.kind,
             item.title,
             item.description,
-            item.category,
+            resolved_category,
             item.start_at,
             clean_end_at,
             item.status,

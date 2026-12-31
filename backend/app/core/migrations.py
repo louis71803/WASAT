@@ -3,6 +3,7 @@
 import aiosqlite
 
 from app.core.l1_hygiene import relocate_persona_specific_l1_facts
+from app.core.schedule_categories import infer_schedule_category
 from app.core.schema_ddl import (
     DEFAULT_DESK_WHITELIST_KEYWORDS,
     DEFAULT_PROACTIVE_RULES,
@@ -243,3 +244,35 @@ async def run_migrations(conn: aiosqlite.Connection) -> None:
                 VALUES ('migration_l1_persona_hygiene_v1', '1', 0, datetime('now'))
                 """
             )
+
+    cat_mig_cur = await conn.execute(
+        "SELECT value FROM app_settings WHERE key = 'migration_categorize_general_schedules_v1'"
+    )
+    if await cat_mig_cur.fetchone() is None:
+        sched_cur = await conn.execute(
+            """
+            SELECT id, title, description, category
+            FROM schedule_items
+            WHERE LOWER(COALESCE(category, '')) IN ('', 'general')
+            """
+        )
+        updates: list[tuple[str, int]] = []
+        for row in await sched_cur.fetchall():
+            inferred = infer_schedule_category(
+                str(row["title"] or ""),
+                str(row["description"] or ""),
+                str(row["category"] or ""),
+            )
+            if inferred != "general":
+                updates.append((inferred, int(row["id"])))
+        if updates:
+            await conn.executemany(
+                "UPDATE schedule_items SET category = ? WHERE id = ?",
+                updates,
+            )
+        await conn.execute(
+            """
+            INSERT INTO app_settings (key, value, is_secret, updated_at)
+            VALUES ('migration_categorize_general_schedules_v1', '1', 0, datetime('now'))
+            """
+        )

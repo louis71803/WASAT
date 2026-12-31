@@ -60,7 +60,10 @@ CREATE_SCHEDULE_SCHEMA: dict[str, Any] = {
                 "kind": {"type": "string", "enum": ["schedule", "todo", "reminder"]},
                 "title": {"type": "string"},
                 "description": {"type": "string"},
-                "category": {"type": "string"},
+                "category": {
+                    "type": "string",
+                    "description": "建議優先選用：學習與研究 / 工作與開發 / 社團與聚會 / 運動健身 / 留學與行政 / 生活與日常 / 休閒娛樂（未指定時將依標題自動推斷）",
+                },
                 "start_at": {"type": "string", "description": "ISO datetime YYYY-MM-DDTHH:MM:SS"},
                 "end_at": {"type": "string", "description": "ISO datetime YYYY-MM-DDTHH:MM:SS (leave empty for pure todo/reminder)"},
                 "remind_at": {"type": "string", "description": "ISO datetime YYYY-MM-DDTHH:MM:SS"},

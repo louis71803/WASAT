@@ -9,7 +9,7 @@ echo ==================================================
 echo.
 
 echo [1/2] 正在停止背景在席偵測代理...
-powershell -NoProfile -Command "$procs = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*presence_agent.py*' }; if ($procs) { $procs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Write-Host ('    已停止 ' + @($procs).Count + ' 個在席偵測行程。') } else { Write-Host '    目前沒有執行中的在席偵測行程。' }"
+powershell -NoProfile -Command "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $procs = Get-CimInstance Win32_Process -Filter \"Name LIKE 'python%' OR Name LIKE 'py%'\" | Where-Object { $_.CommandLine -like '*presence_agent.py*' }; if ($procs) { $procs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Write-Host ('    已停止 ' + @($procs).Count + ' 個在席偵測行程。') } else { Write-Host '    目前沒有執行中的在席偵測行程。' }"
 
 echo [2/2] 正在關閉 W.A.S.A.T. 服務容器...
 docker compose -f infra/docker-compose.yml down

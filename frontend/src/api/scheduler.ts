@@ -45,6 +45,7 @@ export interface TimelineCategoryStat {
   total_minutes: number;
   count: number;
   pct: number;
+  top_titles?: string[];
 }
 
 export interface TimelineEventItem {
@@ -92,6 +93,9 @@ export const schedulerApi = {
     const qs = params.toString() ? `?${params.toString()}` : "";
     return request<ScheduleItemResponse[]>(`/api/v1/scheduler/items${qs}`);
   },
+
+  getItem: (id: number) =>
+    request<ScheduleItemResponse>(`/api/v1/scheduler/items/${id}`),
 
   createItem: (data: ScheduleItemCreate) =>
     request<ScheduleItemResponse>("/api/v1/scheduler/items", {

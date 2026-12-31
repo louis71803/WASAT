@@ -19,15 +19,19 @@ import { applyPersonaAvatarIfBound } from "./components/agent/usePersonaSwitch";
 import { useCubicStore } from "./stores/useCubicStore";
 import { useAppStore } from "./stores/useAppStore";
 import { useAvatarStore } from "./stores/useAvatarStore";
+import {
+  buildAppPath,
+  parseAppRoute,
+  pushAppRoute,
+  type AgentSubTab,
+  type TimelineSubTab,
+} from "./utils/navigation";
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (window.location.pathname.startsWith("/settings") || params.has("google_auth")) {
-      return "settings";
-    }
-    return "dashboard";
-  });
+  const initialRoute = parseAppRoute(window.location.pathname, window.location.search);
+  const [activeTab, setActiveTab] = useState<NavTab>(initialRoute.tab);
+  const [timelineSubTab, setTimelineSubTab] = useState<TimelineSubTab>(initialRoute.timelineSub);
+  const [agentSubTab, setAgentSubTab] = useState<AgentSubTab>(initialRoute.agentSub);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsDefaultRole, setSettingsDefaultRole] = useState<ModelRoleName | null>(null);
   const {
@@ -106,7 +110,24 @@ export function App() {
   }, [activeTab, setUnreadCount]);
 
   useEffect(() => {
+    const parsed = parseAppRoute(window.location.pathname, window.location.search);
+    if (!parsed.isKnown) {
+      pushAppRoute("/", true);
+    }
+    const onPopState = () => {
+      const next = parseAppRoute(window.location.pathname, window.location.search);
+      setActiveTab(next.tab);
+      if (next.tab === "timeline") setTimelineSubTab(next.timelineSub);
+      if (next.tab === "agent") setAgentSubTab(next.agentSub);
+      if (!next.isKnown) pushAppRoute("/", true);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
     if (!featureHabitsEnabled && activeTab === "habits") {
+      pushAppRoute("/", true);
       setActiveTab("dashboard");
     }
   }, [featureHabitsEnabled, activeTab]);
@@ -187,6 +208,13 @@ export function App() {
           activeTab={activeTab}
           onTabChange={(tab) => {
             if (tab !== "settings") setSettingsDefaultRole(null);
+            const sub =
+              tab === "timeline"
+                ? timelineSubTab
+                : tab === "agent"
+                ? agentSubTab
+                : undefined;
+            pushAppRoute(buildAppPath(tab, sub));
             setActiveTab(tab);
           }}
           onOpenNotifications={() => setDrawerOpen(true)}
@@ -201,13 +229,27 @@ export function App() {
           {activeTab === "dashboard" && <DashboardPage />}
           {activeTab === "agent" && (
             <AgentPage
+              subTab={agentSubTab}
+              onSubTabChange={(next) => {
+                setAgentSubTab(next);
+                pushAppRoute(buildAppPath("agent", next));
+              }}
               onOpenSettingsWorker={() => {
                 setSettingsDefaultRole("worker");
+                pushAppRoute("/settings");
                 setActiveTab("settings");
               }}
             />
           )}
-          {activeTab === "timeline" && <TimelinePage />}
+          {activeTab === "timeline" && (
+            <TimelinePage
+              subTab={timelineSubTab}
+              onSubTabChange={(next) => {
+                setTimelineSubTab(next);
+                pushAppRoute(buildAppPath("timeline", next));
+              }}
+            />
+          )}
           {activeTab === "habits" && featureHabitsEnabled && <HabitsPage />}
           {activeTab === "settings" && <SettingsPage defaultExpandedRole={settingsDefaultRole} />}
         </main>

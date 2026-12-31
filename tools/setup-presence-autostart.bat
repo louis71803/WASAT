@@ -48,8 +48,9 @@ if not defined PYW_EXE (
     exit /b 1
 )
 
-powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut($env:SHORTCUT_PATH); $s.TargetPath = $env:PYW_EXE; $s.Arguments = '\"' + $env:AGENT_SCRIPT + '\"'; $s.WorkingDirectory = $env:WASAT_ROOT; $s.Description = 'W.A.S.A.T. Host Presence Agent'; $s.Save()"
+powershell -NoProfile -Command "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut($env:SHORTCUT_PATH); $s.TargetPath = $env:PYW_EXE; $s.Arguments = '\"' + $env:AGENT_SCRIPT + '\"'; $s.WorkingDirectory = $env:WASAT_ROOT; $s.Description = 'W.A.S.A.T. Host Presence Agent'; $s.Save()" >nul 2>&1
 if errorlevel 1 (
+    chcp 65001 >nul
     echo.
     echo [錯誤] 建立開機啟動捷徑失敗。
     echo.
@@ -57,10 +58,22 @@ if errorlevel 1 (
     exit /b 1
 )
 
+powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process -Filter \"Name LIKE 'python%' OR Name LIKE 'py%'\" | Where-Object { $_.CommandLine -like '*presence_agent.py*' }; if ($p) { exit 0 } else { exit 1 }" >nul 2>&1
+set "PRESENCE_RUNNING=%errorlevel%"
+if not "%PRESENCE_RUNNING%"=="0" (
+    start "" "%PYW_EXE%" "%AGENT_SCRIPT%"
+)
+
+chcp 65001 >nul
 echo.
 echo [完成] 已建立開機自動啟動捷徑：
 echo   %SHORTCUT_PATH%
 echo   Python 路徑：%PYW_EXE%
+if "%PRESENCE_RUNNING%"=="0" (
+    echo [狀態] 在席偵測代理已在背景執行中。
+) else (
+    echo [啟動] 已立即於背景靜默啟動在席偵測代理（無須重開機）。
+)
 echo.
 pause
 exit /b 0

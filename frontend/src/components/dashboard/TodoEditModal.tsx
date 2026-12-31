@@ -4,6 +4,12 @@ import { CalendarClock, Save, Trash2, X } from "lucide-react";
 import { schedulerApi, type ScheduleItemResponse } from "@/api/scheduler";
 import { WarmDatePicker } from "@/components/common/WarmDatePicker";
 import { WarmSelect } from "@/components/common/WarmSelect";
+import {
+  buildScheduleCategoryOptions,
+  CUSTOM_CATEGORY_SENTINEL,
+  normalizeCategoryForSelect,
+  UNCATEGORIZED_VALUE,
+} from "@/utils/scheduleCategories";
 
 interface Props {
   item: ScheduleItemResponse | null;
@@ -37,7 +43,9 @@ export const TodoEditModal: React.FC<Props> = ({ item, onClose, onSaved }) => {
   const [kind, setKind] = useState<"todo" | "reminder">("todo");
   const [datePart, setDatePart] = useState("");
   const [timePart, setTimePart] = useState("");
-  const [category, setCategory] = useState("general");
+  const [category, setCategory] = useState(UNCATEGORIZED_VALUE);
+  const [customCategoryMode, setCustomCategoryMode] = useState(false);
+  const [customCategory, setCustomCategory] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -50,7 +58,9 @@ export const TodoEditModal: React.FC<Props> = ({ item, onClose, onSaved }) => {
     const parsed = parseDateAndTime(item.start_at ?? item.remind_at);
     setDatePart(parsed.datePart);
     setTimePart(parsed.timePart);
-    setCategory(item.category || "general");
+    setCategory(normalizeCategoryForSelect(item.category));
+    setCustomCategoryMode(false);
+    setCustomCategory("");
     setDescription(item.description || "");
     setConfirmDelete(false);
     setErrorMsg(null);
@@ -81,10 +91,13 @@ export const TodoEditModal: React.FC<Props> = ({ item, onClose, onSaved }) => {
           ? `${datePart}T${timePart}:00`
           : datePart
         : null;
+      const resolvedCategory = customCategoryMode
+        ? customCategory.trim() || UNCATEGORIZED_VALUE
+        : category.trim() || UNCATEGORIZED_VALUE;
       await schedulerApi.updateItem(item.id, {
         title: title.trim(),
         kind,
-        category: category.trim() || "general",
+        category: resolvedCategory,
         description: description.trim(),
         start_at: targetIso,
         remind_at: kind === "reminder" ? targetIso : item.remind_at ? targetIso : null,
@@ -159,9 +172,37 @@ export const TodoEditModal: React.FC<Props> = ({ item, onClose, onSaved }) => {
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">分類標籤</label>
-              <input type="text" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="例：study, work, general" className={inputCls} />
+              <WarmSelect
+                size="sm"
+                ariaLabel="分類標籤"
+                value={customCategoryMode ? CUSTOM_CATEGORY_SENTINEL : category}
+                options={buildScheduleCategoryOptions(category)}
+                onChange={(val) => {
+                  if (val === CUSTOM_CATEGORY_SENTINEL) {
+                    setCustomCategoryMode(true);
+                    setCustomCategory("");
+                  } else {
+                    setCustomCategoryMode(false);
+                    setCategory(val);
+                  }
+                }}
+              />
             </div>
           </div>
+
+          {customCategoryMode && (
+            <div>
+              <label className="block text-[11px] font-semibold text-[var(--wasat-text-muted)] mb-1">自訂分類名稱</label>
+              <input
+                type="text"
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                placeholder="輸入自訂分類（例如：留學準備）"
+                className={inputCls}
+                autoFocus
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

@@ -80,6 +80,7 @@ class TimelineCategoryStat(BaseModel):
     total_minutes: int
     count: int
     pct: int
+    top_titles: list[str] = Field(default_factory=list)
 
 
 class TimelineResponse(BaseModel):

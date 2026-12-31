@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { RefreshCw, Cpu } from "lucide-react";
+import { Cpu } from "lucide-react";
 import {
   financeApi,
   type FinanceSummaryResponse,
@@ -22,29 +22,23 @@ export const DashboardPage: React.FC = () => {
   const [recentTxs, setRecentTxs] = useState<RecentTransactionItem[]>([]);
   const [todayTasks, setTodayTasks] = useState<ScheduleItemResponse[]>([]);
   const [fireflyBaseUrl, setFireflyBaseUrl] = useState("http://localhost:18080");
-  const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async (curr: string) => {
-    setLoading(true);
-    try {
-      const [sumRes, optRes, recentRes, schedRes, settingsRes] = await Promise.all([
-        financeApi.getSummary("month", curr).catch(() => null),
-        financeApi.getOptions().catch(() => null),
-        financeApi.getRecentTransactions(10).catch(() => []),
-        schedulerApi.listItems(undefined, "pending").catch(() => []),
-        settingsApi.getSettings().catch(() => null),
-      ]);
-      if (sumRes) setSummary(sumRes);
-      if (optRes) setOptions(optRes);
-      setRecentTxs(recentRes || []);
-      setTodayTasks(
-        (schedRes || []).filter((item) => item.kind === "todo" || item.kind === "reminder")
-      );
-      if (settingsRes?.firefly_base_url) {
-        setFireflyBaseUrl(settingsRes.firefly_base_url.replace(/\/+$/, ""));
-      }
-    } finally {
-      setLoading(false);
+    const [sumRes, optRes, recentRes, schedRes, settingsRes] = await Promise.all([
+      financeApi.getSummary("month", curr).catch(() => null),
+      financeApi.getOptions().catch(() => null),
+      financeApi.getRecentTransactions(10).catch(() => []),
+      schedulerApi.listItems(undefined, "pending").catch(() => []),
+      settingsApi.getSettings().catch(() => null),
+    ]);
+    if (sumRes) setSummary(sumRes);
+    if (optRes) setOptions(optRes);
+    setRecentTxs(recentRes || []);
+    setTodayTasks(
+      (schedRes || []).filter((item) => item.kind === "todo" || item.kind === "reminder")
+    );
+    if (settingsRes?.firefly_base_url) {
+      setFireflyBaseUrl(settingsRes.firefly_base_url.replace(/\/+$/, ""));
     }
   }, []);
 
@@ -74,17 +68,6 @@ export const DashboardPage: React.FC = () => {
             檢視收支、預算餘額、近期交易與待辦排程
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => void loadData(currency)}
-          disabled={loading}
-          title="重新整理儀表板資料"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-[#FFFDF9]/85 dark:bg-[#211E1B]/85 backdrop-blur-md border border-dashed border-[#DFD4C4] dark:border-[#3A342E] text-[var(--wasat-text)] hover:border-[#D97757]/55 hover:text-[#D97757] dark:hover:text-[#E88D6D] shadow-sm transition-all disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>刷新</span>
-        </button>
       </header>
 
       {/* 12-Column Responsive Bento Grid (Balanced 8/4 split) */}

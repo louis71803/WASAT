@@ -11,18 +11,16 @@ import { HabitCard } from "@/components/habits/HabitCard";
 import { HabitStatsGrid } from "@/components/habits/HabitStatsGrid";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import { useAvatarStore } from "@/stores/useAvatarStore";
-import { Plus, RefreshCw, Sparkles } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 
 export const HabitsPage: React.FC = () => {
   const [habits, setHabits] = useState<HabitResponse[]>([]);
   const [selectedHabitId, setSelectedHabitId] = useState<number | null>(null);
   const [heatmap, setHeatmap] = useState<HeatmapResponse | null>(null);
-  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitResponse | null>(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
     try {
       const [hList, hm] = await Promise.all([
         habitsApi.list(false),
@@ -32,8 +30,6 @@ export const HabitsPage: React.FC = () => {
       setHeatmap(hm);
     } catch {
       // Graceful fallback
-    } finally {
-      setLoading(false);
     }
   }, [selectedHabitId]);
 
@@ -86,7 +82,6 @@ export const HabitsPage: React.FC = () => {
   };
 
   const handleDeleteHabit = async (habitId: number) => {
-    if (!window.confirm("確定要刪除此習慣及其所有歷史打卡紀錄嗎？")) return;
     try {
       await habitsApi.remove(habitId);
       if (selectedHabitId === habitId) setSelectedHabitId(null);
@@ -108,27 +103,14 @@ export const HabitsPage: React.FC = () => {
     <div className="max-w-[1440px] mx-auto space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-[var(--wasat-text)]">
-              習慣追蹤 & 熱力圖
-            </h1>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#4F8A6E]/15 text-[#4F8A6E] dark:text-[#6EB08F] font-bold border border-[#4F8A6E]/25">
-              GitHub Contribution Heatmap
-            </span>
-          </div>
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-[var(--wasat-text)]">
+            習慣追蹤 & 熱力圖
+          </h1>
           <p className="text-xs text-[var(--wasat-text-muted)] mt-0.5">
             依使用者時區精準記錄打卡、累積連續天數 (Streak)，打卡自動連動 Cubic 終端推播
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => loadData()}
-            title="重新整理資料"
-            className="p-2 rounded-full bg-[#FFFDF9]/85 dark:bg-[#211E1B]/85 backdrop-blur-md border border-dashed border-[#DFD4C4] dark:border-[#3A342E] hover:border-[#D97757]/55 text-[var(--wasat-text-muted)] hover:text-[#D97757] transition-colors shadow-sm"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
           <button
             type="button"
             onClick={() => { setEditingHabit(null); setModalOpen(true); }}
@@ -193,7 +175,6 @@ export const HabitsPage: React.FC = () => {
       <div className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-base font-extrabold">追蹤中習慣 ({habits.length})</h2>
-          <span className="text-xs text-[var(--wasat-text-muted)]">點擊按鈕直接快速打卡</span>
         </div>
 
         {habits.length === 0 ? (
