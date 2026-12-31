@@ -1,4 +1,10 @@
-<!-- 🎨 TODO Brand Icon: <p align="center"><img src="docs/guides/images/wasat-logo.png" width="110" alt="W.A.S.A.T. Logo" /></p> -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/guides/images/wasat-banner-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/guides/images/wasat-banner-light.png" />
+    <img src="docs/guides/images/wasat-banner-light.png" width="460" alt="W.A.S.A.T. — Warm Personal Life Companion" />
+  </picture>
+</p>
 
 [English](README.md) | [繁體中文](README.zh-TW.md)
 

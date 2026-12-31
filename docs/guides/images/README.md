@@ -2,9 +2,9 @@
 
 這份清單集中記錄 W.A.S.A.T. 全站 **Icon 品牌圖示位置**、**README 展示大圖**，以及 **操作指南步驟截圖**。所有尚未補圖的位置皆已在對應 Markdown 內埋好 HTML 註解預留位（`<!-- 📸 TODO ... -->` / `<!-- 🎨 TODO ... -->`），未放圖前於 GitHub 與網頁版 `GuideDocModal` 皆 **100% 不破圖**。
 
-> **總計預留與現有圖片統計（共規劃 `27` 張）：**
-> - ✅ **已就位截圖**：`7` 張（Firefly PAT 1 張 ＋ Discord Portal 6 張）
-> - 📸 **待補 README 展示與品牌圖**：`6` 張（Logo 1 ＋ 雙胞胎展示 1 ＋ README 主展示圖 4）
+> **總計預留與現有圖片統計（共規劃 `27` 項）：**
+> - ✅ **已就位資產／截圖**：`8` 項（品牌橫幅＋方徽 1 組 ＋ Firefly PAT 1 張 ＋ Discord Portal 6 張）
+> - 📸 **待補 README 展示截圖**：`5` 張（雙胞胎展示 1 ＋ README 主展示圖 4）
 > - 📸 **待補操作教學步驟截圖**：`14` 張（跨 6 份雙語設定指南）
 
 ---
@@ -15,9 +15,9 @@
 
 | 用途 | 檔案路徑 / 對應元件 | 建議尺寸與格式 | 目前狀態 / 備註 |
 | :--- | :--- | :--- | :--- |
-| **README 頂部專案 Logo** | `docs/guides/images/wasat-logo.png` | `512×512` 透明底 PNG 或 WebP | 📸 TODO — 放圖後取消 `README.md` 與 `README.zh-TW.md` 第 1 行 `<!-- 🎨 TODO Brand Icon: ... -->` 註解 |
-| **瀏覽器頁籤 Favicon** | `frontend/public/favicon.svg`（由 `frontend/index.html` 第 6 行引用） | 向量 SVG（`32×32`～`64×64` 視窗清晰；若需補 `.ico` 或 `apple-touch-icon.png` 建議放於 `frontend/public/` 並為 `180×180` PNG） | ✅ 現有 SVG（附帶 `frontend/public/icons.svg` 圖示資源） |
-| **側邊欄品牌 Icon（`W` 徽章）** | `frontend/src/components/layout/Sidebar.tsx`（第 94–96 行暖陶土漸層 `w-10 h-10 rounded-2xl` 圓角方塊） | `40×40`（`2x` 建議 `80×80`）SVG / PNG | 目前為純 CSS 暖漸層 `W` 字母徽章；日後替換自訂圖示可直接替換該 `<span>` |
+| **README 頂部專案橫幅與方徽** | `docs/guides/images/wasat-banner-{light,dark}.png` ＋ `wasat-logo.svg` | `1113×292` HiDPI 透明底 PNG（雙主題 `<picture>` `width="460"`）＋ `512×512` L8 純向量 SVG | ✅ 已就位 — L8 摺紙雙翼方徽＋M2 Georgia 12° 全鏡像字標，已於 `README.md` 與 `README.zh-TW.md` 啟用 |
+| **瀏覽器頁籤 Favicon** | `frontend/public/favicon.svg`（由 `frontend/index.html` 第 5 行引用） | L8 向量 SVG（`64×64` viewBox，頂端純實心暖金星確保 `16px` 銳利無雜點） | ✅ 已就位 — 已替換為 L8 摺紙雙翼方徽純淨獨立 SVG |
+| **側邊欄品牌 Icon 與字標** | `frontend/src/components/common/WasatBrandMark.tsx` ＋ `frontend/src/components/layout/Sidebar.tsx` | `<WasatLogoIcon size={36} />`（L8）＋ `<WasatWordmark height={22} />`（M2 12° 鏡像） | ✅ 已就位 — 收合顯示 `36px` L8 方徽，展開並列 M2 雙主題自適應鏡像字標 |
 | **無 2.5D 頭像時之預設徽章（Fallback）** | `frontend/src/components/common/CompanionAvatar.tsx`（第 75–81 行暖漸層 `Sparkles` 圓形徽章） | 圓形 SVG / PNG | 當未載入 `.iki` 模型或 WebGL 停用時顯示之暖光預設頭像 |
 | **官方雙胞胎展示圖（Castor & Pollux）** | `docs/guides/images/twins-showcase.png` | `1200×630` 或 `1280×640` PNG/WebP | 📸 TODO — 建議放 Castor（姊姊）與 Pollux（妹妹）並排暖色展示圖，於 `README*.md` 取消註解啟用 |
 
@@ -27,7 +27,7 @@
 
 | 狀態 | 檔名（放於 `docs/guides/images/`） | 建議尺寸與主題 | 建議裁切與構圖重點 | 對應引用檔案 |
 | :---: | :--- | :--- | :--- | :--- |
-| 📸 TODO | `wasat-logo.png` | `512×512` 透明底 | 暖陶土／暖金品牌標誌，置中顯示於首頁標題上方 | `README.md`, `README.zh-TW.md` |
+| ✅ 已就位 | `wasat-banner-{light,dark}.png` ＋ `wasat-logo.svg` | `1113×292` HiDPI 透明底 PNG ＋ `512×512` SVG | L8 摺紙雙翼方徽 ＋ M2 Georgia 12° 鏡像字標，透過 `<picture>` 隨 GitHub 深淺主題自動切換 | `README.md`, `README.zh-TW.md` |
 | 📸 TODO | `readme-hero-dashboard.png` | `1440×900` 暖陽淺色主題 | 主視覺全螢幕：左側無界側邊欄（含 2.5D 頭像）＋ 單屏 Bento 財務總覽圖表 ＋ 乾淨示例帳目（務必遮蔽個人真實餘額） | `README.md`, `README.zh-TW.md` |
 | 📸 TODO | `twins-showcase.png` | `1280×640` 暖色底 | 官方開源雙胞胎 Castor & Pollux 並排展示（可標註表情數與 CC BY-NC-SA 4.0） | `README.md`, `README.zh-TW.md` |
 | 📸 TODO | `readme-chat-25d-avatar.png` | `1440×900` 暖陽或暖炭主題 | 極簡對話工作區：右側浮動 2.5D 頭像（帶番茄鐘細環更佳）＋ 工具回執膠囊 ＋ 分段氣泡 ＋ 仿 Discord 引用回覆卡片 | `README.md`, `README.zh-TW.md` |
@@ -69,7 +69,7 @@
 | `guide-web-radar-panel.png` | `web-radar-and-stickers.md` | 「外觀與外部設定 → 連網搜尋與新鮮事」面板（含搜尋模式選擇與 2 個折疊抽屜） |
 | `guide-stickers-panel.png` | `web-radar-and-stickers.md` | 「外觀與外部設定 → 貼圖與梗圖互動」面板（含 EMA 頻率設定、線上 GIF 抽屜與「我的梗圖庫」） |
 
-*(註：上表待補步驟截圖共 14 張，連同 6 張 README 展示／品牌圖，總計待補 20 張、已就位 7 張，全目錄共規劃 27 張圖檔。)*
+*(註：上表待補步驟截圖共 14 張，連同 5 張 README 展示截圖，總計待補 19 項、已就位 8 項，全目錄共規劃 27 項圖檔與品牌資產。)*
 
 ---
 

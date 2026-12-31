@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" fill="none" role="img" aria-label="W.A.S.A.T. Logo">
+  <rect x="1" y="1" width="62" height="62" rx="16" fill="#1F1B18"/>
+  <g transform="translate(32 32) scale(0.84) translate(-32 -32)">
+    <!-- Left origami wing outer (Sage) -->
+    <path d="M 11.2 24.0 Q 11.2 22.0 13.0 23.0 L 29.8 32.6 Q 31.0 33.3 31.0 34.8 L 31.0 51.2 Q 31.0 53.0 29.3 52.1 L 12.6 42.8 Q 11.2 42.0 11.2 40.4 Z" fill="#5E9E7F"/>
+    <!-- Right origami wing outer (Terracotta) -->
+    <path d="M 52.8 24.0 Q 52.8 22.0 51.0 23.0 L 34.2 32.6 Q 33.0 33.3 33.0 34.8 L 33.0 51.2 Q 33.0 53.0 34.7 52.1 L 51.4 42.8 Q 52.8 42.0 52.8 40.4 Z" fill="#DE7F60"/>
+    <!-- Inner folded light triangle facets creating subtle W valley -->
+    <path d="M 16.5 28.0 L 27.6 34.4 L 27.6 43.2 Z" fill="#FFFDF9" opacity="0.36"/>
+    <path d="M 47.5 28.0 L 36.4 34.4 L 36.4 43.2 Z" fill="#FFFDF9" opacity="0.36"/>
+    <!-- Pure solid warm-gold 4-point star -->
+    <path d="M 32 10.2 Q 33.7 19.3 42.8 21.0 Q 33.7 22.7 32 31.8 Q 30.3 22.7 21.2 21.0 Q 30.3 19.3 32 10.2 Z" fill="#F2C166"/>
+  </g>
+</svg>

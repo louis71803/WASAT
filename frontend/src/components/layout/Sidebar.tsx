@@ -11,6 +11,7 @@ import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
 import { SidebarTooltip } from "@/components/layout/SidebarTooltip";
 import { CompanionAvatarButton } from "@/components/layout/CompanionAvatarButton";
+import { WasatLogoIcon, WasatWordmark } from "@/components/common/WasatBrandMark";
 
 export type NavTab = "dashboard" | "agent" | "timeline" | "habits" | "settings";
 
@@ -88,7 +89,7 @@ export const Sidebar: React.FC<Props> = ({
         {/* Brand Header & Collapse Toggle */}
         <div
           className={`flex items-center ${
-            collapsed ? "flex-col gap-1.5" : "justify-between px-1.5"
+            collapsed ? "flex-col gap-1.5" : "justify-between px-1 gap-1"
           }`}
         >
           <button
@@ -96,27 +97,21 @@ export const Sidebar: React.FC<Props> = ({
             onClick={collapsed ? toggleCollapsed : () => onTabChange("dashboard")}
             onMouseEnter={(e) => showHoverTip("展開側邊欄", e.currentTarget)}
             onMouseLeave={clearHoverTip}
-            className="flex items-center gap-2.5 group focus:outline-none"
+            className="flex items-center gap-2 group focus:outline-none min-w-0"
             aria-label={collapsed ? "展開側邊欄" : "回到總覽"}
           >
-            <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#E28564] to-[#C46344] text-white font-extrabold text-base flex items-center justify-center shadow-md shadow-[#D97757]/25 group-hover:scale-[1.03] transition-transform shrink-0">
-              W
-            </span>
+            <WasatLogoIcon
+              size={36}
+              className="rounded-[9px] shadow-sm shadow-[#1F1B18]/15 group-hover:scale-[1.03] transition-transform"
+            />
             {!collapsed && (
-              <div className="flex flex-col items-start leading-tight min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-extrabold text-sm tracking-tight font-mono text-[var(--wasat-text)]">
-                    W.A.S.A.T.
+              <div className="flex flex-col items-start justify-center min-w-0">
+                <WasatWordmark height={22} />
+                {isDev && (
+                  <span className="mt-0.5 text-[9px] leading-none px-1.5 py-0.5 rounded-full font-bold font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                    DEV
                   </span>
-                  {isDev && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                      DEV
-                    </span>
-                  )}
-                </div>
-                <span className="text-[10px] text-[var(--wasat-text-muted)]">
-                  溫暖生活夥伴
-                </span>
+                )}
               </div>
             )}
           </button>

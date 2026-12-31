@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>W.A.S.A.T. 品牌 Logo 探索打樣</title>
+<style>
+  :root {
+    --page-bg: #EFEAE0;
+    --surface: #FFFDF9;
+    --surface-soft: #F7F2E8;
+    --surface-elevated: #FFFFFF;
+    --border: #E2D9C9;
+    --border-strong: #D1C5B2;
+    --text: #26211D;
+    --text-muted: #6C6258;
+    --text-faint: #968B7E;
+    --terracotta: #D97757;
+    --terracotta-light: #E89274;
+    --terracotta-dark: #B85A3D;
+    --sage: #4F8A6E;
+    --sage-light: #6EB08F;
+    --sage-dark: #396B53;
+    --gold: #F2C166;
+    --gold-deep: #E2A23B;
+    --charcoal: #1F1B18;
+    --charcoal-soft: #2A2420;
+    --shadow: 0 12px 32px rgba(38, 33, 29, 0.06);
+    --shadow-sm: 0 4px 14px rgba(38, 33, 29, 0.05);
+    --sidebar-bg: #F5EFE4;
+    --sidebar-active: #EAE0D0;
+    --tab-bar-bg: #E4DDD0;
+    --tab-active-bg: #FFFDF9;
+  }
+
+  body.theme-dark {
+    --page-bg: #151311;
+    --surface: #1F1B18;
+    --surface-soft: #26211D;
+    --surface-elevated: #2A2420;
+    --border: #332C27;
+    --border-strong: #463D36;
+    --text: #F4EDE2;
+    --text-muted: #B6AA9B;
+    --text-faint: #84786A;
+    --shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
+    --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.22);
+    --sidebar-bg: #1B1714;
+    --sidebar-active: #2B2520;
+    --tab-bar-bg: #110F0D;
+    --tab-active-bg: #26211D;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--page-bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+
+  .page {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 36px 24px 72px;
+  }
+
+  /* Header */
+  .hero-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--terracotta);
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .eyebrow-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sage);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 30px;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    margin: 8px 0 0;
+    font-size: 14px;
+    color: var(--text-muted);
+    max-width: 680px;
+    line-height: 1.6;
+  }
+
+  /* Palette Strip */
+  .palette-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    border-radius: 999px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .swatch {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .swatch-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    flex-shrink: 0;
+  }
+
+  /* Control Bar */
+  .controls {
+    position: sticky;
+    top: 12px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 12px 16px;
+    margin-bottom: 28px;
+    box-shadow: var(--shadow);
+  }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .control-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-right: 2px;
+  }
+
+  .segmented {
+    display: inline-flex;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+
+  .seg-btn:hover {
+    color: var(--text);
+  }
+
+  .seg-btn.active {
+    background: var(--surface-elevated);
+    color: var(--text);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  }
+
+  body.theme-dark .seg-btn.active {
+    background: #38302A;
+    color: #FFFDF9;
+  }
+
+  /* Grid of 4 Logo Cards */
+  .logo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    margin-bottom: 34px;
+  }
+
+  @media (max-width: 900px) {
+    .logo-grid { grid-template-columns: 1fr; }
+  }
+
+  .logo-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 24px;
+    padding: 22px;
+    box-shadow: var(--shadow);
+    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .logo-card:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-2px);
+  }
+
+  .logo-card.selected {
+    border-color: var(--terracotta);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--terracotta) 18%, transparent), var(--shadow);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .card-code {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--sage);
+    background: color-mix(in srgb, var(--sage) 12%, transparent);
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+
+  .card-code.is-new {
+    color: var(--terracotta);
+    background: color-mix(in srgb, var(--terracotta) 14%, transparent);
+  }
+
+  .card-code.is-fav {
+    color: #9E6716;
+    background: color-mix(in srgb, var(--gold) 28%, transparent);
+  }
+
+  body.theme-dark .card-code.is-fav {
+    color: var(--gold);
+    background: color-mix(in srgb, var(--gold) 18%, transparent);
+  }
+
+  .fav-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    margin-left: 6px;
+    vertical-align: middle;
+    color: #9E6716;
+    background: color-mix(in srgb, var(--gold) 28%, transparent);
+  }
+
+  body.theme-dark .fav-tag {
+    color: var(--gold);
+    background: color-mix(in srgb, var(--gold) 20%, transparent);
+  }
+
+  .lockup-card.is-preferred {
+    border-color: var(--terracotta);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--terracotta) 16%, transparent);
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .card-en {
+    font-size: 12px;
+    color: var(--text-faint);
+    margin-top: 2px;
+  }
+
+  .selected-pill {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--terracotta);
+    background: color-mix(in srgb, var(--terracotta) 12%, transparent);
+    padding: 5px 10px;
+    border-radius: 999px;
+    opacity: 0;
+    transform: scale(0.95);
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .logo-card.selected .selected-pill {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* Hero Preview Stage */
+  .stage-row {
+    display: grid;
+    grid-template-columns: 168px 1fr;
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  @media (max-width: 560px) {
+    .stage-row { grid-template-columns: 1fr; }
+  }
+
+  .hero-stage {
+    background: var(--surface-soft);
+    border: 1px dashed var(--border-strong);
+    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 18px;
+    position: relative;
+  }
+
+  .hero-stage.is-checker {
+    background-image:
+      linear-gradient(45deg, rgba(128, 118, 106, 0.08) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(128, 118, 106, 0.08) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(128, 118, 106, 0.08) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(128, 118, 106, 0.08) 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+  }
+
+  .size-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .icon-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+    flex-shrink: 0;
+  }
+
+  .icon-box svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Context Mockups Column */
+  .mock-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .mock-block {
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 11px 13px;
+  }
+
+  .mock-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+
+  /* Simulated Sidebar */
+  .sim-sidebar {
+    background: var(--sidebar-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .sim-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sim-brand-name {
+    font-weight: 700;
+    font-size: 13.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .sim-brand-sub {
+    font-size: 10px;
+    color: var(--text-faint);
+  }
+
+  .sim-nav {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .sim-nav-item {
+    font-size: 11.5px;
+    padding: 4px 9px;
+    border-radius: 7px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .sim-nav-item.active {
+    background: var(--sidebar-active);
+    color: var(--text);
+  }
+
+  /* Simulated Browser Tab */
+  .sim-tab-bar {
+    background: var(--tab-bar-bg);
+    border-radius: 10px;
+    padding: 6px 8px 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  .sim-dots {
+    display: flex;
+    gap: 4px;
+    padding: 0 4px 9px;
+  }
+
+  .sim-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--border-strong);
+  }
+
+  .sim-tab {
+    background: var(--tab-active-bg);
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text);
+    min-width: 140px;
+  }
+
+  .sim-tab-close {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+
+  .card-desc {
+    font-size: 13px;
+    line-height: 1.62;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .card-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 650;
+    padding: 9px 14px;
+    border-radius: 11px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-soft);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.16s ease;
+    flex: 1;
+    min-width: 135px;
+  }
+
+  .btn:hover {
+    border-color: var(--terracotta);
+    color: var(--terracotta);
+  }
+
+  .btn-primary {
+    background: var(--terracotta);
+    border-color: var(--terracotta);
+    color: #FFFDF9;
+  }
+
+  .btn-primary:hover {
+    background: var(--terracotta-dark);
+    border-color: var(--terracotta-dark);
+    color: #FFFDF9;
+  }
+
+  .btn.copied {
+    background: var(--sage);
+    border-color: var(--sage);
+    color: #FFFDF9;
+  }
+
+  /* README Banner Wordmark Section */
+  .banner-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 26px;
+    padding: 26px;
+    box-shadow: var(--shadow);
+  }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 21px;
+    letter-spacing: -0.015em;
+  }
+
+  .section-head p {
+    margin: 5px 0 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+
+  .active-selection-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .lockup-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .lockup-card {
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px 28px;
+    background: var(--surface-soft);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .lockup-card.warm-paper-banner {
+    background: linear-gradient(135deg, #FFFDF9 0%, #F5EFE4 100%);
+    color: #26211D;
+    border-color: #E2D9C9;
+  }
+
+  body.theme-dark .lockup-card.warm-paper-banner {
+    background: linear-gradient(135deg, #241F1B 0%, #1B1714 100%);
+    color: #F4EDE2;
+    border-color: #362F29;
+  }
+
+  .lockup-main {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .lockup-meta {
+    text-align: right;
+    min-width: 190px;
+  }
+
+  @media (max-width: 640px) {
+    .lockup-meta { text-align: left; }
+  }
+
+  .lockup-style-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--sage);
+    letter-spacing: 0.04em;
+  }
+
+  .lockup-style-note {
+    font-size: 11.5px;
+    color: var(--text-faint);
+    margin-top: 4px;
+    line-height: 1.45;
+  }
+
+  /* Wordmark Color Accents (W = Sage Left Book, S = Gold Star-S, T = Terracotta Right Book) */
+  .wm-w { color: var(--sage); }
+  .wm-t { color: var(--terracotta); }
+  .wm-star-color { color: var(--gold-deep); }
+  body.theme-dark .wm-w { color: var(--sage-light); }
+  body.theme-dark .wm-t { color: var(--terracotta-light); }
+  body.theme-dark .wm-star-color { color: var(--gold); }
+
+  .triad-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 18px;
+  }
+
+  .triad-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 650;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .triad-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .wm-row {
+    display: inline-flex;
+    align-items: baseline;
+    line-height: 1;
+    user-select: text;
+  }
+
+  .wm-svg-inline {
+    display: inline-block;
+    vertical-align: baseline;
+    overflow: visible;
+    flex-shrink: 0;
+  }
+
+  /* Wordmark A — Uppercase Poetic Serif Italic (Symmetric Style 3) */
+  .wm-1-title {
+    font-family: Georgia, "Palatino Linotype", "Iowan Old Style", "Times New Roman", serif;
+    font-size: 46px;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: 0.14em;
+    align-items: center;
+  }
+
+  .wm-1-sub {
+    margin-top: 9px;
+    font-size: 11px;
+    letter-spacing: 0.24em;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  /* Wordmark B — Upright Symmetric Editorial Serif (100% Axis Match with L8) */
+  .wm-2-title {
+    font-family: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+    font-size: 46px;
+    font-weight: 600;
+    font-style: normal;
+    letter-spacing: 0.18em;
+    align-items: center;
+  }
+
+  .wm-2-sub {
+    margin-top: 9px;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  /* Wordmark C — Subtle Slanted Book-Cover Symmetry */
+  .wm-3-title {
+    font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    font-size: 46px;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: 0.16em;
+    align-items: center;
+  }
+
+  .wm-3-sub {
+    margin-top: 9px;
+    font-size: 11.5px;
+    font-style: italic;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+  }
+
+  /* Wordmark D — Geometric Faceted Uppercase Italic (Origami Match with L8) */
+  .wm-4-title {
+    font-family: "Avenir Next", "Century Gothic", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    font-size: 44px;
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 0.18em;
+    align-items: center;
+  }
+
+  .wm-4-sub {
+    margin-top: 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  /* Wordmark E — Original Style 3 Lowercase Control for A/B Comparison */
+  .wm-5-title {
+    font-family: Georgia, "Times New Roman", "Palatino Linotype", serif;
+    font-size: 50px;
+    font-weight: 500;
+    font-style: italic;
+    letter-spacing: 0.03em;
+    align-items: baseline;
+  }
+
+  .wm-5-sub {
+    margin-top: 8px;
+    font-size: 11.5px;
+    font-style: italic;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+
+  /* Symmetric flanking letter spacing fix for inline SVG Star-S */
+  .wm-letter {
+    display: inline-block;
+  }
+
+  /* Mirror-Italic & True-Font scaleX(-1) Symmetry Utilities */
+  .wm-mirror-x {
+    display: inline-block;
+    transform: scaleX(-1);
+  }
+  .wm-lean-r-12 {
+    display: inline-block;
+    transform: skewX(-12deg);
+    transform-origin: center bottom;
+  }
+  .wm-lean-r-12-flip {
+    display: inline-block;
+    transform: skewX(-12deg) scaleX(-1);
+    transform-origin: center bottom;
+  }
+  .wm-lean-l-12 {
+    display: inline-block;
+    transform: skewX(12deg);
+    transform-origin: center bottom;
+  }
+  .wm-lean-l-12-flip {
+    display: inline-block;
+    transform: skewX(12deg) scaleX(-1);
+    transform-origin: center bottom;
+  }
+  .wm-lean-r-8 {
+    display: inline-block;
+    transform: skewX(-8deg);
+    transform-origin: center bottom;
+  }
+  .wm-lean-r-8-flip {
+    display: inline-block;
+    transform: skewX(-8deg) scaleX(-1);
+    transform-origin: center bottom;
+  }
+  .wm-lean-l-8 {
+    display: inline-block;
+    transform: skewX(8deg);
+    transform-origin: center bottom;
+  }
+  .wm-lean-l-8-flip {
+    display: inline-block;
+    transform: skewX(8deg) scaleX(-1);
+    transform-origin: center bottom;
+  }
+  .wm-upright {
+    font-style: normal !important;
+  }
+  .wm-palatino {
+    font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    font-size: 48px;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: 0.12em;
+    align-items: center;
+  }
+
+  .wm-c-pill {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--terracotta) 14%, transparent);
+    color: var(--terracotta);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(18px);
+    background: var(--charcoal);
+    color: #FFFDF9;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s ease;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+    z-index: 100;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  body.theme-dark .toast {
+    background: #FFFDF9;
+    color: #1F1B18;
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero-header">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> W.A.S.A.T. Visual Exploration · Zero App Modification</div>
+        <h1>品牌純向量 Logo 打樣室</h1>
+        <p class="subtitle">
+          已鎖定 <strong>L8（摺紙雙翼方徽）</strong> 搭配 <strong>風格 3（負空間刻槽星 S）</strong>，
+          重點實測 <strong>全大寫 <code>W A [★S] A T</code> 對稱排版</strong>（4 種大寫斜體／直立細調 ＋ 1 組原小寫 A/B 對照）。
+        </p>
+      </div>
+      <div class="palette-strip" aria-label="品牌核心色盤">
+        <div class="swatch"><span class="swatch-dot" style="background:#D97757"></span>#D97757</div>
+        <div class="swatch"><span class="swatch-dot" style="background:#4F8A6E"></span>#4F8A6E</div>
+        <div class="swatch"><span class="swatch-dot" style="background:#F2C166"></span>#F2C166</div>
+        <div class="swatch"><span class="swatch-dot" style="background:#FFFDF9"></span>#FFFDF9</div>
+        <div class="swatch"><span class="swatch-dot" style="background:#1F1B18"></span>#1F1B18</div>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="預覽全域控制列">
+      <div class="control-group">
+        <span class="control-label">提案批次</span>
+        <div class="segmented" id="ctrl-batch">
+          <button type="button" class="seg-btn active" data-val="favs">★ L8 / L3 ＋ L9–12</button>
+          <button type="button" class="seg-btn" data-val="round3">星字系統 L9–L12</button>
+          <button type="button" class="seg-btn" data-val="all">全部 12 款</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">預覽背景</span>
+        <div class="segmented" id="ctrl-theme">
+          <button type="button" class="seg-btn active" data-val="light">☀️ 暖陽淺色 (#EFEAE0)</button>
+          <button type="button" class="seg-btn" data-val="dark">🌙 暖炭深色 (#151311)</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">圖示底框</span>
+        <div class="segmented" id="ctrl-container">
+          <button type="button" class="seg-btn active" data-val="charcoal">暖炭深底</button>
+          <button type="button" class="seg-btn" data-val="paper">暖紙淺底</button>
+          <button type="button" class="seg-btn" data-val="terracotta">暖陶橘底</button>
+          <button type="button" class="seg-btn" data-val="transparent">純符號透明</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">風格模式</span>
+        <div class="segmented" id="ctrl-style">
+          <button type="button" class="seg-btn active" data-val="color">柔和圓潤（預設）</button>
+          <button type="button" class="seg-btn" data-val="mono">極簡純單色</button>
+        </div>
+      </div>
+    </section>
+
+    <main class="logo-grid" id="logo-grid"></main>
+
+    <section class="banner-section" aria-label="README 橫幅品牌字標搭配預覽">
+      <div class="section-head">
+        <div>
+          <h2>L8 × 真實襯線「<code>scaleX(-1)</code> 鏡像反轉」實測（12° ／ 8° ／ 真斜體）</h2>
+          <p>放棄突兀的手繪筆畫，直接把 <strong>真實 Georgia / Palatino 字母水平鏡像反轉（<code>scaleX(-1)</code>）</strong>：一次保留精品襯線美感，又自動得到完美的「內粗外細＋左右對稱傾角」！</p>
+        </div>
+        <div class="active-selection-badge" id="active-badge">
+          <span id="badge-icon"></span>
+          <span id="badge-text">目前預覽：L8 — 摺紙雙翼方徽</span>
+        </div>
+      </div>
+
+      <div class="triad-legend" aria-label="圖示與字標三元對應">
+        <span class="triad-chip"><span class="triad-dot" style="background:var(--sage)"></span>W ＝ 真襯線鏡像（外細內粗・鼠尾草綠）</span>
+        <span class="triad-chip"><span class="triad-dot" style="background:var(--gold-deep)"></span>S ＝ 直立 0° 負空間四芒星（暖金）</span>
+        <span class="triad-chip"><span class="triad-dot" style="background:var(--terracotta)"></span>A T ＝ 真襯線 scaleX(-1) 水平鏡像（內粗外細・往左斜）</span>
+      </div>
+
+      <div class="lockup-list">
+        <!-- M1: True Georgia Italic with scaleX(-1) mirror on right A T -->
+        <div class="lockup-card warm-paper-banner is-preferred">
+          <div class="lockup-main">
+            <div class="icon-box banner-icon" style="width:72px;height:72px;"></div>
+            <div>
+              <div class="wm-row wm-1-title" style="letter-spacing:0.12em;">
+                <span class="wm-letter wm-w" style="margin-right:2px;">W</span><span class="wm-letter" style="margin-right:4px;">A</span><svg class="wm-svg-inline wm-star-color" width="44" height="46" viewBox="0 0 44 46" style="margin:0 4px;transform:translateY(2px);" aria-label="S">
+                  <defs>
+                    <mask id="wm_s_mask_true_it">
+                      <rect x="0" y="0" width="44" height="46" fill="white"/>
+                      <path d="M 36.5 14.2 C 29.5 14.8, 22.6 15.6, 18.4 17.8" fill="none" stroke="black" stroke-width="3.8" stroke-linecap="round"/>
+                      <path d="M 7.5 31.8 C 14.5 31.2, 21.4 30.4, 25.6 28.2" fill="none" stroke="black" stroke-width="3.8" stroke-linecap="round"/>
+                    </mask>
+                  </defs>
+                  <path d="M 22.0 2.0 Q 24.8 19.8 42.0 23.0 Q 24.8 26.2 22.0 44.0 Q 19.2 26.2 2.0 23.0 Q 19.2 19.8 22.0 2.0 Z" fill="currentColor" mask="url(#wm_s_mask_true_it)"/>
+                </svg><span class="wm-mirror-x" style="margin-left:4px;">A</span><span class="wm-mirror-x wm-t" style="margin-left:2px;letter-spacing:0;">T</span>
+              </div>
+              <div class="wm-2-sub">Warm Personal Life Companion</div>
+            </div>
+          </div>
+          <div class="lockup-meta">
+            <div class="lockup-style-name">M1 · 真斜體 Georgia 鏡像反轉 <span class="fav-tag">最自然 ★</span></div>
+            <div class="lockup-style-note">右側 A T 直接將真斜體 Georgia 水平翻轉（scaleX(-1)），完全無變形感且雙 A 自動內粗外細。</div>
+          </div>
+        </div>
+
+        <!-- M2: Georgia 12° Full Mirror (W flipped + Left A + [S] + Right A flipped + T) -->
+        <div class="lockup-card warm-paper-banner">
+          <div class="lockup-main">
+            <div class="icon-box banner-icon" style="width:72px;height:72px;"></div>
+            <div>
+              <div class="wm-row wm-1-title wm-upright" style="letter-spacing:0.12em;">
+                <span class="wm-lean-r-12-flip wm-w" style="margin-right:4px;">W</span><span class="wm-lean-r-12" style="margin-right:4px;">A</span><svg class="wm-svg-inline wm-star-color" width="44" height="46" viewBox="0 0 44 46" style="margin:0 4px;transform:translateY(2px);" aria-label="S">
+                  <defs>
+                    <mask id="wm_s_mask_geo12">
+                      <rect x="0" y="0" width="44" height="46" fill="white"/>
+                      <path d="M 36.5 14.2 C 29.5 14.8, 22.6 15.6, 18.4 17.8" fill="none" stroke="black" stroke-width="3.8" stroke-linecap="round"/>
+                      <path d="M 7.5 31.8 C 14.5 31.2, 21.4 30.4, 25.6 28.2" fill="none" stroke="black" stroke-width="3.8" stroke-linecap="round"/>
+                    </mask>
+                  </defs>
+                  <path d="M 22.0 2.0 Q 24.8 19.8 42.0 23.0 Q 24.8 26.2 22.0 44.0 Q 19.2 26.2 2.0 23.0 Q 19.2 19.8 22.0 2.0 Z" fill="currentColor" mask="url(#wm_s_mask_geo12)"/>
+                </svg><span class="wm-lean-l-12-flip" style="margin-left:4px;">A</span><span class="wm-lean-l-12 wm-t" style="margin-left:4px;letter-spacing:0;">T</span>
+              </div>
+              <div class="wm-2-sub">Warm Personal Life Companion</div>
+            </div>
+          </div>
+          <div class="lockup-meta">
+            <div class="lockup-style-name">M2 · Georgia 精準 12° 全鏡像（W ＋ 雙 A 內粗外細）</div>
+            <div class="lockup-style-note">連左側 W 也透過 scaleX(-1) 翻轉成「外細內粗」，左右皆採真 Georgia 襯線，精準對稱 12°。</div>
+          </div>
+        </div>
+
+        <!-- M3: Georgia 8° Full Mirror (Subtle & Refined) -->
+        <div class="lockup-card warm-paper-banner">
+          <div class="lockup-main">
+            <div class="icon-box banner-icon" style="width:72px;height:72px;"></div>
+            <div>
+              <div class="wm-row wm-1-title wm-upright" style="letter-spacing:0.14em;">
+                <span class="wm-lean-r-8-flip wm-w" style="margin-right:4px;">W</span><span class="wm-lean-r-8" style="margin-right:4px;">A</span><svg class="wm-svg-inline wm-star-color" width="44" height="46" viewBox="0 0 44 46" style="margin:0 4px;transform:translateY(2px);" aria-label="S">
+                  <defs>
+                    <mask id="wm_s_mask_geo8">
+                      <rect x="0" y="0" width="44" height="46" fill="white"/>
+                      <path d="M 36.5 14.2 C 29.5 14.8, 22.6 15.6, 18.4 17.8" fill="none" stroke="black" stroke-width="3.8" stroke-linecap="round"/>
+                      <path d="M 7.5 31.8 C 14.5 31.2, 21.4 30.4, 25.6 28.2" fill="none" stroke="black" stroke-width="3.8" stroke-linecap="round"/>
+                    </mask>
+                  </defs>
+                  <path d="M 22.0 2.0 Q 24.8 19.8 42.0 23.0 Q 24.8 26.2 22.0 44.0 Q 19.2 26.2 2.0 23.0 Q 19.2 19.8 22.0 2.0 Z" fill="currentColor" mask="url(#wm_s_mask_geo8)"/>
+                </svg><span class="wm-lean-l-8-flip" style="margin-left:4px;">A</span><span class="wm-lean-l-8 wm-t" style="margin-left:4px;letter-spacing:0;">T</span>
+              </div>
+              <div class="wm-2-sub">Warm Personal Life Companion</div>
+            </div>
+          </div>
+          <div class="lockup-meta">
+            <div class="lockup-style-name">M3 · Georgia 微傾 8° 全鏡像（優雅內斂）</div>
+            <div class="lockup-style-note">同 M2 的真字體全鏡像內粗外細，傾角收斂至 8°，更克制耐看。</div>
+          </div>
+        </div>
+
+        <!-- M4: True Palatino Italic Mirror -->
+        <div class="lockup-card warm-paper-banner">
+          <div class="lockup-main">
+            <div class="icon-box banner-icon" style="width:72px;height:72px;"></div>
+            <div>
+              <div class="wm-row wm-palatino">
+                <span class="wm-letter wm-w" style="margin-right:2px;">W</span><span class="wm-letter" style="margin-right:4px;">A</span><svg class="wm-svg-inline wm-star-color" width="44" height="46" viewBox="0 0 44 46" style="margin:0 4px;transform:translateY(2px);" aria-label="S">
+                  <defs>
+                    <mask id="wm_s_mask_pal_it">
+                      <rect x="0" y="0" width="44" height="46" fill="white"/>
+                      <path d="M 36.5 14.2 C 29.5 14.8, 22.6 15.6, 18.4 17.8" fill="none" stroke="black" stroke-width="3.8" stroke-linecap="round"/>
+                      <path d="M 7.5 31.8 C 14.5 31.2, 21.4 30.4, 25.6 28.2" fill="none" stroke="black" stroke-width="3.8" stroke-linecap="round"/>
+                    </mask>
+                  </defs>
+                  <path d="M 22.0 2.0 Q 24.8 19.8 42.0 23.0 Q 24.8 26.2 22.0 44.0 Q 19.2 26.2 2.0 23.0 Q 19.2 19.8 22.0 2.0 Z" fill="currentColor" mask="url(#wm_s_mask_pal_it)"/>
+                </svg><span class="wm-mirror-x" style="margin-left:4px;">A</span><span class="wm-mirror-x wm-t" style="margin-left:2px;letter-spacing:0;">T</span>
+              </div>
+              <div class="wm-3-sub">A quiet sunlit study &amp; twin-star ambient companion</div>
+            </div>
+          </div>
+          <div class="lockup-meta">
+            <div class="lockup-style-name">M4 · 真斜體 Palatino 書房鏡像</div>
+            <div class="lockup-style-note">改用更典雅修長的 Palatino 真斜體搭配右側 scaleX(-1) 翻轉，書卷氣更濃。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const state = {
+    batch: 'favs',         // 'favs' | 'round3' | 'all'
+    theme: 'light',        // 'light' | 'dark'
+    container: 'charcoal', // 'charcoal' | 'paper' | 'terracotta' | 'transparent'
+    style: 'color',        // 'color' | 'mono'
+    selectedId: 'L8',
+  };
+
+  let uidCounter = 0;
+  const nextUid = (prefix) => `${prefix}_${++uidCounter}`;
+
+  const LOGOS = [
+    {
+      id: 'L1',
+      code: 'L1',
+      title: '雙星交織 W',
+      en: 'Twin-Star Ribbon W',
+      desc: '兩條等寬柔圓緞帶交疊成 W——左側鼠尾草綠（Castor）、右側暖陶橘（Pollux）於中央穩定交匯，頂端點綴圓潤暖金四芒主星與精巧伴星。',
+      renderInner: (p, uid) => {
+        const cutMask = nextUid(`l1_cut_${uid}`);
+        return `
+          <defs>
+            <mask id="${cutMask}">
+              <rect x="0" y="0" width="64" height="64" fill="white"/>
+              <path d="M 32 30.2 C 35.6 38.6, 38.6 46.8, 41.6 46.8" fill="none" stroke="black" stroke-width="9.4" stroke-linecap="round"/>
+            </mask>
+          </defs>
+          <!-- Left ribbon (Castor / Sage) -->
+          <path d="M 12.8 25.5 C 14.6 37.5, 18.2 46.8, 22.8 46.8 C 26.6 46.8, 29.5 39.2, 33.0 30.5"
+                fill="none" stroke="${p.sage}" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round" mask="url(#${cutMask})"/>
+          <!-- Right ribbon (Pollux / Terracotta) -->
+          <path d="M 51.2 25.5 C 49.4 37.5, 45.8 46.8, 41.2 46.8 C 37.4 46.8, 34.5 39.2, 31.0 30.5"
+                fill="none" stroke="${p.terracotta}" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- Subtle warm pivot dot at center apex -->
+          <circle cx="32" cy="30.6" r="2.2" fill="${p.pivot}" opacity="${p.pivotOpacity}"/>
+          <!-- Main 4-point Wasat star -->
+          <path d="M 32 7.2 Q 33.25 13.35 39.4 14.6 Q 33.25 15.85 32 22.0 Q 30.75 15.85 24.6 14.6 Q 30.75 13.35 32 7.2 Z"
+                fill="${p.gold}"/>
+          <!-- Delicate companion star dot -->
+          <circle cx="43.2" cy="11.8" r="2.1" fill="${p.goldSoft}"/>
+        `;
+      }
+    },
+    {
+      id: 'L2',
+      code: 'L2',
+      title: '翻開的暖陽手賬 × 雙子星',
+      en: 'Open Study Journal',
+      desc: '將 W 意象自然轉化為微展開的圓潤書頁：左頁鼠尾草綠、右頁暖陶橘搭配柔和書脊托弧，中央升起一大一小依偎的暖金雙子四芒星。',
+      renderInner: (p) => `
+        <!-- Left page (Sage) -->
+        <path d="M 11.5 30.2 C 11.5 27.9 13.4 26.2 15.7 26.6 C 21.4 27.5 26.7 29.2 30.4 32.0 L 30.4 47.4 C 25.8 45.2 20.5 44.1 14.9 44.1 C 13.0 44.1 11.5 42.6 11.5 40.7 Z"
+              fill="${p.sage}"/>
+        <!-- Right page (Terracotta) -->
+        <path d="M 52.5 30.2 C 52.5 27.9 50.6 26.2 48.3 26.6 C 42.6 27.5 37.3 29.2 33.6 32.0 L 33.6 47.4 C 38.2 45.2 43.5 44.1 49.1 44.1 C 51.0 44.1 52.5 42.6 52.5 40.7 Z"
+              fill="${p.terracotta}"/>
+        <!-- Subtle paper lines inside pages -->
+        <path d="M 16.5 33.2 C 20.4 33.8 23.9 34.7 26.6 36.0" fill="none" stroke="${p.detail}" stroke-width="2.1" stroke-linecap="round" opacity="${p.detailOpacity}"/>
+        <path d="M 47.5 33.2 C 43.6 33.8 40.1 34.7 37.4 36.0" fill="none" stroke="${p.detail}" stroke-width="2.1" stroke-linecap="round" opacity="${p.detailOpacity}"/>
+        <!-- Curved lower journal cradle / cover arc -->
+        <path d="M 10.2 45.4 C 17.5 48.8 25.0 50.8 32.0 52.4 C 39.0 50.8 46.5 48.8 53.8 45.4"
+              fill="none" stroke="${p.spine}" stroke-width="3.2" stroke-linecap="round"/>
+        <!-- Larger twin star (Wasat / Pollux) -->
+        <path d="M 27.8 9.6 Q 29.0 15.6 35.0 16.8 Q 29.0 18.0 27.8 24.0 Q 26.6 18.0 20.6 16.8 Q 26.6 15.6 27.8 9.6 Z"
+              fill="${p.gold}"/>
+        <!-- Smaller twin star (Castor) -->
+        <path d="M 39.8 10.6 Q 40.55 14.35 44.3 15.1 Q 40.55 15.85 39.8 19.6 Q 39.05 15.85 35.3 15.1 Q 39.05 14.35 39.8 10.6 Z"
+              fill="${p.goldSoft}"/>
+      `
+    },
+    {
+      id: 'L3',
+      code: 'L3',
+      batch: 1,
+      fav: true,
+      title: '暖光小方塊星燈',
+      en: 'Warm Ambient Cubic',
+      desc: '圓角等角立方體呼應 HoloCubic 桌面終端靈魂：頂面柔暖白與左右鼠尾草綠／暖陶橘清晰分面，中心透出溫暖發光的四芒星芒 ✦。',
+      renderInner: (p, uid) => {
+        const starHole = nextUid(`l3_hole_${uid}`);
+        return `
+          <defs>
+            <mask id="${starHole}">
+              <rect x="0" y="0" width="64" height="64" fill="white"/>
+              <circle cx="32" cy="32.2" r="8.6" fill="black"/>
+            </mask>
+          </defs>
+          <g mask="url(#${starHole})">
+            <!-- Top face (Warm Oat / Light Highlight) -->
+            <path d="M 30.6 11.4 Q 32 10.6 33.4 11.4 L 49.4 20.6 Q 50.8 21.4 49.4 22.2 L 33.4 31.1 Q 32 31.9 30.6 31.1 L 14.6 22.2 Q 13.2 21.4 14.6 20.6 Z"
+                  fill="${p.topFace}"/>
+            <!-- Left face (Sage Green) -->
+            <path d="M 13.2 24.4 Q 13.2 22.8 14.6 23.6 L 29.8 32.0 Q 31.0 32.7 31.0 34.1 L 31.0 51.0 Q 31.0 52.5 29.6 51.7 L 14.6 43.0 Q 13.2 42.2 13.2 40.6 Z"
+                  fill="${p.sage}"/>
+            <!-- Right face (Terracotta Orange) -->
+            <path d="M 50.8 24.4 Q 50.8 22.8 49.4 23.6 L 34.2 32.0 Q 33.0 32.7 33.0 34.1 L 33.0 51.0 Q 33.0 52.5 34.4 51.7 L 49.4 43.0 Q 50.8 42.2 50.8 40.6 Z"
+                  fill="${p.terracotta}"/>
+          </g>
+          <!-- Glowing center 4-point star -->
+          <path d="M 32 23.8 Q 33.5 30.7 40.4 32.2 Q 33.5 33.7 32 40.6 Q 30.5 33.7 23.6 32.2 Q 30.5 30.7 32 23.8 Z"
+                fill="${p.gold}"/>
+        `;
+      }
+    },
+    {
+      id: 'L4',
+      code: 'L4',
+      title: '天樽雙星軌',
+      en: 'Wasat Twin Orbits',
+      desc: '兩道對稱傾角的流暢星軌環透過遮罩斷口呈現立體前後穿插，穩穩擁抱中心的暖金四芒主星；完全不靠字母亦具極高品牌辨識度。',
+      renderInner: (p, uid) => {
+        const backCut = nextUid(`l4_back_${uid}`);
+        const frontCut = nextUid(`l4_front_${uid}`);
+        return `
+          <defs>
+            <!-- Gap where terracotta crosses OVER sage on the upper-left/lower-right -->
+            <mask id="${backCut}">
+              <rect x="0" y="0" width="64" height="64" fill="white"/>
+              <g transform="rotate(36 32 32)">
+                <rect x="6" y="21.5" width="14" height="21" fill="black"/>
+              </g>
+            </mask>
+            <!-- Gap where sage crosses OVER terracotta on the upper-right/lower-left -->
+            <mask id="${frontCut}">
+              <rect x="0" y="0" width="64" height="64" fill="white"/>
+              <g transform="rotate(-36 32 32)">
+                <rect x="44" y="21.5" width="14" height="21" fill="black"/>
+              </g>
+            </mask>
+          </defs>
+          <!-- Sage orbit -->
+          <g mask="url(#${backCut})">
+            <ellipse cx="32" cy="32" rx="22" ry="9.8" transform="rotate(-36 32 32)"
+                     fill="none" stroke="${p.sage}" stroke-width="4.4" stroke-linecap="round"/>
+          </g>
+          <!-- Terracotta orbit -->
+          <g mask="url(#${frontCut})">
+            <ellipse cx="32" cy="32" rx="22" ry="9.8" transform="rotate(36 32 32)"
+                     fill="none" stroke="${p.terracotta}" stroke-width="4.4" stroke-linecap="round"/>
+          </g>
+          <!-- Center 4-point Wasat star -->
+          <path d="M 32 22.0 Q 33.85 30.15 42.0 32.0 Q 33.85 33.85 32 42.0 Q 30.15 33.85 22.0 32.0 Q 30.15 30.15 32 22.0 Z"
+                fill="${p.gold}"/>
+          <!-- Tiny orbiting satellite dot -->
+          <circle cx="48.5" cy="19.8" r="2.5" fill="${p.goldSoft}"/>
+        `;
+      }
+    },
+    {
+      id: 'L5',
+      code: 'L5',
+      batch: 2,
+      title: '浮光天窗立方燈',
+      en: 'Floating Skylight Cube',
+      desc: '延伸 L3 的 HoloCubic 幾何基因：將頂面輕盈抬升成「發光天窗蓋板」，左右鼠尾草綠與暖陶橘牆面穩穩托住一顆自方塊中央昇起的暖金星芒 ✦。',
+      renderInner: (p) => `
+        <!-- Left lower cube wall (Sage) -->
+        <path d="M 13.0 27.6 Q 13.0 26.0 14.4 26.8 L 29.8 35.4 Q 31.0 36.1 31.0 37.5 L 31.0 51.6 Q 31.0 53.1 29.6 52.3 L 14.4 43.7 Q 13.0 42.9 13.0 41.3 Z"
+              fill="${p.sage}"/>
+        <!-- Right lower cube wall (Terracotta) -->
+        <path d="M 51.0 27.6 Q 51.0 26.0 49.6 26.8 L 34.2 35.4 Q 33.0 36.1 33.0 37.5 L 33.0 51.6 Q 33.0 53.1 34.4 52.3 L 49.6 43.7 Q 51.0 42.9 51.0 41.3 Z"
+              fill="${p.terracotta}"/>
+        <!-- Floating glowing skylight lid (Top face lifted slightly) -->
+        <path d="M 30.6 10.6 Q 32 9.8 33.4 10.6 L 49.0 19.3 Q 50.4 20.1 49.0 20.9 L 33.4 29.4 Q 32 30.2 30.6 29.4 L 15.0 20.9 Q 13.6 20.1 15.0 19.3 Z"
+              fill="${p.topFace}"/>
+        <!-- Warm gold star levitating inside the open seam gap -->
+        <path d="M 32 13.0 Q 33.15 18.85 39.0 20.0 Q 33.15 21.15 32 27.0 Q 30.85 21.15 25.0 20.0 Q 30.85 18.85 32 13.0 Z"
+              fill="${p.gold}"/>
+        <!-- Subtle inner glow line on front walls -->
+        <path d="M 19.0 38.6 L 26.0 42.5" fill="none" stroke="${p.detail}" stroke-width="2.0" stroke-linecap="round" opacity="${p.detailOpacity}"/>
+        <path d="M 45.0 38.6 L 38.0 42.5" fill="none" stroke="${p.detail}" stroke-width="2.0" stroke-linecap="round" opacity="${p.detailOpacity}"/>
+      `
+    },
+    {
+      id: 'L6',
+      code: 'L6',
+      batch: 2,
+      title: '星盤方印 × 觀測徽',
+      en: 'Astrolabe Cube Seal',
+      desc: '結合 L3 的立體方塊感與字標 B 的精品編輯部襯線氣質：圓形黃銅星盤外環溫柔框住菱形雙色寶石立方，右上留白鑲嵌一顆精緻暖金四芒星。',
+      renderInner: (p, uid) => {
+        const ringMask = nextUid(`l6_ring_${uid}`);
+        return `
+          <defs>
+            <mask id="${ringMask}">
+              <rect x="0" y="0" width="64" height="64" fill="white"/>
+              <circle cx="47.5" cy="16.5" r="8.8" fill="black"/>
+            </mask>
+          </defs>
+          <!-- Outer astrolabe meridian ring -->
+          <circle cx="32" cy="32.5" r="22.5" fill="none" stroke="${p.spine}" stroke-width="3.0" mask="url(#${ringMask})"/>
+          <!-- Inner tilted isometric cube gem -->
+          <!-- Top diamond -->
+          <path d="M 31.1 19.2 Q 32 18.6 32.9 19.2 L 43.2 25.4 Q 44.1 26.0 43.2 26.6 L 32.9 32.5 Q 32 33.1 31.1 32.5 L 20.8 26.6 Q 19.9 26.0 20.8 25.4 Z"
+                fill="${p.topFace}"/>
+          <!-- Left facet (Sage) -->
+          <path d="M 19.8 28.0 Q 19.8 26.9 20.8 27.5 L 30.4 33.1 Q 31.2 33.6 31.2 34.5 L 31.2 44.8 Q 31.2 45.9 30.2 45.3 L 20.8 39.6 Q 19.8 39.0 19.8 37.9 Z"
+                fill="${p.sage}"/>
+          <!-- Right facet (Terracotta) -->
+          <path d="M 44.2 28.0 Q 44.2 26.9 43.2 27.5 L 33.6 33.1 Q 32.8 33.6 32.8 34.5 L 32.8 44.8 Q 32.8 45.9 33.8 45.3 L 43.2 39.6 Q 44.2 39.0 44.2 37.9 Z"
+                fill="${p.terracotta}"/>
+          <!-- Editorial 4-point star breaking the ring top-right -->
+          <path d="M 47.5 9.2 Q 48.65 15.35 54.8 16.5 Q 48.65 17.65 47.5 23.8 Q 46.35 17.65 40.2 16.5 Q 46.35 15.35 47.5 9.2 Z"
+                fill="${p.gold}"/>
+        `;
+      }
+    },
+    {
+      id: 'L7',
+      code: 'L7',
+      batch: 2,
+      title: '暖陽拱窗星景',
+      en: 'Warm Study Archway',
+      desc: '跳脫立方體框架、延續溫潤靜謐氣質：以經典書房圓拱窗框住鼠尾草綠與暖陶橘交疊的日暮弧坡，中央懸浮一顆明亮暖金四芒星，16px 依然超有辨識度。',
+      renderInner: (p, uid) => {
+        const archClip = nextUid(`l7_clip_${uid}`);
+        return `
+          <defs>
+            <clipPath id="${archClip}">
+              <path d="M 13.5 31 C 13.5 19.8 21.8 11.5 32 11.5 C 42.2 11.5 50.5 19.8 50.5 31 L 50.5 47.5 C 50.5 50.2 48.3 52.4 45.6 52.4 L 18.4 52.4 C 15.7 52.4 13.5 50.2 13.5 47.5 Z"/>
+            </clipPath>
+          </defs>
+          <!-- Arch sky backdrop (soft oat/tint) -->
+          <path d="M 13.5 31 C 13.5 19.8 21.8 11.5 32 11.5 C 42.2 11.5 50.5 19.8 50.5 31 L 50.5 47.5 C 50.5 50.2 48.3 52.4 45.6 52.4 L 18.4 52.4 C 15.7 52.4 13.5 50.2 13.5 47.5 Z"
+                fill="${p.topFace}" opacity="0.22"/>
+          <!-- Layered warm hills clipped to archway -->
+          <g clip-path="url(#${archClip})">
+            <!-- Back hill (Sage) -->
+            <circle cx="20.5" cy="52.5" r="21.5" fill="${p.sage}"/>
+            <!-- Front hill (Terracotta) -->
+            <circle cx="44.5" cy="53.5" r="21.0" fill="${p.terracotta}"/>
+          </g>
+          <!-- Crisp arch frame outline -->
+          <path d="M 13.5 31 C 13.5 19.8 21.8 11.5 32 11.5 C 42.2 11.5 50.5 19.8 50.5 31 L 50.5 47.5 C 50.5 50.2 48.3 52.4 45.6 52.4 L 18.4 52.4 C 15.7 52.4 13.5 50.2 13.5 47.5 Z"
+                fill="none" stroke="${p.spine}" stroke-width="2.6"/>
+          <!-- Warm gold evening star centered in arch -->
+          <path d="M 32 17.5 Q 33.25 23.65 39.4 24.9 Q 33.25 26.15 32 32.3 Q 30.75 26.15 24.6 24.9 Q 30.75 23.65 32 17.5 Z"
+                fill="${p.gold}"/>
+        `;
+      }
+    },
+    {
+      id: 'L8',
+      code: 'L8',
+      batch: 2,
+      fav: true,
+      title: '摺紙雙翼方徽',
+      en: 'Folded Origami Cube-W',
+      desc: '包浩斯摺紙幾何風，把 L3 的立體棱角與隱藏的 W 字母合一：兩片對稱立體折翼（左鼠尾草綠、右暖陶橘）穩穩托起頂端的暖金四芒星（已移除底部多餘白點）。',
+      renderInner: (p) => `
+        <!-- Left origami wing outer (Sage) -->
+        <path d="M 11.2 24.0 Q 11.2 22.0 13.0 23.0 L 29.8 32.6 Q 31.0 33.3 31.0 34.8 L 31.0 51.2 Q 31.0 53.0 29.3 52.1 L 12.6 42.8 Q 11.2 42.0 11.2 40.4 Z"
+              fill="${p.sage}"/>
+        <!-- Right origami wing outer (Terracotta) -->
+        <path d="M 52.8 24.0 Q 52.8 22.0 51.0 23.0 L 34.2 32.6 Q 33.0 33.3 33.0 34.8 L 33.0 51.2 Q 33.0 53.0 34.7 52.1 L 51.4 42.8 Q 52.8 42.0 52.8 40.4 Z"
+              fill="${p.terracotta}"/>
+        <!-- Inner folded light triangle facets creating subtle W valley -->
+        <path d="M 16.5 28.0 L 27.6 34.4 L 27.6 43.2 Z" fill="${p.detail}" opacity="${p.detailOpacity}"/>
+        <path d="M 47.5 28.0 L 36.4 34.4 L 36.4 43.2 Z" fill="${p.detail}" opacity="${p.detailOpacity}"/>
+        <!-- Soft top highlight 4-point star -->
+        <path d="M 32 10.2 Q 33.7 19.3 42.8 21.0 Q 33.7 22.7 32 31.8 Q 30.3 22.7 21.2 21.0 Q 30.3 19.3 32 10.2 Z"
+              fill="${p.gold}"/>
+      `
+    },
+    {
+      id: 'L9',
+      code: 'L9',
+      batch: 3,
+      title: '摺紙書頁 × 耀金主星',
+      en: 'Origami Book & Radiant Star',
+      desc: '進化自 L8 並大幅強化星芒主視覺：左右鼠尾草綠（W）與暖陶橘（t）展開成更開闊的摺紙書頁，中央升起大尺寸暖金四芒主星與左右微光伴星，直接對應斜體字標。',
+      renderInner: (p) => `
+        <!-- Left origami book page (Sage / W) -->
+        <path d="M 9.5 29.0 Q 9.5 27.0 11.4 28.0 L 29.6 37.2 Q 31.0 37.9 31.0 39.5 L 31.0 52.2 Q 31.0 54.0 29.2 53.1 L 11.2 44.2 Q 9.5 43.3 9.5 41.5 Z"
+              fill="${p.sage}"/>
+        <!-- Right origami book page (Terracotta / t) -->
+        <path d="M 54.5 29.0 Q 54.5 27.0 52.6 28.0 L 34.4 37.2 Q 33.0 37.9 33.0 39.5 L 33.0 52.2 Q 33.0 54.0 34.8 53.1 L 52.8 44.2 Q 54.5 43.3 54.5 41.5 Z"
+              fill="${p.terracotta}"/>
+        <!-- Inner folded page highlights -->
+        <path d="M 14.2 32.8 L 27.8 39.6 L 27.8 46.8 Z" fill="${p.detail}" opacity="${p.detailOpacity}"/>
+        <path d="M 49.8 32.8 L 36.2 39.6 L 36.2 46.8 Z" fill="${p.detail}" opacity="${p.detailOpacity}"/>
+        <!-- Large radiant 4-point Wasat star rising from book spine -->
+        <path d="M 32 7.5 Q 34.2 19.8 46.5 22.0 Q 34.2 24.2 32 36.5 Q 29.8 24.2 17.5 22.0 Q 29.8 19.8 32 7.5 Z"
+              fill="${p.gold}"/>
+        <!-- Twin subtle companion sparkles flanking the main star -->
+        <circle cx="17.5" cy="14.5" r="2.2" fill="${p.goldSoft}"/>
+        <circle cx="46.5" cy="14.5" r="2.2" fill="${p.goldSoft}"/>
+      `
+    },
+    {
+      id: 'L10',
+      code: 'L10',
+      batch: 3,
+      title: '星融 S 書頁徽',
+      en: 'Star-S Open Book Crest',
+      desc: '將原創「四芒星融 S」直接放進圖示核心：左頁鼠尾草綠（W）、右頁暖陶橘（t）如翻開的精裝書般擁抱中央發光的斜體星形 S，與字標達到 100% 視覺統一。',
+      renderInner: (p) => `
+        <!-- Left open-book wing (Sage / W) -->
+        <path d="M 10.0 21.5 C 10.0 18.2 12.6 16.4 15.6 17.4 L 22.8 19.8 C 19.0 26.2 18.6 34.8 22.4 42.4 L 14.8 46.0 C 12.0 47.2 10.0 45.4 10.0 42.6 Z"
+              fill="${p.sage}"/>
+        <!-- Right open-book wing (Terracotta / t) -->
+        <path d="M 54.0 21.5 C 54.0 18.2 51.4 16.4 48.4 17.4 L 41.2 19.8 C 45.0 26.2 45.4 34.8 41.6 42.4 L 49.2 46.0 C 52.0 47.2 54.0 45.4 54.0 42.6 Z"
+              fill="${p.terracotta}"/>
+        <!-- Center Original 180°-Symmetric 4-Point Star-S (Gold) -->
+        <g transform="translate(11 8) scale(1.0)">
+          <path d="M 24.5 3.0 Q 26.5 10.5 33.5 13.0 Q 25.5 11.5 18.8 14.6 C 15.2 16.3, 15.5 19.2, 22.4 21.2 C 29.6 23.2, 33.8 24.5, 37.5 25.5 Q 30.8 28.2 27.6 33.4 C 24.8 37.8, 20.4 39.5, 17.5 45.0 Q 15.5 37.5 8.5 35.0 Q 16.5 36.5 23.2 33.4 C 26.8 31.7, 26.5 28.8, 19.6 26.8 C 12.4 24.8, 8.2 23.5, 4.5 22.5 Q 11.2 19.8 14.4 14.6 C 17.2 10.2, 21.6 8.5, 24.5 3.0 Z"
+                fill="${p.gold}"/>
+        </g>
+      `
+    },
+    {
+      id: 'L11',
+      code: 'L11',
+      batch: 3,
+      title: '破界耀星立方',
+      en: 'Radiant Star-Core Cubic',
+      desc: 'L3 暖光方塊的強化星芒版：保留 HoloCubic 等角立方體三面配色，讓中央暖金四芒星大幅展開並俐落切開接縫，星光氣場極強、16px 依然耀眼。',
+      renderInner: (p, uid) => {
+        const starCut = nextUid(`l11_cut_${uid}`);
+        return `
+          <defs>
+            <mask id="${starCut}">
+              <rect x="0" y="0" width="64" height="64" fill="white"/>
+              <path d="M 32 14.5 Q 35.2 28.8 49.5 32.0 Q 35.2 35.2 32 49.5 Q 28.8 35.2 14.5 32.0 Q 28.8 28.8 32 14.5 Z" fill="black"/>
+            </mask>
+          </defs>
+          <g mask="url(#${starCut})">
+            <!-- Top face -->
+            <path d="M 30.6 10.6 Q 32 9.8 33.4 10.6 L 50.0 20.2 Q 51.4 21.0 50.0 21.8 L 33.4 31.1 Q 32 31.9 30.6 31.1 L 14.0 21.8 Q 12.6 21.0 14.0 20.2 Z"
+                  fill="${p.topFace}"/>
+            <!-- Left face (Sage) -->
+            <path d="M 12.6 24.0 Q 12.6 22.4 14.0 23.2 L 29.8 32.0 Q 31.0 32.7 31.0 34.1 L 31.0 51.8 Q 31.0 53.3 29.6 52.5 L 14.0 43.4 Q 12.6 42.6 12.6 41.0 Z"
+                  fill="${p.sage}"/>
+            <!-- Right face (Terracotta) -->
+            <path d="M 51.4 24.0 Q 51.4 22.4 50.0 23.2 L 34.2 32.0 Q 33.0 32.7 33.0 34.1 L 33.0 51.8 Q 33.0 53.3 34.4 52.5 L 50.0 43.4 Q 51.4 42.6 51.4 41.0 Z"
+                  fill="${p.terracotta}"/>
+          </g>
+          <!-- Bold radiating 4-point Wasat star -->
+          <path d="M 32 17.5 Q 34.5 29.5 46.5 32.0 Q 34.5 34.5 32 46.5 Q 29.5 34.5 17.5 32.0 Q 29.5 29.5 32 17.5 Z"
+                fill="${p.gold}"/>
+        `;
+      }
+    },
+    {
+      id: 'L12',
+      code: 'L12',
+      batch: 3,
+      title: '斜翼羅盤星書徽',
+      en: 'Italic Wing Compass Star',
+      desc: '呼應斜體字標的動感傾角：左揚鼠尾草綠書頁翼（W）與右展暖陶橘書頁翼（t），托起中央八芒羅盤暖金星（主四芒＋副四芒），極具精品觀測誌格調。',
+      renderInner: (p) => `
+        <!-- Left italicized book-wing (Sage / W) -->
+        <path d="M 15.2 21.0 C 12.8 29.0, 12.0 38.2, 14.5 46.2 C 19.2 44.6, 24.8 44.8, 29.6 47.4 C 25.8 41.0, 24.2 33.8, 25.2 26.8 C 21.2 24.4, 18.0 22.6, 15.2 21.0 Z"
+              fill="${p.sage}"/>
+        <!-- Right italicized book-wing (Terracotta / t) -->
+        <path d="M 52.2 17.8 C 51.4 26.8, 49.0 36.2, 44.2 44.8 C 40.4 43.8, 36.4 44.4, 32.4 47.4 C 37.0 41.4, 39.8 34.2, 40.6 26.2 C 44.8 23.2, 48.6 20.4, 52.2 17.8 Z"
+              fill="${p.terracotta}"/>
+        <!-- Secondary diagonal 4-point rays (centered at 33.2, 24.2) -->
+        <path d="M 41.2 16.8 L 36.4 24.5 L 40.6 32.2 L 32.9 27.4 L 25.2 31.6 L 30.0 23.9 L 25.8 16.2 L 33.5 21.0 Z"
+              fill="${p.goldSoft}" opacity="0.62"/>
+        <!-- Primary bold slightly-slanted 4-point Wasat compass star -->
+        <path d="M 35.2 8.2 Q 36.0 22.2 48.5 24.0 Q 35.2 26.4 31.2 40.2 Q 30.4 26.2 18.0 24.4 Q 31.2 22.0 35.2 8.2 Z"
+              fill="${p.gold}"/>
+      `
+    }
+  ];
+
+  function getPalette(container, style, theme) {
+    if (style === 'mono') {
+      let ink = '#FFFDF9';
+      let inkSoft = '#E8DFD2';
+      let detail = '#1F1B18';
+      if (container === 'paper' || (container === 'transparent' && theme === 'light')) {
+        ink = '#26211D';
+        inkSoft = '#524941';
+        detail = '#FFFDF9';
+      }
+      return {
+        sage: ink,
+        terracotta: ink,
+        gold: ink,
+        goldSoft: inkSoft,
+        topFace: inkSoft,
+        spine: inkSoft,
+        pivot: detail,
+        pivotOpacity: '0.28',
+        detail: detail,
+        detailOpacity: '0.45',
+      };
+    }
+
+    if (container === 'terracotta') {
+      // High-contrast warm study palette on terracotta squircle
+      return {
+        sage: '#FFFDF9',
+        terracotta: '#F5E6D3',
+        gold: '#F8D482',
+        goldSoft: '#FFE8B0',
+        topFace: '#FFFDF9',
+        spine: '#F5E6D3',
+        pivot: '#B85A3D',
+        pivotOpacity: '0.35',
+        detail: '#B85A3D',
+        detailOpacity: '0.32',
+      };
+    }
+
+    if (container === 'paper' || (container === 'transparent' && theme === 'light')) {
+      return {
+        sage: '#4F8A6E',
+        terracotta: '#D97757',
+        gold: '#E2A23B',
+        goldSoft: '#EBB65A',
+        topFace: '#E8DFD1',
+        spine: '#C7BA9F',
+        pivot: '#FFFDF9',
+        pivotOpacity: '0.65',
+        detail: '#FFFDF9',
+        detailOpacity: '0.42',
+      };
+    }
+
+    // charcoal or transparent on dark
+    return {
+      sage: '#5E9E7F',
+      terracotta: '#DE7F60',
+      gold: '#F2C166',
+      goldSoft: '#F6D38C',
+      topFace: '#F5EFE4',
+      spine: '#8E8275',
+      pivot: '#1F1B18',
+      pivotOpacity: '0.42',
+      detail: '#FFFDF9',
+      detailOpacity: '0.36',
+    };
+  }
+
+  function buildSvg(logo, opts = {}) {
+    const container = opts.container ?? state.container;
+    const style = opts.style ?? state.style;
+    const theme = opts.theme ?? state.theme;
+    const forExport = opts.forExport ?? false;
+    const p = getPalette(container, style, theme);
+    const uid = forExport ? 'exp' : nextUid('inst');
+
+    let bgRect = '';
+    if (container === 'charcoal') {
+      bgRect = `<rect x="1" y="1" width="62" height="62" rx="16" fill="#1F1B18"/>`;
+    } else if (container === 'paper') {
+      bgRect = `<rect x="1" y="1" width="62" height="62" rx="16" fill="#FFFDF9" stroke="#E5DDD0" stroke-width="1.5"/>`;
+    } else if (container === 'terracotta') {
+      bgRect = `<rect x="1" y="1" width="62" height="62" rx="16" fill="#D97757"/>`;
+    }
+
+    const inner = logo.renderInner(p, uid);
+    // Slightly scale content down inside rounded squircle for generous studio padding
+    const content = container === 'transparent'
+      ? inner
+      : `<g transform="translate(32 32) scale(0.84) translate(-32 -32)">${inner}</g>`;
+
+    const xmlns = forExport ? ' xmlns="http://www.w3.org/2000/svg"' : '';
+    return `<svg${xmlns} viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="W.A.S.A.T. ${logo.title}">${bgRect}${content}</svg>`;
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  async function copySvg(logo, btn) {
+    const code = buildSvg(logo, { forExport: true });
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code);
+      ok = true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+    }
+
+    if (ok) {
+      const old = btn.innerHTML;
+      btn.classList.add('copied');
+      btn.innerHTML = '已複製 SVG 碼 ✓';
+      showToast(`已複製 ${logo.id}（${state.container} / ${state.style}）純 SVG 碼`);
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = old;
+      }, 1500);
+    } else {
+      showToast('瀏覽器阻擋剪貼簿，請改用「下載 .svg 檔」。');
+    }
+  }
+
+  function downloadSvg(logo) {
+    const code = `<?xml version="1.0" encoding="UTF-8"?>\n${buildSvg(logo, { forExport: true })}\n`;
+    const blob = new Blob([code], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `wasat-${logo.id.toLowerCase()}-${state.container}-${state.style}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`已下載 ${a.download}`);
+  }
+
+  function getVisibleLogos() {
+    if (state.batch === 'round3') return LOGOS.filter((l) => l.batch === 3);
+    if (state.batch === 'favs') {
+      const l8 = LOGOS.find((l) => l.id === 'L8');
+      const l3 = LOGOS.find((l) => l.id === 'L3');
+      const r3 = LOGOS.filter((l) => l.batch === 3);
+      return [l8, l3, ...r3].filter(Boolean);
+    }
+    return LOGOS;
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('logo-grid');
+    grid.innerHTML = '';
+
+    for (const logo of getVisibleLogos()) {
+      const card = document.createElement('article');
+      card.className = `logo-card${state.selectedId === logo.id ? ' selected' : ''}`;
+      card.tabIndex = 0;
+      card.setAttribute('aria-label', `${logo.code} ${logo.title}`);
+
+      const heroClass = state.container === 'transparent' ? 'hero-stage is-checker' : 'hero-stage';
+      const badgeClass = logo.fav ? 'card-code is-fav' : (logo.batch === 3 ? 'card-code is-new' : 'card-code');
+      const badgeLabel = logo.fav ? `${logo.code} · 已青睞 ★` : (logo.batch === 3 ? `${logo.code} · ROUND 3` : logo.code);
+
+      card.innerHTML = `
+        <div class="card-head">
+          <div>
+            <span class="${badgeClass}">${badgeLabel}</span>
+            <h3 class="card-title">${logo.title}</h3>
+            <div class="card-en">${logo.en}</div>
+          </div>
+          <span class="selected-pill">橫幅預覽中</span>
+        </div>
+
+        <div class="stage-row">
+          <div class="${heroClass}">
+            <div class="icon-box" style="width:120px;height:120px;">${buildSvg(logo)}</div>
+            <span class="size-tag">120 × 120 px</span>
+          </div>
+
+          <div class="mock-col">
+            <div class="mock-block">
+              <div class="mock-label">側邊欄實機融合 · 36px</div>
+              <div class="sim-sidebar">
+                <div class="sim-brand">
+                  <div class="icon-box" style="width:36px;height:36px;">${buildSvg(logo)}</div>
+                  <div>
+                    <div class="sim-brand-name">W.A.S.A.T.</div>
+                    <div class="sim-brand-sub">Ambient Study</div>
+                  </div>
+                </div>
+                <div class="sim-nav">
+                  <span class="sim-nav-item active">總覽</span>
+                  <span class="sim-nav-item">時間線</span>
+                  <span class="sim-nav-item">習慣</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mock-block">
+              <div class="mock-label">瀏覽器 Favicon · 16px</div>
+              <div class="sim-tab-bar">
+                <div class="sim-dots"><span class="sim-dot"></span><span class="sim-dot"></span><span class="sim-dot"></span></div>
+                <div class="sim-tab">
+                  <div class="icon-box" style="width:16px;height:16px;">${buildSvg(logo)}</div>
+                  <span>W.A.S.A.T.</span>
+                  <span class="sim-tab-close">×</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="card-desc">${logo.desc}</p>
+
+        <div class="card-actions">
+          <button type="button" class="btn btn-primary btn-copy">複製純 SVG 碼</button>
+          <button type="button" class="btn btn-dl">下載 .svg 檔</button>
+        </div>
+      `;
+
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        state.selectedId = logo.id;
+        renderAll();
+      });
+
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (e.target.closest('button')) return;
+          e.preventDefault();
+          state.selectedId = logo.id;
+          renderAll();
+        }
+      });
+
+      card.querySelector('.btn-copy').addEventListener('click', (e) => {
+        e.stopPropagation();
+        copySvg(logo, e.currentTarget);
+      });
+
+      card.querySelector('.btn-dl').addEventListener('click', (e) => {
+        e.stopPropagation();
+        downloadSvg(logo);
+      });
+
+      grid.appendChild(card);
+    }
+  }
+
+  function renderBanners() {
+    const selected = LOGOS.find((l) => l.id === state.selectedId) || LOGOS[0];
+    document.querySelectorAll('.banner-icon').forEach((el) => {
+      el.innerHTML = buildSvg(selected);
+    });
+    document.getElementById('badge-icon').innerHTML =
+      `<span class="icon-box" style="width:18px;height:18px;vertical-align:middle;">${buildSvg(selected)}</span>`;
+    document.getElementById('badge-text').textContent = `目前預覽：${selected.code} — ${selected.title}`;
+  }
+
+  function renderAll() {
+    document.body.classList.toggle('theme-dark', state.theme === 'dark');
+    renderGrid();
+    renderBanners();
+  }
+
+  function bindSegmented(id, key) {
+    const wrap = document.getElementById(id);
+    wrap.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        wrap.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state[key] = btn.dataset.val;
+        renderAll();
+      });
+    });
+  }
+
+  bindSegmented('ctrl-batch', 'batch');
+  bindSegmented('ctrl-theme', 'theme');
+  bindSegmented('ctrl-container', 'container');
+  bindSegmented('ctrl-style', 'style');
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
