@@ -3,6 +3,24 @@ export interface SpotlightBox {
   left: number;
   width: number;
   height: number;
+  radius: number;
+}
+
+export function buildSpotlightMaskUrl(
+  vw: number,
+  vh: number,
+  boxes: readonly SpotlightBox[]
+): string {
+  const holes = boxes
+    .map((b) => {
+      const r = Math.min(b.radius, b.width / 2, b.height / 2);
+      return `<rect x='${b.left.toFixed(1)}' y='${b.top.toFixed(1)}' width='${b.width.toFixed(
+        1
+      )}' height='${b.height.toFixed(1)}' rx='${r.toFixed(1)}' ry='${r.toFixed(1)}' fill='black'/>`;
+    })
+    .join("");
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${vw}' height='${vh}' viewBox='0 0 ${vw} ${vh}'><defs><mask id='m'><rect width='100%' height='100%' fill='white'/>${holes}</mask></defs><rect width='100%' height='100%' fill='white' mask='url(#m)'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
 export interface CardPositionStyle {
@@ -86,5 +104,60 @@ export function computeCardStyle(
   if (box.left - GAP >= width) {
     return { top: clampY(box.top), left: Math.max(CARD_PAD, box.left - width - GAP) };
   }
+  return { left: clampX(Math.max(CARD_PAD, sidebarRight + 16)), bottom: 16 };
+}
+
+const DEMO_W = 352;
+const DEMO_H = 148;
+
+export function computeDemoCardStyle(
+  box: SpotlightBox | null,
+  isTall: boolean,
+  sidebarRight: number
+): CardPositionStyle {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const width = Math.min(DEMO_W, vw - CARD_PAD * 2);
+  const clampX = (x: number) => Math.max(CARD_PAD, Math.min(x, vw - width - CARD_PAD));
+  const clampY = (y: number) => Math.max(CARD_PAD, Math.min(y, vh - DEMO_H - CARD_PAD));
+
+  if (!box) {
+    return { top: 20, left: clampX((vw - width) / 2) };
+  }
+
+  const boxCenterX = box.left + box.width / 2;
+  const boxCenterY = box.top + box.height / 2;
+  const boxRight = box.left + box.width;
+  const boxBottom = box.top + box.height;
+  const centeredX = clampX(boxCenterX - width / 2);
+  const centeredY = clampY(boxCenterY - DEMO_H / 2);
+
+  // Narrow left-side anchor (e.g. bottom-left avatar dock): hug right side aligned with vertical center
+  if (box.width <= 260 && vw - boxRight - GAP >= width) {
+    return { top: centeredY, left: boxRight + GAP };
+  }
+  // Right-column anchor (e.g. Pomodoro controller): hug left side aligned with vertical center
+  if (box.left > vw * 0.45 && box.left - GAP >= width) {
+    return { top: centeredY, left: Math.max(CARD_PAD, box.left - width - GAP) };
+  }
+  // Tall center workspace (e.g. Agent chat main stage): prefer beside right or left edge at vertical center
+  if (isTall) {
+    if (vw - boxRight - GAP >= width) return { top: centeredY, left: boxRight + GAP };
+    if (box.left - GAP >= width) return { top: centeredY, left: Math.max(CARD_PAD, box.left - width - GAP) };
+    return { left: clampX(Math.max(CARD_PAD, sidebarRight + 16)), bottom: 16 };
+  }
+  // Lower-half box (e.g. chat input at bottom): hug directly above, centered on the bright box
+  if (boxCenterY >= vh * 0.48 && box.top - GAP >= DEMO_H) {
+    return { top: Math.max(CARD_PAD, box.top - DEMO_H - GAP), left: centeredX };
+  }
+  // Upper-half box (e.g. KPIs or heatmap): hug directly below, centered on the bright box
+  if (vh - boxBottom - GAP >= DEMO_H) {
+    return { top: Math.max(CARD_PAD, boxBottom + GAP), left: centeredX };
+  }
+  if (box.top - GAP >= DEMO_H) {
+    return { top: Math.max(CARD_PAD, box.top - DEMO_H - GAP), left: centeredX };
+  }
+  if (vw - boxRight - GAP >= width) return { top: centeredY, left: boxRight + GAP };
+  if (box.left - GAP >= width) return { top: centeredY, left: Math.max(CARD_PAD, box.left - width - GAP) };
   return { left: clampX(Math.max(CARD_PAD, sidebarRight + 16)), bottom: 16 };
 }

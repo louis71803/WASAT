@@ -1,4 +1,5 @@
 import type { MessageItem } from "@/api/agent";
+import type { IkiAvatarPackSummary } from "@/api/avatarAssets";
 import type { PomodoroStatusResponse, TimelineEventItem } from "@/api/scheduler";
 import { DEMO_TIMELINE_EVENT_ID, getLocalTodayYMD } from "@/stores/onboardingDemoHelpers";
 
@@ -10,7 +11,21 @@ const DEMO_BUBBLES = [
   "已經幫你建好「每天運動 30 分鐘」每日習慣，順手開啟 25 分鐘專注番茄鐘，我們一起衝刺吧！",
 ];
 
-export const DEMO_POMO_FRAMES = [1500, 1200, 900, 600, 300, 60] as const;
+export const DEMO_POMO_CARD_FRAMES = [1500, 1260, 1020] as const;
+export const DEMO_POMO_AVATAR_FRAMES = [780, 540, 300, 90] as const;
+
+export function pickDemoExpression(
+  pack: IkiAvatarPackSummary | null,
+  candidates: readonly string[]
+): string {
+  if (!pack || pack.expressions.length === 0) return candidates[candidates.length - 1] ?? "smile";
+  const exprMap = new Map(pack.expressions.map((e) => [e.toLowerCase(), e]));
+  for (const cand of candidates) {
+    const found = exprMap.get(cand.toLowerCase());
+    if (found) return found;
+  }
+  return candidates[candidates.length - 1] ?? "smile";
+}
 
 export function buildDemoUserMessage(): MessageItem {
   return {

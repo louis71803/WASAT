@@ -35,6 +35,7 @@ export interface OnboardingDemoState {
   act: DemoAct;
   caption: string;
   highlightTarget: string | null;
+  secondaryHighlightTarget: string | null;
   typingText: string | null;
   isThinking: boolean;
   demoMessages: MessageItem[];
@@ -58,6 +59,7 @@ const INITIAL_DEMO_DATA = {
   act: 1 as DemoAct,
   caption: "",
   highlightTarget: null as string | null,
+  secondaryHighlightTarget: null as string | null,
   typingText: null as string | null,
   isThinking: false,
   demoMessages: [] as MessageItem[],

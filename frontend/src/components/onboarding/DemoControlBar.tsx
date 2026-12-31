@@ -1,68 +1,105 @@
 import React from "react";
-import { createPortal } from "react-dom";
 import { Pause, Play, SkipForward, Sparkles, X } from "lucide-react";
+import { computeDemoCardStyle, type SpotlightBox } from "@/components/onboarding/spotlightDom";
 import { useOnboardingDemoStore } from "@/stores/useOnboardingDemoStore";
 
 interface Props {
+  box: SpotlightBox | null;
+  isTall: boolean;
+  sidebarRight: number;
+  isStepTransition: boolean;
   onNextAct: () => void;
   onStopDemo: (handoffToSettings: boolean) => void;
 }
 
-export const DemoControlBar: React.FC<Props> = ({ onNextAct, onStopDemo }) => {
+export const DemoControlBar: React.FC<Props> = ({
+  box,
+  isTall,
+  sidebarRight,
+  isStepTransition,
+  onNextAct,
+  onStopDemo,
+}) => {
   const active = useOnboardingDemoStore((s) => s.active);
   const paused = useOnboardingDemoStore((s) => s.paused);
   const act = useOnboardingDemoStore((s) => s.act);
   const caption = useOnboardingDemoStore((s) => s.caption);
   const togglePause = useOnboardingDemoStore((s) => s.togglePause);
 
-  if (!active || typeof document === "undefined") return null;
+  if (!active) return null;
 
-  return createPortal(
+  const pos = computeDemoCardStyle(box, isTall, sidebarRight);
+  const posStyle: React.CSSProperties = {
+    left: `${pos.left}px`,
+    ...(pos.top !== undefined ? { top: `${pos.top}px` } : {}),
+    ...(pos.bottom !== undefined ? { bottom: `${pos.bottom}px` } : {}),
+  };
+
+  return (
     <div
       data-spotlight-portal="true"
+      data-mascot-rail="demo-card"
       role="status"
       aria-live="polite"
-      className="fixed top-3 left-1/2 -translate-x-1/2 z-[47] max-w-[calc(100vw-24px)] rounded-full px-3.5 py-2 bg-[#FFFDF9]/[0.82] dark:bg-[#231F1C]/[0.86] backdrop-blur-2xl backdrop-saturate-150 border border-[#D97757]/50 dark:border-[#E88D6D]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_16px_38px_-10px_rgba(21,19,17,0.34)] text-[var(--wasat-text)] flex flex-wrap items-center justify-center gap-2.5 text-xs"
+      style={posStyle}
+      className={`fixed z-[47] w-[352px] max-w-[calc(100vw-28px)] rounded-2xl p-3.5 bg-[#FFFDF9]/[0.78] dark:bg-[#231F1C]/[0.84] backdrop-blur-2xl backdrop-saturate-150 border border-[#D97757]/50 dark:border-[#E88D6D]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_20px_48px_-12px_rgba(21,19,17,0.34)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-12px_rgba(0,0,0,0.62)] text-[var(--wasat-text)] wasat-spotlight-card-in ${
+        isStepTransition ? "transition-[top,left,bottom] duration-200 ease-out" : ""
+      }`}
     >
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[var(--wasat-accent-soft)] text-[#C46344] dark:text-[#E88D6D] shrink-0">
-        <Sparkles className="w-3 h-3" />
-        <span>互動示範 · 零寫入</span>
-      </span>
-
-      <span className="font-bold text-[11px] text-[var(--wasat-text)] truncate max-w-[340px]">
-        第 {act}/4 幕 · {caption}
-      </span>
-
-      <div className="flex items-center gap-1 shrink-0">
-        <button
-          type="button"
-          onClick={togglePause}
-          className="px-2.5 py-1 rounded-full border border-[var(--wasat-border)] bg-[var(--wasat-surface)]/80 hover:bg-[var(--wasat-surface-muted)] text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
-        >
-          {paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-          <span>{paused ? "繼續" : "暫停"}</span>
-        </button>
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--wasat-accent-soft)] text-[#C46344] dark:text-[#E88D6D] shrink-0">
+            <Sparkles className="w-3 h-3" />
+            <span>互動示範</span>
+          </span>
+          <span className="text-[11px] font-extrabold text-[var(--wasat-text-muted)] shrink-0">
+            第 {act} / 4 幕
+          </span>
+        </div>
 
         <button
           type="button"
-          onClick={onNextAct}
-          className="px-2.5 py-1 rounded-full border border-[var(--wasat-border)] bg-[var(--wasat-surface)]/80 hover:bg-[var(--wasat-surface-muted)] text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+          onClick={() => onStopDemo(false)}
+          title="退出互動示範"
+          aria-label="退出互動示範"
+          className="p-1 rounded-lg text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)] hover:bg-[var(--wasat-surface-muted)]/80 transition-colors shrink-0"
         >
-          <SkipForward className="w-3 h-3" />
-          <span>{act >= 4 ? "去設定" : "下一幕"}</span>
+          <X className="w-3.5 h-3.5" />
         </button>
+      </div>
+
+      <p className="text-xs font-bold leading-relaxed text-[var(--wasat-text)]">{caption}</p>
+
+      <div className="mt-3 pt-2.5 border-t border-dashed border-[var(--wasat-border)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={togglePause}
+            className="px-2.5 py-1 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]/80 hover:bg-[var(--wasat-surface-muted)] text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+          >
+            {paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+            <span>{paused ? "繼續" : "暫停"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onNextAct}
+            className="px-2.5 py-1 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)]/80 hover:bg-[var(--wasat-surface-muted)] text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+          >
+            <SkipForward className="w-3 h-3" />
+            <span>{act >= 4 ? "去設定" : "下一幕"}</span>
+          </button>
+        </div>
 
         <button
           type="button"
           onClick={() => onStopDemo(true)}
           title="無痕結束示範並前往設定 AI 供應商"
-          className="px-2.5 py-1 rounded-full bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-sm transition-colors"
+          className="px-3 py-1 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white text-[11px] font-bold shadow-sm transition-colors shrink-0"
         >
-          <X className="w-3 h-3" />
-          <span>結束並設定</span>
+          結束並設定
         </button>
       </div>
-    </div>,
-    document.body
+    </div>
   );
 };

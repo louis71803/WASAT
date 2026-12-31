@@ -126,7 +126,8 @@ export function useMascotController({
   useEffect(() => {
     if (!enabled) return;
     const rafId = window.requestAnimationFrame(() => syncRails(false));
-    return () => window.cancelAnimationFrame(rafId);
+    const tId = window.setTimeout(() => syncRails(false), 220);
+    return () => { window.cancelAnimationFrame(rafId); window.clearTimeout(tId); };
   }, [enabled, layoutHint, syncRails]);
 
   useEffect(() => {

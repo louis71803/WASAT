@@ -11,6 +11,7 @@ export interface MascotRail {
 }
 
 const RAIL_WEIGHTS: Readonly<Record<string, number>> = {
+  "demo-card": 100,
   "chat-divider": 75,
   "chat-top": 25,
   "dashboard-finance": 48,
@@ -53,6 +54,19 @@ export function collectVisibleMascotRails(): MascotRail[] {
   if (typeof window === "undefined") return [];
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+
+  const demoCardEl = document.querySelector<HTMLElement>('[data-mascot-rail="demo-card"]');
+  if (demoCardEl) {
+    const r = demoCardEl.getBoundingClientRect();
+    if (r.width >= MIN_RAIL_WIDTH && r.height > 0 && r.top >= MASCOT_SIZE_PX) {
+      const minX = Math.max(8, Math.round(r.left + CARD_CORNER_INSET));
+      const maxX = Math.min(vw - 8, Math.round(r.right - CARD_CORNER_INSET));
+      if (maxX - minX >= MIN_RAIL_WIDTH) {
+        return [{ id: "demo-card", element: demoCardEl, minX, maxX, y: Math.round(r.top), weight: 100 }];
+      }
+    }
+  }
+
   const sidebarRight = getSidebarRightEdge();
   const avatarRect = getFloatingAvatarRect();
   const rails: MascotRail[] = [];
@@ -107,6 +121,8 @@ export function collectVisibleMascotRails(): MascotRail[] {
 
 export function pickPreferredRail(rails: MascotRail[], activeTab: NavTab): MascotRail | null {
   if (rails.length === 0) return null;
+  const demoRail = rails.find((r) => r.id === "demo-card");
+  if (demoRail) return demoRail;
   const preferredOrder: Record<NavTab, readonly string[]> = {
     agent: ["chat-divider", "chat-top", "window-bottom"],
     dashboard: ["dashboard-finance", "dashboard-cubic", "window-bottom"],

@@ -11,13 +11,16 @@ export type { SpotlightBox };
 interface UseSpotlightGeometryArgs {
   enabled: boolean;
   targetId: string | null;
+  secondaryTargetId?: string | null;
   stepKey: string;
   lockScroll?: boolean;
+  includeChatAvatar?: boolean;
   onTargetMissing?: () => void;
 }
 
 export interface SpotlightGeometryResult {
   box: SpotlightBox | null;
+  secondaryBox: SpotlightBox | null;
   isTall: boolean;
   hasBlockingModal: boolean;
   sidebarRight: number;
@@ -32,11 +35,14 @@ const MAX_RETRIES = 16;
 export function useSpotlightGeometry({
   enabled,
   targetId,
+  secondaryTargetId = null,
   stepKey,
   lockScroll = true,
+  includeChatAvatar = false,
   onTargetMissing,
 }: UseSpotlightGeometryArgs): SpotlightGeometryResult {
   const [box, setBox] = useState<SpotlightBox | null>(null);
+  const [secondaryBox, setSecondaryBox] = useState<SpotlightBox | null>(null);
   const [isTall, setIsTall] = useState(false);
   const [hasBlockingModal, setHasBlockingModal] = useState(false);
   const [sidebarRight, setSidebarRight] = useState(72);
@@ -54,18 +60,21 @@ export function useSpotlightGeometry({
       if (!enabled || !targetId) {
         targetElRef.current = null;
         setBox(null);
+        setSecondaryBox(null);
         return null;
       }
       const el = document.querySelector<HTMLElement>(`[data-tour-id="${targetId}"]`);
       if (!el) {
         targetElRef.current = null;
         setBox(null);
+        setSecondaryBox(null);
         return null;
       }
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) {
         targetElRef.current = null;
         setBox(null);
+        setSecondaryBox(null);
         return null;
       }
       targetElRef.current = el;
@@ -84,15 +93,59 @@ export function useSpotlightGeometry({
         }
       }
 
+      let boxTop = rect.top - RING_PAD;
+      let boxLeft = rect.left - RING_PAD;
+      let boxRight = rect.right + RING_PAD;
+      let boxBottom = rect.bottom + RING_PAD;
+
+      if (includeChatAvatar) {
+        const avatarEl = document.querySelector<HTMLElement>('[data-avatar-anchor="chat-stage"]');
+        const avRect = avatarEl?.getBoundingClientRect();
+        if (avRect && avRect.width > 0 && avRect.height > 0) {
+          boxTop = Math.min(boxTop, avRect.top - 14);
+          boxLeft = Math.min(boxLeft, avRect.left - 14);
+          boxRight = Math.max(boxRight, avRect.right + 14);
+          boxBottom = Math.max(boxBottom, avRect.bottom + 14);
+        }
+      } else if (targetId === "sidebar-avatar-dock") {
+        boxTop = rect.top - 14;
+        boxLeft = rect.left - 14;
+        boxRight = rect.right + 14;
+        boxBottom = rect.bottom + 14;
+      }
+
+      const isAvatarDock = targetId === "sidebar-avatar-dock";
       setBox({
-        top: rect.top - RING_PAD,
-        left: rect.left - RING_PAD,
-        width: rect.width + RING_PAD * 2,
-        height: rect.height + RING_PAD * 2,
+        top: boxTop,
+        left: boxLeft,
+        width: boxRight - boxLeft,
+        height: boxBottom - boxTop,
+        radius: isAvatarDock ? Math.round((boxRight - boxLeft) / 2) : 16,
       });
+
+      if (secondaryTargetId) {
+        const secEl = document.querySelector<HTMLElement>(`[data-tour-id="${secondaryTargetId}"]`);
+        const secRect = secEl?.getBoundingClientRect();
+        if (secRect && secRect.width > 0 && secRect.height > 0) {
+          const pad = secondaryTargetId === "sidebar-avatar-dock" ? 12 : RING_PAD;
+          const sw = secRect.width + pad * 2;
+          const sh = secRect.height + pad * 2;
+          setSecondaryBox({
+            top: secRect.top - pad,
+            left: secRect.left - pad,
+            width: sw,
+            height: sh,
+            radius: secondaryTargetId === "sidebar-avatar-dock" ? Math.round(Math.min(sw, sh) / 2) : 16,
+          });
+        } else {
+          setSecondaryBox(null);
+        }
+      } else {
+        setSecondaryBox(null);
+      }
       return el;
     },
-    [enabled, targetId, stepKey]
+    [enabled, targetId, secondaryTargetId, stepKey, includeChatAvatar]
   );
 
   useEffect(() => {
@@ -205,5 +258,5 @@ export function useSpotlightGeometry({
     };
   }, [enabled, lockScroll, hasBlockingModal, box, isTall]);
 
-  return { box, isTall, hasBlockingModal, sidebarRight, isStepTransition };
+  return { box, secondaryBox, isTall, hasBlockingModal, sidebarRight, isStepTransition };
 }

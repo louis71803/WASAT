@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import type { NavTab } from "@/components/layout/Sidebar";
 import { usePrefersReducedMotion } from "@/components/common/useAvatarMotion";
 import { getMascotPalette, MASCOT_SIZE_PX } from "@/components/mascot/mascotPalettes";
@@ -7,6 +8,7 @@ import { useMascotController } from "@/components/mascot/useMascotController";
 import { useAppStore } from "@/stores/useAppStore";
 import { useAvatarStore } from "@/stores/useAvatarStore";
 import { resolveMascotPaletteKey, useMascotStore } from "@/stores/useMascotStore";
+import { useOnboardingDemoStore } from "@/stores/useOnboardingDemoStore";
 
 interface Props {
   activeTab: NavTab;
@@ -21,6 +23,10 @@ const MascotOverlayInner: React.FC<Props> = ({ activeTab }) => {
   const isAgentThinking = useAvatarStore((s) => s.isAgentThinking);
   const colorMode = useMascotStore((s) => s.colorMode);
   const celebrationSeq = useMascotStore((s) => s.celebrationSeq);
+  const demoActive = useOnboardingDemoStore((s) => s.active);
+  const demoAct = useOnboardingDemoStore((s) => s.act);
+  const demoTarget = useOnboardingDemoStore((s) => s.highlightTarget);
+  const demoSecTarget = useOnboardingDemoStore((s) => s.secondaryHighlightTarget);
   const reducedMotion = usePrefersReducedMotion();
 
   const paletteKey = resolveMascotPaletteKey(colorMode, activePackId, botName);
@@ -33,13 +39,16 @@ const MascotOverlayInner: React.FC<Props> = ({ activeTab }) => {
       reducedMotion,
       isAgentThinking,
       celebrationSeq,
-      layoutHint: `${chatStageExpanded}-${stageDockedAt}-${activePackId}`,
+      layoutHint: `${chatStageExpanded}-${stageDockedAt}-${activePackId}-${demoActive}-${demoAct}-${demoTarget}-${demoSecTarget}`,
     });
 
-  return (
+  const overlayNode = (
     <div
+      data-spotlight-portal={demoActive ? "true" : undefined}
       aria-hidden="false"
-      className="fixed inset-0 pointer-events-none z-[32] overflow-hidden"
+      className={`fixed inset-0 pointer-events-none overflow-hidden ${
+        demoActive ? "z-[48]" : "z-[32]"
+      }`}
     >
       <button
         ref={actorRef}
@@ -67,6 +76,11 @@ const MascotOverlayInner: React.FC<Props> = ({ activeTab }) => {
       </button>
     </div>
   );
+
+  if (demoActive && typeof document !== "undefined") {
+    return createPortal(overlayNode, document.body);
+  }
+  return overlayNode;
 };
 
 export const MascotOverlay: React.FC<Props> = ({ activeTab }) => {

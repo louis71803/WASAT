@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { AmbientDotWave } from "./components/layout/AmbientDotWave";
 import { FloatingCompanionStage } from "./components/layout/FloatingCompanionStage";
 import { MascotOverlay } from "./components/mascot/MascotOverlay";
-import { DemoControlBar } from "./components/onboarding/DemoControlBar";
 import { SpotlightTour } from "./components/onboarding/SpotlightTour";
 import { useDemoDirector } from "./components/onboarding/useDemoDirector";
 import { Sidebar, type NavTab } from "./components/layout/Sidebar";
@@ -53,6 +52,7 @@ export function App() {
   const { featureHabitsEnabled, setAppEnv, syncFeatureToggles } = useAppStore();
   const demoActive = useOnboardingDemoStore((s) => s.active);
   const demoHighlightTarget = useOnboardingDemoStore((s) => s.highlightTarget);
+  const demoSecondaryTarget = useOnboardingDemoStore((s) => s.secondaryHighlightTarget);
   const initAvatarPacks = useAvatarStore((s) => s.initAvatarPacks);
   const prevCubicStateRef = useRef(cubicState);
   const prevNotifyAtRef = useRef(lastNotifyAt);
@@ -246,9 +246,11 @@ export function App() {
         onNavigateTab={navigateTab}
         demoActive={demoActive}
         demoHighlightTarget={demoHighlightTarget}
+        demoSecondaryTarget={demoSecondaryTarget}
         onStartDemo={startDemo}
+        onNextDemoAct={nextAct}
+        onStopDemo={stopDemo}
       />
-      <DemoControlBar onNextAct={nextAct} onStopDemo={stopDemo} />
     </div>
   );
 }

@@ -74,7 +74,7 @@ export const CompanionAvatarButton: React.FC<Props> = ({
               }`
         }`}
       >
-        <div className="relative shrink-0">
+        <div data-tour-id="sidebar-avatar-dock" className="relative shrink-0">
           <button
             type="button"
             data-avatar-anchor="sidebar-dock"
