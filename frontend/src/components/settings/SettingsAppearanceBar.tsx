@@ -1,8 +1,17 @@
 import React from "react";
-import { Sun, Moon, Radio, Terminal } from "lucide-react";
+import { Sun, Moon, Radio, Terminal, Sparkles } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCubicStore } from "@/stores/useCubicStore";
+import { useMascotStore, type MascotColorMode } from "@/stores/useMascotStore";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import { WarmSelect, type WarmSelectOption } from "@/components/common/WarmSelect";
+
+const MASCOT_COLOR_OPTIONS: WarmSelectOption[] = [
+  { value: "auto", label: "跟隨夥伴" },
+  { value: "warm", label: "通用暖陽" },
+  { value: "castor", label: "Castor" },
+  { value: "pollux", label: "Pollux" },
+];
 
 interface Props {
   embedded?: boolean;
@@ -12,6 +21,12 @@ interface Props {
 export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJumpToCubic }) => {
   const { darkMode, setDarkMode, appEnv, fireflyTarget } = useAppStore();
   const { connected, state } = useCubicStore();
+  const {
+    enabled: mascotEnabled,
+    colorMode: mascotColorMode,
+    setEnabled: setMascotEnabled,
+    setColorMode: setMascotColorMode,
+  } = useMascotStore();
 
   const handleCubicClick = () => {
     if (onJumpToCubic) {
@@ -70,6 +85,30 @@ export const SettingsAppearanceBar: React.FC<Props> = ({ embedded = false, onJum
             <Moon className="w-3.5 h-3.5" />
             <span>暖炭深色</span>
           </button>
+        </div>
+
+        {/* Minimalist Pixel Mascot Toggle + Palette */}
+        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-[var(--wasat-surface-muted)] border border-[var(--wasat-border)]">
+          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wasat-text)] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={mascotEnabled}
+              onChange={(e) => setMascotEnabled(e.target.checked)}
+              className="w-3.5 h-3.5 rounded cursor-pointer"
+            />
+            <Sparkles className="w-3.5 h-3.5 text-[#D97757] dark:text-[#E88D6D]" />
+            <span>邊框小精靈</span>
+          </label>
+          {mascotEnabled && (
+            <WarmSelect
+              size="sm"
+              ariaLabel="邊框小精靈配色"
+              value={mascotColorMode}
+              options={MASCOT_COLOR_OPTIONS}
+              onChange={(v) => setMascotColorMode(v as MascotColorMode)}
+              className="w-[104px] py-1 text-[11px] font-semibold"
+            />
+          )}
         </div>
       </div>
 

@@ -32,6 +32,7 @@ import {
   type IdleSleepStage,
   type PerformanceCue,
 } from "@/stores/avatarPerformance";
+import { useMascotStore } from "@/stores/useMascotStore";
 
 export {
   resolveEffectivePerformance,
@@ -212,6 +213,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
 
   triggerLifeEvent: (eventType, meta) => {
     get().applyPerformanceCue(buildLifeEventCue(eventType, meta, get().activePack));
+    if (eventType === "expense" || eventType === "habit") useMascotStore.getState().triggerMascotCelebrate();
   },
 
   pokeAvatar: () => {

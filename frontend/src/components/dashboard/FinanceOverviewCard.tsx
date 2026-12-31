@@ -79,7 +79,7 @@ export const FinanceOverviewCard: React.FC<Props> = ({
       : "預算控管良好";
 
   return (
-    <WarmInteractiveCard glowTone="terracotta" padding="md">
+    <WarmInteractiveCard glowTone="terracotta" padding="md" mascotRail="dashboard-finance">
       <div className="space-y-3">
         {/* Top Control Row */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">

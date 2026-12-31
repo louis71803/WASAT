@@ -99,7 +99,7 @@ export const DashboardPage: React.FC = () => {
 
         {/* Right Ambient Info Column */}
         <div className="lg:col-span-4 flex flex-col gap-4">
-          <WarmInteractiveCard glowTone="neutral" padding="sm">
+          <WarmInteractiveCard glowTone="neutral" padding="sm" mascotRail="dashboard-cubic">
             <div className="flex flex-col items-center">
               <h2 className="text-sm font-extrabold text-[var(--wasat-text)] mb-2.5 self-start flex items-center gap-2">
                 <Cpu className="w-4 h-4 text-[#D97757] dark:text-[#E88D6D]" />

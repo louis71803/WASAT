@@ -1,0 +1,205 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { NavTab } from "@/components/layout/Sidebar";
+import { MASCOT_SIZE_PX } from "@/components/mascot/mascotPalettes";
+import type { MascotFacing, MascotVisualState } from "@/components/mascot/MascotSpriteSvg";
+import {
+  clampRailX, collectVisibleMascotRails, findFreshRail,
+  pickPreferredRail, railFootTopY, type MascotRail,
+} from "@/components/mascot/mascotRails";
+import { createInitialSim, randRange, stepMascotSim, type MascotSimState } from "@/components/mascot/mascotTick";
+
+interface UseMascotControllerArgs {
+  enabled: boolean;
+  activeTab: NavTab;
+  reducedMotion: boolean;
+  isAgentThinking: boolean;
+  celebrationSeq: number;
+  layoutHint: string;
+}
+
+export function useMascotController({
+  enabled, activeTab, reducedMotion, isAgentThinking, celebrationSeq, layoutHint,
+}: UseMascotControllerArgs) {
+  const actorRef = useRef<HTMLButtonElement | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [visualState, setVisualState] = useState<MascotVisualState>("idle");
+  const [facing, setFacing] = useState<MascotFacing>("right");
+  const [isBlinking, setIsBlinking] = useState(false);
+  const [reactBurstKey, setReactBurstKey] = useState(0);
+
+  const mouseRef = useRef<{ x: number; y: number } | null>(null);
+  const lastActivityRef = useRef<number>(Date.now());
+  const thinkingRef = useRef(isAgentThinking);
+  const activeTabRef = useRef(activeTab);
+  const prevCelebrationRef = useRef(celebrationSeq);
+  const simRef = useRef<MascotSimState>(createInitialSim());
+
+  thinkingRef.current = isAgentThinking;
+  activeTabRef.current = activeTab;
+
+  const paintTransform = useCallback((x: number, y: number) => {
+    const el = actorRef.current;
+    if (el) el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  }, []);
+
+  const setMode = useCallback((next: MascotVisualState) => {
+    if (simRef.current.mode !== next) { simRef.current.mode = next; setVisualState(next); }
+  }, []);
+
+  const setDir = useCallback((next: MascotFacing) => {
+    if (simRef.current.facing !== next) { simRef.current.facing = next; setFacing(next); }
+  }, []);
+
+  const startHopTo = useCallback((targetRail: MascotRail) => {
+    const s = simRef.current;
+    const desiredX = clampRailX(targetRail, s.x + randRange(-80, 80));
+    Object.assign(s, {
+      hopFromX: s.x, hopFromY: s.y, hopToX: desiredX, hopToY: railFootTopY(targetRail.y),
+      hopElapsed: 0, hopTargetRail: targetRail, nextHopAt: Date.now() + randRange(35000, 65000),
+    });
+    if (Math.abs(desiredX - s.x) > 4) setDir(desiredX >= s.x ? "right" : "left");
+    setMode("hop");
+  }, [setDir, setMode]);
+
+  const placeOnRail = useCallback((rail: MascotRail, keepX: boolean) => {
+    const s = simRef.current;
+    const nextX = clampRailX(rail, keepX ? s.x : (rail.minX + rail.maxX - MASCOT_SIZE_PX) * 0.5);
+    const nextY = railFootTopY(rail.y);
+    Object.assign(s, { rail, x: nextX, y: nextY, targetX: nextX, ready: true });
+    paintTransform(nextX, nextY);
+    setVisible(true);
+  }, [paintTransform]);
+
+  const syncRails = useCallback((preferTabRail: boolean) => {
+    const rails = collectVisibleMascotRails();
+    if (rails.length === 0) return;
+    const s = simRef.current;
+    if (!s.ready || !s.rail || preferTabRail || reducedMotion) {
+      const target = pickPreferredRail(rails, activeTabRef.current);
+      if (!target) return;
+      if (s.ready && !reducedMotion && s.rail && s.rail.id !== target.id) startHopTo(target);
+      else placeOnRail(target, false);
+      return;
+    }
+    if (s.mode === "hop" && s.hopTargetRail) {
+      const freshTarget = findFreshRail(rails, s.hopTargetRail.id) ?? pickPreferredRail(rails, activeTabRef.current);
+      if (freshTarget) {
+        s.hopTargetRail = freshTarget;
+        s.hopToX = clampRailX(freshTarget, s.hopToX);
+        s.hopToY = railFootTopY(freshTarget.y);
+      }
+      return;
+    }
+    const fresh = findFreshRail(rails, s.rail.id);
+    if (fresh) {
+      Object.assign(s, {
+        rail: fresh, x: clampRailX(fresh, s.x), targetX: clampRailX(fresh, s.targetX), y: railFootTopY(fresh.y),
+      });
+      paintTransform(s.x, s.y);
+    } else {
+      startHopTo(findFreshRail(rails, "window-bottom") ?? rails[0]);
+    }
+  }, [paintTransform, placeOnRail, reducedMotion, startHopTo]);
+
+  const poke = useCallback(() => {
+    if (!enabled) return;
+    lastActivityRef.current = Date.now();
+    simRef.current.modeTimer = 0.95;
+    simRef.current.mouseCooldownUntil = Date.now() + 2500;
+    setReactBurstKey((k) => k + 1);
+    setMode("react");
+  }, [enabled, setMode]);
+
+  useEffect(() => {
+    if (!enabled || celebrationSeq === prevCelebrationRef.current) return;
+    prevCelebrationRef.current = celebrationSeq;
+    poke();
+  }, [celebrationSeq, enabled, poke]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const rafId = window.requestAnimationFrame(() => syncRails(true));
+    const tId = window.setTimeout(() => syncRails(true), 140);
+    return () => { window.cancelAnimationFrame(rafId); window.clearTimeout(tId); };
+  }, [activeTab, enabled, syncRails]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const rafId = window.requestAnimationFrame(() => syncRails(false));
+    return () => window.cancelAnimationFrame(rafId);
+  }, [enabled, layoutHint, syncRails]);
+
+  useEffect(() => {
+    if (!enabled || reducedMotion) return;
+    let blinkTimer: number | null = null;
+    let unblinkTimer: number | null = null;
+    const schedule = () => {
+      blinkTimer = window.setTimeout(() => {
+        const m = simRef.current.mode;
+        if (!document.hidden && (m === "idle" || m === "walk")) {
+          setIsBlinking(true);
+          unblinkTimer = window.setTimeout(() => setIsBlinking(false), 130);
+        }
+        schedule();
+      }, randRange(3500, 6500));
+    };
+    schedule();
+    return () => {
+      if (blinkTimer !== null) window.clearTimeout(blinkTimer);
+      if (unblinkTimer !== null) window.clearTimeout(unblinkTimer);
+    };
+  }, [enabled, reducedMotion]);
+
+  useEffect(() => {
+    if (!enabled) { setVisible(false); simRef.current.ready = false; return; }
+    let syncRaf: number | null = null;
+    const scheduleSync = () => {
+      if (syncRaf !== null) return;
+      syncRaf = window.requestAnimationFrame(() => { syncRaf = null; syncRails(false); });
+    };
+    const wakeIfSleeping = () => {
+      lastActivityRef.current = Date.now();
+      if (simRef.current.mode === "sleep") { simRef.current.modeTimer = 2.0; setMode("idle"); }
+    };
+    const onPointerMove = (e: PointerEvent) => { mouseRef.current = { x: e.clientX, y: e.clientY }; wakeIfSleeping(); };
+
+    window.addEventListener("resize", scheduleSync, { passive: true });
+    window.addEventListener("scroll", scheduleSync, { passive: true, capture: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("keydown", wakeIfSleeping, { passive: true });
+    window.addEventListener("click", wakeIfSleeping, { passive: true });
+
+    let rafId: number | null = null;
+    let lastTs = 0;
+    const tick = (ts: number) => {
+      if (document.hidden) { rafId = null; lastTs = 0; return; }
+      const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0;
+      lastTs = ts;
+      stepMascotSim(simRef.current, {
+        dt, now: Date.now(), mouse: mouseRef.current, lastActivityAt: lastActivityRef.current,
+        isThinking: thinkingRef.current, activeTab: activeTabRef.current,
+        paint: paintTransform, setMode, setDir, startHopTo,
+      });
+      rafId = window.requestAnimationFrame(tick);
+    };
+    const startLoop = () => { if (!reducedMotion && !document.hidden && rafId === null) rafId = window.requestAnimationFrame(tick); };
+    const onVis = () => {
+      if (document.hidden && rafId !== null) { window.cancelAnimationFrame(rafId); rafId = null; lastTs = 0; }
+      else startLoop();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    startLoop();
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (syncRaf !== null) window.cancelAnimationFrame(syncRaf);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("resize", scheduleSync);
+      window.removeEventListener("scroll", scheduleSync, true);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("keydown", wakeIfSleeping);
+      window.removeEventListener("click", wakeIfSleeping);
+    };
+  }, [enabled, paintTransform, reducedMotion, setDir, setMode, startHopTo, syncRails]);
+
+  return { actorRef, visible, visualState, facing, isBlinking, reactBurstKey, poke };
+}

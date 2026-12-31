@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { AmbientDotWave } from "./components/layout/AmbientDotWave";
 import { FloatingCompanionStage } from "./components/layout/FloatingCompanionStage";
+import { MascotOverlay } from "./components/mascot/MascotOverlay";
 import { Sidebar, type NavTab } from "./components/layout/Sidebar";
 import { NotificationDrawer } from "./components/layout/NotificationDrawer";
 import { ProactiveToast } from "./components/layout/ProactiveToast";
@@ -254,6 +255,7 @@ export function App() {
           {activeTab === "settings" && <SettingsPage defaultExpandedRole={settingsDefaultRole} />}
         </main>
         <FloatingCompanionStage activeTab={activeTab} />
+        <MascotOverlay activeTab={activeTab} />
       </div>
       <NotificationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <ProactiveToast />

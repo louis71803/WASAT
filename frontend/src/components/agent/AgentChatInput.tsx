@@ -58,6 +58,7 @@ export const AgentChatInput: React.FC<Props> = ({
   return (
     <div
       data-chat-input="true"
+      data-mascot-rail="chat-divider"
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
       className="p-3 rounded-b-2xl border-t border-[#E6DCCE] dark:border-[#342F2A] bg-[#FAF6F0]/90 dark:bg-[#1B1815]/95 flex flex-col gap-1.5"

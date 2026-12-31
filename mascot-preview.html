@@ -1,0 +1,1965 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light" data-palette="wasat" data-outline="none">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>W.A.S.A.T. 雙子星像素小光靈 — 造型預覽</title>
+<style>
+  /* ================= Theme Tokens ================= */
+  :root {
+    --bg: #EFEAE0;
+    --bg-subtle: #E5DED1;
+    --card: #FFFDF9;
+    --card-inner: #F7F2E8;
+    --border: rgba(44, 38, 33, 0.12);
+    --border-strong: rgba(44, 38, 33, 0.22);
+    --text: #2C2621;
+    --text-muted: #6E6257;
+    --text-soft: #918477;
+    --accent-ui: #D97757;
+    --accent-ui-soft: rgba(217, 119, 87, 0.14);
+    --shadow: 0 2px 10px rgba(44, 38, 33, 0.06);
+    --shadow-hover: 0 8px 24px rgba(44, 38, 33, 0.10);
+    --track-bg: rgba(255, 253, 249, 0.86);
+    --track-line: rgba(44, 38, 33, 0.18);
+    --pill-active-bg: #2C2621;
+    --pill-active-text: #FFFDF9;
+
+    /* Mascot Defaults (Overridden by data-palette) */
+    --m-primary: #D97757;
+    --m-secondary: #FFFDF9;
+    --m-accent: #4F8A6E;
+    --m-eye: #2C2621;
+    --m-shine: #FFFDF9;
+    --m-face: #F5EFE4;
+    --m-blush: #EBA48E;
+    --m-dark: #4A3F36;
+    --m-fx: #D97757;
+    --m-fx-z: #6E6257;
+    --m-outline: #3B322B;
+    --m-heart: #E06B6B;
+
+    /* Refined M3 Scarf Tokens */
+    --m-m3a-q: #E5DDD0;
+    --m-m3a-t: #4F8A6E;
+    --m-m3a-a: #8CC4A8;
+
+    --m-m3b-q: #D8CCB8;
+    --m-m3b-t: #AFA08A;
+    --m-m3b-a: #4F8A6E;
+
+    --m-m3c-q: #4F8A6E;
+    --m-m3c-t: #2F5E48;
+    --m-m3c-a: #FFFDF9;
+  }
+
+  [data-theme="dark"] {
+    --bg: #151311;
+    --bg-subtle: #1B1815;
+    --card: #211E1B;
+    --card-inner: #2A2622;
+    --border: rgba(245, 239, 228, 0.10);
+    --border-strong: rgba(245, 239, 228, 0.20);
+    --text: #F5EFE4;
+    --text-muted: #B6ABA0;
+    --text-soft: #857A70;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    --shadow-hover: 0 10px 28px rgba(0, 0, 0, 0.50);
+    --track-bg: rgba(33, 30, 27, 0.88);
+    --track-line: rgba(245, 239, 228, 0.18);
+    --pill-active-bg: #F5EFE4;
+    --pill-active-text: #151311;
+    --m-fx-z: #B6ABA0;
+    /* Softened outline on dark bg so dark cloaks never vanish */
+    --m-outline: #7D7165;
+  }
+
+  /* ================= Mascot Palettes ================= */
+  [data-palette="castor"] {
+    --m-primary: #4F8A6E;
+    --m-secondary: #F5EFE4;
+    --m-accent: #8CC4A8;
+    --m-eye: #2C2621;
+    --m-shine: #FFFDF9;
+    --m-face: #F5EFE4;
+    --m-blush: #E4A698;
+    --m-dark: #2C2621;
+    --m-fx: #8CC4A8;
+    --m-heart: #E68E8E;
+    --accent-ui: #4F8A6E;
+    --accent-ui-soft: rgba(79, 138, 110, 0.15);
+
+    --m-m3a-q: #E5DDD0;
+    --m-m3a-t: #2D5843;
+    --m-m3a-a: #8CC4A8;
+
+    --m-m3b-q: #CFC3AE;
+    --m-m3b-t: #A3947C;
+    --m-m3b-a: #8CC4A8;
+
+    --m-m3c-q: #8CC4A8;
+    --m-m3c-t: #2D5843;
+    --m-m3c-a: #DDD3C1;
+  }
+  [data-theme="dark"][data-palette="castor"] {
+    --m-outline: #A9CBB9;
+    --m-m3a-q: #F5EFE4;
+    --m-m3a-t: #2D5843;
+    --m-m3c-t: #2D5843;
+    --m-m3c-a: #F5EFE4;
+  }
+
+  [data-palette="pollux"] {
+    --m-primary: #D97757;
+    --m-secondary: #2E2925;
+    --m-accent: #F2C166;
+    --m-eye: #2C2621;
+    --m-shine: #FFFDF9;
+    --m-face: #F7F1E7;
+    --m-blush: #F09C84;
+    --m-dark: #2C2621;
+    --m-fx: #F2C166;
+    --m-heart: #EE7A68;
+    --accent-ui: #D97757;
+    --accent-ui-soft: rgba(217, 119, 87, 0.15);
+
+    --m-m3a-q: #2E2925;
+    --m-m3a-t: #F2C166;
+    --m-m3a-a: #FFFDF9;
+
+    --m-m3b-q: #564D45;
+    --m-m3b-t: #342E29;
+    --m-m3b-a: #F2C166;
+
+    --m-m3c-q: #F2C166;
+    --m-m3c-t: #A65236;
+    --m-m3c-a: #FFFDF9;
+  }
+  [data-theme="dark"][data-palette="pollux"] {
+    --m-outline: #9A8B7E;
+    --m-m3a-q: #5A5149;
+    --m-m3a-t: #F2C166;
+    --m-m3a-a: #FFFDF9;
+    --m-m3b-q: #786B5E;
+    --m-m3b-t: #4E443C;
+  }
+
+  [data-palette="wasat"] {
+    --m-primary: #D97757;
+    --m-secondary: #FFFDF9;
+    --m-accent: #4F8A6E;
+    --m-eye: #2C2621;
+    --m-shine: #FFFDF9;
+    --m-face: #FFFDF9;
+    --m-blush: #EFA38C;
+    --m-dark: #2C2621;
+    --m-fx: #D97757;
+    --m-heart: #E06B6B;
+    --accent-ui: #D97757;
+    --accent-ui-soft: rgba(217, 119, 87, 0.15);
+
+    --m-m3a-q: #E5DDD0;
+    --m-m3a-t: #4F8A6E;
+    --m-m3a-a: #8CC4A8;
+
+    --m-m3b-q: #D8CCB8;
+    --m-m3b-t: #AFA08A;
+    --m-m3b-a: #4F8A6E;
+
+    --m-m3c-q: #4F8A6E;
+    --m-m3c-t: #2F5E48;
+    --m-m3c-a: #FFFDF9;
+  }
+  [data-theme="dark"][data-palette="wasat"] {
+    --m-outline: #8D8074;
+    --m-m3a-q: #F5EFE4;
+    --m-m3a-t: #8CC4A8;
+    --m-m3a-a: #4F8A6E;
+    --m-m3c-t: #8CC4A8;
+  }
+
+  /* Outline toggle */
+  [data-outline="none"] .m-outline { display: none; }
+  [data-outline="outlined"] .m-outline { display: inline; }
+
+  /* ================= Layout & Reset ================= */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  body {
+    padding: 20px 20px 104px;
+    line-height: 1.5;
+  }
+
+  .container {
+    max-width: 1220px;
+    margin: 0 auto;
+  }
+
+  /* ================= Header & Control Bar ================= */
+  .page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .title-group h1 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-ui-soft);
+    color: var(--accent-ui);
+    border: 1px solid var(--border);
+  }
+
+  .title-group p {
+    margin: 4px 0 0;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+  }
+
+  .controls {
+    position: sticky;
+    top: 12px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+    padding: 12px 14px;
+    margin-bottom: 22px;
+    border-radius: 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-soft);
+    margin-right: 2px;
+    user-select: none;
+  }
+
+  .ctrl-divider {
+    width: 1px;
+    height: 22px;
+    background: var(--border);
+  }
+
+  @media (max-width: 820px) {
+    .ctrl-divider { display: none; }
+  }
+  @media (max-width: 640px) {
+    body { padding: 14px 12px 96px; }
+    .controls { position: static; padding: 10px 12px; gap: 8px; }
+    .walk-track-hud { font-size: 0.66rem; left: 10px; right: 10px; }
+    .walk-track-hint { display: none; }
+  }
+
+  .pill {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--card-inner);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.12s ease, background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+
+  .pill:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+
+  .pill.active {
+    background: var(--pill-active-bg);
+    color: var(--pill-active-text);
+    border-color: var(--pill-active-bg);
+  }
+
+  /* ================= Palette Swatch Strip ================= */
+  .palette-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin: -10px 0 18px 4px;
+  }
+
+  .swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .swatch-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid var(--border-strong);
+    display: inline-block;
+  }
+
+  /* ================= Section Headers & Cards Grid ================= */
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 26px 0 12px 2px;
+  }
+
+  .section-head:first-of-type {
+    margin-top: 0;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-head span {
+    font-size: 0.78rem;
+    color: var(--text-soft);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+    border-color: var(--border-strong);
+  }
+
+  .card.is-walker {
+    border-color: var(--accent-ui);
+    box-shadow: 0 0 0 2px var(--accent-ui-soft), var(--shadow);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-code {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--accent-ui);
+    letter-spacing: 0.04em;
+  }
+
+  .card-title {
+    margin: 2px 0 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+  }
+
+  .card-sub {
+    font-size: 0.76rem;
+    color: var(--text-soft);
+    margin: 0;
+  }
+
+  .stage-lg {
+    background: var(--card-inner);
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    height: 172px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    user-select: none;
+    overflow: hidden;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+  }
+
+  .stage-lg:hover {
+    border-color: var(--accent-ui);
+  }
+
+  .stage-lg:active {
+    transform: scale(0.985);
+  }
+
+  .stage-hint {
+    position: absolute;
+    bottom: 6px;
+    right: 9px;
+    font-size: 0.68rem;
+    color: var(--text-soft);
+    pointer-events: none;
+  }
+
+  .sizes-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .size-box {
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 8px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 78px;
+  }
+
+  .size-slot {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .favicon-chrome {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--card);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 0.66rem;
+    color: var(--text-muted);
+  }
+
+  .size-label {
+    font-size: 0.68rem;
+    color: var(--text-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card-desc {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    min-height: 2.35em;
+  }
+
+  .btn-walker {
+    appearance: none;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: transparent;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .btn-walker:hover {
+    background: var(--accent-ui-soft);
+    border-color: var(--accent-ui);
+    color: var(--accent-ui);
+  }
+
+  .card.is-walker .btn-walker {
+    background: var(--accent-ui);
+    border-color: var(--accent-ui);
+    color: #FFFDF9;
+  }
+
+  /* ================= Mascot SVG & Pixel Animations ================= */
+  .mascot-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    line-height: 0;
+    transform-origin: center bottom;
+  }
+
+  .mascot-wrap.flip-left .mascot-flip {
+    transform: scaleX(-1);
+  }
+
+  .mascot-flip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center bottom;
+    transition: transform 0.18s ease;
+  }
+
+  .mascot-svg {
+    display: block;
+    shape-rendering: crispEdges;
+    overflow: visible;
+  }
+
+  .mascot-svg.clip-favicon {
+    overflow: hidden;
+  }
+
+  /* Layer default visibility */
+  .layer-eyes-closed { opacity: 0; }
+  .layer-frame-b { opacity: 0; }
+  .layer-fx-sleep { opacity: 0; }
+  .layer-fx-react { opacity: 0; }
+
+  /* Natural Blink modifier */
+  .mascot-wrap.is-blinking .layer-eyes-open { opacity: 0; }
+  .mascot-wrap.is-blinking .layer-eyes-closed { opacity: 1; }
+
+  /* -------- STATE: idle -------- */
+  .mascot-wrap.state-idle .mascot-svg {
+    animation: m-idle-breathe 2.4s steps(2, end) infinite;
+  }
+  .mascot-wrap.state-idle.has-wisp .layer-frame-a {
+    animation: m-frame-a 1.4s steps(1, end) infinite;
+  }
+  .mascot-wrap.state-idle.has-wisp .layer-frame-b {
+    animation: m-frame-b 1.4s steps(1, end) infinite;
+  }
+  @keyframes m-idle-breathe {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-2.5%); }
+  }
+
+  /* -------- STATE: walk -------- */
+  .mascot-wrap.state-walk .mascot-svg {
+    animation: m-walk-bob 0.44s steps(2, end) infinite;
+  }
+  .mascot-wrap.state-walk .layer-frame-a {
+    animation: m-frame-a 0.44s steps(1, end) infinite;
+  }
+  .mascot-wrap.state-walk .layer-frame-b {
+    animation: m-frame-b 0.44s steps(1, end) infinite;
+  }
+  @keyframes m-walk-bob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-5%); }
+  }
+  @keyframes m-frame-a {
+    0%, 49.9% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+  @keyframes m-frame-b {
+    0%, 49.9% { opacity: 0; }
+    50%, 100% { opacity: 1; }
+  }
+
+  /* -------- STATE: sleep -------- */
+  .mascot-wrap.state-sleep .layer-eyes-open { opacity: 0; }
+  .mascot-wrap.state-sleep .layer-eyes-closed { opacity: 1; }
+  .mascot-wrap.state-sleep .mascot-svg {
+    animation: m-sleep-breathe 3.6s ease-in-out infinite;
+  }
+  .mascot-wrap.state-sleep .layer-fx-sleep {
+    opacity: 1;
+    animation: m-sleep-z 2.6s steps(4, end) infinite;
+  }
+  @keyframes m-sleep-breathe {
+    0%, 100% { transform: translateY(0px) scaleY(1); }
+    50% { transform: translateY(2%) scaleY(0.95); }
+  }
+  @keyframes m-sleep-z {
+    0%   { opacity: 0; transform: translate(0px, 2px); }
+    20%  { opacity: 1; transform: translate(1px, 0px); }
+    75%  { opacity: 0.9; transform: translate(2.5px, -3.5px); }
+    100% { opacity: 0; transform: translate(3.5px, -5.5px); }
+  }
+
+  /* -------- STATE: react -------- */
+  .mascot-wrap.state-react .mascot-svg {
+    animation: m-react-bounce 0.62s cubic-bezier(0.28, 0.84, 0.42, 1) forwards;
+  }
+  .mascot-wrap.state-react .layer-fx-react {
+    opacity: 1;
+    animation: m-react-pop 0.72s steps(5, end) forwards;
+  }
+  .mascot-wrap.state-react.loop-react .mascot-svg {
+    animation: m-react-bounce 0.9s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+  }
+  .mascot-wrap.state-react.loop-react .layer-fx-react {
+    opacity: 1;
+    animation: m-react-pop 0.9s steps(5, end) infinite;
+  }
+  @keyframes m-react-bounce {
+    0%   { transform: translateY(0%) scale(1, 1); }
+    18%  { transform: translateY(4%) scale(1.06, 0.92); }
+    45%  { transform: translateY(-20%) scale(0.95, 1.07); }
+    68%  { transform: translateY(0%) scale(1.04, 0.96); }
+    84%  { transform: translateY(-6%) scale(0.99, 1.02); }
+    100% { transform: translateY(0%) scale(1, 1); }
+  }
+  @keyframes m-react-pop {
+    0%   { opacity: 0; transform: translateY(1px) scale(0.7); }
+    20%  { opacity: 1; transform: translateY(-1.5px) scale(1); }
+    65%  { opacity: 1; transform: translateY(-4px) scale(1.05); }
+    100% { opacity: 0; transform: translateY(-6px) scale(0.85); }
+  }
+
+  /* Soft float extra for C5 Wisp */
+  .mascot-wrap.is-wisp.state-idle .mascot-svg {
+    animation: m-wisp-float 2.8s ease-in-out infinite;
+  }
+  @keyframes m-wisp-float {
+    0%, 100% { transform: translateY(0%); }
+    50% { transform: translateY(-8%); }
+  }
+
+  /* Subtle floating star for C1 */
+  .mascot-wrap .layer-star-float {
+    animation: m-star-bob 2.2s ease-in-out infinite;
+  }
+  @keyframes m-star-bob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-0.8px); }
+  }
+
+  /* ================= Bottom Border Walk Track ================= */
+  .walk-track {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 76px;
+    background: var(--track-bg);
+    border-top: 1px solid var(--track-line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    pointer-events: auto;
+  }
+
+  .walk-track-hud {
+    position: absolute;
+    top: 6px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--text-soft);
+    pointer-events: none;
+  }
+
+  .walk-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .walk-floor {
+    position: relative;
+    height: 48px;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .walk-floor::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 6px;
+    height: 2px;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--track-line) 0px,
+      var(--track-line) 6px,
+      transparent 6px,
+      transparent 10px
+    );
+  }
+
+  .walker-actor {
+    position: absolute;
+    bottom: 6px;
+    left: 80px;
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+    user-select: none;
+    z-index: 2;
+    will-change: transform;
+  }
+
+  .walker-actor:hover {
+    filter: brightness(1.04);
+  }
+
+  /* Reduced motion friendliness */
+  @media (prefers-reduced-motion: reduce) {
+    .mascot-svg, .layer-star-float { animation-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header class="page-header">
+      <div class="title-group">
+        <h1>
+          ✨ 雙子星像素小光靈
+          <span class="badge">提案 C · 純 SVG 向量像素打樣</span>
+        </h1>
+        <p>5 款原創 <code>16×16</code> 造型，零外部依賴、CSS 變數驅動配色。點任意小精靈就能戳戳牠讓它跳起來。</p>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="統一控制列">
+      <div class="ctrl-group" role="group" aria-label="主題切換">
+        <span class="ctrl-label">主題</span>
+        <button class="pill active" data-set-theme="light">☀️ 暖陽淺色</button>
+        <button class="pill" data-set-theme="dark">🌙 暖炭深色</button>
+      </div>
+
+      <div class="ctrl-divider"></div>
+
+      <div class="ctrl-group" role="group" aria-label="配色切換">
+        <span class="ctrl-label">配色</span>
+        <button class="pill" data-set-palette="castor">🌿 Castor（姊姊）</button>
+        <button class="pill" data-set-palette="pollux">🍊 Pollux（妹妹）</button>
+        <button class="pill active" data-set-palette="wasat">✨ 通用暖陽</button>
+      </div>
+
+      <div class="ctrl-divider"></div>
+
+      <div class="ctrl-group" role="group" aria-label="狀態切換">
+        <span class="ctrl-label">狀態</span>
+        <button class="pill active" data-set-state="idle">待機 idle</button>
+        <button class="pill" data-set-state="walk">散步 walk</button>
+        <button class="pill" data-set-state="sleep">打瞌睡 sleep</button>
+        <button class="pill" data-set-state="react">戳戳慶祝 react</button>
+      </div>
+
+      <div class="ctrl-divider"></div>
+
+      <div class="ctrl-group" role="group" aria-label="外框切換">
+        <span class="ctrl-label">輪廓</span>
+        <button class="pill active" data-set-outline="none">無外框</button>
+        <button class="pill" data-set-outline="outlined">細深暖褐描邊</button>
+      </div>
+    </section>
+
+    <div class="palette-info" id="paletteInfo"></div>
+
+    <div class="section-head">
+      <h2>🧣 M3 小圍巾精修 3 方案 <span class="badge">FIX · 對稱＋背風飄尾</span></h2>
+      <span>修正色塊對稱、提升淺色底辨識度，並將飄尾改至背後（往右走飄左、往左走自動翻轉飄右）</span>
+    </div>
+    <section class="grid" id="m3RefineGrid"></section>
+
+    <div class="section-head">
+      <h2>🍡 星光小團子延伸 5 款 <span class="badge">M1–M5</span></h2>
+      <span>延續 C1 圓潤團子＋短腿＋星光元素，探索不同剪影變化</span>
+    </div>
+    <section class="grid" id="mochiGrid"></section>
+
+    <div class="section-head">
+      <h2>✨ 原創 5 款基礎提案 <span class="badge">C1–C5</span></h2>
+      <span>保留第一輪 5 款造型方便直接並排比較</span>
+    </div>
+    <main class="grid" id="cardsGrid"></main>
+  </div>
+
+  <!-- Bottom Border Walk Track -->
+  <aside class="walk-track" aria-label="視窗底部邊框散步軌道">
+    <div class="walk-track-hud">
+      <span class="walk-status-pill">
+        <span id="walkerNameLabel">底部散步：C1 星光小團子</span>
+        <span id="walkerStateLabel">· 散步中</span>
+      </span>
+      <span class="walk-track-hint">戳一下底部小精靈可以讓牠開心跳起來 ♡</span>
+    </div>
+    <div class="walk-floor" id="walkFloor">
+      <div class="walker-actor" id="walkerActor" title="點我戳戳！"></div>
+    </div>
+  </aside>
+
+<script>
+(() => {
+  'use strict';
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const COLOR_MAP = {
+    P: 'var(--m-primary)',
+    S: 'var(--m-secondary)',
+    A: 'var(--m-accent)',
+    E: 'var(--m-eye)',
+    W: 'var(--m-shine)',
+    F: 'var(--m-face)',
+    B: 'var(--m-blush)',
+    D: 'var(--m-dark)',
+    Z: 'var(--m-fx-z)',
+    X: 'var(--m-fx)',
+    H: 'var(--m-heart)',
+    Q: 'var(--m-scarf-q, var(--m-secondary))',
+    T: 'var(--m-scarf-t, var(--m-accent))',
+    K: 'var(--m-scarf-a, var(--m-accent))'
+  };
+
+  const PALETTE_META = {
+    castor: {
+      label: 'Castor（姊姊）',
+      swatches: [
+        ['主色 鼠尾草綠', '#4F8A6E'],
+        ['副色 暖白', '#F5EFE4'],
+        ['點綴 淺薄荷', '#8CC4A8'],
+        ['眼神 深暖褐', '#2C2621']
+      ]
+    },
+    pollux: {
+      label: 'Pollux（妹妹）',
+      swatches: [
+        ['主色 暖陶橘', '#D97757'],
+        ['副色 深暖炭', '#2E2925'],
+        ['點綴 暖金星光', '#F2C166'],
+        ['眼神 深暖褐/白', '#2C2621']
+      ]
+    },
+    wasat: {
+      label: '通用預設（W.A.S.A.T. 暖陽）',
+      swatches: [
+        ['主色 暖陶橘', '#D97757'],
+        ['點綴 鼠尾草綠', '#4F8A6E'],
+        ['副色 奶油暖白', '#FFFDF9'],
+        ['眼神 深暖褐', '#2C2621']
+      ]
+    }
+  };
+
+  /* Helper: parse 16-col string rows into [{x,y,c}] */
+  function parseGrid(rows, offsetX = 0, offsetY = 0) {
+    const px = [];
+    for (let y = 0; y < rows.length; y++) {
+      const row = rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch !== '.' && ch !== ' ') {
+          px.push({ x: x + offsetX, y: y + offsetY, c: ch });
+        }
+      }
+    }
+    return px;
+  }
+
+  /* Helper: generate 4-neighbor crisp pixel outline rects */
+  function buildOutline(solidPixels) {
+    const occupied = new Set(solidPixels.map(p => p.x + ',' + p.y));
+    const outlineSet = new Set();
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    for (const p of solidPixels) {
+      for (const [dx, dy] of dirs) {
+        const nx = p.x + dx;
+        const ny = p.y + dy;
+        const k = nx + ',' + ny;
+        if (!occupied.has(k)) {
+          outlineSet.add(k);
+        }
+      }
+    }
+    const out = [];
+    outlineSet.forEach(k => {
+      const [x, y] = k.split(',').map(Number);
+      out.push({ x, y, c: 'OUT' });
+    });
+    return out;
+  }
+
+  /* Minimal pixel FX overlays (above head, overflow visible) */
+  const FX_SLEEP_Z = [
+    { x: 12, y: -1, c: 'Z' }, { x: 13, y: -1, c: 'Z' }, { x: 14, y: -1, c: 'Z' },
+    { x: 13, y: 0, c: 'Z' },
+    { x: 12, y: 1, c: 'Z' }, { x: 13, y: 1, c: 'Z' }, { x: 14, y: 1, c: 'Z' }
+  ];
+
+  const FX_STAR = [
+    { x: 13, y: -2, c: 'X' },
+    { x: 12, y: -1, c: 'X' }, { x: 13, y: -1, c: 'W' }, { x: 14, y: -1, c: 'X' },
+    { x: 13, y: 0, c: 'X' }
+  ];
+
+  const FX_HEART = [
+    { x: 11, y: -2, c: 'H' }, { x: 13, y: -2, c: 'H' },
+    { x: 10, y: -1, c: 'H' }, { x: 11, y: -1, c: 'H' }, { x: 12, y: -1, c: 'H' }, { x: 13, y: -1, c: 'H' }, { x: 14, y: -1, c: 'H' },
+    { x: 11, y: 0, c: 'H' }, { x: 12, y: 0, c: 'H' }, { x: 13, y: 0, c: 'H' },
+    { x: 12, y: 1, c: 'H' }
+  ];
+
+  /* ================= 5 Original 16×16 Mascot Definitions ================= */
+  const MASCOTS = [
+    {
+      id: 'c1',
+      code: 'C1',
+      name: '星光小團子',
+      en: 'Star Mochi',
+      desc: '圓潤團子身軀＋頭頂懸浮 4 角星＋雙胞胎斜紋領巾，迷你尺寸辨識度極高。',
+      fxType: 'star',
+      isWisp: false,
+      base: parseGrid([
+        '................',
+        '................',
+        '................',
+        '................',
+        '.....PPPPPP.....',
+        '...PPPPPPPPPP...',
+        '..PPPPPPPPPPPP..',
+        '..PPPPPPPPPPPP..',
+        '..PPPPPPPPPPPP..',
+        '..PBPPSSPPPPBP..',
+        '..PPPPSSSAPPPP..',
+        '...PPPPPSSPPP...',
+        '.....PPPPPP.....',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: parseGrid([
+        '.......A........',
+        '......AWA.......',
+        '.......A........'
+      ]),
+      eyesOpen: [
+        {x:4,y:7,c:'W'},{x:5,y:7,c:'E'},{x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:7,c:'W'},{x:11,y:7,c:'E'},{x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      eyesClosed: [
+        {x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      frameA: [
+        {x:5,y:13,c:'P'},{x:6,y:13,c:'P'},{x:5,y:14,c:'P'},{x:6,y:14,c:'P'},
+        {x:9,y:13,c:'P'},{x:10,y:13,c:'P'},{x:9,y:14,c:'P'},{x:10,y:14,c:'P'}
+      ],
+      frameB: [
+        {x:4,y:13,c:'P'},{x:5,y:13,c:'P'},{x:4,y:14,c:'P'},{x:5,y:14,c:'P'},
+        {x:10,y:13,c:'P'},{x:11,y:13,c:'P'},{x:11,y:14,c:'P'}
+      ]
+    },
+    {
+      id: 'c2',
+      code: 'C2',
+      name: '斗篷雙子小精靈',
+      en: 'Cloaked Twin',
+      desc: '左主右副半邊連帽斗篷，帽兜下露出會眨眼的大圓眼，直接呼應雙胞胎設定。',
+      fxType: 'heart',
+      isWisp: false,
+      base: parseGrid([
+        '................',
+        '......PPSS......',
+        '.....PPPSSS.....',
+        '....PPPPSSSS....',
+        '...PPPPPSSSSS...',
+        '...PPFFFFFFSS...',
+        '..PPFFFFFFFFSS..',
+        '..PPFFFFFFFFSS..',
+        '..PPFFFFFFFFSS..',
+        '..PPBFFFFFFBSS..',
+        '..PPPPPAASSSSS..',
+        '..PPPPPAASSSSS..',
+        '...PPPPPPSSSS...',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: [],
+      eyesOpen: [
+        {x:5,y:7,c:'W'},{x:6,y:7,c:'E'},{x:5,y:8,c:'E'},{x:6,y:8,c:'E'},
+        {x:9,y:7,c:'W'},{x:10,y:7,c:'E'},{x:9,y:8,c:'E'},{x:10,y:8,c:'E'}
+      ],
+      eyesClosed: [
+        {x:5,y:8,c:'E'},{x:6,y:8,c:'E'},
+        {x:9,y:8,c:'E'},{x:10,y:8,c:'E'}
+      ],
+      frameA: [
+        {x:5,y:13,c:'D'},{x:6,y:13,c:'D'},{x:5,y:14,c:'D'},
+        {x:9,y:13,c:'D'},{x:10,y:13,c:'D'},{x:10,y:14,c:'D'}
+      ],
+      frameB: [
+        {x:4,y:13,c:'D'},{x:5,y:13,c:'D'},{x:4,y:14,c:'D'},
+        {x:10,y:13,c:'D'},{x:11,y:13,c:'D'}
+      ]
+    },
+    {
+      id: 'c3',
+      code: 'C3',
+      name: '小方星精靈',
+      en: 'Cubic Starling',
+      desc: '圓角小方塊身軀致敬 HoloCubic，配上一對迷你星耳天線與雙色邊框。',
+      fxType: 'star',
+      isWisp: false,
+      base: parseGrid([
+        '................',
+        '................',
+        '................',
+        '....S......S....',
+        '...SSSSSSSSSS...',
+        '..SPPPPPPPPPPS..',
+        '..SPPPPPPPPPPS..',
+        '..SPPPPPPPPPPS..',
+        '..SPPPPPPPPPPS..',
+        '..SPBPPPPPPBPS..',
+        '..SPPPAAAAPPPS..',
+        '..SPPPPPPPPPPS..',
+        '...SSSSSSSSSS...',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: parseGrid([
+        '...A........A...',
+        '..AWA......AWA..',
+        '...A........A...'
+      ]),
+      eyesOpen: [
+        {x:4,y:7,c:'W'},{x:5,y:7,c:'E'},{x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:7,c:'W'},{x:11,y:7,c:'E'},{x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      eyesClosed: [
+        {x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      frameA: [
+        {x:4,y:13,c:'P'},{x:5,y:13,c:'P'},{x:4,y:14,c:'P'},{x:5,y:14,c:'P'},
+        {x:10,y:13,c:'P'},{x:11,y:13,c:'P'},{x:10,y:14,c:'P'},{x:11,y:14,c:'P'}
+      ],
+      frameB: [
+        {x:5,y:13,c:'P'},{x:6,y:13,c:'P'},{x:6,y:14,c:'P'},
+        {x:9,y:13,c:'P'},{x:10,y:13,c:'P'},{x:9,y:14,c:'P'}
+      ]
+    },
+    {
+      id: 'c4',
+      code: 'C4',
+      name: '星耳像素豆豆貓',
+      en: 'Starlight Pixel Cat',
+      desc: '尖耳豆豆貓靈＋脖子小領巾＋會左右搖擺的 2 幀小尾巴，療癒感滿分。',
+      fxType: 'heart',
+      isWisp: false,
+      base: parseGrid([
+        '................',
+        '..P........P....',
+        '..PP......PP....',
+        '..PAPPPPPPAP....',
+        '..PPPPPPPPPP....',
+        '..PPPPPPPPPP....',
+        '..PPPPPPPPPP....',
+        '..PPPPPPPPPP....',
+        '..PBPPDDPPBP....',
+        '..SSSSAASSSS....',
+        '..PPPPPPPPPP....',
+        '..PPPPPPPPPP....',
+        '...PPPPPPPP.....',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: [],
+      eyesOpen: [
+        {x:3,y:6,c:'W'},{x:4,y:6,c:'E'},{x:3,y:7,c:'E'},{x:4,y:7,c:'E'},
+        {x:8,y:6,c:'W'},{x:9,y:6,c:'E'},{x:8,y:7,c:'E'},{x:9,y:7,c:'E'}
+      ],
+      eyesClosed: [
+        {x:3,y:7,c:'E'},{x:4,y:7,c:'E'},
+        {x:8,y:7,c:'E'},{x:9,y:7,c:'E'}
+      ],
+      frameA: [
+        /* Paws A */
+        {x:3,y:13,c:'P'},{x:4,y:13,c:'P'},{x:3,y:14,c:'P'},{x:4,y:14,c:'P'},
+        {x:9,y:13,c:'P'},{x:10,y:13,c:'P'},{x:9,y:14,c:'P'},{x:10,y:14,c:'P'},
+        /* Tail Up */
+        {x:12,y:10,c:'P'},{x:13,y:9,c:'P'},{x:14,y:8,c:'P'},{x:14,y:7,c:'A'}
+      ],
+      frameB: [
+        /* Paws B */
+        {x:4,y:13,c:'P'},{x:5,y:13,c:'P'},{x:5,y:14,c:'P'},
+        {x:8,y:13,c:'P'},{x:9,y:13,c:'P'},{x:8,y:14,c:'P'},
+        /* Tail Out */
+        {x:12,y:11,c:'P'},{x:13,y:11,c:'P'},{x:14,y:10,c:'P'},{x:15,y:10,c:'A'}
+      ]
+    },
+    {
+      id: 'c5',
+      code: 'C5',
+      name: '漂浮星燈精靈',
+      en: 'Floating Star Wisp',
+      desc: '無腿懸浮水滴光靈，內藏暖亮核心與兩側輕飄的 1px 星塵粒子。',
+      fxType: 'star',
+      isWisp: true,
+      base: parseGrid([
+        '.......P........',
+        '.......PP.......',
+        '......PPP.......',
+        '.....PPPPP......',
+        '....PPPPPPP.....',
+        '...PPPPPPPPP....',
+        '...PPPPPPPPP....',
+        '...PPPPPPPPP....',
+        '..PPPSSWWSSPP...',
+        '..PPPSAAAAAPP...',
+        '...PPSSSSSPP....',
+        '....PPPPPPP.....',
+        '.....PPPPP......',
+        '......PPP.......',
+        '.......P........',
+        '................'
+      ]),
+      star: [],
+      eyesOpen: [
+        {x:5,y:6,c:'W'},{x:6,y:6,c:'E'},{x:5,y:7,c:'E'},{x:6,y:7,c:'E'},
+        {x:9,y:6,c:'W'},{x:10,y:6,c:'E'},{x:9,y:7,c:'E'},{x:10,y:7,c:'E'}
+      ],
+      eyesClosed: [
+        {x:5,y:7,c:'E'},{x:6,y:7,c:'E'},
+        {x:9,y:7,c:'E'},{x:10,y:7,c:'E'}
+      ],
+      /* Stardust particles alternating in 2 frames */
+      frameA: [
+        {x:1,y:5,c:'A'},{x:2,y:10,c:'W'},
+        {x:14,y:4,c:'W'},{x:13,y:11,c:'A'}
+      ],
+      frameB: [
+        {x:2,y:3,c:'W'},{x:1,y:12,c:'A'},
+        {x:13,y:6,c:'A'},{x:14,y:12,c:'W'}
+      ]
+    }
+  ];
+
+  /* ================= 5 New Star Mochi Variations (M1–M5) ================= */
+  const MOCHI_VARIANTS = [
+    {
+      id: 'm1',
+      code: 'M1',
+      name: '雙星蝴蝶結團子',
+      en: 'Twin-Star Mochi',
+      desc: '兩側懸浮一對迷你小星呼應雙子星（Castor & Pollux），胸口繫上對稱雙色蝴蝶結。',
+      fxType: 'star',
+      isWisp: false,
+      base: parseGrid([
+        '................',
+        '................',
+        '................',
+        '................',
+        '.....PPPPPP.....',
+        '...PPPPPPPPPP...',
+        '..PPPPPPPPPPPP..',
+        '..PPPPPPPPPPPP..',
+        '..PPPPPPPPPPPP..',
+        '..PBPPPPPPPPBP..',
+        '..PPPSSAASSPPP..',
+        '...PPPSPPPSPPP..',
+        '.....PPPPPP.....',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: parseGrid([
+        '..A..........A..',
+        '.AWA........AWA.',
+        '..A..........A..'
+      ]),
+      eyesOpen: [
+        {x:4,y:7,c:'W'},{x:5,y:7,c:'E'},{x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:7,c:'W'},{x:11,y:7,c:'E'},{x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      eyesClosed: [
+        {x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      frameA: [
+        {x:5,y:13,c:'P'},{x:6,y:13,c:'P'},{x:5,y:14,c:'P'},{x:6,y:14,c:'P'},
+        {x:9,y:13,c:'P'},{x:10,y:13,c:'P'},{x:9,y:14,c:'P'},{x:10,y:14,c:'P'}
+      ],
+      frameB: [
+        {x:4,y:13,c:'P'},{x:5,y:13,c:'P'},{x:4,y:14,c:'P'},{x:5,y:14,c:'P'},
+        {x:10,y:13,c:'P'},{x:11,y:13,c:'P'},{x:11,y:14,c:'P'}
+      ]
+    },
+    {
+      id: 'm2',
+      code: 'M2',
+      name: '貝雷帽星團子',
+      en: 'Beret Star Mochi',
+      desc: '戴著微歪書房風小貝雷帽與星形徽章，帽旁飄著一顆小星芒，知性又呆萌。',
+      fxType: 'star',
+      isWisp: false,
+      base: parseGrid([
+        '................',
+        '......SS........',
+        '....SSSSSS......',
+        '..SSSSSSSSSSS...',
+        '..SSSSSSSSASSS..',
+        '...PPPPPPPPPP...',
+        '..PPPPPPPPPPPP..',
+        '..PPPPPPPPPPPP..',
+        '..PPPPPPPPPPPP..',
+        '..PBPPPPPPPPBP..',
+        '..PPPSSAAASPPP..',
+        '...PPPPPPPPPP...',
+        '.....PPPPPP.....',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: [
+        {x:13,y:0,c:'A'},
+        {x:12,y:1,c:'A'},{x:13,y:1,c:'W'},{x:14,y:1,c:'A'},
+        {x:13,y:2,c:'A'}
+      ],
+      eyesOpen: [
+        {x:4,y:7,c:'W'},{x:5,y:7,c:'E'},{x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:7,c:'W'},{x:11,y:7,c:'E'},{x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      eyesClosed: [
+        {x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      frameA: [
+        {x:5,y:13,c:'P'},{x:6,y:13,c:'P'},{x:5,y:14,c:'P'},{x:6,y:14,c:'P'},
+        {x:9,y:13,c:'P'},{x:10,y:13,c:'P'},{x:9,y:14,c:'P'},{x:10,y:14,c:'P'}
+      ],
+      frameB: [
+        {x:4,y:13,c:'P'},{x:5,y:13,c:'P'},{x:4,y:14,c:'P'},{x:5,y:14,c:'P'},
+        {x:10,y:13,c:'P'},{x:11,y:13,c:'P'},{x:11,y:14,c:'P'}
+      ]
+    },
+    {
+      id: 'm3',
+      code: 'M3',
+      name: '小圍巾飄飄團子',
+      en: 'Scarf Star Mochi',
+      desc: '經典圓團子圍上一條對稱蓬鬆大圍巾，往前散步時圍巾尾會往背後 2 幀輕輕飄動。',
+      fxType: 'heart',
+      isWisp: false,
+      base: parseGrid([
+        '................',
+        '................',
+        '................',
+        '................',
+        '......PPPPPP....',
+        '....PPPPPPPPPP..',
+        '...PPPPPPPPPPPP.',
+        '...PPPPPPPPPPPP.',
+        '...PPPPPPPPPPPP.',
+        '...PBPPPPPPPPBP.',
+        '...SSSSSSSSSSSS.',
+        '....SSSSAAASSS..',
+        '......PPPPPP....',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: parseGrid([
+        '........A.......',
+        '.......AWA......',
+        '........A.......'
+      ]),
+      eyesOpen: [
+        {x:5,y:7,c:'W'},{x:6,y:7,c:'E'},{x:5,y:8,c:'E'},{x:6,y:8,c:'E'},
+        {x:11,y:7,c:'W'},{x:12,y:7,c:'E'},{x:11,y:8,c:'E'},{x:12,y:8,c:'E'}
+      ],
+      eyesClosed: [
+        {x:5,y:8,c:'E'},{x:6,y:8,c:'E'},
+        {x:11,y:8,c:'E'},{x:12,y:8,c:'E'}
+      ],
+      frameA: [
+        {x:6,y:13,c:'P'},{x:7,y:13,c:'P'},{x:6,y:14,c:'P'},{x:7,y:14,c:'P'},
+        {x:10,y:13,c:'P'},{x:11,y:13,c:'P'},{x:10,y:14,c:'P'},{x:11,y:14,c:'P'},
+        /* Trailing scarf tail behind (LEFT when walking RIGHT) - frame A down */
+        {x:2,y:10,c:'S'},{x:2,y:11,c:'S'},{x:1,y:11,c:'S'},{x:1,y:12,c:'S'},{x:0,y:13,c:'A'}
+      ],
+      frameB: [
+        {x:5,y:13,c:'P'},{x:6,y:13,c:'P'},{x:5,y:14,c:'P'},
+        {x:11,y:13,c:'P'},{x:12,y:13,c:'P'},{x:12,y:14,c:'P'},
+        /* Trailing scarf tail behind (LEFT when walking RIGHT) - frame B flutter */
+        {x:2,y:10,c:'S'},{x:1,y:10,c:'S'},{x:2,y:11,c:'S'},{x:1,y:11,c:'S'},{x:0,y:10,c:'A'}
+      ]
+    },
+    {
+      id: 'm4',
+      code: 'M4',
+      name: '小翼星團子',
+      en: 'Winged Star Mochi',
+      desc: '兩側長出一對會輕輕拍動的迷你像素小翅膀，待機與散步都有輕盈飛感。',
+      fxType: 'star',
+      isWisp: false,
+      animateIdleFrames: true,
+      base: parseGrid([
+        '................',
+        '................',
+        '................',
+        '................',
+        '.....PPPPPP.....',
+        '...PPPPPPPPPP...',
+        '..PPPPPPPPPPPP..',
+        '..PPPPPPPPPPPP..',
+        '..PPPPPPPPPPPP..',
+        '..PBPPSSPPPPBP..',
+        '..PPPPSSSAPPPP..',
+        '...PPPPPSSPPP...',
+        '.....PPPPPP.....',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: parseGrid([
+        '.......A........',
+        '......AWA.......',
+        '.......A........'
+      ]),
+      eyesOpen: [
+        {x:4,y:7,c:'W'},{x:5,y:7,c:'E'},{x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:7,c:'W'},{x:11,y:7,c:'E'},{x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      eyesClosed: [
+        {x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      frameA: [
+        /* Legs A */
+        {x:5,y:13,c:'P'},{x:6,y:13,c:'P'},{x:5,y:14,c:'P'},{x:6,y:14,c:'P'},
+        {x:9,y:13,c:'P'},{x:10,y:13,c:'P'},{x:9,y:14,c:'P'},{x:10,y:14,c:'P'},
+        /* Wings UP */
+        {x:0,y:5,c:'A'},{x:1,y:5,c:'S'},{x:1,y:6,c:'S'},
+        {x:14,y:5,c:'S'},{x:15,y:5,c:'A'},{x:14,y:6,c:'S'}
+      ],
+      frameB: [
+        /* Legs B */
+        {x:4,y:13,c:'P'},{x:5,y:13,c:'P'},{x:4,y:14,c:'P'},
+        {x:10,y:13,c:'P'},{x:11,y:13,c:'P'},{x:11,y:14,c:'P'},
+        /* Wings DOWN */
+        {x:0,y:8,c:'A'},{x:1,y:7,c:'S'},{x:1,y:8,c:'S'},
+        {x:14,y:7,c:'S'},{x:14,y:8,c:'S'},{x:15,y:8,c:'A'}
+      ]
+    },
+    {
+      id: 'm5',
+      code: 'M5',
+      name: '星星連帽團子',
+      en: 'Star-Hood Mochi',
+      desc: '裹進軟呼呼的圓潤連帽斗篷，帽頂頂著一顆亮晶晶星星絨球，像穿睡衣的小光靈。',
+      fxType: 'heart',
+      isWisp: false,
+      base: parseGrid([
+        '.......W........',
+        '......AAA.......',
+        '.......A........',
+        '.....SSSSSS.....',
+        '...SSSSSSSSSS...',
+        '..SSFFFFFFFFSS..',
+        '..SSFFFFFFFFSS..',
+        '..SSFFFFFFFFSS..',
+        '..SSFFFFFFFFSS..',
+        '..SSBFFFFFFBSS..',
+        '..PPPPPAAPPPPP..',
+        '...PPPPPPPPPP...',
+        '.....PPPPPP.....',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: [],
+      eyesOpen: [
+        {x:4,y:7,c:'W'},{x:5,y:7,c:'E'},{x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:7,c:'W'},{x:11,y:7,c:'E'},{x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      eyesClosed: [
+        {x:4,y:8,c:'E'},{x:5,y:8,c:'E'},
+        {x:10,y:8,c:'E'},{x:11,y:8,c:'E'}
+      ],
+      frameA: [
+        {x:5,y:13,c:'P'},{x:6,y:13,c:'P'},{x:5,y:14,c:'P'},{x:6,y:14,c:'P'},
+        {x:9,y:13,c:'P'},{x:10,y:13,c:'P'},{x:9,y:14,c:'P'},{x:10,y:14,c:'P'}
+      ],
+      frameB: [
+        {x:4,y:13,c:'P'},{x:5,y:13,c:'P'},{x:4,y:14,c:'P'},{x:5,y:14,c:'P'},
+        {x:10,y:13,c:'P'},{x:11,y:13,c:'P'},{x:11,y:14,c:'P'}
+      ]
+    }
+  ];
+
+  /* ================= 3 Refined M3 Scarf Variants ================= */
+  function buildRefinedM3(id, code, name, en, desc, scarfVars) {
+    return {
+      id,
+      code,
+      name,
+      en,
+      desc,
+      fxType: 'heart',
+      isWisp: false,
+      styleVars: scarfVars,
+      base: parseGrid([
+        '................',
+        '................',
+        '................',
+        '................',
+        '......PPPPPP....',
+        '....PPPPPPPPPP..',
+        '...PPPPPPPPPPPP.',
+        '...PPPPPPPPPPPP.',
+        '...PPPPPPPPPPPP.',
+        '...PBPPPPPPPPBP.',
+        '...QQQQQQQQQQQQ.',
+        '....TTTTKKTTTT..',
+        '......PPPPPP....',
+        '................',
+        '................',
+        '................'
+      ]),
+      star: parseGrid([
+        '........A.......',
+        '.......AWA......',
+        '........A.......'
+      ]),
+      eyesOpen: [
+        {x:5,y:7,c:'W'},{x:6,y:7,c:'E'},{x:5,y:8,c:'E'},{x:6,y:8,c:'E'},
+        {x:11,y:7,c:'W'},{x:12,y:7,c:'E'},{x:11,y:8,c:'E'},{x:12,y:8,c:'E'}
+      ],
+      eyesClosed: [
+        {x:5,y:8,c:'E'},{x:6,y:8,c:'E'},
+        {x:11,y:8,c:'E'},{x:12,y:8,c:'E'}
+      ],
+      frameA: [
+        {x:6,y:13,c:'P'},{x:7,y:13,c:'P'},{x:6,y:14,c:'P'},{x:7,y:14,c:'P'},
+        {x:10,y:13,c:'P'},{x:11,y:13,c:'P'},{x:10,y:14,c:'P'},{x:11,y:14,c:'P'},
+        /* Trailing 2-tone tail behind (LEFT when walking RIGHT) - frame A down */
+        {x:2,y:10,c:'Q'},{x:1,y:11,c:'Q'},{x:0,y:12,c:'Q'},
+        {x:2,y:11,c:'T'},{x:1,y:12,c:'T'},{x:0,y:13,c:'K'}
+      ],
+      frameB: [
+        {x:5,y:13,c:'P'},{x:6,y:13,c:'P'},{x:5,y:14,c:'P'},
+        {x:11,y:13,c:'P'},{x:12,y:13,c:'P'},{x:12,y:14,c:'P'},
+        /* Trailing 2-tone tail behind (LEFT when walking RIGHT) - frame B flutter */
+        {x:2,y:10,c:'Q'},{x:1,y:10,c:'Q'},
+        {x:2,y:11,c:'T'},{x:1,y:11,c:'T'},{x:0,y:10,c:'K'}
+      ]
+    };
+  }
+
+  const M3_REFINED = [
+    buildRefinedM3(
+      'm3a', 'M3-A', '深綠滾邊圍巾', 'Pine-Trim Scarf',
+      '保留姊姊暖白圍巾，補上深綠織邊與完整銜接的飄尾，無外框也一清二楚。',
+      { '--m-scarf-q': 'var(--m-m3a-q)', '--m-scarf-t': 'var(--m-m3a-t)', '--m-scarf-a': 'var(--m-m3a-a)' }
+    ),
+    buildRefinedM3(
+      'm3b', 'M3-B', '暖燕麥圍巾', 'Warm Oat Scarf',
+      '將淺色主題下容易隱形的暖白調深為溫潤燕麥米，搭配薄荷流蘇與陰影邊。',
+      { '--m-scarf-q': 'var(--m-m3b-q)', '--m-scarf-t': 'var(--m-m3b-t)', '--m-scarf-a': 'var(--m-m3b-a)' }
+    ),
+    buildRefinedM3(
+      'm3c', 'M3-C', '薄荷雙色織紋', 'Mint Weave Scarf',
+      '直接以姊姊的淺薄荷為主色、深鼠尾草為條紋、暖白為流蘇，日夜辨識度最高。',
+      { '--m-scarf-q': 'var(--m-m3c-q)', '--m-scarf-t': 'var(--m-m3c-t)', '--m-scarf-a': 'var(--m-m3c-a)' }
+    )
+  ];
+
+  const ALL_MASCOTS = [...M3_REFINED, ...MOCHI_VARIANTS, ...MASCOTS];
+
+  /* ================= SVG Builder ================= */
+  function el(tag, attrs = {}) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      node.setAttribute(k, String(v));
+    }
+    return node;
+  }
+
+  function appendPixels(group, pixels) {
+    for (const p of pixels) {
+      const fill = p.c === 'OUT' ? 'var(--m-outline)' : (COLOR_MAP[p.c] || p.c);
+      group.appendChild(el('rect', {
+        x: p.x, y: p.y, width: 1, height: 1, fill
+      }));
+    }
+  }
+
+  function createMascotEl(mascot, size, opts = {}) {
+    const { clipFavicon = false, initialState = 'idle', loopReact = false } = opts;
+
+    const wrap = document.createElement('span');
+    wrap.className = `mascot-wrap state-${initialState}` +
+      (mascot.isWisp ? ' is-wisp has-wisp' : '') +
+      (mascot.animateIdleFrames ? ' has-wisp' : '') +
+      (loopReact ? ' loop-react' : '');
+    wrap.dataset.mascotId = mascot.id;
+    if (mascot.styleVars) {
+      for (const [k, v] of Object.entries(mascot.styleVars)) {
+        wrap.style.setProperty(k, v);
+      }
+    }
+
+    const flip = document.createElement('span');
+    flip.className = 'mascot-flip';
+
+    const svg = el('svg', {
+      viewBox: '0 0 16 16',
+      width: size,
+      height: size,
+      'shape-rendering': 'crispEdges',
+      class: clipFavicon ? 'mascot-svg clip-favicon' : 'mascot-svg',
+      'aria-label': `${mascot.code} ${mascot.name}`
+    });
+
+    /* Crisp 4-neighbor pixel outline layer (base + star + frameA silhouette) */
+    const outG = el('g', { class: 'm-outline' });
+    appendPixels(outG, buildOutline([...mascot.base, ...mascot.star, ...mascot.frameA]));
+    svg.appendChild(outG);
+
+    /* Body base */
+    const baseG = el('g', { class: 'layer-base' });
+    appendPixels(baseG, mascot.base);
+    svg.appendChild(baseG);
+
+    /* Floating star / ear stars */
+    if (mascot.star.length) {
+      const floatStarIds = new Set(['c1', 'm1', 'm2', 'm3', 'm3a', 'm3b', 'm3c', 'm4']);
+      const starG = el('g', { class: floatStarIds.has(mascot.id) ? 'layer-star-float' : 'layer-star' });
+      appendPixels(starG, mascot.star);
+      svg.appendChild(starG);
+    }
+
+    /* 2-frame limbs / tail / stardust */
+    const fAG = el('g', { class: 'layer-frame-a' });
+    appendPixels(fAG, mascot.frameA);
+    svg.appendChild(fAG);
+
+    const fBG = el('g', { class: 'layer-frame-b' });
+    appendPixels(fBG, mascot.frameB);
+    svg.appendChild(fBG);
+
+    /* Eyes */
+    const eyesOpenG = el('g', { class: 'layer-eyes-open' });
+    appendPixels(eyesOpenG, mascot.eyesOpen);
+    svg.appendChild(eyesOpenG);
+
+    const eyesClosedG = el('g', { class: 'layer-eyes-closed' });
+    appendPixels(eyesClosedG, mascot.eyesClosed);
+    svg.appendChild(eyesClosedG);
+
+    /* FX layers (hidden on 16px favicon) */
+    if (!clipFavicon) {
+      const sleepG = el('g', { class: 'layer-fx-sleep' });
+      appendPixels(sleepG, FX_SLEEP_Z);
+      svg.appendChild(sleepG);
+
+      const reactG = el('g', { class: 'layer-fx-react' });
+      appendPixels(reactG, mascot.fxType === 'heart' ? FX_HEART : FX_STAR);
+      svg.appendChild(reactG);
+    }
+
+    flip.appendChild(svg);
+    wrap.appendChild(flip);
+    return wrap;
+  }
+
+  /* ================= App State ================= */
+  const root = document.documentElement;
+  let currentTheme = 'light';
+  let currentPalette = 'castor';
+  let currentState = 'idle';
+  let currentOutline = 'none';
+  let activeWalkerId = 'm3a';
+
+  const cardInstances = []; // Track mascot-wrap elements in cards for blinking/state
+
+  function triggerReact(wrap) {
+    const prev = currentState;
+    wrap.classList.remove('state-idle', 'state-walk', 'state-sleep', 'state-react', 'loop-react');
+    void wrap.offsetWidth; // reflow to restart animation
+    wrap.classList.add('state-react');
+    clearTimeout(wrap._reactTimer);
+    wrap._reactTimer = setTimeout(() => {
+      wrap.classList.remove('state-react');
+      if (currentState === 'react') {
+        wrap.classList.add('state-react', 'loop-react');
+      } else {
+        wrap.classList.add(`state-${prev}`);
+      }
+    }, 760);
+  }
+
+  function applyGlobalState(state) {
+    currentState = state;
+    for (const inst of cardInstances) {
+      inst.classList.remove('state-idle', 'state-walk', 'state-sleep', 'state-react', 'loop-react');
+      inst.classList.add(`state-${state}`);
+      if (state === 'react') {
+        inst.classList.add('loop-react');
+      }
+    }
+    syncControlActive('[data-set-state]', 'setState', state);
+  }
+
+  function syncControlActive(selector, dataKey, value) {
+    document.querySelectorAll(selector).forEach(btn => {
+      btn.classList.toggle('active', btn.dataset[dataKey] === value);
+    });
+  }
+
+  function renderPaletteInfo() {
+    const meta = PALETTE_META[currentPalette];
+    const container = document.getElementById('paletteInfo');
+    container.innerHTML = '';
+    const title = document.createElement('strong');
+    title.textContent = meta.label;
+    container.appendChild(title);
+    for (const [name, hex] of meta.swatches) {
+      const s = document.createElement('span');
+      s.className = 'swatch';
+      const d = document.createElement('span');
+      d.className = 'swatch-dot';
+      d.style.background = hex;
+      const t = document.createElement('span');
+      t.textContent = `${name} ${hex}`;
+      s.appendChild(d);
+      s.appendChild(t);
+      container.appendChild(s);
+    }
+  }
+
+  /* ================= Render Comparison Cards ================= */
+  const m3RefineGrid = document.getElementById('m3RefineGrid');
+  const mochiGrid = document.getElementById('mochiGrid');
+  const cardsGrid = document.getElementById('cardsGrid');
+
+  function renderMascotGroup(list, targetContainer) {
+    targetContainer.innerHTML = '';
+
+    for (const m of list) {
+      const card = document.createElement('article');
+      card.className = 'card' + (m.id === activeWalkerId ? ' is-walker' : '');
+      card.dataset.cardId = m.id;
+
+      const head = document.createElement('div');
+      head.className = 'card-head';
+      const headText = document.createElement('div');
+      const code = document.createElement('div');
+      code.className = 'card-code';
+      code.textContent = `${m.code} · 16×16`;
+      const title = document.createElement('h2');
+      title.className = 'card-title';
+      title.textContent = m.name;
+      const sub = document.createElement('p');
+      sub.className = 'card-sub';
+      sub.textContent = m.en;
+      headText.appendChild(code);
+      headText.appendChild(title);
+      headText.appendChild(sub);
+      head.appendChild(headText);
+
+      /* 128px large preview */
+      const stageLg = document.createElement('div');
+      stageLg.className = 'stage-lg';
+      stageLg.title = '點一下戳戳慶祝';
+      const lgMascot = createMascotEl(m, 128, { initialState: currentState });
+      stageLg.appendChild(lgMascot);
+      const hint = document.createElement('span');
+      hint.className = 'stage-hint';
+      hint.textContent = '點擊戳戳';
+      stageLg.appendChild(hint);
+      stageLg.addEventListener('click', () => triggerReact(lgMascot));
+      cardInstances.push(lgMascot);
+
+      /* 40px & 16px row */
+      const sizesRow = document.createElement('div');
+      sizesRow.className = 'sizes-row';
+
+      const box40 = document.createElement('div');
+      box40.className = 'size-box';
+      const slot40 = document.createElement('div');
+      slot40.className = 'size-slot';
+      const m40 = createMascotEl(m, 40, { initialState: currentState });
+      slot40.appendChild(m40);
+      slot40.style.cursor = 'pointer';
+      slot40.addEventListener('click', () => triggerReact(m40));
+      cardInstances.push(m40);
+      const lbl40 = document.createElement('span');
+      lbl40.className = 'size-label';
+      lbl40.textContent = '40px 散步實測';
+      box40.appendChild(slot40);
+      box40.appendChild(lbl40);
+
+      const box16 = document.createElement('div');
+      box16.className = 'size-box';
+      const slot16 = document.createElement('div');
+      slot16.className = 'size-slot';
+      const chromeTab = document.createElement('div');
+      chromeTab.className = 'favicon-chrome';
+      const m16 = createMascotEl(m, 16, { clipFavicon: true, initialState: currentState });
+      const tabText = document.createElement('span');
+      tabText.textContent = 'WASAT';
+      chromeTab.appendChild(m16);
+      chromeTab.appendChild(tabText);
+      slot16.appendChild(chromeTab);
+      cardInstances.push(m16);
+      const lbl16 = document.createElement('span');
+      lbl16.className = 'size-label';
+      lbl16.textContent = '16px Favicon';
+      box16.appendChild(slot16);
+      box16.appendChild(lbl16);
+
+      sizesRow.appendChild(box40);
+      sizesRow.appendChild(box16);
+
+      const desc = document.createElement('p');
+      desc.className = 'card-desc';
+      desc.textContent = m.desc;
+
+      const btn = document.createElement('button');
+      btn.className = 'btn-walker';
+      btn.textContent = m.id === activeWalkerId ? '✓ 底部散步示範中' : '設為底部散步示範';
+      btn.addEventListener('click', () => setWalker(m.id));
+
+      card.appendChild(head);
+      card.appendChild(stageLg);
+      card.appendChild(sizesRow);
+      card.appendChild(desc);
+      card.appendChild(btn);
+      targetContainer.appendChild(card);
+    }
+  }
+
+  function renderCards() {
+    cardInstances.length = 0;
+    renderMascotGroup(M3_REFINED, m3RefineGrid);
+    renderMascotGroup(MOCHI_VARIANTS, mochiGrid);
+    renderMascotGroup(MASCOTS, cardsGrid);
+  }
+
+  /* ================= Random Natural Blink (3–5s, 140ms) ================= */
+  function scheduleBlink(wrap) {
+    const delay = 3000 + Math.random() * 2000;
+    setTimeout(() => {
+      if (wrap.isConnected) {
+        if (wrap.classList.contains('state-idle') || wrap.classList.contains('state-walk')) {
+          wrap.classList.add('is-blinking');
+          setTimeout(() => wrap.classList.remove('is-blinking'), 140);
+        }
+        scheduleBlink(wrap);
+      }
+    }, delay);
+  }
+
+  /* ================= Bottom Border Walker Simulation ================= */
+  const walkerActor = document.getElementById('walkerActor');
+  const walkFloor = document.getElementById('walkFloor');
+  const walkerNameLabel = document.getElementById('walkerNameLabel');
+  const walkerStateLabel = document.getElementById('walkerStateLabel');
+
+  let walkerWrap = null;
+  let walkerX = 60;
+  let walkerDir = 1; // 1 = right, -1 = left
+  let walkerMode = 'walk'; // 'walk' | 'idle' | 'sleep' | 'react'
+  let walkerModeTimer = 4.2;
+  let lastTs = 0;
+
+  function setWalker(id) {
+    activeWalkerId = id;
+    const mascot = ALL_MASCOTS.find(m => m.id === id) || ALL_MASCOTS[0];
+    walkerActor.innerHTML = '';
+    walkerWrap = createMascotEl(mascot, 40, { initialState: 'walk' });
+    walkerWrap.classList.toggle('flip-left', walkerDir < 0);
+    walkerActor.appendChild(walkerWrap);
+    scheduleBlink(walkerWrap);
+
+    walkerNameLabel.textContent = `底部散步：${mascot.code} ${mascot.name}`;
+
+    document.querySelectorAll('.card').forEach(card => {
+      const isActive = card.dataset.cardId === id;
+      card.classList.toggle('is-walker', isActive);
+      const b = card.querySelector('.btn-walker');
+      if (b) b.textContent = isActive ? '✓ 底部散步示範中' : '設為底部散步示範';
+    });
+  }
+
+  function setWalkerMode(mode) {
+    walkerMode = mode;
+    if (!walkerWrap) return;
+    walkerWrap.classList.remove('state-idle', 'state-walk', 'state-sleep', 'state-react', 'loop-react');
+    void walkerWrap.offsetWidth;
+    walkerWrap.classList.add(`state-${mode}`);
+    const labels = {
+      walk: '· 散步中',
+      idle: '· 停下眨眼',
+      sleep: '· 打瞌睡',
+      react: '· 開心彈跳！'
+    };
+    walkerStateLabel.textContent = labels[mode] || '';
+  }
+
+  walkerActor.addEventListener('click', () => {
+    setWalkerMode('react');
+    walkerModeTimer = 0.85;
+  });
+
+  function walkerLoop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    const maxW = Math.max(80, walkFloor.clientWidth - 64);
+
+    if (walkerMode === 'walk') {
+      const speed = 38; // gentle px/s
+      walkerX += walkerDir * speed * dt;
+      if (walkerX >= maxW) {
+        walkerX = maxW;
+        walkerDir = -1;
+      } else if (walkerX <= 24) {
+        walkerX = 24;
+        walkerDir = 1;
+      }
+      if (walkerWrap) {
+        walkerWrap.classList.toggle('flip-left', walkerDir < 0);
+      }
+    }
+
+    walkerActor.style.left = `${walkerX.toFixed(1)}px`;
+
+    walkerModeTimer -= dt;
+    if (walkerModeTimer <= 0) {
+      if (walkerMode === 'react') {
+        setWalkerMode('walk');
+        walkerModeTimer = 4.0 + Math.random() * 4.5;
+      } else if (walkerMode === 'walk') {
+        const r = Math.random();
+        if (r < 0.28) {
+          setWalkerMode('sleep');
+          walkerModeTimer = 3.8 + Math.random() * 2.5;
+        } else {
+          setWalkerMode('idle');
+          walkerModeTimer = 2.0 + Math.random() * 2.2;
+        }
+      } else {
+        if (Math.random() < 0.45) walkerDir *= -1;
+        setWalkerMode('walk');
+        walkerModeTimer = 4.5 + Math.random() * 5.0;
+      }
+    }
+
+    requestAnimationFrame(walkerLoop);
+  }
+
+  /* ================= Controls Wiring ================= */
+  document.querySelectorAll('[data-set-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentTheme = btn.dataset.setTheme;
+      root.setAttribute('data-theme', currentTheme);
+      syncControlActive('[data-set-theme]', 'setTheme', currentTheme);
+    });
+  });
+
+  document.querySelectorAll('[data-set-palette]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentPalette = btn.dataset.setPalette;
+      root.setAttribute('data-palette', currentPalette);
+      syncControlActive('[data-set-palette]', 'setPalette', currentPalette);
+      renderPaletteInfo();
+    });
+  });
+
+  document.querySelectorAll('[data-set-state]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyGlobalState(btn.dataset.setState);
+    });
+  });
+
+  document.querySelectorAll('[data-set-outline]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentOutline = btn.dataset.setOutline;
+      root.setAttribute('data-outline', currentOutline);
+      syncControlActive('[data-set-outline]', 'setOutline', currentOutline);
+    });
+  });
+
+  /* ================= Init ================= */
+  root.setAttribute('data-palette', currentPalette);
+  syncControlActive('[data-set-palette]', 'setPalette', currentPalette);
+  renderPaletteInfo();
+  renderCards();
+  cardInstances.forEach(scheduleBlink);
+  setWalker(activeWalkerId);
+  requestAnimationFrame(walkerLoop);
+})();
+</script>
+</body>
+</html>

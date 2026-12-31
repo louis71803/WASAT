@@ -145,6 +145,7 @@ export const AgentChatArea: React.FC<Props> = ({
   return (
     <div
       data-chat-card="true"
+      data-mascot-rail="chat-top"
       className={`relative wasat-pane rounded-2xl flex flex-col min-w-0 ${
         isPureChatMode ? "w-full max-w-3xl mx-auto" : "flex-1"
       }`}
