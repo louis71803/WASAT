@@ -7,7 +7,7 @@
 **W**orkflow, **A**ccounting, **S**chedule & **A**mbient **T**erminal
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-D97757?style=flat-square)
-![Version: v0.20.9](https://img.shields.io/badge/Version-v0.20.9-4F8A6E?style=flat-square)
+![Version: v0.21.0](https://img.shields.io/badge/Version-v0.21.0-4F8A6E?style=flat-square)
 ![Backend: FastAPI | Python 3.11](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11-3776AB?style=flat-square)
 ![Frontend: React 18 | TypeScript](https://img.shields.io/badge/Frontend-React%2018%20%7C%20TypeScript-3178C6?style=flat-square)
 ![2.5D Avatar: zeikar/iki (WebGL2)](https://img.shields.io/badge/2.5D%20Avatar-zeikar%2Fiki%20(WebGL2)-B45309?style=flat-square)
@@ -18,7 +18,7 @@
 
 ---
 
-## 核心亮點（`v0.20.9`）
+## 核心亮點（`v0.21.0`）
 
 ### 1. 暖陽書房介面與 2.5D 互動夥伴（Warm Companion UI & 2.5D Avatars）
 - **暖陽書房 / 暖炭咖啡雙主題：** 純 MIT `<canvas>` 水彩互動圓點波背景、無界可收合側邊欄、單屏 Bento 財務總覽（每日折線／累計預算／分類橫柱三視圖＋點框彈窗編輯），以及極簡對話與手寫日記工作區。
@@ -114,7 +114,7 @@ docker compose -f infra/docker-compose.yml --profile with-firefly up -d
 
 ## 開發路線圖（Roadmap）
 
-- [x] **`v0.1.0` – `v0.20.9`（231+ 項自動化測試全綠）：** 生活核心基建（Firefly III、排程、番茄鐘、習慣熱力圖、Google 雙向同步、日記月報、Discord Bot）、暖陽書房介面與 Bento 總覽、`zeikar/iki` 2.5D 官方雙胞胎、多人格雙層記憶與 L4 雙軌做夢、擬人化 Phase 1–5（Open-Loops、安全連網與三層反向防火牆、動態興趣雷達、自適應貼圖梗圖），以及設定頁極簡重塑。
+- [x] **`v0.1.0` – `v0.21.0`（237+ 項自動化測試全綠）：** 生活核心基建（Firefly III、排程、番茄鐘、習慣熱力圖、Google 雙向同步、日記月報、Discord Bot）、暖陽書房介面與 Bento 總覽、`zeikar/iki` 2.5D 官方雙胞胎、多人格雙層記憶與 L4 雙軌做夢、擬人化 Phase 1–5（Open-Loops、安全連網與三層反向防火牆、動態興趣雷達、自適應貼圖梗圖）、設定頁極簡重塑、真實網址路由、時間線點框編輯與零成本智慧行程分類。
 - [ ] **開源清掃與介面細磨（`M15G`）：** 清理舊測試／範例去個人化、其餘頁面微互動精修、選配邊框像素小貓與雙胞胎手動拌嘴。
 - [ ] **Phase 2B（實體硬體終端）：** 實體 68×46mm HoloCubic Lua + LVGL App（`holocubic/`），共用 `/ws/cubic` 五態協議。
 - [ ] **`v1.0.0` 正式開源封版（`M16`）：** 全站 `react-i18next` 多語系語料提取（`zh-TW` / `en`）與正式釋出。

@@ -7,7 +7,7 @@
 **W**orkflow, **A**ccounting, **S**chedule & **A**mbient **T**erminal
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-D97757?style=flat-square)
-![Version: v0.20.9](https://img.shields.io/badge/Version-v0.20.9-4F8A6E?style=flat-square)
+![Version: v0.21.0](https://img.shields.io/badge/Version-v0.21.0-4F8A6E?style=flat-square)
 ![Backend: FastAPI | Python 3.11](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11-3776AB?style=flat-square)
 ![Frontend: React 18 | TypeScript](https://img.shields.io/badge/Frontend-React%2018%20%7C%20TypeScript-3178C6?style=flat-square)
 ![2.5D Avatar: zeikar/iki (WebGL2)](https://img.shields.io/badge/2.5D%20Avatar-zeikar%2Fiki%20(WebGL2)-B45309?style=flat-square)
@@ -18,7 +18,7 @@ An open-source, self-hosted, warm-hearted personal life companion platform unify
 
 ---
 
-## Core Highlights (`v0.20.9`)
+## Core Highlights (`v0.21.0`)
 
 ### 1. Warm Companion UI & 2.5D Interactive Avatars
 - **Warm Study & Espresso Themes:** Dual warm light/dark palette, pure MIT `<canvas>` ambient watercolor dot-wave backdrop, borderless collapsible sidebar, single-screen Bento finance overview (daily line / cumulative budget / category bar views with click-to-edit modals), and minimalist chat + handwritten diary workspaces.
@@ -114,7 +114,7 @@ Detailed walkthroughs live in `docs/guides/en/` (and are also readable directly 
 
 ## Roadmap
 
-- [x] **`v0.1.0` – `v0.20.9` (231+ Automated Tests Passing):** Core life infrastructure (Firefly III, Scheduler, Pomodoro, Habits, Google 2-Way Sync, Diary, Monthly Reports, Discord Bot), Warm Study UI & Bento Dashboard, `zeikar/iki` 2.5D Official Twins, Multi-Persona Layered Memory & L4 Dual-Track Dreaming, Humanization Phases 1–5 (Open-Loops, Safe Web Radar & 3-Layer Firewall, Dynamic Interests, Adaptive Stickers/Memes), and Minimalist Settings Overhaul.
+- [x] **`v0.1.0` – `v0.21.0` (237+ Automated Tests Passing):** Core life infrastructure (Firefly III, Scheduler, Pomodoro, Habits, Google 2-Way Sync, Diary, Monthly Reports, Discord Bot), Warm Study UI & Bento Dashboard, `zeikar/iki` 2.5D Official Twins, Multi-Persona Layered Memory & L4 Dual-Track Dreaming, Humanization Phases 1–5 (Open-Loops, Safe Web Radar & 3-Layer Firewall, Dynamic Interests, Adaptive Stickers/Memes), Minimalist Settings Overhaul, History API URL Routing, Click-to-Edit Timeline & Zero-Cost Smart Schedule Categories.
 - [ ] **Open-Source Polish & UI Refinements (`M15G`):** Full de-personalization sweep for sample/test fixtures, remaining page micro-interactions, optional border pixel cat sprite, and optional manual twin banter.
 - [ ] **Phase 2B (Physical Hardware):** Native 68×46 mm HoloCubic Lua + LVGL app (`holocubic/`) sharing the 5-state `/ws/cubic` protocol.
 - [ ] **`v1.0.0` Official Open-Source Release (`M16`):** Complete `react-i18next` multi-language UI extraction (`en` / `zh-TW`) and formal `v1.0.0` release.
