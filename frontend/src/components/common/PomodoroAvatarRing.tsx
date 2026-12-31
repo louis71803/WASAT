@@ -39,7 +39,7 @@ export const PomodoroAvatarRing: React.FC<Props> = ({
         r={radius}
         fill="none"
         strokeWidth={strokeWidth}
-        className="stroke-[#4F8A6E]/16 dark:stroke-[#6EB08F]/16"
+        className="stroke-[#4F8A6E]/[0.16] dark:stroke-[#6EB08F]/[0.16]"
       />
       <circle
         cx={half}

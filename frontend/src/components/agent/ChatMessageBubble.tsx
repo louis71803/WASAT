@@ -125,7 +125,7 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
         data-message-id={messageId}
         className={`flex gap-3 justify-end min-w-0 max-w-full transition-all duration-500 ${
           isHighlighted
-            ? "rounded-2xl ring-2 ring-[#D97757]/75 dark:ring-[#E88D6D]/80 bg-[#D97757]/10 dark:bg-[#E88D6D]/12 p-1.5 -m-1.5"
+            ? "rounded-2xl ring-2 ring-[#D97757]/75 dark:ring-[#E88D6D]/80 bg-[#D97757]/10 dark:bg-[#E88D6D]/[0.12] p-1.5 -m-1.5"
             : ""
         }`}
       >
@@ -192,7 +192,7 @@ export const ChatMessageBubble: React.FC<BubbleProps> = ({
       data-message-id={messageId}
       className={`min-w-0 max-w-full space-y-1.5 transition-all duration-500 ${
         isHighlighted
-          ? "rounded-2xl ring-2 ring-[#D97757]/75 dark:ring-[#E88D6D]/80 bg-[#D97757]/10 dark:bg-[#E88D6D]/12 p-1.5 -m-1.5"
+          ? "rounded-2xl ring-2 ring-[#D97757]/75 dark:ring-[#E88D6D]/80 bg-[#D97757]/10 dark:bg-[#E88D6D]/[0.12] p-1.5 -m-1.5"
           : ""
       }`}
     >

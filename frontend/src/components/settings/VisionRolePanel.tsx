@@ -64,7 +64,7 @@ export const VisionRolePanel: React.FC<Props> = ({ onOpenGuide }) => {
           className={`px-3 py-2 rounded-xl text-[11px] font-semibold flex items-center gap-2 border ${
             result.isErr
               ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300"
-              : "bg-[#4F8A6E]/12 border-[#4F8A6E]/30 text-[#3D6E56] dark:text-[#86C4A4]"
+              : "bg-[#4F8A6E]/[0.12] border-[#4F8A6E]/30 text-[#3D6E56] dark:text-[#86C4A4]"
           }`}
         >
           {result.isErr ? (

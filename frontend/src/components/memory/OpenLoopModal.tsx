@@ -96,7 +96,7 @@ export const OpenLoopModal: React.FC<Props> = ({ open, item, onClose, onCreate, 
           <div className="p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-bold text-[var(--wasat-text)]">{item.title}</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D97757]/12 text-[#D97757] dark:text-[#E88D6D] shrink-0">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D97757]/[0.12] text-[#D97757] dark:text-[#E88D6D] shrink-0">
                 {OPEN_LOOP_CATEGORY_LABELS[item.category] ?? "生活"}
               </span>
             </div>

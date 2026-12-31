@@ -66,7 +66,7 @@ export const BreakCompanionToast: React.FC = () => {
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-xl bg-[#4F8A6E]/12 text-[#4F8A6E] dark:text-[#6EB08F] flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-xl bg-[#4F8A6E]/[0.12] text-[#4F8A6E] dark:text-[#6EB08F] flex items-center justify-center shrink-0">
             {renderIcon()}
           </div>
           <div className="min-w-0">

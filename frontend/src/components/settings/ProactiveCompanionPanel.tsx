@@ -128,7 +128,7 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ embedded = false }) =
         <span>主動陪伴與在席健康</span>
       </h2>
 
-      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#4F8A6E]/10 dark:bg-[#6EB08F]/12 border border-[#4F8A6E]/25 dark:border-[#6EB08F]/25 text-xs">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#4F8A6E]/10 dark:bg-[#6EB08F]/[0.12] border border-[#4F8A6E]/25 dark:border-[#6EB08F]/25 text-xs">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
           <span className="font-bold text-[#3D6E56] dark:text-[#86C4A4] shrink-0">{formatPresenceSource(presenceStatus)}</span>
           <span className="font-mono text-[11px] text-[var(--wasat-text)]">
@@ -199,7 +199,7 @@ export const ProactiveCompanionPanel: React.FC<Props> = ({ embedded = false }) =
       )}
 
       {notice && (
-        <div className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.isErr ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800" : "bg-[#4F8A6E]/12 text-[#4F8A6E] dark:text-[#6EB08F] border border-[#4F8A6E]/30"}`}>
+        <div className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.isErr ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800" : "bg-[#4F8A6E]/[0.12] text-[#4F8A6E] dark:text-[#6EB08F] border border-[#4F8A6E]/30"}`}>
           {notice.isErr ? <XCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
           <span className="truncate">{notice.text}</span>
         </div>

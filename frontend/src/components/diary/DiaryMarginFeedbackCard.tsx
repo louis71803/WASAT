@@ -43,7 +43,7 @@ export const DiaryMarginFeedbackCard: React.FC<Props> = ({
             type="button"
             onClick={onAskFeedback}
             disabled={requestingFeedback}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D97757]/12 hover:bg-[#D97757]/20 text-[#B8593B] dark:text-[#F0A88C] border border-[#D97757]/30 text-[11px] font-bold disabled:opacity-50 transition-colors"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D97757]/[0.12] hover:bg-[#D97757]/20 text-[#B8593B] dark:text-[#F0A88C] border border-[#D97757]/30 text-[11px] font-bold disabled:opacity-50 transition-colors"
           >
             <Sparkles className="w-3 h-3" />
             <span>{requestingFeedback ? "夥伴閱讀中..." : "✨ 請夥伴看看"}</span>

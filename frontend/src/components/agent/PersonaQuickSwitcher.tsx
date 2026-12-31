@@ -66,7 +66,7 @@ export const OldThreadPersonaLockBadge: React.FC<LockBadgeProps> = ({
   }
 
   return (
-    <div className="px-4 py-1.5 border-b border-dashed border-[#D97757]/30 bg-[#D97757]/10 dark:bg-[#E88D6D]/12 text-[11px] font-semibold text-[#A84F33] dark:text-[#F0AD93] flex items-center justify-between gap-2">
+    <div className="px-4 py-1.5 border-b border-dashed border-[#D97757]/30 bg-[#D97757]/10 dark:bg-[#E88D6D]/[0.12] text-[11px] font-semibold text-[#A84F33] dark:text-[#F0AD93] flex items-center justify-between gap-2">
       <span className="truncate">
         續聊模式 · 此對話將以「{activeConv.persona_name ?? "原人格"}」口吻回覆
       </span>

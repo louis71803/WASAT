@@ -15,8 +15,8 @@ export const ToolReceiptPills: React.FC<ToolReceiptPillsProps> = ({ receipts }) 
         const isOk = item.status === "ok";
         const fullText = item.detail ? `${item.label} · ${item.detail}` : item.label;
         const toneClass = isOk
-          ? "bg-[#4F8A6E]/10 text-[#3B6D55] border-[#4F8A6E]/25 dark:bg-[#6EB08F]/12 dark:text-[#8FC9AA] dark:border-[#6EB08F]/25"
-          : "bg-[#C85A47]/10 text-[#A84231] border-[#C85A47]/25 dark:bg-[#E07A66]/14 dark:text-[#F09A89] dark:border-[#E07A66]/30";
+          ? "bg-[#4F8A6E]/10 text-[#3B6D55] border-[#4F8A6E]/25 dark:bg-[#6EB08F]/[0.12] dark:text-[#8FC9AA] dark:border-[#6EB08F]/25"
+          : "bg-[#C85A47]/10 text-[#A84231] border-[#C85A47]/25 dark:bg-[#E07A66]/[0.14] dark:text-[#F09A89] dark:border-[#E07A66]/30";
 
         return (
           <span

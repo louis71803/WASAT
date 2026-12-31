@@ -27,7 +27,7 @@ const POLICY_CATEGORIES: { value: PolicyCategory; label: string }[] = [
 const sourceBadge = (source: string) =>
   source === "user_explicit"
     ? { label: "手動鎖定", cls: "bg-[#D97757]/15 text-[#B8593B] dark:bg-[#E88D6D]/20 dark:text-[#F0AD93]" }
-    : { label: "自動學習", cls: "bg-[#4F8A6E]/12 text-[#4F8A6E] dark:bg-[#6EB08F]/18 dark:text-[#6EB08F]" };
+    : { label: "自動學習", cls: "bg-[#4F8A6E]/[0.12] text-[#4F8A6E] dark:bg-[#6EB08F]/[0.18] dark:text-[#6EB08F]" };
 
 export const MemoryEntitiesSection: React.FC<Props> = ({
   activePersona,
@@ -94,7 +94,7 @@ export const MemoryEntitiesSection: React.FC<Props> = ({
           </button>
         </div>
 
-        <div className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D97757]/12 text-[#B8593B] dark:bg-[#E88D6D]/16 dark:text-[#F0AD93]">
+        <div className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D97757]/[0.12] text-[#B8593B] dark:bg-[#E88D6D]/[0.16] dark:text-[#F0AD93]">
           目前顯示：{activePersonaName} 的專屬策略
         </div>
 

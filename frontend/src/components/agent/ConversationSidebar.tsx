@@ -242,7 +242,7 @@ export const ConversationSidebar: React.FC<Props> = ({
                           />
                         )}
                         {showPersonaBadges && c.persona_name && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#D97757]/12 text-[#B8593B] dark:bg-[#E88D6D]/16 dark:text-[#F0AD93] font-bold shrink-0">
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#D97757]/[0.12] text-[#B8593B] dark:bg-[#E88D6D]/[0.16] dark:text-[#F0AD93] font-bold shrink-0">
                             {c.persona_name}
                           </span>
                         )}

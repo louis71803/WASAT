@@ -47,8 +47,8 @@ export const HabitCard: React.FC<Props> = ({
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl shadow-sm shrink-0 border ${
                   isCompleted
-                    ? "bg-[#4F8A6E]/14 dark:bg-[#6EB08F]/16 border-[#4F8A6E]/20"
-                    : "bg-[#D97757]/12 dark:bg-[#E88D6D]/16 border-[#D97757]/20"
+                    ? "bg-[#4F8A6E]/[0.14] dark:bg-[#6EB08F]/[0.16] border-[#4F8A6E]/20"
+                    : "bg-[#D97757]/[0.12] dark:bg-[#E88D6D]/[0.16] border-[#D97757]/20"
                 }`}
               >
                 {habit.icon}
@@ -112,7 +112,7 @@ export const HabitCard: React.FC<Props> = ({
               onClick={() => onQuickLog(habit.id)}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all ${
                 isCompleted
-                  ? "bg-[#4F8A6E]/15 text-[#4F8A6E] dark:bg-[#6EB08F]/15 dark:text-[#6EB08F] border border-[#4F8A6E]/30 hover:bg-[#4F8A6E]/22"
+                  ? "bg-[#4F8A6E]/15 text-[#4F8A6E] dark:bg-[#6EB08F]/15 dark:text-[#6EB08F] border border-[#4F8A6E]/30 hover:bg-[#4F8A6E]/[0.22]"
                   : "bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] dark:hover:bg-[#F09D80] text-white shadow-sm"
               }`}
             >

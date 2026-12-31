@@ -108,7 +108,7 @@ export const AgentChatHeader: React.FC<Props> = ({
           <span
             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
               isStreaming
-                ? "bg-[#D97757]/12 text-[#D97757] dark:text-[#E88D6D] border-[#D97757]/25"
+                ? "bg-[#D97757]/[0.12] text-[#D97757] dark:text-[#E88D6D] border-[#D97757]/25"
                 : "bg-[#4F8A6E]/10 text-[#4F8A6E] dark:text-[#6EB08F] border-[#4F8A6E]/25"
             }`}
           >

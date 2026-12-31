@@ -12,7 +12,7 @@ interface Props {
 const sourceBadge = (source: string) =>
   source === "user_explicit"
     ? { label: "手動鎖定", cls: "bg-[#D97757]/15 text-[#B8593B] dark:bg-[#E88D6D]/20 dark:text-[#F0AD93]" }
-    : { label: "自動學習", cls: "bg-[#4F8A6E]/12 text-[#4F8A6E] dark:bg-[#6EB08F]/18 dark:text-[#6EB08F]" };
+    : { label: "自動學習", cls: "bg-[#4F8A6E]/[0.12] text-[#4F8A6E] dark:bg-[#6EB08F]/[0.18] dark:text-[#6EB08F]" };
 
 export const MemoryPeopleList: React.FC<Props> = ({ people, busy, onRunAction }) => {
   const [modalMode, setModalMode] = useState<"closed" | "add" | "edit">("closed");
@@ -32,7 +32,7 @@ export const MemoryPeopleList: React.FC<Props> = ({ people, busy, onRunAction })
         <span className="text-[11px] font-bold text-[var(--wasat-text)] flex items-center gap-1">
           <Users className="w-3.5 h-3.5 text-[#4F8A6E] dark:text-[#6EB08F]" />
           人物與關係 ({people.length})
-          <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#4F8A6E]/12 text-[#4F8A6E] dark:text-[#6EB08F]">
+          <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#4F8A6E]/[0.12] text-[#4F8A6E] dark:text-[#6EB08F]">
             全夥伴共用
           </span>
         </span>

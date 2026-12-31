@@ -67,7 +67,7 @@ export const MemoryDreamingPanel: React.FC<Props> = ({
           <span className="text-[11px] font-bold text-[var(--wasat-text)] flex items-center gap-1">
             <BookOpen className="w-3.5 h-3.5 text-[#4F8A6E] dark:text-[#6EB08F]" />
             近期生活脈絡簡報
-            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#4F8A6E]/12 text-[#4F8A6E] dark:text-[#6EB08F]">
+            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#4F8A6E]/[0.12] text-[#4F8A6E] dark:text-[#6EB08F]">
               全夥伴共用
             </span>
           </span>

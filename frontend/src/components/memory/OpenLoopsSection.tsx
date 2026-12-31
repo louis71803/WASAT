@@ -59,7 +59,7 @@ export const OpenLoopsSection: React.FC<Props> = ({ onChanged }) => {
       <div className="flex items-center justify-between gap-1">
         <span className="text-[11px] font-bold text-[var(--wasat-text)] flex items-center gap-1">
           <span>🫧 近期惦記事項</span>
-          <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#4F8A6E]/12 text-[#4F8A6E] dark:text-[#6EB08F]">全夥伴共用</span>
+          <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#4F8A6E]/[0.12] text-[#4F8A6E] dark:text-[#6EB08F]">全夥伴共用</span>
         </span>
         <button
           type="button"
@@ -105,7 +105,7 @@ export const OpenLoopsSection: React.FC<Props> = ({ onChanged }) => {
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="text-[11px] font-bold text-[var(--wasat-text)] truncate">{item.title}</span>
-                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#D97757]/12 text-[#D97757] dark:text-[#E88D6D] shrink-0">
+                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#D97757]/[0.12] text-[#D97757] dark:text-[#E88D6D] shrink-0">
                       {OPEN_LOOP_CATEGORY_LABELS[item.category] ?? "生活"}
                     </span>
                   </div>

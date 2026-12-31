@@ -100,7 +100,7 @@ export const PersonaLorebookPanel: React.FC<Props> = ({ personaId, personaName, 
       </div>
 
       {feedback && (
-        <div className="px-3 py-1.5 rounded-xl bg-[#4F8A6E]/12 text-[#4F8A6E] dark:text-[#6EB08F] text-xs font-semibold">{feedback}</div>
+        <div className="px-3 py-1.5 rounded-xl bg-[#4F8A6E]/[0.12] text-[#4F8A6E] dark:text-[#6EB08F] text-xs font-semibold">{feedback}</div>
       )}
 
       {loading ? (
@@ -130,7 +130,7 @@ export const PersonaLorebookPanel: React.FC<Props> = ({ personaId, personaName, 
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-xs font-bold text-[var(--wasat-text)] truncate">{entry.title}</span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${isShared ? "bg-[#4F8A6E]/12 text-[#4F8A6E] dark:text-[#6EB08F]" : "bg-[#D97757]/12 text-[#D97757] dark:text-[#E88D6D]"}`}>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${isShared ? "bg-[#4F8A6E]/[0.12] text-[#4F8A6E] dark:text-[#6EB08F]" : "bg-[#D97757]/[0.12] text-[#D97757] dark:text-[#E88D6D]"}`}>
                       {isShared ? "全夥伴共用" : "專屬"}
                     </span>
                     {entry.time_slot && (

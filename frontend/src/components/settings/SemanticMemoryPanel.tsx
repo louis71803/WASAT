@@ -195,7 +195,7 @@ export const SemanticMemoryPanel: React.FC<Props> = ({
       </div>
 
       {feedback && (
-        <div className={`px-3 py-2 rounded-xl text-[11px] font-semibold flex items-center gap-2 border ${feedback.isErr ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border-rose-200 dark:border-rose-800" : "bg-[#4F8A6E]/12 text-[#3D6E56] dark:text-[#86C4A4] border-[#4F8A6E]/30"}`}>
+        <div className={`px-3 py-2 rounded-xl text-[11px] font-semibold flex items-center gap-2 border ${feedback.isErr ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border-rose-200 dark:border-rose-800" : "bg-[#4F8A6E]/[0.12] text-[#3D6E56] dark:text-[#86C4A4] border-[#4F8A6E]/30"}`}>
           {feedback.isErr ? <XCircle className="w-3.5 h-3.5 shrink-0" /> : <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
           <span>{feedback.text}</span>
         </div>

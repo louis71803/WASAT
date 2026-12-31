@@ -97,7 +97,7 @@ export const WarmMonthPicker: React.FC<WarmMonthPickerProps> = ({
           role="dialog"
           aria-label="選擇月份"
           style={{ left: pos.left, top: pos.top, width: POPOVER_WIDTH }}
-          className="fixed z-[72] rounded-2xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#FFFDF9]/98 dark:bg-[#211E1B]/98 backdrop-blur-sm shadow-xl p-3 space-y-2.5 text-xs text-[var(--wasat-text)]"
+          className="fixed z-[72] rounded-2xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#FFFDF9]/95 dark:bg-[#211E1B]/95 backdrop-blur-xl shadow-xl p-3 space-y-2.5 text-xs text-[var(--wasat-text)]"
         >
           <div className="flex items-center justify-between px-0.5">
             <button type="button" onClick={() => setViewYear((y) => y - 1)} aria-label="上一年" className="p-1 rounded-lg hover:bg-[#F3ECE1] dark:hover:bg-[#332D28] text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]">

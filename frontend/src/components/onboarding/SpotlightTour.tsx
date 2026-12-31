@@ -145,7 +145,7 @@ export const SpotlightTour: React.FC<Props> = ({ activeTab, onNavigateTab }) => 
         role="dialog"
         aria-label={`新手引導：${step.title}`}
         style={{ top: `${cardPos.top}px`, left: `${cardPos.left}px` }}
-        className="fixed z-[77] w-[328px] max-w-[calc(100vw-24px)] rounded-2xl bg-[#FFFDF9]/98 dark:bg-[#231F1C]/98 border border-[#D97757]/40 dark:border-[#E88D6D]/40 shadow-2xl p-4 text-[var(--wasat-text)] transition-all duration-300"
+        className="fixed z-[77] w-[328px] max-w-[calc(100vw-24px)] rounded-2xl bg-[#FFFDF9]/[0.88] backdrop-blur-xl border border-[#D97757]/45 shadow-[0_18px_40px_-10px_rgba(44,38,33,0.22)] dark:bg-[#231F1C]/[0.90] dark:border-[#E88D6D]/45 dark:shadow-[0_18px_40px_-10px_rgba(0,0,0,0.55)] p-4 text-[var(--wasat-text)] transition-all duration-300"
       >
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--wasat-accent-soft)] text-[#C46344] dark:text-[#E88D6D]">

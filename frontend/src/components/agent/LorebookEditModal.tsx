@@ -137,7 +137,7 @@ export const LorebookEditModal: React.FC<Props> = ({
             {parsedTriggers.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1.5">
                 {parsedTriggers.map((kw) => (
-                  <span key={kw} className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D97757]/12 text-[#D97757] dark:text-[#E88D6D]">#{kw}</span>
+                  <span key={kw} className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D97757]/[0.12] text-[#D97757] dark:text-[#E88D6D]">#{kw}</span>
                 ))}
               </div>
             )}

@@ -53,8 +53,8 @@ const CategoryBreakdownTooltip: React.FC<CategoryTooltipProps> = ({
     <div
       className={`rounded-xl border px-3 py-2 shadow-lg max-w-[240px] ${
         darkMode
-          ? "bg-[#211E1B]/96 border-[#342F2A] text-[#F2ECE4]"
-          : "bg-[#FFFDF9]/96 border-[#E5DDD0] text-[#2C2621]"
+          ? "bg-[#211E1B]/95 backdrop-blur-md border-[#342F2A] text-[#F2ECE4]"
+          : "bg-[#FFFDF9]/95 backdrop-blur-md border-[#E5DDD0] text-[#2C2621]"
       }`}
     >
       <div className="flex items-center gap-1.5 text-xs font-bold">
