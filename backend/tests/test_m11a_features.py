@@ -26,7 +26,10 @@ from app.habits.streaks import compute_weekly_streaks
 from app.integrations.google.sync_service import bind_google_sync_event_bus
 from app.llm.base import LLMChunk, LLMConfigurationError, LLMResponse
 from app.llm.factory import set_llm_client_override
-from app.reports.scheduler import check_and_run_missed_monthly_report
+from app.reports.scheduler import (
+    _get_previous_month_str,
+    check_and_run_missed_monthly_report,
+)
 from app.reports.service import generate_monthly_report
 from app.scheduler.schemas import ScheduleItemCreate
 from app.scheduler.service import create_schedule_item
@@ -248,8 +251,11 @@ async def test_monthly_report_generation_and_missed_catchup(isolated_test_env: P
         rep_llm = await generate_monthly_report(db, "2026-11", push=False)
         assert "親愛的主人" in rep_llm.summary_md
 
-        # 3. Test Docker catchup idempotency: already generated for 2026-11, should not duplicate
+        # 3. Test Docker catchup idempotency: once prev_month already exists, catchup must not duplicate
+        prev_month = _get_previous_month_str(date.today())
+        if prev_month != "2026-11":
+            await generate_monthly_report(db, prev_month, push=False)
         init_push_count = len(proactive_pushes)
         await check_and_run_missed_monthly_report()
-        # Still same push count because report_month='2026-11' already exists
+        # Still same push count because prev_month report already exists
         assert len(proactive_pushes) == init_push_count

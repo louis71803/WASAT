@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS monthly_reports (
     report_month TEXT NOT NULL UNIQUE,
     metrics_json TEXT NOT NULL DEFAULT '{}',
     summary_md TEXT NOT NULL DEFAULT '',
+    reflection_json TEXT NULL,
+    persona_id INTEGER NULL,
     generated_at TEXT NOT NULL DEFAULT (datetime('now')),
     pushed_at TEXT
 );

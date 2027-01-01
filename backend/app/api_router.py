@@ -11,6 +11,7 @@ from app.channels.discord.router import router as discord_router
 from app.cubic_gateway.router import router as cubic_router
 from app.decision.router import router as decision_router
 from app.diary.router import router as diary_router
+from app.finance.investments_router import router as finance_investments_router
 from app.finance.router import router as finance_router
 from app.habits.router import router as habits_router
 from app.integrations.google.router import router as google_router
@@ -18,6 +19,7 @@ from app.memory_consolidation.router import router as memory_consolidation_route
 from app.notifications.router import router as notifications_router
 from app.presence.router import router as presence_router
 from app.proactive.router import router as proactive_router
+from app.reports.annual_router import router as annual_reports_router
 from app.reports.router import router as reports_router
 from app.scheduler.router import router as scheduler_router
 from app.settings.role_router import router as model_roles_router
@@ -34,10 +36,12 @@ def register_routers(application: FastAPI) -> None:
         model_roles_router,
         decision_router,
         finance_router,
+        finance_investments_router,
         scheduler_router,
         habits_router,
         diary_router,
         reports_router,
+        annual_reports_router,
         proactive_router,
         notifications_router,
         presence_router,

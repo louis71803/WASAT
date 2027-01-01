@@ -7,6 +7,7 @@ from app.core.schema_ddl_memory import (
     DEFAULT_DESK_WHITELIST_KEYWORDS,
     MEMORY_SCHEMA_SQL,
 )
+from app.core.schema_ddl_reviews import REVIEWS_SCHEMA_SQL
 
 _BASE_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS app_settings (
@@ -227,6 +228,7 @@ ALL_SCHEMA_STATEMENTS = (
     MEMORY_SCHEMA_SQL,
     ATTACHMENTS_SCHEMA_SQL,
     LIVING_COMPANION_SCHEMA_SQL,
+    REVIEWS_SCHEMA_SQL,
 )
 SCHEMA_SQL = "\n".join(ALL_SCHEMA_STATEMENTS)
 

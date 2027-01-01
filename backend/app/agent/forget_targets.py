@@ -20,13 +20,35 @@ TARGET_TABLES: tuple[tuple[str, str, str], ...] = (
     ("interest_seeds", "interest_seed_ids", "interest_seeds"),
     ("shared_topics", "shared_topic_ids", "shared_topics"),
     ("stickers", "sticker_ids", "sticker_assets"),
+    ("annual_answers", "annual_answer_ids", "annual_review_answers"),
+    ("review_goals", "review_goal_ids", "review_goals"),
 )
-OPTIONAL_COUNT_KEYS = frozenset({"open_loops", "interest_seeds", "shared_topics", "stickers"})
+# Tables where we clear ONLY reflection/synthesis text columns, preserving report metrics rows.
+SCRUB_TEXT_TARGETS: tuple[tuple[str, str, str, str, str], ...] = (
+    ("monthly_reflections", "monthly_reflection_ids", "monthly_reports", "reflection_json", "NULL"),
+    ("annual_syntheses", "annual_synthesis_ids", "annual_reviews", "reflection_synthesis_md", "''"),
+)
+OPTIONAL_COUNT_KEYS = frozenset(
+    {
+        "open_loops",
+        "interest_seeds",
+        "shared_topics",
+        "stickers",
+        "annual_answers",
+        "review_goals",
+        "monthly_reflections",
+        "annual_syntheses",
+    }
+)
 OPTIONAL_COUNT_PAIRS: tuple[tuple[str, str], ...] = (
     ("open_loops", "open_loop_ids"),
     ("interest_seeds", "interest_seed_ids"),
     ("shared_topics", "shared_topic_ids"),
     ("stickers", "sticker_ids"),
+    ("annual_answers", "annual_answer_ids"),
+    ("review_goals", "review_goal_ids"),
+    ("monthly_reflections", "monthly_reflection_ids"),
+    ("annual_syntheses", "annual_synthesis_ids"),
 )
 
 
@@ -63,7 +85,7 @@ async def _count_matching_rows(
 
 
 async def collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dict[str, Any]:
-    """Read-only scan across memory layers and sticker_assets collecting ONLY row IDs."""
+    """Read-only scan across memory layers, review answers/goals, and stickers collecting ONLY row IDs."""
     return {
         "fact_ids": await _scan_matching_ids(
             db, "user_profile_facts", ("category", "fact_key", "fact_value", "previous_value", "evidence_quote"), terms
@@ -80,6 +102,14 @@ async def collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dict
         "interest_seed_ids": await _scan_matching_ids(db, "interest_seeds", ("topic", "source_hint"), terms),
         "shared_topic_ids": await _scan_matching_ids(db, "shared_topics", ("title", "topic"), terms),
         "sticker_ids": await _scan_matching_ids(db, "sticker_assets", ("filename", "tags_json"), terms),
+        "annual_answer_ids": await _scan_matching_ids(db, "annual_review_answers", ("answer_md",), terms),
+        "review_goal_ids": await _scan_matching_ids(
+            db, "review_goals", ("title", "why_note", "reflection_note"), terms
+        ),
+        "monthly_reflection_ids": await _scan_matching_ids(db, "monthly_reports", ("reflection_json",), terms),
+        "annual_synthesis_ids": await _scan_matching_ids(
+            db, "annual_reviews", ("reflection_synthesis_md",), terms
+        ),
         "uncleanable_messages_count": await _count_matching_rows(db, "messages", ("content",), terms),
         "uncleanable_diaries_count": await _count_matching_rows(
             db, "diary_entries", ("title", "content", "agent_feedback"), terms
@@ -96,6 +126,10 @@ def format_forget_summary(prefix: str, counts: dict[str, int]) -> str:
             ("interest_seeds", "興趣種子"),
             ("shared_topics", "已分享話題"),
             ("stickers", "收錄梗圖"),
+            ("annual_answers", "年回顧作答"),
+            ("review_goals", "回顧目標"),
+            ("monthly_reflections", "月報反思"),
+            ("annual_syntheses", "年報提煉"),
         )
         if counts.get(k, 0) > 0
     )
@@ -125,7 +159,7 @@ async def _unlink_collected_sticker_files(db: aiosqlite.Connection, ids: list[in
 async def delete_and_verify_targets(
     db: aiosqlite.Connection, payload: dict[str, Any]
 ) -> tuple[dict[str, int], int]:
-    """Delete rows strictly by collected IDs (plus collected sticker files) and verify 0 residuals."""
+    """Delete rows strictly by IDs (or scrub reflection columns) and verify 0 residuals."""
     deleted: dict[str, int] = {}
     residual = 0
     for count_key, id_key, table in TARGET_TABLES:
@@ -140,5 +174,19 @@ async def delete_and_verify_targets(
         cur = await db.execute(f"DELETE FROM {table} WHERE id IN ({ph})", ids)
         deleted[count_key] = cur.rowcount or 0
         chk = await (await db.execute(f"SELECT COUNT(*) AS cnt FROM {table} WHERE id IN ({ph})", ids)).fetchone()
+        residual += int(chk["cnt"]) if chk else 0
+
+    for count_key, id_key, table, col, cleared_sql in SCRUB_TEXT_TARGETS:
+        ids = [int(i) for i in payload.get(id_key, [])]
+        if not ids:
+            continue
+        ph = ",".join("?" for _ in ids)
+        cur = await db.execute(f"UPDATE {table} SET {col} = {cleared_sql} WHERE id IN ({ph})", ids)
+        deleted[count_key] = cur.rowcount or 0
+        chk_sql = (
+            f"SELECT COUNT(*) AS cnt FROM {table} WHERE id IN ({ph}) "
+            f"AND COALESCE({col}, '') != ''"
+        )
+        chk = await (await db.execute(chk_sql, ids)).fetchone()
         residual += int(chk["cnt"]) if chk else 0
     return deleted, residual

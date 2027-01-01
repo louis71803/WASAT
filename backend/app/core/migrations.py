@@ -3,6 +3,7 @@
 import aiosqlite
 
 from app.core.l1_hygiene import relocate_persona_specific_l1_facts
+from app.core.migrations_reviews import run_review_migrations
 from app.core.schedule_categories import infer_schedule_category
 from app.core.schema_ddl import (
     DEFAULT_DESK_WHITELIST_KEYWORDS,
@@ -167,6 +168,7 @@ async def run_migrations(conn: aiosqlite.Connection) -> None:
     )
 
     await _migrate_multi_persona_tables(conn)
+    await run_review_migrations(conn)
 
     await conn.execute(
         """

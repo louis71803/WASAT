@@ -32,7 +32,11 @@ async def run_monthly_report_job() -> None:
             logger.info("feature_reviews_enabled is false, skipping monthly report.")
             return
 
-        today = date.today()
+        try:
+            tz = ZoneInfo(settings.timezone)
+        except (ZoneInfoNotFoundError, ValueError, KeyError):
+            tz = ZoneInfo("UTC")
+        today = datetime.now(tz).date()
         prev_month = _get_previous_month_str(today)
         try:
             await generate_monthly_report(db, prev_month, push=True)
