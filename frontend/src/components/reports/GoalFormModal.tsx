@@ -48,6 +48,7 @@ interface GoalFormModalProps {
   targetYear: number;
   initial?: ReviewGoalResponse | null;
   prefillTitle?: string;
+  prefillGoalType?: GoalType;
   onClose: () => void;
   onSaveCreate: (payload: ReviewGoalCreate) => Promise<void>;
   onSaveUpdate: (goalId: number, payload: ReviewGoalUpdate) => Promise<void>;
@@ -59,13 +60,14 @@ export const GoalFormModal: React.FC<GoalFormModalProps> = ({
   targetYear,
   initial,
   prefillTitle = "",
+  prefillGoalType = "annual_goal",
   onClose,
   onSaveCreate,
   onSaveUpdate,
   onDelete,
 }) => {
   const [title, setTitle] = useState(initial?.title ?? prefillTitle);
-  const [goalType, setGoalType] = useState<GoalType>(initial?.goal_type ?? "annual_goal");
+  const [goalType, setGoalType] = useState<GoalType>(initial?.goal_type ?? prefillGoalType);
   const [category, setCategory] = useState(initial?.category ?? "自我成長");
   const [whyNote, setWhyNote] = useState(initial?.why_note ?? "");
   const [checkInDate, setCheckInDate] = useState(initial?.check_in_date ?? "");

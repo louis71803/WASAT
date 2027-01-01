@@ -22,8 +22,14 @@ function getSmartDefaultYear(): number {
   return now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
 }
 
-export const AnnualReviewView: React.FC = () => {
-  const [selectedYear, setSelectedYear] = useState<number>(getSmartDefaultYear);
+interface AnnualReviewViewProps {
+  initialYear?: number | null;
+}
+
+export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear = null }) => {
+  const [selectedYear, setSelectedYear] = useState<number>(
+    () => initialYear ?? getSmartDefaultYear()
+  );
   const [reviewsList, setReviewsList] = useState<AnnualReviewListItem[]>([]);
   const [catalog, setCatalog] = useState<AnnualQuestionsCatalogResponse | null>(null);
   const [personas, setPersonas] = useState<PersonaResponse[]>([]);
@@ -79,6 +85,12 @@ export const AnnualReviewView: React.FC = () => {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof initialYear === "number") {
+      setSelectedYear(initialYear);
+    }
+  }, [initialYear]);
 
   useEffect(() => {
     void loadYearData(selectedYear);

@@ -33,6 +33,7 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
 }) => {
   const [localSubTab, setLocalSubTab] = useState<TimelineSubTab>(controlledSubTab ?? "timeline");
   const subTab: TimelineSubTab = controlledSubTab ?? localSubTab;
+  const [annualTargetYear, setAnnualTargetYear] = useState<number | null>(null);
 
   const [view, setView] = useState<"day" | "week" | "month">("day");
   const [targetDate, setTargetDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -172,9 +173,14 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
       </div>
 
       {subTab === "annual" ? (
-        <AnnualReviewView />
+        <AnnualReviewView initialYear={annualTargetYear} />
       ) : subTab === "reports" ? (
-        <MonthlyReportView />
+        <MonthlyReportView
+          onOpenAnnualReview={(year) => {
+            setAnnualTargetYear(year);
+            handleSubTabChange("annual");
+          }}
+        />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 space-y-4">
