@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 import aiosqlite
+from app.reports.annual_questions import REFLECTION_G1_TO_G5_IDS, get_question_title_map
 
 
 async def load_pyramid_memory_context(
@@ -68,6 +69,40 @@ async def load_pyramid_memory_context(
             (year,),
         )
     ).fetchall()
+    next_goal_rows = await (
+        await db.execute(
+            "SELECT id, title, category, goal_type, why_note, status FROM review_goals WHERE target_year = ? ORDER BY id ASC",
+            (year + 1,),
+        )
+    ).fetchall()
+
+    user_reflections: list[dict[str, str]] = []
+    review_row = await (
+        await db.execute("SELECT id FROM annual_reviews WHERE review_year = ?", (year,))
+    ).fetchone()
+    if review_row is not None:
+        title_map = get_question_title_map(review_year=year)
+        ans_rows = await (
+            await db.execute(
+                """
+                SELECT question_id, answer_md
+                FROM annual_review_answers
+                WHERE review_id = ? AND TRIM(answer_md) != ''
+                ORDER BY question_id ASC
+                """,
+                (int(review_row["id"]),),
+            )
+        ).fetchall()
+        for r in ans_rows:
+            qid = str(r["question_id"]).strip().upper()
+            if qid in REFLECTION_G1_TO_G5_IDS:
+                user_reflections.append(
+                    {
+                        "question_id": qid,
+                        "title": title_map.get(qid, qid),
+                        "answer": str(r["answer_md"]).strip()[:800],
+                    }
+                )
 
     return {
         "monthly_reports": monthly_notes,
@@ -79,6 +114,8 @@ async def load_pyramid_memory_context(
         ],
         "open_loops": [dict(r) for r in loop_rows],
         "year_goals": [dict(r) for r in goal_rows],
+        "next_year_goals": [dict(r) for r in next_goal_rows],
+        "user_reflections": user_reflections,
     }
 
 
@@ -92,52 +129,52 @@ def build_question_clues(stats: dict[str, Any], memory_ctx: dict[str, Any]) -> d
     cats = stats.get("schedules", {}).get("categories", [])
 
     q_samples = diary.get("quarterly_samples") or {}
-    turning = [
+    events = [
         f"{q} 代表日記：{items[0]['title'] or items[0]['snippet'][:24]}"
         for q, items in sorted(q_samples.items())
         if items
     ]
     if memory_ctx.get("open_loops"):
-        turning.append("曾惦記的事項：" + "、".join(str(x["title"]) for x in memory_ctx["open_loops"][:4]))
+        events.append("曾惦記的事項：" + "、".join(str(x["title"]) for x in memory_ctx["open_loops"][:4]))
 
     energy = [
         f"全年習慣活躍 {habits.get('active_days', 0)} 天，最長連續 {habits.get('longest_streak', 0)} 天",
         f"日記心情記錄共 {diary.get('total_entries', 0)} 篇",
     ]
-    work = [f"累計番茄鐘專注 {focus.get('total_hours', 0)} 小時（{focus.get('total_sessions', 0)} 次）"]
-    if cats:
-        work.append("主要行程分類：" + "、".join(f"{c['category']}({c['pct']}%)" for c in cats[:3]))
-
     people_list = memory_ctx.get("people") or []
-    relations = (
+    relationships = (
         ["常出現的人物：" + "、".join(f"{p['name']}({p['relationship'] or '連結'})" for p in people_list[:5])]
         if people_list
-        else ["目前尚未記錄常互動人物，可直接寫下今年想感謝的人。"]
+        else ["目前尚未記錄常互動人物，可直接寫下這一年想感謝的人。"]
     )
 
-    fin_clues: list[str] = []
+    work_study = [f"累計番茄鐘專注 {focus.get('total_hours', 0)} 小時（{focus.get('total_sessions', 0)} 次）"]
+    if cats:
+        work_study.append("主要行程分類：" + "、".join(f"{c['category']}({c['pct']}%)" for c in cats[:3]))
+
+    values: list[str] = []
     if fin.get("firefly_available") and cons:
         bc = cons.get("base_currency", "TWD")
-        fin_clues.append(
+        values.append(
             f"折合 {bc} 全年總收入 {cons.get('total_income_base', 0):,.0f}、總支出 {cons.get('total_spent_base', 0):,.0f}"
         )
         top_c = fin.get("top_categories_base") or []
         if top_c:
-            fin_clues.append("前幾大支出：" + "、".join(f"{c['name']}({c['pct']}%)" for c in top_c[:3]))
+            values.append("前幾大支出：" + "、".join(f"{c['name']}({c['pct']}%)" for c in top_c[:3]))
     else:
-        fin_clues.append("Firefly III 未連線或暫無帳務數據。")
+        values.append("Firefly III 未連線或暫無帳務數據，可直接從時間與優先順序切入回想。")
 
     goals = memory_ctx.get("year_goals") or []
-    next_sys = (
-        [f"今年設定了 {len(goals)} 項目標，其中 {sum(1 for g in goals if g.get('status') == 'completed')} 項已完成"]
+    next_steps = (
+        [f"當年度設定了 {len(goals)} 項目標，其中 {sum(1 for g in goals if g.get('status') == 'completed')} 項已完成"]
         if goals
-        else ["今年尚未設定跨年目標，正好可以從明年挑選 1–3 個輕量方向。"]
+        else ["當年度尚未設定跨年目標，正好可以挑選 1–3 個輕量小嘗試。"]
     )
     return {
-        "turning_points": turning[:4],
-        "energy_rhythm": energy,
-        "work_growth": work,
-        "relationships": relations,
-        "finance_resources": fin_clues,
-        "next_year_system": next_sys,
+        "events": events[:4],
+        "energy": energy,
+        "relationships": relationships,
+        "work_study": work_study,
+        "values": values,
+        "next_steps": next_steps,
     }

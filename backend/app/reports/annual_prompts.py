@@ -1,4 +1,4 @@
-"""Prompt builders, strict JSON parsing, and offline fallbacks for Annual Reviews."""
+"""Prompt builders, strict JSON parsing, and offline fallbacks for Annual Reviews & Goal Coach."""
 
 from __future__ import annotations
 
@@ -20,6 +20,14 @@ def build_annual_ai_prompts(
     memory_ctx: dict[str, Any],
 ) -> tuple[str, str]:
     """Build system & user prompts instructing Worker LLM to produce JSON + Markdown letter."""
+    reflections = memory_ctx.get("user_reflections") or []
+    reflection_rule = (
+        "4. 使用者在下方提供了親筆自省筆記（Groups 1–5）：請將他的體悟、能量線索、關鍵關係與價值觀"
+        "**自然隱約融入** `quarterly_highlights`、`dimensions` 與 `recurring_patterns` 中作為珍貴的質化主觀統計，"
+        "**嚴禁像機器人逐字照抄或列出題號（如 A01/A03）**。\n"
+        if reflections
+        else ""
+    )
     sys_prompt = (
         f"{persona_md}\n\n"
         "## Annual Review Synthesis Task\n"
@@ -34,13 +42,20 @@ def build_annual_ai_prompts(
         '    "relationships": "關係與連結盤點",\n'
         '    "self_investment": "自我投資與資源分配盤點"\n'
         "  },\n"
-        '  "goals_review": "對今年目標的對照評論（若今年未設目標則溫和說明）",\n'
+        '  "goals_review": "對當年度目標的對照評論（若當年未設目標則溫和說明）",\n'
         '  "recurring_patterns": ["反覆出現的生活線索 1", "線索 2"],\n'
         '  "suggested_next_goals": ["建議明年輕量方向 1", "方向 2"],\n'
-        '  "companion_letter": "以你的人設口吻寫給使用者的溫暖年度短評信（完整 Markdown：標題/粗體/列點）"\n'
+        '  "companion_letter": "以你的人設口吻寫給使用者的溫暖年度短評信（完整 Markdown，僅使用 ## / ### 標題，禁止使用 ####）"\n'
         "}\n"
-        "規則：若某季度尚未到來或完全無資料，該季請誠實填寫空字串 \"\"，絕不編造；跟隨使用者語言。"
+        "寫作規則：\n"
+        "1. 若某季度尚未到來或完全無資料，該季請誠實填寫空字串 \"\"，絕不編造；跟隨使用者語言。\n"
+        f"2. `companion_letter` 目標檢視：若當年（{year}）曾設定過 `year_goals`，務必在信中溫暖自然地回顧哪些目標達成了、"
+        "哪些做了調整或還在路上（不責怪意志力，肯定努力與方向調整）；若當年未設過目標、但已寫下明年"
+        f"（{year + 1}）`next_year_goals`，請在信尾順口為新目標應援打氣。\n"
+        "3. `companion_letter` 全文僅允許使用 `##` 與 `###` 標題層級，**嚴禁使用 `####`**。\n"
+        f"{reflection_rule}"
     )
+    mem_for_json = {k: v for k, v in memory_ctx.items() if k != "user_reflections"}
     compact_payload = {
         "period": {"year": year, "start_date": start_date, "end_date": end_date},
         "finance_consolidated": (stats.get("finance") or {}).get("consolidated"),
@@ -50,13 +65,18 @@ def build_annual_ai_prompts(
         "habits": stats.get("habits"),
         "diary": stats.get("diary"),
         "schedules": stats.get("schedules"),
-        "memory_context": memory_ctx,
+        "memory_context": mem_for_json,
     }
-    user_prompt = (
-        f"以下是 {year} 年（{start_date} ～ {end_date}）的精算統計與記憶材料：\n"
-        f"```json\n{json.dumps(compact_payload, ensure_ascii=False, indent=2)[:14000]}\n```"
-    )
-    return sys_prompt, user_prompt
+    user_parts = [
+        (
+            f"以下是 {year} 年（{start_date} ～ {end_date}）的精算統計與記憶材料：\n"
+            f"```json\n{json.dumps(compact_payload, ensure_ascii=False, indent=2)[:12000]}\n```"
+        )
+    ]
+    if reflections:
+        refl_lines = [f"- {item['title']}\n  {item['answer']}" for item in reflections]
+        user_parts.append("## User Self-Reflections (Groups 1–5)\n" + "\n".join(refl_lines)[:3500])
+    return sys_prompt, "\n\n".join(user_parts)
 
 
 def parse_annual_ai_json(raw_text: str) -> dict[str, Any] | None:
@@ -103,7 +123,7 @@ def build_offline_annual_ai_summary(
         "relationships": (
             f"記憶中記錄了 {len(memory_ctx.get('people', []))} 位重要連結人物。"
             if memory_ctx.get("people")
-            else "尚無紀錄互動人物，可在下方工作坊寫下今年想感謝的對象。"
+            else "尚無紀錄互動人物，可在下方工作坊寫下想感謝的對象。"
         ),
         "self_investment": (
             f"折合 {cons.get('base_currency', 'TWD')} 總支出 {cons.get('total_spent_base', 0):,.2f}、期末總淨資產 {cons.get('total_net_worth_base', 0):,.2f}。"
@@ -125,13 +145,13 @@ def build_offline_annual_ai_summary(
     }
     letter = "\n".join(
         [
-            f"# ✨ {year} 年度回顧總覽",
+            f"## ✨ {year} 年度回顧總覽",
             "",
             f"- 專注投入：**{focus.get('total_hours', 0)} 小時**（{focus.get('total_sessions', 0)} 次番茄鐘）",
             f"- 習慣累積：**{habits.get('active_days', 0)} 活躍天**（最長連勝 {habits.get('longest_streak', 0)} 天）",
             f"- 心情與記錄：**{diary.get('total_entries', 0)} 篇日記**",
             "",
-            "## 四維觀察",
+            "### 四維觀察",
             f"- **工作與學業**：{dims['work_study']}",
             f"- **健康與能量**：{dims['health_energy']}",
             f"- **關係與連結**：{dims['relationships']}",
@@ -146,15 +166,67 @@ def build_synthesis_prompts(
     persona_md: str,
     answered_pairs: list[tuple[str, str, str]],
 ) -> tuple[str, str]:
-    """Build prompts for optional AI synthesis of user's handwritten annual answers."""
+    """Build prompts asking Worker LLM for structured synthesis Markdown + adoptable action cards."""
     sys_prompt = (
         f"{persona_md}\n\n"
         "## Annual Reflection Synthesis\n"
-        "使用者剛剛在年度慢想工作坊裡手寫了幾題反思。請閱讀他的真實文字：\n"
-        "1. 幫他提煉出 2–3 條反覆出現的核心線索與價值觀。\n"
-        "2. 給出 1–3 個明年立刻可落地、無壓力的具體下一步建議。\n"
-        "3. 以清晰溫暖的 Markdown 排版輸出，尊重原意、嚴禁說教或編造事實。"
+        "使用者剛剛在年度慢想工作坊裡手寫了幾題反思。請閱讀他的真實文字並輸出**唯一一個合法 JSON 物件**：\n"
+        "{\n"
+        '  "synthesis_md": "使用 ## 與 ### 標題（嚴禁 ####）的溫暖深度提煉文：抓出 2–3 條反覆出現的核心線索與價值觀，尊重原意、不說教不編造。",\n'
+        '  "action_suggestions": [\n'
+        "    {\n"
+        '      "title": "精簡可落地行動標題（<= 30 字）",\n'
+        '      "goal_type": "monthly_experiment | keep_practice | annual_goal",\n'
+        '      "category": "work_study | health | relationships | finance | self_growth | life",\n'
+        '      "why_note": "1 句具體做法或無壓力執行方式（<= 80 字）"\n'
+        "    }\n"
+        "  ]\n"
+        "}\n"
+        "請提供 2–4 個輕量、可控且不空泛的 `action_suggestions`。"
     )
     lines = [f"### {qid} {title}\n{ans}" for qid, title, ans in answered_pairs]
     user_prompt = f"以下是使用者在 {year} 年回顧中手寫的回答：\n\n" + "\n\n".join(lines)
     return sys_prompt, user_prompt
+
+
+def build_goal_coach_prompts(
+    persona_md: str,
+    *,
+    target_year: int,
+    title: str,
+    category: str,
+    goal_type: str,
+    why_note: str,
+    review_context: str,
+) -> tuple[str, str]:
+    """Build prompts for Goal Coach to refine vague/outcome goals into 2-3 controllable lead steps."""
+    sys_prompt = (
+        f"{persona_md}\n\n"
+        "## Goal Coach Task\n"
+        "使用者正在設定年度目標或小實驗（可能偏結果型或較抽象，如「交到女朋友」「找好工作」）。\n"
+        "請以你的人設口吻溫柔肯定他的願望，幫他微調文字（不硬改原意），並拆解出 **2–3 個使用者 100% 能自己掌控的輸入型小行動（Lead Measures）**。\n"
+        "請輸出**唯一一個合法 JSON 物件**：\n"
+        "{\n"
+        '  "coach_comment": "夥伴用自己口氣給的 2 句溫暖點評",\n'
+        '  "refined_title": "更具體有力的標題建議（可與原標題相近不硬改）",\n'
+        '  "refined_why_note": "更清晰的動機與衡量方向（<= 120 字）",\n'
+        '  "suggested_steps": [\n'
+        "    {\n"
+        '      "title": "具體可控的小行動（<= 30 字）",\n'
+        '      "goal_type": "monthly_experiment | keep_practice | annual_goal",\n'
+        '      "category": "work_study | health | relationships | finance | self_growth | life",\n'
+        '      "why_note": "1 句溫和具體執行方式（<= 80 字）",\n'
+        '      "suggested_check_in_days": 30\n'
+        "    }\n"
+        "  ]\n"
+        "}"
+    )
+    user_lines = [
+        f"- 目標年份：{target_year}",
+        f"- 原始標題：{title}",
+        f"- 分類 / 類型：{category} / {goal_type}",
+        f"- 原始動機：{why_note or '（尚未填寫）'}",
+    ]
+    if review_context:
+        user_lines.append(f"- 近期年度回顧脈絡：{review_context}")
+    return sys_prompt, "\n".join(user_lines)

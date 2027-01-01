@@ -4,6 +4,11 @@ from typing import Annotated
 
 import aiosqlite
 from app.core.database import get_db
+from app.reports.annual_coach import (
+    coach_review_goal,
+    save_annual_answers,
+    synthesize_annual_reflections,
+)
 from app.reports.annual_questions import get_annual_questions_catalog
 from app.reports.annual_schemas import (
     AnnualAnswersUpsertRequest,
@@ -13,6 +18,8 @@ from app.reports.annual_schemas import (
     AnnualReviewListItem,
     AnnualReviewResponse,
     AnnualSynthesizeRequest,
+    GoalCoachRequest,
+    GoalCoachResponse,
     GoalLinkHabitRequest,
     GoalLinkScheduleRequest,
     ReviewGoalCreate,
@@ -24,8 +31,6 @@ from app.reports.annual_service import (
     generate_annual_review,
     get_annual_review,
     list_annual_reviews,
-    save_annual_answers,
-    synthesize_annual_reflections,
 )
 from app.reports.goals_service import (
     create_review_goal,
@@ -42,9 +47,11 @@ DbConn = Annotated[aiosqlite.Connection, Depends(get_db)]
 
 
 @router.get("/annual/questions", response_model=AnnualQuestionsCatalogResponse)
-async def read_annual_questions_catalog() -> AnnualQuestionsCatalogResponse:
-    """Return built-in 6-group / 30-question optional annual reflection catalog."""
-    return AnnualQuestionsCatalogResponse(**get_annual_questions_catalog())
+async def read_annual_questions_catalog(
+    year: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+) -> AnnualQuestionsCatalogResponse:
+    """Return built-in 6-group / 12-question optional annual reflection catalog."""
+    return AnnualQuestionsCatalogResponse(**get_annual_questions_catalog(review_year=year))
 
 
 @router.get("/annual", response_model=list[AnnualReviewListItem])
@@ -99,7 +106,7 @@ async def post_synthesize_annual_reflections(
     db: DbConn,
     payload: AnnualSynthesizeRequest | None = None,
 ) -> AnnualReviewResponse:
-    """Ask Worker LLM to synthesize recurring clues and next steps from handwritten answers."""
+    """Ask Worker LLM to synthesize recurring clues and adoptable action cards from answers."""
     req = payload or AnnualSynthesizeRequest()
     try:
         return await synthesize_annual_reflections(db, year, persona_id=req.persona_id)
@@ -133,6 +140,12 @@ async def post_review_goal(payload: ReviewGoalCreate, db: DbConn) -> ReviewGoalR
     return await create_review_goal(db, payload)
 
 
+@router.post("/goals/coach", response_model=GoalCoachResponse)
+async def post_coach_review_goal(payload: GoalCoachRequest, db: DbConn) -> GoalCoachResponse:
+    """Ask persona Goal Coach to refine a goal and suggest 2-3 controllable lead steps."""
+    return await coach_review_goal(db, payload)
+
+
 @router.patch("/goals/{goal_id}", response_model=ReviewGoalResponse)
 async def patch_review_goal(
     goal_id: int,
@@ -161,7 +174,7 @@ async def post_link_goal_to_schedule(
     db: DbConn,
     payload: GoalLinkScheduleRequest | None = None,
 ) -> ReviewGoalResponse:
-    """One-click schedule Q30 check-in date into W.A.S.A.T. reminders (+ Google Tasks sync)."""
+    """One-click schedule check-in date into W.A.S.A.T. reminders (+ Google Tasks sync)."""
     updated = await link_goal_to_schedule(db, goal_id, payload or GoalLinkScheduleRequest())
     if not updated:
         raise HTTPException(status_code=404, detail="Review goal not found")

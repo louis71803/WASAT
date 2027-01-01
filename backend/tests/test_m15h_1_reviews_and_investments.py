@@ -431,8 +431,8 @@ async def test_5_and_6_annual_review_lifecycle_and_goals_schedule_habit_links(
     with TestClient(app) as client:
         cat = client.get("/api/v1/reports/annual/questions")
         assert cat.status_code == 200
-        assert cat.json()["total_questions"] == 30
-        assert cat.json()["starter_question_ids"] == ["Q01", "Q08", "Q13", "Q22", "Q26", "Q30"]
+        assert cat.json()["total_questions"] == 12
+        assert cat.json()["starter_question_ids"] == ["A01", "A03", "A07", "A11"]
 
         # Create 2027 goal and link to schedule + habit
         g_resp = client.post(
@@ -465,7 +465,7 @@ async def test_5_and_6_annual_review_lifecycle_and_goals_schedule_habit_links(
         lh_dup = client.post(f"/api/v1/reports/goals/{gid}/link-habit", json={})
         assert lh_dup.status_code == 409
 
-        # Generate annual review -> save Q01/Q30 -> regenerate -> verify answers preserved!
+        # Generate annual review -> save A01/A12 -> regenerate -> verify answers preserved!
         gen1 = client.post("/api/v1/reports/annual/2026/generate", json={})
         assert gen1.status_code == 200
         assert "寫給今年的你" in gen1.json()["companion_letter"]
@@ -474,8 +474,8 @@ async def test_5_and_6_annual_review_lifecycle_and_goals_schedule_habit_links(
             "/api/v1/reports/annual/2026/answers",
             json={
                 "answers": [
-                    {"question_id": "Q01", "answer_md": "關鍵字：穩健、實驗、留白"},
-                    {"question_id": "Q30", "answer_md": "2027-06-30 檢視運動習慣"},
+                    {"question_id": "A01", "answer_md": "關鍵字：穩健、實驗、留白"},
+                    {"question_id": "A12", "answer_md": "2027-06-30 檢視運動習慣"},
                 ]
             },
         )
@@ -484,8 +484,8 @@ async def test_5_and_6_annual_review_lifecycle_and_goals_schedule_habit_links(
 
         gen2 = client.post("/api/v1/reports/annual/2026/generate", json={"bypass_cache": True})
         assert gen2.status_code == 200
-        assert gen2.json()["answers"]["Q01"] == "關鍵字：穩健、實驗、留白"
-        assert gen2.json()["answers"]["Q30"] == "2027-06-30 檢視運動習慣"
+        assert gen2.json()["answers"]["A01"] == "關鍵字：穩健、實驗、留白"
+        assert gen2.json()["answers"]["A12"] == "2027-06-30 檢視運動習慣"
 
         set_llm_client_override(_MockWorkerLLM("## 提煉線索\n- 你最重視穩定與身體節奏。"))
         syn = client.post("/api/v1/reports/annual/2026/synthesize", json={})
@@ -526,7 +526,7 @@ async def test_7_safe_forget_scrub_persona_nulling_and_ast_boundaries(
         )
         rid = int(cur.lastrowid or 1)
         await db.execute(
-            "INSERT INTO annual_review_answers (review_id, question_id, answer_md) VALUES (?, 'Q01', ?)",
+            "INSERT INTO annual_review_answers (review_id, question_id, answer_md) VALUES (?, 'A01', ?)",
             (rid, f"手寫反思包含{secret}"),
         )
         await db.execute(

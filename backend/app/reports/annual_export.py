@@ -9,7 +9,7 @@ from app.reports.annual_schemas import AnnualReviewExportResponse, AnnualReviewR
 def render_annual_review_markdown(review: AnnualReviewResponse) -> AnnualReviewExportResponse:
     """Render complete annual review, companion letter, handwritten Q&A, synthesis, and goals to Markdown."""
     year = review.review_year
-    title_map = get_question_title_map()
+    title_map = get_question_title_map(review_year=year)
     lines = [
         f"# ✨ {year} 年度回顧（{review.start_date} ～ {review.end_date}）",
         "",
@@ -49,7 +49,9 @@ def render_annual_review_markdown(review: AnnualReviewResponse) -> AnnualReviewE
     if review.answers:
         lines.append("## ✍️ 慢想自省工作坊筆記")
         for qid, ans in sorted(review.answers.items()):
-            lines.append(f"### {qid} {title_map.get(qid, '')}")
+            title = title_map.get(qid, "")
+            header = f"### {qid} {title}".strip()
+            lines.append(header)
             lines.append(ans)
             lines.append("")
 

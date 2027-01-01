@@ -89,6 +89,24 @@ async def assemble_companion_prompt(
         s_summary = ", ".join(f"{s.title}({s.start_at or s.remind_at or '待辦'})" for s in scheds[:4])
         ctx_lines.append(f"- 近期排程與待辦: {s_summary}")
 
+    if rule.rule_type == "weekly_review":
+        try:
+            goal_rows = await (
+                await db.execute(
+                    """
+                    SELECT title FROM review_goals
+                    WHERE target_year = ? AND status = 'active'
+                    ORDER BY id ASC LIMIT 3
+                    """,
+                    (now_local.year,),
+                )
+            ).fetchall()
+            goal_titles = [str(r["title"]).strip()[:18] for r in goal_rows if str(r["title"]).strip()]
+            if goal_titles:
+                ctx_lines.append(f"- {now_local.year} 進行中年度目標: {'、'.join(goal_titles)}")
+        except aiosqlite.OperationalError:
+            pass
+
     if rule.rule_type in REVIEW_RULE_TYPES:
         try:
             rng = "today" if rule.rule_type == "finance_review" else "month"

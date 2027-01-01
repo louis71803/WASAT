@@ -22,6 +22,11 @@ function getSmartDefaultYear(): number {
   return now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
 }
 
+function upsertGoalList(list: ReviewGoalResponse[], goal: ReviewGoalResponse): ReviewGoalResponse[] {
+  const exists = list.some((g) => g.id === goal.id);
+  return exists ? list.map((g) => (g.id === goal.id ? goal : g)) : [...list, goal];
+}
+
 interface AnnualReviewViewProps {
   initialYear?: number | null;
 }
@@ -48,7 +53,6 @@ export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear 
 
   useEffect(() => {
     void Promise.all([
-      annualReviewApi.getQuestions().then(setCatalog).catch(() => null),
       annualReviewApi.listReviews().then(setReviewsList).catch(() => null),
       agentApi
         .getPersonas()
@@ -60,6 +64,10 @@ export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear 
         .catch(() => null),
     ]);
   }, []);
+
+  useEffect(() => {
+    void annualReviewApi.getQuestions(selectedYear).then(setCatalog).catch(() => null);
+  }, [selectedYear]);
 
   const loadYearData = useCallback(async (year: number) => {
     setLoading(true);
@@ -96,6 +104,46 @@ export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear 
     void loadYearData(selectedYear);
   }, [selectedYear, loadYearData]);
 
+  // In-place goal mutations prevent full-page reload / scroll jumping out of Layer 3.
+  const handleGoalUpserted = useCallback(
+    (goal: ReviewGoalResponse) => {
+      if (goal.target_year === selectedYear) {
+        setStandaloneGoalsCur((prev) => upsertGoalList(prev, goal));
+      } else if (goal.target_year === selectedYear + 1) {
+        setStandaloneGoalsNext((prev) => upsertGoalList(prev, goal));
+      }
+      setReview((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          goals_current_year:
+            goal.target_year === prev.review_year
+              ? upsertGoalList(prev.goals_current_year, goal)
+              : prev.goals_current_year,
+          goals_next_year:
+            goal.target_year === prev.review_year + 1
+              ? upsertGoalList(prev.goals_next_year, goal)
+              : prev.goals_next_year,
+        };
+      });
+    },
+    [selectedYear]
+  );
+
+  const handleGoalRemoved = useCallback((goalId: number) => {
+    setStandaloneGoalsCur((prev) => prev.filter((g) => g.id !== goalId));
+    setStandaloneGoalsNext((prev) => prev.filter((g) => g.id !== goalId));
+    setReview((prev) =>
+      prev
+        ? {
+            ...prev,
+            goals_current_year: prev.goals_current_year.filter((g) => g.id !== goalId),
+            goals_next_year: prev.goals_next_year.filter((g) => g.id !== goalId),
+          }
+        : prev
+    );
+  }, []);
+
   const yearOptions: WarmSelectOption[] = useMemo(() => {
     const nowY = new Date().getFullYear();
     const years = new Set<number>([nowY, nowY - 1, nowY - 2, selectedYear]);
@@ -128,7 +176,7 @@ export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear 
       setStandaloneGoalsCur(res.goals_current_year);
       setStandaloneGoalsNext(res.goals_next_year);
       void annualReviewApi.listReviews().then(setReviewsList).catch(() => null);
-      setFeedback(`已完成 ${selectedYear} 年度回顧更新（已完整保留你的手寫 30 題作答）！`);
+      setFeedback(`已完成 ${selectedYear} 年度回顧更新（已完整保留你的手寫 12 題作答）！`);
     } catch (err) {
       setFeedback(`生成失敗：${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -199,7 +247,7 @@ export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear 
                 開始製作 {selectedYear} 年度回顧
               </p>
               <p className="text-xs leading-relaxed text-[var(--wasat-text-muted)]">
-                點擊上方「生成年度報告」，系統將自動從 Firefly III 拉取 12 個月歷史收支與淨資產曲線、彙整專注時數、習慣與壓縮記憶並撰寫夥伴長信；下方的慢想 30 題與跨年目標完全選填，隨時都能開始。
+                點擊上方「生成年度報告」，系統將自動從 Firefly III 拉取 12 個月歷史收支與淨資產曲線、彙整專注時數、習慣與壓縮記憶並撰寫夥伴長信；下方的慢想 12 題與跨年目標完全選填，隨時都能開始。
               </p>
             </div>
           </WarmInteractiveCard>
@@ -213,8 +261,10 @@ export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear 
           answers={review?.answers ?? {}}
           questionClues={review?.question_clues ?? {}}
           reflectionSynthesisMd={review?.reflection_synthesis_md ?? ""}
+          actionSuggestions={review?.action_suggestions ?? []}
           selectedPersonaId={parsedPersonaId}
           onReviewUpdated={(updated) => setReview(updated)}
+          onGoalAdopted={handleGoalUpserted}
         />
       </section>
 
@@ -224,7 +274,9 @@ export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear 
           goalsCurrentYear={review?.goals_current_year ?? standaloneGoalsCur}
           goalsNextYear={review?.goals_next_year ?? standaloneGoalsNext}
           suggestedNextGoals={review?.ai_summary?.suggested_next_goals ?? []}
-          onRefresh={() => loadYearData(selectedYear)}
+          selectedPersonaId={parsedPersonaId}
+          onGoalUpserted={handleGoalUpserted}
+          onGoalRemoved={handleGoalRemoved}
         />
       </section>
 

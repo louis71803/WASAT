@@ -260,6 +260,8 @@ export const SimpleMarkdown: React.FC<{
       elements.push(<div key={`br-${idx}`} className="h-1" />);
     } else if (/^-{3,}$/.test(trimmed)) {
       elements.push(<hr key={`hr-${idx}`} className="my-2.5 border-dashed border-[var(--wasat-border)]" />);
+    } else if (trimmed.startsWith("#### ")) {
+      elements.push(<p key={`h4-${idx}`} className="text-[13px] font-semibold text-[var(--wasat-text)] pt-1.5">{renderInlineMarkdown(trimmed.slice(5), inlineOpts, `h4-${idx}`)}</p>);
     } else if (trimmed.startsWith("### ")) {
       elements.push(<p key={`h3-${idx}`} className="font-extrabold text-[13px] pt-1.5">{renderInlineMarkdown(trimmed.slice(4), inlineOpts, `h3-${idx}`)}</p>);
     } else if (trimmed.startsWith("## ")) {

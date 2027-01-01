@@ -94,7 +94,7 @@ export const AnnualReviewToolbar: React.FC<AnnualReviewToolbarProps> = ({
               type="button"
               onClick={onGenerate}
               disabled={generating}
-              title="重新整理 AI 年報與財報曲線（絕不覆蓋手寫 30 題作答）"
+              title="重新整理 AI 年報與財報曲線（絕不覆蓋手寫 12 題作答）"
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold shadow-sm disabled:opacity-50"
             >
               {hasReview ? (
@@ -131,7 +131,7 @@ export const AnnualReviewToolbar: React.FC<AnnualReviewToolbarProps> = ({
           {(
             [
               ["annual-layer-1", "① AI 年報與財報"],
-              ["annual-layer-2", "② 慢想 30 題（選填）"],
+              ["annual-layer-2", "② 慢想 12 題（選填）"],
               ["annual-layer-3", "③ 跨年目標閉環"],
             ] as const
           ).map(([anchor, label]) => (

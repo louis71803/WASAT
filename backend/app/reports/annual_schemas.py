@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for Annual Reviews, 30-question reflections, and cross-year Review Goals."""
+"""Pydantic v2 schemas for Annual Reviews, 12-question reflections, Goal Coach, and Review Goals."""
 
 from typing import Any, Literal
 
@@ -49,6 +49,37 @@ class AnnualAnswersUpsertRequest(BaseModel):
 
 class AnnualSynthesizeRequest(BaseModel):
     persona_id: int | None = Field(default=None, ge=1)
+
+
+class ActionSuggestionItem(BaseModel):
+    title: str = Field(..., min_length=1, max_length=80)
+    goal_type: GoalType = "monthly_experiment"
+    category: str = Field(default="life", max_length=48)
+    why_note: str = Field(default="", max_length=240)
+
+
+class GoalCoachRequest(BaseModel):
+    target_year: int = Field(..., ge=2000, le=2100)
+    title: str = Field(..., min_length=1, max_length=160)
+    category: str = Field(default="life", max_length=48)
+    goal_type: GoalType = "annual_goal"
+    why_note: str = Field(default="", max_length=1000)
+    persona_id: int | None = Field(default=None, ge=1)
+
+
+class GoalCoachStep(BaseModel):
+    title: str = Field(..., min_length=1, max_length=80)
+    goal_type: GoalType = "monthly_experiment"
+    category: str = Field(default="life", max_length=48)
+    why_note: str = Field(default="", max_length=240)
+    suggested_check_in_days: int = Field(default=30, ge=7, le=365)
+
+
+class GoalCoachResponse(BaseModel):
+    coach_comment: str
+    refined_title: str
+    refined_why_note: str
+    suggested_steps: list[GoalCoachStep] = Field(default_factory=list)
 
 
 class ReviewGoalCreate(BaseModel):
@@ -130,6 +161,7 @@ class AnnualReviewResponse(BaseModel):
     ai_summary: dict[str, Any] = Field(default_factory=dict)
     companion_letter: str = ""
     reflection_synthesis_md: str = ""
+    action_suggestions: list[ActionSuggestionItem] = Field(default_factory=list)
     answers: dict[str, str] = Field(default_factory=dict)
     answered_count: int = 0
     question_clues: dict[str, list[str]] = Field(default_factory=dict)

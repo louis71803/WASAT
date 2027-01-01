@@ -28,7 +28,9 @@ interface AnnualGoalsSectionProps {
   goalsCurrentYear: ReviewGoalResponse[];
   goalsNextYear: ReviewGoalResponse[];
   suggestedNextGoals: string[];
-  onRefresh: () => Promise<void>;
+  selectedPersonaId?: number | null;
+  onGoalUpserted: (goal: ReviewGoalResponse) => void;
+  onGoalRemoved: (goalId: number) => void;
 }
 
 export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
@@ -36,7 +38,9 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
   goalsCurrentYear,
   goalsNextYear,
   suggestedNextGoals,
-  onRefresh,
+  selectedPersonaId = null,
+  onGoalUpserted,
+  onGoalRemoved,
 }) => {
   const [viewYear, setViewYear] = useState<"next" | "current">("next");
   const [modalOpen, setModalOpen] = useState(false);
@@ -61,21 +65,21 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
   };
 
   const handleCreate = async (payload: ReviewGoalCreate) => {
-    await annualReviewApi.createGoal(payload);
+    const created = await annualReviewApi.createGoal(payload);
+    onGoalUpserted(created);
     setNotice(`已建立 ${payload.target_year} 目標「${payload.title}」，月度回顧將自動帶出追蹤！`);
-    await onRefresh();
   };
 
   const handleUpdate = async (goalId: number, payload: ReviewGoalUpdate) => {
-    await annualReviewApi.updateGoal(goalId, payload);
+    const updated = await annualReviewApi.updateGoal(goalId, payload);
+    onGoalUpserted(updated);
     setNotice("已更新目標內容。");
-    await onRefresh();
   };
 
   const handleDelete = async (goalId: number) => {
     await annualReviewApi.deleteGoal(goalId);
+    onGoalRemoved(goalId);
     setNotice("已刪除目標。");
-    await onRefresh();
   };
 
   const handleLinkSchedule = async (e: React.MouseEvent, goal: ReviewGoalResponse) => {
@@ -83,9 +87,9 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
     setBusyKey(`sched-${goal.id}`);
     setNotice(null);
     try {
-      await annualReviewApi.linkGoalToSchedule(goal.id, {});
+      const updated = await annualReviewApi.linkGoalToSchedule(goal.id, {});
+      onGoalUpserted(updated);
       setNotice(`已將「${goal.title}」回看提醒排入行事曆（已同步 Google Tasks 若啟用）！`);
-      await onRefresh();
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "排入行事曆失敗");
     } finally {
@@ -98,9 +102,12 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
     setBusyKey(`habit-${goal.id}`);
     setNotice(null);
     try {
-      await annualReviewApi.linkGoalToHabit(goal.id, { frequency_type: "daily", target_per_day: 1 });
+      const updated = await annualReviewApi.linkGoalToHabit(goal.id, {
+        frequency_type: "daily",
+        target_per_day: 1,
+      });
+      onGoalUpserted(updated);
       setNotice(`已將「${goal.title}」轉為每日習慣追蹤！`);
-      await onRefresh();
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setNotice(`習慣清單中已有同名習慣「${goal.title}」，可直接至習慣追蹤頁繼續打卡喔！`);
@@ -122,7 +129,7 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
               <span>第三層：跨年目標閉環（年／月回顧共用）</span>
             </div>
             <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
-              在這裡寫下的目標、下月小實驗與保留做法，1–11 月的月度回顧都會自動帶出陪你微調。
+              在這裡寫下的目標、下月小實驗與保留做法，每週與月度回顧都會陪你確認與微調。
             </p>
           </div>
 
@@ -269,6 +276,7 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
           targetYear={activeYear}
           initial={editingGoal}
           prefillTitle={prefillTitle}
+          personaId={selectedPersonaId}
           onClose={() => setModalOpen(false)}
           onSaveCreate={handleCreate}
           onSaveUpdate={handleUpdate}
