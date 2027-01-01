@@ -10,8 +10,10 @@ import { mergeDemoTimeline, useOnboardingDemoStore } from "@/stores/useOnboardin
 import { TimelineCharts } from "@/components/charts/TimelineCharts";
 import { PomodoroControllerCard } from "@/components/scheduler/PomodoroControllerCard";
 import { TimelineEventList } from "@/components/scheduler/TimelineEventList";
+import { TimelineSubTabBar } from "@/components/scheduler/TimelineSubTabBar";
 import { TimelineTodoList } from "@/components/scheduler/TimelineTodoList";
 import { MonthlyReportView } from "@/components/reports/MonthlyReportView";
+import { AnnualReviewView } from "@/components/reports/AnnualReviewView";
 import { WarmDatePicker } from "@/components/common/WarmDatePicker";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import {
@@ -19,7 +21,6 @@ import {
   pushAppRoute,
   type TimelineSubTab,
 } from "@/utils/navigation";
-import { BarChart3, Calendar } from "lucide-react";
 
 interface TimelinePageProps {
   subTab?: TimelineSubTab;
@@ -70,8 +71,10 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
   }, [view, targetDate]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    if (subTab === "timeline") {
+      void loadData();
+    }
+  }, [subTab, loadData]);
 
   useEffect(() => {
     if (cubicState === "POMODORO" && pomodoroPayload) {
@@ -90,7 +93,7 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
   }, [cubicState, pomodoroPayload]);
 
   useEffect(() => {
-    if (demoActive || pomo?.status !== "running") return;
+    if (demoActive || subTab !== "timeline" || pomo?.status !== "running") return;
     const interval = window.setInterval(() => {
       schedulerApi
         .getCurrentPomodoro()
@@ -101,7 +104,7 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
         .catch(() => null);
     }, 1000);
     return () => clearInterval(interval);
-  }, [demoActive, pomo?.status, loadData]);
+  }, [demoActive, subTab, pomo?.status, loadData]);
 
   const effectiveTimeline = useMemo(
     () => (demoActive ? mergeDemoTimeline(timeline, demoEvent, demoFocusBonusMin, view, targetDate) : timeline),
@@ -121,6 +124,13 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
     await loadData();
   };
 
+  const headerSubtitle =
+    subTab === "annual"
+      ? "整年度收支與淨資產軌跡、AI 四維生活盤點、選填慢想工作坊與跨年目標閉環"
+      : subTab === "reports"
+      ? "每月 10 分鐘微調生活系統、檢視收支趨勢與年度目標進度"
+      : "聚合日、週、月行程與番茄鐘專注紀錄，精確分析時間分配";
+
   return (
     <div className="max-w-[1440px] mx-auto space-y-4">
       <div data-tour-id="timeline-toolbar" className="space-y-3">
@@ -129,37 +139,9 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
             <h1 className="text-xl md:text-2xl font-bold tracking-tight text-[var(--wasat-text)]">
               時間線 & 專注統計
             </h1>
-            <p className="text-xs text-[var(--wasat-text-muted)] mt-0.5">
-              聚合日、週、月行程與番茄鐘專注紀錄，精確分析時間分配
-            </p>
+            <p className="text-xs text-[var(--wasat-text-muted)] mt-0.5">{headerSubtitle}</p>
           </div>
-
-          <div className="flex items-center gap-1 p-1 bg-[#FFFDF9]/85 dark:bg-[#211E1B]/85 backdrop-blur-md border border-dashed border-[#DFD4C4] dark:border-[#3A342E] shadow-sm rounded-2xl text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => handleSubTabChange("timeline")}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition ${
-                subTab === "timeline"
-                  ? "bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
-                  : "text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>時間線與番茄鐘</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSubTabChange("reports")}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition ${
-                subTab === "reports"
-                  ? "bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] shadow-sm"
-                  : "text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)]"
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span>月度總結報表</span>
-            </button>
-          </div>
+          <TimelineSubTabBar subTab={subTab} onChange={handleSubTabChange} />
         </header>
 
         {subTab === "timeline" && (
@@ -189,62 +171,64 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
         )}
       </div>
 
-      {subTab === "reports" ? (
+      {subTab === "annual" ? (
+        <AnnualReviewView />
+      ) : subTab === "reports" ? (
         <MonthlyReportView />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 space-y-4">
-              <div data-tour-id="timeline-kpis" className="grid grid-cols-3 gap-4">
-                <WarmInteractiveCard glowTone="neutral" padding="md">
-                  <span className="text-xs text-[var(--wasat-text-muted)] font-medium block">總事件數</span>
-                  <span className="text-2xl font-extrabold font-mono mt-1 block">{effectiveTimeline?.total_events || 0}</span>
-                </WarmInteractiveCard>
-                <WarmInteractiveCard glowTone="sage" padding="md">
-                  <span className="text-xs text-[var(--wasat-text-muted)] font-medium block">完成事件</span>
-                  <span className="text-2xl font-extrabold font-mono text-[#4F8A6E] dark:text-[#6EB08F] mt-1 block">{effectiveTimeline?.completed_events || 0}</span>
-                </WarmInteractiveCard>
-                <WarmInteractiveCard glowTone="terracotta" padding="md">
-                  <span className="text-xs text-[var(--wasat-text-muted)] font-medium block">專注時數</span>
-                  <span className="text-2xl font-extrabold font-mono text-[#D97757] dark:text-[#E88D6D] mt-1 block">
-                    {((effectiveTimeline?.total_focus_minutes || 0) / 60).toFixed(1)} h
-                  </span>
-                </WarmInteractiveCard>
-              </div>
-
-              <TimelineCharts stats={effectiveTimeline?.category_stats || []} />
-
-              <div data-tour-id="timeline-events">
-                <TimelineEventList
-                  events={effectiveTimeline?.events || []}
-                  loading={loading}
-                  onRefresh={loadData}
-                />
-              </div>
+            <div data-tour-id="timeline-kpis" className="grid grid-cols-3 gap-4">
+              <WarmInteractiveCard glowTone="neutral" padding="md">
+                <span className="text-xs text-[var(--wasat-text-muted)] font-medium block">總事件數</span>
+                <span className="text-2xl font-extrabold font-mono mt-1 block">{effectiveTimeline?.total_events || 0}</span>
+              </WarmInteractiveCard>
+              <WarmInteractiveCard glowTone="sage" padding="md">
+                <span className="text-xs text-[var(--wasat-text-muted)] font-medium block">完成事件</span>
+                <span className="text-2xl font-extrabold font-mono text-[#4F8A6E] dark:text-[#6EB08F] mt-1 block">{effectiveTimeline?.completed_events || 0}</span>
+              </WarmInteractiveCard>
+              <WarmInteractiveCard glowTone="terracotta" padding="md">
+                <span className="text-xs text-[var(--wasat-text-muted)] font-medium block">專注時數</span>
+                <span className="text-2xl font-extrabold font-mono text-[#D97757] dark:text-[#E88D6D] mt-1 block">
+                  {((effectiveTimeline?.total_focus_minutes || 0) / 60).toFixed(1)} h
+                </span>
+              </WarmInteractiveCard>
             </div>
 
-            <div className="space-y-4">
-              <PomodoroControllerCard
-                pomo={effectivePomo}
-                pomoTitle={pomoTitle}
-                demoLocked={demoActive}
-                onChangeTitle={setPomoTitle}
-                onStart={async () => setPomo(await schedulerApi.startPomodoro(pomoTitle, 1500))}
-                onPause={async () => setPomo(await schedulerApi.pausePomodoro())}
-                onResume={async () => setPomo(await schedulerApi.resumePomodoro())}
-                onStop={async () => {
-                  setPomo(await schedulerApi.stopPomodoro());
-                  await loadData();
-                }}
-              />
+            <TimelineCharts stats={effectiveTimeline?.category_stats || []} />
 
-              <TimelineTodoList
-                todos={todos.filter((t) => t.kind === "todo" || t.kind === "reminder")}
-                onAddTodo={handleAddTodo}
-                onToggleTodo={handleToggleTodo}
+            <div data-tour-id="timeline-events">
+              <TimelineEventList
+                events={effectiveTimeline?.events || []}
+                loading={loading}
                 onRefresh={loadData}
               />
             </div>
           </div>
+
+          <div className="space-y-4">
+            <PomodoroControllerCard
+              pomo={effectivePomo}
+              pomoTitle={pomoTitle}
+              demoLocked={demoActive}
+              onChangeTitle={setPomoTitle}
+              onStart={async () => setPomo(await schedulerApi.startPomodoro(pomoTitle, 1500))}
+              onPause={async () => setPomo(await schedulerApi.pausePomodoro())}
+              onResume={async () => setPomo(await schedulerApi.resumePomodoro())}
+              onStop={async () => {
+                setPomo(await schedulerApi.stopPomodoro());
+                await loadData();
+              }}
+            />
+
+            <TimelineTodoList
+              todos={todos.filter((t) => t.kind === "todo" || t.kind === "reminder")}
+              onAddTodo={handleAddTodo}
+              onToggleTodo={handleToggleTodo}
+              onRefresh={loadData}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

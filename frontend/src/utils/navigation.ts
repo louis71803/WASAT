@@ -1,6 +1,6 @@
 import type { NavTab } from "@/components/layout/Sidebar";
 
-export type TimelineSubTab = "timeline" | "reports";
+export type TimelineSubTab = "timeline" | "reports" | "annual";
 export type AgentSubTab = "chat" | "diary";
 
 export interface AppRoute {
@@ -31,6 +31,8 @@ export function parseAppRoute(pathname: string, search = ""): AppRoute {
       return { tab: "timeline", timelineSub: "timeline", agentSub: "chat", isKnown: true };
     case "/timeline/reports":
       return { tab: "timeline", timelineSub: "reports", agentSub: "chat", isKnown: true };
+    case "/timeline/annual":
+      return { tab: "timeline", timelineSub: "annual", agentSub: "chat", isKnown: true };
     case "/habits":
       return { tab: "habits", timelineSub: "timeline", agentSub: "chat", isKnown: true };
     case "/agent":
@@ -55,7 +57,9 @@ export function buildAppPath(
     case "dashboard":
       return "/";
     case "timeline":
-      return sub === "reports" ? "/timeline/reports" : "/timeline";
+      if (sub === "reports") return "/timeline/reports";
+      if (sub === "annual") return "/timeline/annual";
+      return "/timeline";
     case "habits":
       return "/habits";
     case "agent":

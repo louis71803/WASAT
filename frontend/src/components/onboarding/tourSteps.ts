@@ -133,7 +133,7 @@ export const TOUR_STEPS_BY_PAGE: Record<NavTab, TourStep[]> = {
       target: "timeline-toolbar",
       title: "模式切換與日／週／月時間範圍",
       description:
-        "上方可在「時間線與番茄鐘」和「月度總結報表」間切換，下方日曆與 DAY / WEEK / MONTH 鈕可快速瀏覽不同區間。",
+        "上方可在「時間線與番茄鐘」、「月度回顧」和「年度回顧」間切換，下方日曆與 DAY / WEEK / MONTH 鈕可快速瀏覽不同區間。",
     },
     {
       target: "timeline-kpis",
