@@ -5,6 +5,8 @@ from typing import Any
 
 import aiosqlite
 
+from app.core.persona_vars import render_persona_text
+
 _BRACKET_PAIRS: dict[str, str] = {"(": ")", "（": "）", "[": "]", "【": "】", "「": "」", "『": "』"}
 _CLOSERS = set(_BRACKET_PAIRS.values())
 _SENTENCE_BREAKS = ("。", "！", "？", "\n", "!", "?", ";", "；")
@@ -196,7 +198,10 @@ async def load_persona_policy_snapshot(
     ).fetchone()
     if p_row:
         persona_name = str(p_row["name"] or f"Persona #{persona_id}").strip()
-        soul_summary = f"[{persona_name}]\n{safe_truncate(str(p_row['content_md'] or ''), 500)}"
+        rendered_soul = await render_persona_text(
+            db, str(p_row["content_md"] or ""), fallback_bot_name=persona_name
+        )
+        soul_summary = f"[{persona_name}]\n{safe_truncate(rendered_soul, 500)}"
     else:
         persona_name = f"Persona #{persona_id}"
         soul_summary = "None"

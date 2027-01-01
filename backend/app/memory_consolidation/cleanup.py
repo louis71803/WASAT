@@ -9,6 +9,7 @@ from app.agent.persona import resolve_active_persona_id
 from app.core.events import MemoryDeleteRequestedEvent, event_bus
 from app.core.l1_hygiene import relocate_persona_specific_l1_facts
 from app.core.locks import CONSOLIDATION_LOCK
+from app.core.persona_vars import render_persona_text
 from app.llm import factory as llm_factory
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_provider, get_llm_client_for_role
@@ -49,7 +50,13 @@ async def _run_semantic_dedupe(
     p_row = await (
         await db.execute("SELECT name, content_md FROM personas WHERE id = ?", (persona_id,))
     ).fetchone()
-    soul_text = f"[{p_row['name']}]\n{safe_truncate(str(p_row['content_md'] or ''), 500)}" if p_row else "None"
+    if p_row:
+        rendered_soul = await render_persona_text(
+            db, str(p_row["content_md"] or ""), fallback_bot_name=str(p_row["name"] or "")
+        )
+        soul_text = f"[{p_row['name']}]\n{safe_truncate(rendered_soul, 500)}"
+    else:
+        soul_text = "None"
 
     all_facts = await (
         await db.execute(

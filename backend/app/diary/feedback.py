@@ -4,6 +4,7 @@ import logging
 from datetime import UTC, datetime
 
 import aiosqlite
+from app.core.persona_vars import render_persona_text
 from app.llm import factory as llm_factory
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_provider, get_llm_client_for_role
@@ -28,20 +29,11 @@ async def generate_diary_feedback(
         return None
 
     persona_row = await (
-        await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")
+        await db.execute("SELECT name, content_md FROM personas WHERE is_active = 1 LIMIT 1")
     ).fetchone()
     raw_persona = str(persona_row["content_md"]) if persona_row else _FALLBACK_PERSONA
-
-    cfg_rows = await (
-        await db.execute(
-            "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name')"
-        )
-    ).fetchall()
-    cfg = {str(r["key"]): str(r["value"]) for r in cfg_rows}
-    user_name = cfg.get("user_name") or "Master"
-    bot_name = cfg.get("bot_name") or "W.A.S.A.T."
-
-    persona_md = raw_persona.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
+    p_name = str(persona_row["name"]) if persona_row else ""
+    persona_md = await render_persona_text(db, raw_persona, fallback_bot_name=p_name)
 
     fact_rows = await (
         await db.execute(

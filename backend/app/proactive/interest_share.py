@@ -14,6 +14,7 @@ from app.agent.daily_rotation import append_proactive_message_to_daily_conversat
 from app.agent.persona import DEFAULT_PERSONA_MD, get_active_persona_row, get_local_now
 from app.core.config import get_settings
 from app.core.events import ProactiveMessageEvent, event_bus
+from app.core.persona_vars import render_persona_text
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_role
 from app.notifications.service import create_notification
@@ -191,8 +192,8 @@ async def run_opportunistic_interest_share(
     active_persona = await get_active_persona_row(db)
     active_pid = int(active_persona["id"]) if active_persona else 1
     raw_md = str(active_persona["content_md"]) if active_persona else DEFAULT_PERSONA_MD
-    s_map = {str(r["key"]): str(r["value"]) for r in await (await db.execute("SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name')")).fetchall()}
-    persona_md = raw_md.replace("{{USER_NAME}}", s_map.get("user_name") or "Master").replace("{{BOT_NAME}}", s_map.get("bot_name") or "W.A.S.A.T.")
+    p_name = str(active_persona["name"]) if active_persona else ""
+    persona_md = await render_persona_text(db, raw_md, fallback_bot_name=p_name)
     sys_msg = (
         f"{persona_md}\n\n## Interest Radar Editorial Gate (Strict Single-Item)\n"
         "從外部候選挑出【唯一 1 則】最有趣新鮮的公開內容給 0-10 分；若 < 8 分請誠實給低分不硬推。"

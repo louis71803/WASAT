@@ -24,6 +24,7 @@ from app.core.events import (
     ProactiveMessageEvent,
     event_bus,
 )
+from app.core.persona_vars import render_persona_placeholders
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_role
 from app.proactive.prompt_builder import parse_bool_setting
@@ -49,8 +50,8 @@ async def _assemble_break_prompt(
         p_row = await (await db.execute("SELECT content_md FROM personas WHERE is_active = 1 LIMIT 1")).fetchone()
     raw_md = str(p_row["content_md"]) if p_row else DEFAULT_PERSONA_MD
     user_name = settings_map.get("user_name") or "Master"
-    bot_name = settings_map.get("bot_name") or "W.A.S.A.T."
-    persona_text = raw_md.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
+    bot_name = settings_map.get("bot_name") or settings_map.get("assistant_name") or "W.A.S.A.T."
+    persona_text = render_persona_placeholders(raw_md, user_name=user_name, bot_name=bot_name)
     l1_block = await format_l1_profile_markdown(db)
     tz_name = (settings_map.get("timezone") or "").strip() or get_settings().wasat_timezone
     now_local, tz_label = get_local_now(tz_name)
@@ -91,7 +92,7 @@ async def handle_break_triggered(
         cur = await conn.execute(
             """
             SELECT key, value FROM app_settings
-            WHERE key IN ('break_notify_discord', 'timezone', 'user_name', 'bot_name')
+            WHERE key IN ('break_notify_discord', 'timezone', 'user_name', 'bot_name', 'assistant_name')
             """
         )
         s_map = {str(r["key"]): str(r["value"]) for r in await cur.fetchall()}

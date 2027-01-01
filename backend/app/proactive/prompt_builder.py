@@ -7,6 +7,7 @@ import aiosqlite
 
 from app.agent.memory import format_l1_profile_markdown
 from app.agent.persona import DEFAULT_PERSONA_MD, ensure_default_persona
+from app.core.persona_vars import load_persona_var_values, render_persona_placeholders
 from app.finance.client import FireflyUnavailableError
 from app.finance.service import get_finance_summary
 from app.habits.service import list_habits
@@ -51,14 +52,13 @@ async def assemble_companion_prompt(
     raw_md = await _load_persona_markdown(db, persona_id)
 
     s_cur = await db.execute(
-        "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name', 'feature_habits_enabled')"
+        "SELECT value FROM app_settings WHERE key = 'feature_habits_enabled'"
     )
-    s_map = {str(r["key"]): str(r["value"]) for r in await s_cur.fetchall()}
-    user_name = s_map.get("user_name") or "Master"
-    bot_name = s_map.get("bot_name") or "W.A.S.A.T."
-    habits_enabled = parse_bool_setting(s_map.get("feature_habits_enabled"), True)
+    h_row = await s_cur.fetchone()
+    habits_enabled = parse_bool_setting(str(h_row["value"]) if h_row else None, True)
+    user_name, bot_name = await load_persona_var_values(db)
 
-    persona_text = raw_md.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
+    persona_text = render_persona_placeholders(raw_md, user_name=user_name, bot_name=bot_name)
     l1_block = await format_l1_profile_markdown(db)
 
     ctx_lines = [
@@ -143,14 +143,8 @@ async def assemble_reminder_prompt(
     """Assemble persona and L1 context to rewrite a triggered user reminder naturally."""
     raw_md = await _load_persona_markdown(db, persona_id)
 
-    s_cur = await db.execute(
-        "SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name')"
-    )
-    s_map = {str(r["key"]): str(r["value"]) for r in await s_cur.fetchall()}
-    user_name = s_map.get("user_name") or "Master"
-    bot_name = s_map.get("bot_name") or "W.A.S.A.T."
-
-    persona_text = raw_md.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
+    user_name, bot_name = await load_persona_var_values(db)
+    persona_text = render_persona_placeholders(raw_md, user_name=user_name, bot_name=bot_name)
     l1_block = await format_l1_profile_markdown(db)
 
     sys_content = (

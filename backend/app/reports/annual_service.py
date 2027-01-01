@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 import aiosqlite
 from app.agent.persona import ensure_default_persona, resolve_active_persona_id
+from app.core.persona_vars import load_persona_var_values, render_persona_placeholders
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_role
 from app.reports.annual_aggregator import aggregate_annual_bundle, build_question_clues
@@ -41,7 +42,9 @@ async def _resolve_persona(
         row = await (await db.execute("SELECT id, name, content_md FROM personas WHERE is_active = 1 LIMIT 1")).fetchone()
     if row is None:
         return 1, "W.A.S.A.T.", "You are a warm, thoughtful life companion."
-    return int(row["id"]), str(row["name"]), str(row["content_md"])
+    p_name = str(row["name"])
+    u_name, b_name = await load_persona_var_values(db, fallback_bot_name=p_name)
+    return int(row["id"]), p_name, render_persona_placeholders(str(row["content_md"]), user_name=u_name, bot_name=b_name)
 
 
 async def _load_answers_map(db: aiosqlite.Connection, review_id: int) -> dict[str, str]:
@@ -141,7 +144,8 @@ async def generate_annual_review(
     if s_date > e_date:
         raise ValueError("start_date must be <= end_date")
 
-    locked_pid, _, persona_md = await _resolve_persona(db, persona_id)
+    locked_pid, p_name, persona_md = await _resolve_persona(db, persona_id)
+    u_name, b_name = await load_persona_var_values(db, fallback_bot_name=p_name)
     stats, memory_ctx, clues = await aggregate_annual_bundle(
         db, year, s_date, e_date, bypass_cache=bypass_cache
     )
@@ -166,6 +170,7 @@ async def generate_annual_review(
     except (LLMConfigurationError, OSError, ValueError, KeyError) as exc:
         logger.warning("Annual review LLM unavailable, using deterministic fallback: %s", exc)
 
+    letter = render_persona_placeholders(letter, user_name=u_name, bot_name=b_name)
     now_iso = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     await db.execute(
         """
@@ -255,7 +260,8 @@ async def synthesize_annual_reflections(
 
     title_map = get_question_title_map()
     pairs = [(qid, title_map.get(qid, qid), text) for qid, text in sorted(answers.items())]
-    _, _, persona_md = await _resolve_persona(db, persona_id or row["persona_id"])
+    _, p_name, persona_md = await _resolve_persona(db, persona_id or row["persona_id"])
+    u_name, b_name = await load_persona_var_values(db, fallback_bot_name=p_name)
     sys_prompt, user_prompt = build_synthesis_prompts(year, persona_md, pairs)
 
     synthesis_md = (
@@ -274,6 +280,7 @@ async def synthesize_annual_reflections(
     except (LLMConfigurationError, OSError, ValueError, KeyError) as exc:
         logger.warning("Reflection synthesis LLM offline, using fallback: %s", exc)
 
+    synthesis_md = render_persona_placeholders(synthesis_md, user_name=u_name, bot_name=b_name)
     await db.execute(
         "UPDATE annual_reviews SET reflection_synthesis_md = ?, updated_at = datetime('now') WHERE id = ?",
         (synthesis_md, row["id"]),

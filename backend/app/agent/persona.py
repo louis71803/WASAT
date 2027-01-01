@@ -25,6 +25,7 @@ from app.agent.schemas import (
     PersonaUpdateRequest,
 )
 from app.core.config import get_settings
+from app.core.persona_vars import load_persona_var_values, render_persona_placeholders
 from app.finance.service import get_finance_options
 
 __all__ = [
@@ -246,16 +247,15 @@ async def build_system_prompt(
     cfg_rows = await (
         await db.execute(
             "SELECT key, value FROM app_settings "
-            "WHERE key IN ('user_name', 'bot_name', 'timezone', 'chat_bubble_split_enabled')"
+            "WHERE key IN ('timezone', 'chat_bubble_split_enabled')"
         )
     ).fetchall()
     cfg = {r["key"]: str(r["value"]) for r in cfg_rows}
-    user_name = cfg.get("user_name") or "Master"
-    bot_name = cfg.get("bot_name") or "W.A.S.A.T."
+    user_name, bot_name = await load_persona_var_values(db)
     tz_name = cfg.get("timezone") or get_settings().wasat_timezone
     bubble_split_on = cfg.get("chat_bubble_split_enabled", "true").strip().lower() not in ("0", "false", "no", "off")
 
-    rendered = raw_md.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
+    rendered = render_persona_placeholders(raw_md, user_name=user_name, bot_name=bot_name)
     temporal_section = format_temporal_context(tz_name, now_utc=now_utc)
     if is_first_conversation:
         temporal_section += "\n- First Conversation: true (Remind once about Persona Editor)"
@@ -264,7 +264,7 @@ async def build_system_prompt(
     sections = [rendered.strip()]
     if "Core Accounting Rules (Max 2-Turn HITL Confirmation)" not in rendered:
         sections.append(
-            CORE_TOOL_SAFETY_GUARD_MD.replace("{{USER_NAME}}", user_name).replace("{{BOT_NAME}}", bot_name)
+            render_persona_placeholders(CORE_TOOL_SAFETY_GUARD_MD, user_name=user_name, bot_name=bot_name)
         )
     sections.append(f"## Temporal & Timezone Context\n{temporal_section}")
     sections.append(ANTI_SLOP_STYLE_MD)

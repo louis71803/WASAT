@@ -8,6 +8,7 @@ import aiosqlite
 from app.agent.daily_rotation import append_proactive_message_to_daily_conversation
 from app.agent.persona import ensure_default_persona, resolve_active_persona_id
 from app.core.events import ProactiveMessageEvent, event_bus
+from app.core.persona_vars import load_persona_var_values, render_persona_placeholders
 from app.notifications.service import create_notification
 from app.reports.aggregator import aggregate_monthly_metrics
 from app.reports.monthly_writer import generate_llm_summary_md
@@ -44,7 +45,12 @@ async def _resolve_persona_meta(
         ).fetchone()
     if row is None:
         return 1, "W.A.S.A.T.", "You are a warm, thoughtful life companion."
-    return int(row["id"]), str(row["name"]), str(row["content_md"])
+    p_name = str(row["name"])
+    user_name, bot_name = await load_persona_var_values(db, fallback_bot_name=p_name)
+    rendered_md = render_persona_placeholders(
+        str(row["content_md"]), user_name=user_name, bot_name=bot_name
+    )
+    return int(row["id"]), p_name, rendered_md
 
 
 async def generate_monthly_report(
@@ -57,8 +63,10 @@ async def generate_monthly_report(
 ) -> MonthlyReportResponse:
     """Generate, persist (UPSERT preserving reflection_json), and optionally push monthly report."""
     locked_pid, persona_name, persona_md = await _resolve_persona_meta(db, persona_id)
+    user_name, bot_name = await load_persona_var_values(db, fallback_bot_name=persona_name)
     metrics = await aggregate_monthly_metrics(db, month_str, bypass_cache=bypass_cache)
-    summary_md = await generate_llm_summary_md(db, metrics, persona_md=persona_md)
+    raw_summary = await generate_llm_summary_md(db, metrics, persona_md=persona_md)
+    summary_md = render_persona_placeholders(raw_summary, user_name=user_name, bot_name=bot_name)
     now_iso = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     cur = await db.execute(

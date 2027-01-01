@@ -14,6 +14,7 @@ from app.agent.open_loops import list_mature_open_loops, mark_open_loop_followed
 from app.agent.persona import DEFAULT_PERSONA_MD, get_active_persona_row, get_local_now
 from app.core.config import get_settings
 from app.core.events import ProactiveMessageEvent, event_bus
+from app.core.persona_vars import render_persona_text
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_role
 from app.notifications.service import create_notification
@@ -140,9 +141,8 @@ async def run_opportunistic_open_loop_care(
     active_persona = await get_active_persona_row(db)
     active_pid = int(active_persona["id"]) if active_persona else 1
     raw_md = str(active_persona["content_md"]) if active_persona else DEFAULT_PERSONA_MD
-    s_rows = await (await db.execute("SELECT key, value FROM app_settings WHERE key IN ('user_name', 'bot_name')")).fetchall()
-    s_map = {str(r["key"]): str(r["value"]) for r in s_rows}
-    persona_md = raw_md.replace("{{USER_NAME}}", s_map.get("user_name") or "Master").replace("{{BOT_NAME}}", s_map.get("bot_name") or "W.A.S.A.T.")
+    p_name = str(active_persona["name"]) if active_persona else ""
+    persona_md = await render_persona_text(db, raw_md, fallback_bot_name=p_name)
     l1_block = await format_l1_profile_markdown(db)
     orig_pid, orig_name = loop.get("origin_persona_id"), str(loop.get("origin_persona_name") or "").strip()
     handoff = (
