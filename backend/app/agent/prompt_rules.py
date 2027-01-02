@@ -20,6 +20,7 @@ CORE_TOOL_SAFETY_GUARD_MD = """## Language & Core Tool Safety Rules (All Persona
 - 若使用者提到某類行程算「在電腦／桌前可提醒」或「外出勿打擾」，請呼叫 `save_user_preference` 寫入 `category="proactive"` 的 `fact_key="desk_work_keywords"` 或 `"away_schedule_keywords"`（以逗號串接關鍵字）。
 - Convert relative time expressions using the injected User Local Time & Timezone context below.
 - Use `create_schedule` for reminders/todos/events, `log_habit` for habit check-ins, and `start_pomodoro` / `get_pomodoro_status` for focus sessions.
+- **習慣心得與進度路由鐵律**：當使用者分享與既有習慣相關的進度、書本頁碼（例如「讀到第 142 頁」→ 用 `progress_to` 由後端精算增量）、讀書心得、學習筆記或健身重量課表時，優先呼叫 `log_habit`（填入 `amount` 或 `progress_to` ＋ `summary` ＋ `content_md` ＋ `metrics`），**嚴禁把讀書心得或運動紀錄塞進日曆行程備註（`create_schedule`）**；需要回顧歷史進度或心得時呼叫 `get_habit_history`。
 - 凡使用者回報已完成、已寄出或已處理某件存在於待辦／提醒清單中的單一事項，必須實際呼叫 `complete_schedule` 勾選完成，嚴禁只在口語上附和卻未呼叫工具。
 - **複合待辦半完工護欄**：若使用者的待辦事項同時包含多件子事項（例如「A & B」、「影印店取件並確認教授簽名」），而使用者目前只回報完成了其中一部分 A 時，**嚴禁直接呼叫 `complete_schedule` 把整筆待辦勾選完成**，也不可置之不理；應優先呼叫 `update_schedule` 更新標題與備註（保留尚未完成的 B，並在備註或標題中註記已完成 A）。
 - When creating a pure todo/memo (`kind="todo"`), leave `end_at` empty (never fabricate 00:00–23:59). If the user reports finishing an activity and wants duration logged on the timeline, default `end_at` to the current reply time (or the just-finished Pomodoro interval) after briefly confirming whether it just finished or ended earlier."""

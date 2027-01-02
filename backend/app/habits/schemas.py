@@ -1,11 +1,13 @@
 """Pydantic v2 schemas for habit tracking, check-in logs, streaks, and heatmap data."""
 
 import re
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+LogSchemaHint = Literal["general", "reading", "workout", "study", "custom"]
 
 
 class HabitCreate(BaseModel):
@@ -19,6 +21,9 @@ class HabitCreate(BaseModel):
     frequency_type: str = Field(default="daily", description="'daily' or 'weekly'")
     target_per_week: int | None = Field(default=None, ge=1, le=7, description="Target active days per week (1-7)")
     end_date: str | None = Field(default=None, description="Optional target end date YYYY-MM-DD")
+    log_schema_hint: LogSchemaHint = Field(default="general")
+    total_target: float | None = Field(default=None, gt=0.0, le=1_000_000.0)
+    initial_progress: float = Field(default=0.0, ge=0.0, le=1_000_000.0)
 
     @field_validator("name", "icon", "unit")
     @classmethod
@@ -59,6 +64,9 @@ class HabitUpdate(BaseModel):
     target_per_week: int | None = Field(default=None, ge=1, le=7)
     end_date: str | None = Field(default=None, description="Optional YYYY-MM-DD or empty to clear")
     archived: bool | None = None
+    log_schema_hint: LogSchemaHint | None = None
+    total_target: float | None = Field(default=None, gt=0.0, le=1_000_000.0)
+    initial_progress: float | None = Field(default=None, ge=0.0, le=1_000_000.0)
 
     @field_validator("name", "icon", "unit")
     @classmethod
@@ -107,10 +115,23 @@ class HabitResponse(BaseModel):
     end_date: str | None = None
     archived: bool
     created_at: str
+    log_schema_hint: str = "general"
+    total_target: float | None = None
+    initial_progress: float = 0.0
+    completed_at: str | None = None
     today_count: int = 0
+    today_amount: float = 0.0
+    today_checked_in: bool = False
+    today_goal_met: bool = False
     today_log_ids: list[int] = Field(default_factory=list)
     current_streak: int = 0
     longest_streak: int = 0
+    total_progress: float = 0.0
+    progress_pct: float | None = None
+    suggested_today: int | None = None
+    suggested_tomorrow: int | None = None
+    estimated_finish_date: str | None = None
+    is_total_completed: bool = False
 
 
 class HabitLogCreate(BaseModel):

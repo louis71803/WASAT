@@ -13,6 +13,7 @@ from app.decision.router import router as decision_router
 from app.diary.router import router as diary_router
 from app.finance.investments_router import router as finance_investments_router
 from app.finance.router import router as finance_router
+from app.habits.entries_router import router as habit_entries_router
 from app.habits.router import router as habits_router
 from app.integrations.google.router import router as google_router
 from app.memory_consolidation.router import router as memory_consolidation_router
@@ -39,6 +40,7 @@ def register_routers(application: FastAPI) -> None:
         finance_investments_router,
         scheduler_router,
         habits_router,
+        habit_entries_router,
         diary_router,
         reports_router,
         annual_reports_router,

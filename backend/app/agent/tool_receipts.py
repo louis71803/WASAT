@@ -12,13 +12,13 @@ MAX_RECEIPT_DETAIL_CHARS = 60
 
 _QUERY_OR_PASS_THROUGH_TOOLS: frozenset[str] = frozenset({
     "list_schedules", "query_finance", "list_recent_transactions", "get_finance_options",
-    "search_memory", "search_diary", "list_attachments", "list_habits",
+    "search_memory", "search_diary", "list_attachments", "list_habits", "get_habit_history",
     "get_pomodoro_status", "plan_forget_memory", "execute_forget_plan", "send_attachment",
     "send_sticker", "web_search", "read_webpage",
 })
 _CONCISE_TONE_QUERY_TOOLS: frozenset[str] = frozenset({
     "list_schedules", "query_finance", "list_recent_transactions", "search_memory",
-    "search_diary", "list_attachments", "list_habits", "get_pomodoro_status",
+    "search_diary", "list_attachments", "list_habits", "get_habit_history", "get_pomodoro_status",
 })
 _ERROR_STATUSES: frozenset[str] = frozenset({
     "error", "not_found", "exists", "rejected_same_turn", "rejected_by_decision_guard",
@@ -105,8 +105,15 @@ def _extract_detail(tool_name: str, args: dict[str, Any], data: dict[str, Any]) 
     if tool_name == "log_habit":
         log = _dict_of(data, "log")
         name = str(log.get("habit_name") or args.get("habit_name") or "").strip()
+        amt_raw = data.get("amount_logged")
+        unit = str(data.get("unit") or "").strip()
+        amt_txt = f"+{_fmt_amount(amt_raw)}{unit}" if amt_raw is not None else ""
+        summ = str(data.get("summary") or "").strip()
+        t_prog, t_targ = data.get("total_progress"), data.get("total_target")
+        prog_txt = f"總進度 {_fmt_amount(t_prog)}/{_fmt_amount(t_targ)}" if t_targ else ""
         streak = log.get("current_streak")
-        return f"{name} · 連續 {streak}" if streak is not None else name
+        parts = [p for p in (name, amt_txt, prog_txt or (f"連續 {streak}" if streak is not None else ""), summ) if p]
+        return " · ".join(parts)
     if tool_name == "create_habit":
         return str(_dict_of(data, "habit").get("name") or args.get("name") or "").strip()
     if tool_name == "write_diary":

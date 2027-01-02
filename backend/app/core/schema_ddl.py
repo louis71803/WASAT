@@ -1,5 +1,6 @@
 """Core business database schema DDL for SQLite state core."""
 
+from app.core.schema_ddl_habits import HABIT_ENTRIES_SCHEMA_SQL
 from app.core.schema_ddl_living import LIVING_COMPANION_SCHEMA_SQL
 from app.core.schema_ddl_memory import (
     ATTACHMENTS_SCHEMA_SQL,
@@ -229,6 +230,7 @@ ALL_SCHEMA_STATEMENTS = (
     ATTACHMENTS_SCHEMA_SQL,
     LIVING_COMPANION_SCHEMA_SQL,
     REVIEWS_SCHEMA_SQL,
+    HABIT_ENTRIES_SCHEMA_SQL,
 )
 SCHEMA_SQL = "\n".join(ALL_SCHEMA_STATEMENTS)
 

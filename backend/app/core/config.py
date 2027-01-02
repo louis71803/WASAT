@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "W.A.S.A.T."
-    app_version: str = "0.24.0"
+    app_version: str = "0.24.1"
     wasat_env: str = Field(default="development", validation_alias="WASAT_ENV")
     wasat_host: str = Field(default="0.0.0.0", validation_alias="WASAT_HOST")
     wasat_port: int = Field(default=8000, validation_alias="WASAT_PORT")

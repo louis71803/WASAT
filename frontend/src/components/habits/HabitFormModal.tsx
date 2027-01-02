@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import type { HabitCreate, HabitResponse } from "@/api/habits";
-import { WarmDatePicker } from "@/components/common/WarmDatePicker";
+import type { HabitCreate, HabitResponse, LogSchemaHint } from "@/api/habits";
 import { HabitAppearanceFields } from "@/components/habits/HabitAppearanceFields";
+import { HabitTargetFields } from "@/components/habits/HabitTargetFields";
 
 interface Props {
   open: boolean;
@@ -11,8 +11,6 @@ interface Props {
   onClose: () => void;
   onSubmit: (payload: HabitCreate) => Promise<void>;
 }
-
-const PRESET_UNITS = ["次", "分鐘", "杯", "頁", "公里"];
 
 export const HabitFormModal: React.FC<Props> = ({
   open,
@@ -22,12 +20,15 @@ export const HabitFormModal: React.FC<Props> = ({
 }) => {
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("💪");
-  const [color, setColor] = useState("#22C55E");
+  const [color, setColor] = useState("#4F8A6E");
   const [unit, setUnit] = useState("次");
   const [targetPerDay, setTargetPerDay] = useState(1);
   const [frequencyType, setFrequencyType] = useState<"daily" | "weekly">("daily");
   const [targetPerWeek, setTargetPerWeek] = useState(4);
   const [endDate, setEndDate] = useState("");
+  const [logSchemaHint, setLogSchemaHint] = useState<LogSchemaHint>("general");
+  const [totalTarget, setTotalTarget] = useState("");
+  const [initialProgress, setInitialProgress] = useState("0");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,15 +42,21 @@ export const HabitFormModal: React.FC<Props> = ({
       setFrequencyType((initialHabit.frequency_type as "daily" | "weekly") || "daily");
       setTargetPerWeek(initialHabit.target_per_week || 4);
       setEndDate(initialHabit.end_date || "");
+      setLogSchemaHint(initialHabit.log_schema_hint || "general");
+      setTotalTarget(initialHabit.total_target ? String(initialHabit.total_target) : "");
+      setInitialProgress(String(initialHabit.initial_progress ?? 0));
     } else {
       setName("");
       setIcon("💪");
-      setColor("#22C55E");
+      setColor("#4F8A6E");
       setUnit("次");
       setTargetPerDay(1);
       setFrequencyType("daily");
       setTargetPerWeek(4);
       setEndDate("");
+      setLogSchemaHint("general");
+      setTotalTarget("");
+      setInitialProgress("0");
     }
     setError(null);
   }, [initialHabit, open]);
@@ -62,6 +69,13 @@ export const HabitFormModal: React.FC<Props> = ({
       setError("請輸入習慣名稱");
       return;
     }
+    const parsedTotal = totalTarget.trim() ? Number(totalTarget) : null;
+    if (parsedTotal !== null && (!Number.isFinite(parsedTotal) || parsedTotal <= 0)) {
+      setError("有限總量目標須為大於 0 的數字");
+      return;
+    }
+    const parsedInit = Math.max(0, Number(initialProgress) || 0);
+
     setSubmitting(true);
     setError(null);
     try {
@@ -74,6 +88,9 @@ export const HabitFormModal: React.FC<Props> = ({
         frequency_type: frequencyType,
         target_per_week: frequencyType === "weekly" ? Math.max(1, Math.min(7, Number(targetPerWeek) || 1)) : null,
         end_date: endDate.trim() ? endDate.trim() : null,
+        log_schema_hint: logSchemaHint,
+        total_target: parsedTotal,
+        initial_progress: parsedInit,
       });
       onClose();
     } catch (err) {
@@ -88,39 +105,40 @@ export const HabitFormModal: React.FC<Props> = ({
       role="dialog"
       aria-modal="true"
       aria-label={initialHabit ? "編輯習慣設定" : "新增追蹤習慣"}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-base font-extrabold">
+      <div className="w-full max-w-lg rounded-3xl bg-[var(--wasat-surface)] border border-[var(--wasat-border)] shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-dashed border-[var(--wasat-border)]">
+          <h2 className="text-base font-extrabold text-[var(--wasat-text)]">
             {initialHabit ? "編輯習慣設定" : "新增追蹤習慣"}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="p-1.5 rounded-xl text-[var(--wasat-text-muted)] hover:text-[var(--wasat-text)] hover:bg-[var(--wasat-surface-muted)]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs max-h-[78vh] overflow-y-auto">
           {error && (
-            <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 font-medium">
+            <div className="p-2.5 rounded-xl bg-[#C4554D]/10 border border-[#C4554D]/30 text-[#C4554D] dark:text-[#E07A73] font-semibold">
               {error}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="font-bold text-slate-700 dark:text-slate-300">
-              習慣名稱
-            </label>
+            <label className="font-bold text-[var(--wasat-text)]">習慣名稱</label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="例如：重訓健身、閱讀 30 分鐘、喝水 2000cc"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="例如：每日閱讀《說理》、重訓健身、慢跑"
+              className="w-full px-3 py-2 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/35 text-[var(--wasat-text)] outline-none focus:border-[#D97757]"
               required
             />
           </div>
@@ -132,118 +150,37 @@ export const HabitFormModal: React.FC<Props> = ({
             onChangeColor={setColor}
           />
 
-          <div className="space-y-1.5">
-            <label className="font-bold text-slate-700 dark:text-slate-300">目標頻率模式</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setFrequencyType("daily")}
-                className={`py-2 px-3 rounded-xl border text-center font-bold transition ${
-                  frequencyType === "daily"
-                    ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
-                    : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400"
-                }`}
-              >
-                每日目標
-              </button>
-              <button
-                type="button"
-                onClick={() => setFrequencyType("weekly")}
-                className={`py-2 px-3 rounded-xl border text-center font-bold transition ${
-                  frequencyType === "weekly"
-                    ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
-                    : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400"
-                }`}
-              >
-                每週彈性目標
-              </button>
-            </div>
-          </div>
+          <HabitTargetFields
+            frequencyType={frequencyType}
+            targetPerDay={targetPerDay}
+            targetPerWeek={targetPerWeek}
+            unit={unit}
+            endDate={endDate}
+            logSchemaHint={logSchemaHint}
+            totalTarget={totalTarget}
+            initialProgress={initialProgress}
+            onChangeFrequencyType={setFrequencyType}
+            onChangeTargetPerDay={setTargetPerDay}
+            onChangeTargetPerWeek={setTargetPerWeek}
+            onChangeUnit={setUnit}
+            onChangeEndDate={setEndDate}
+            onChangeLogSchemaHint={setLogSchemaHint}
+            onChangeTotalTarget={setTotalTarget}
+            onChangeInitialProgress={setInitialProgress}
+          />
 
-          {frequencyType === "weekly" ? (
-            <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-              <label className="font-bold text-slate-700 dark:text-slate-300">每週目標天數（1～7 天）</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={7}
-                  value={targetPerWeek}
-                  onChange={(e) => setTargetPerWeek(Math.max(1, Math.min(7, Number(e.target.value) || 1)))}
-                  className="w-24 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
-                />
-                <span className="text-slate-500 text-xs">天／週（例如每週完成 4 天即算本週達標）</span>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label className="font-bold text-slate-700 dark:text-slate-300">
-                  每日目標數值
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={10000}
-                  value={targetPerDay}
-                  onChange={(e) => setTargetPerDay(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="font-bold text-slate-700 dark:text-slate-300">
-                  計量單位
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={unit}
-                    onChange={(e) => setUnit(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-1 pt-1">
-                  {PRESET_UNITS.map((u) => (
-                    <button
-                      key={u}
-                      type="button"
-                      onClick={() => setUnit(u)}
-                      className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] hover:bg-indigo-50 dark:hover:bg-indigo-950"
-                    >
-                      {u}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <label className="font-bold text-slate-700 dark:text-slate-300">
-              目標截止日期（選填，留空代表長期無期限習慣）
-            </label>
-            <WarmDatePicker
-              value={endDate}
-              onChange={setEndDate}
-              allowClear
-              placeholder="長期無期限"
-              className="w-full py-2"
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-dashed border-[var(--wasat-border)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+              className="px-4 py-2 rounded-xl border border-[var(--wasat-border)] text-[var(--wasat-text-muted)] hover:bg-[var(--wasat-surface-muted)] font-semibold"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold shadow-sm disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-[#D97757] hover:bg-[#C46344] dark:bg-[#E88D6D] text-white font-bold shadow-sm disabled:opacity-50"
             >
               {submitting ? "儲存中..." : initialHabit ? "儲存變更" : "建立習慣"}
             </button>

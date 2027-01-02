@@ -9,6 +9,7 @@ from app.core.schema_ddl import (
     DEFAULT_DESK_WHITELIST_KEYWORDS,
     DEFAULT_PROACTIVE_RULES,
 )
+from app.core.schema_ddl_habits import run_habit_migrations
 
 
 async def _get_columns(conn: aiosqlite.Connection, table: str) -> set[str]:
@@ -169,6 +170,7 @@ async def run_migrations(conn: aiosqlite.Connection) -> None:
 
     await _migrate_multi_persona_tables(conn)
     await run_review_migrations(conn)
+    await run_habit_migrations(conn)
 
     await conn.execute(
         """

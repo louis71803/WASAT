@@ -27,6 +27,7 @@ from app.agent.forget_tools import (
 )
 from app.agent.habit_tools import (
     execute_create_habit,
+    execute_get_habit_history,
     execute_list_habits,
     execute_log_habit,
 )
@@ -89,6 +90,48 @@ async def _dispatch_finance(
     else:
         return None
     return StepOutcome(data=data, next_prompt=prompt, draft_card=card)
+
+
+async def _dispatch_habit(
+    db: aiosqlite.Connection, tool_name: str, args: dict[str, Any], channel: str
+) -> StepOutcome | None:
+    if tool_name not in ("create_habit", "list_habits", "log_habit", "get_habit_history"):
+        return None
+    from app.settings.service import get_runtime_settings
+
+    if not (await get_runtime_settings(db)).feature_habits_enabled:
+        return StepOutcome(data={"error": "習慣追蹤模組目前已停用。"})
+    if tool_name == "create_habit":
+        return StepOutcome(data=await execute_create_habit(
+            db, name=str(args.get("name", "")), target_per_day=int(args.get("target_per_day", 1) or 1),
+            frequency_type=str(args.get("frequency_type", "daily") or "daily"),
+            target_per_week=int(args["target_per_week"]) if args.get("target_per_week") else None,
+            unit=str(args.get("unit", "次") or "次"), icon=str(args.get("icon", "✨") or "✨"),
+            color=str(args.get("color", "#22C55E") or "#22C55E"), end_date=args.get("end_date"),
+            log_schema_hint=str(args.get("log_schema_hint", "general") or "general"),
+            total_target=float(args["total_target"]) if args.get("total_target") is not None else None,
+            initial_progress=float(args.get("initial_progress", 0) or 0),
+        ))
+    if tool_name == "list_habits":
+        return StepOutcome(data=await execute_list_habits(db))
+    if tool_name == "get_habit_history":
+        return StepOutcome(data=await execute_get_habit_history(
+            db, habit_name=str(args.get("habit_name", "")),
+            days=int(args.get("days", 14) or 14), keyword=args.get("keyword"),
+            limit=int(args.get("limit", 10) or 10),
+        ))
+    raw_amt, raw_prog, raw_cnt = args.get("amount"), args.get("progress_to"), args.get("count")
+    return StepOutcome(data=await execute_log_habit(
+        db, habit_name=str(args.get("habit_name", "")),
+        count=int(raw_cnt) if raw_cnt is not None else None,
+        amount=float(raw_amt) if raw_amt is not None else None,
+        progress_to=float(raw_prog) if raw_prog is not None else None,
+        note=str(args.get("note", "")), summary=str(args.get("summary", "")),
+        content_md=str(args.get("content_md", "")),
+        metrics=args.get("metrics") if isinstance(args.get("metrics"), dict) else None,
+        tags=args.get("tags") if isinstance(args.get("tags"), list) else None,
+        source="discord" if channel == "discord" else "chat",
+    ))
 
 
 async def dispatch_agent_tool(
@@ -166,25 +209,9 @@ async def dispatch_agent_tool(
             ))
         if tool_name == "delete_user_preference":
             return StepOutcome(data=await delete_user_preference(db, fact_key=str(args.get("fact_key", ""))))
-        if tool_name in ("create_habit", "list_habits", "log_habit"):
-            from app.settings.service import get_runtime_settings
-
-            if not (await get_runtime_settings(db)).feature_habits_enabled:
-                return StepOutcome(data={"error": "習慣追蹤模組目前已停用。"})
-            if tool_name == "create_habit":
-                return StepOutcome(data=await execute_create_habit(
-                    db, name=str(args.get("name", "")), target_per_day=int(args.get("target_per_day", 1) or 1),
-                    frequency_type=str(args.get("frequency_type", "daily") or "daily"),
-                    target_per_week=int(args["target_per_week"]) if args.get("target_per_week") else None,
-                    unit=str(args.get("unit", "次") or "次"), icon=str(args.get("icon", "✨") or "✨"),
-                    color=str(args.get("color", "#22C55E") or "#22C55E"), end_date=args.get("end_date"),
-                ))
-            if tool_name == "list_habits":
-                return StepOutcome(data=await execute_list_habits(db))
-            return StepOutcome(data=await execute_log_habit(
-                db, habit_name=str(args.get("habit_name", "")),
-                count=int(args.get("count", 1) or 1), note=str(args.get("note", "")),
-            ))
+        hab = await _dispatch_habit(db, tool_name, args, channel)
+        if hab is not None:
+            return hab
         if tool_name in ("write_diary", "search_diary"):
             from app.settings.service import get_runtime_settings
 

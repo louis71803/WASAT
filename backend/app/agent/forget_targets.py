@@ -38,6 +38,7 @@ OPTIONAL_COUNT_KEYS = frozenset(
         "review_goals",
         "monthly_reflections",
         "annual_syntheses",
+        "habit_entries",
     }
 )
 OPTIONAL_COUNT_PAIRS: tuple[tuple[str, str], ...] = (
@@ -49,6 +50,7 @@ OPTIONAL_COUNT_PAIRS: tuple[tuple[str, str], ...] = (
     ("review_goals", "review_goal_ids"),
     ("monthly_reflections", "monthly_reflection_ids"),
     ("annual_syntheses", "annual_synthesis_ids"),
+    ("habit_entries", "habit_entry_ids"),
 )
 
 
@@ -110,6 +112,9 @@ async def collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dict
         "annual_synthesis_ids": await _scan_matching_ids(
             db, "annual_reviews", ("reflection_synthesis_md",), terms
         ),
+        "habit_entry_ids": await _scan_matching_ids(
+            db, "habit_entries", ("summary", "content_md", "tags_json", "metrics_json"), terms
+        ),
         "uncleanable_messages_count": await _count_matching_rows(db, "messages", ("content",), terms),
         "uncleanable_diaries_count": await _count_matching_rows(
             db, "diary_entries", ("title", "content", "agent_feedback"), terms
@@ -130,6 +135,7 @@ def format_forget_summary(prefix: str, counts: dict[str, int]) -> str:
             ("review_goals", "回顧目標"),
             ("monthly_reflections", "月報反思"),
             ("annual_syntheses", "年報提煉"),
+            ("habit_entries", "習慣筆記"),
         )
         if counts.get(k, 0) > 0
     )
@@ -188,5 +194,33 @@ async def delete_and_verify_targets(
             f"AND COALESCE({col}, '') != ''"
         )
         chk = await (await db.execute(chk_sql, ids)).fetchone()
+        residual += int(chk["cnt"]) if chk else 0
+
+    habit_entry_ids = [int(i) for i in payload.get("habit_entry_ids", [])]
+    if habit_entry_ids:
+        ph = ",".join("?" for _ in habit_entry_ids)
+        log_rows = await (
+            await db.execute(
+                f"SELECT habit_log_id FROM habit_entries WHERE id IN ({ph}) AND habit_log_id IS NOT NULL",
+                habit_entry_ids,
+            )
+        ).fetchall()
+        cur = await db.execute(
+            f"UPDATE habit_entries SET summary = '', content_md = '', tags_json = '[]', metrics_json = '{{}}', "
+            f"updated_at = datetime('now') WHERE id IN ({ph})",
+            habit_entry_ids,
+        )
+        deleted["habit_entries"] = cur.rowcount or 0
+        paired_log_ids = [int(r["habit_log_id"]) for r in log_rows]
+        if paired_log_ids:
+            lph = ",".join("?" for _ in paired_log_ids)
+            await db.execute(f"UPDATE habit_logs SET note = '' WHERE id IN ({lph})", paired_log_ids)
+        chk = await (
+            await db.execute(
+                f"SELECT COUNT(*) AS cnt FROM habit_entries WHERE id IN ({ph}) "
+                f"AND (summary != '' OR content_md != '' OR tags_json != '[]' OR metrics_json != '{{}}')",
+                habit_entry_ids,
+            )
+        ).fetchone()
         residual += int(chk["cnt"]) if chk else 0
     return deleted, residual

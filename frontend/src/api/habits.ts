@@ -1,5 +1,7 @@
 import { request } from "./client";
 
+export type LogSchemaHint = "general" | "reading" | "workout" | "study" | "custom";
+
 export interface HabitResponse {
   id: number;
   name: string;
@@ -14,10 +16,23 @@ export interface HabitResponse {
   end_date?: string | null;
   archived: boolean;
   created_at: string;
+  log_schema_hint?: LogSchemaHint;
+  total_target?: number | null;
+  initial_progress?: number;
+  completed_at?: string | null;
   today_count: number;
+  today_amount?: number;
+  today_checked_in?: boolean;
+  today_goal_met?: boolean;
   today_log_ids: number[];
   current_streak: number;
   longest_streak: number;
+  total_progress?: number;
+  progress_pct?: number | null;
+  suggested_today?: number | null;
+  suggested_tomorrow?: number | null;
+  estimated_finish_date?: string | null;
+  is_total_completed?: boolean;
 }
 
 export interface HabitCreate {
@@ -29,6 +44,9 @@ export interface HabitCreate {
   frequency_type?: string;
   target_per_week?: number | null;
   end_date?: string | null;
+  log_schema_hint?: LogSchemaHint;
+  total_target?: number | null;
+  initial_progress?: number;
 }
 
 export interface HabitUpdate {
@@ -41,6 +59,9 @@ export interface HabitUpdate {
   target_per_week?: number | null;
   end_date?: string | null;
   archived?: boolean;
+  log_schema_hint?: LogSchemaHint;
+  total_target?: number | null;
+  initial_progress?: number;
 }
 
 export interface HabitLogCreate {

@@ -62,9 +62,10 @@ async def create_habit(db: aiosqlite.Connection, payload: HabitCreate) -> HabitR
         """
         INSERT INTO habits (
             name, icon, color, unit, target_per_day,
-            frequency_type, target_per_week, end_date, archived, created_at
+            frequency_type, target_per_week, end_date,
+            log_schema_hint, total_target, initial_progress, archived, created_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))
         """,
         (
             payload.name,
@@ -75,6 +76,9 @@ async def create_habit(db: aiosqlite.Connection, payload: HabitCreate) -> HabitR
             payload.frequency_type,
             payload.target_per_week,
             payload.end_date,
+            payload.log_schema_hint,
+            payload.total_target,
+            payload.initial_progress,
         ),
     )
     await db.commit()
@@ -98,6 +102,8 @@ async def update_habit(
     updates = patch.model_dump(exclude_none=True)
     if "end_date" in patch.model_fields_set and patch.end_date is None:
         updates["end_date"] = None
+    if "total_target" in patch.model_fields_set and patch.total_target is None:
+        updates["total_target"] = None
     if not updates:
         return existing
 
@@ -123,7 +129,8 @@ async def update_habit(
 
 
 async def delete_habit(db: aiosqlite.Connection, habit_id: int) -> bool:
-    """Delete a habit and cascade-remove its logs."""
+    """Delete a habit and cascade-remove its logs and entries."""
+    await db.execute("DELETE FROM habit_entries WHERE habit_id = ?", (habit_id,))
     cur = await db.execute("DELETE FROM habits WHERE id = ?", (habit_id,))
     await db.commit()
     if cur.rowcount > 0:
@@ -189,7 +196,8 @@ async def log_habit_checkin(
 
 
 async def delete_habit_log(db: aiosqlite.Connection, log_id: int) -> bool:
-    """Undo/delete a specific habit check-in log entry."""
+    """Undo/delete a specific habit check-in log entry and any 1:1 paired habit_entries row."""
+    await db.execute("DELETE FROM habit_entries WHERE habit_log_id = ?", (log_id,))
     cur = await db.execute("DELETE FROM habit_logs WHERE id = ?", (log_id,))
     await db.commit()
     return cur.rowcount > 0

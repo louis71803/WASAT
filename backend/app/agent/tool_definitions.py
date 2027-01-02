@@ -18,6 +18,7 @@ from app.agent.forget_tools import (
 )
 from app.agent.habit_tools import (
     CREATE_HABIT_SCHEMA,
+    GET_HABIT_HISTORY_SCHEMA,
     LIST_HABITS_SCHEMA,
     LOG_HABIT_SCHEMA,
 )
@@ -81,6 +82,7 @@ TOOLS_BY_DOMAIN: dict[str, list[dict[str, Any]]] = {
         CREATE_HABIT_SCHEMA,
         LIST_HABITS_SCHEMA,
         LOG_HABIT_SCHEMA,
+        GET_HABIT_HISTORY_SCHEMA,
     ],
     "attachment": [
         PIN_ATTACHMENT_SCHEMA,
@@ -134,6 +136,7 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     CREATE_HABIT_SCHEMA,
     LIST_HABITS_SCHEMA,
     LOG_HABIT_SCHEMA,
+    GET_HABIT_HISTORY_SCHEMA,
     WRITE_DIARY_SCHEMA,
     SEARCH_DIARY_SCHEMA,
     ACKNOWLEDGE_NOTIFICATION_SCHEMA,
