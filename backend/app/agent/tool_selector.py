@@ -1,8 +1,7 @@
-"""10-domain dynamic tool selector, active state locks, and feature-toggle filter."""
+"""10-domain dynamic tool selector, active state locks (Locks 1–9), and feature-toggle filter."""
 
 from __future__ import annotations
 
-import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -11,54 +10,28 @@ import aiosqlite
 from app.agent.schemas import AttachmentSummary
 from app.agent.tool_definitions import (
     SAVE_USER_PREFERENCE_SCHEMA,
-    TOOL_NAME_TO_DOMAIN,
     TOOLS_BY_DOMAIN,
+)
+from app.agent.turn_locks import (
+    IMPLICIT_COMPLETION_RE,
+    clip_todo_hint,
+    extract_last_turn_tool_domains,
+    has_implicit_completion_cue,
+    has_non_gif_web_url,
+    has_recall_backref_cue,
+    has_sticker_request_cue,
+    match_pending_todos_by_text,
 )
 from app.notifications.service import list_recent_pending_notifications
 from app.scheduler.pomodoro import pomodoro_manager
 from app.settings.service import get_runtime_settings
 from app.stickers.config import is_sticker_enabled
 from app.web_radar.config import is_web_radar_enabled
-from app.web_radar.firewall import extract_urls_from_text
 
-_IMPLICIT_COMPLETION_RE = re.compile(
-    r"發給|寄給|寄出|傳給|交了|送出|做完|弄好|搞定|處理完|寫完|填完|買好|剛發|剛寄|剛交|已經.*了"
-)
-_STICKER_LOCK_RE = re.compile(r"梗圖|貼圖|表情包|動圖|giphy|klipy|\bgif\b|鬥圖", re.IGNORECASE)
-_GIF_CDN_URL_RE = re.compile(
-    r"^https?://(?:(?:media\d*|c|static)\.)?"
-    r"(?:tenor\.com|giphy\.com|klipy\.com|media\.discordapp\.net|cdn\.discordapp\.com)/",
-    re.IGNORECASE,
-)
-
-
-def _has_non_gif_web_url(text: str) -> bool:
-    """Return True if text contains at least one URL that is not a pure GIF picker / image CDN link."""
-    urls = extract_urls_from_text(text)
-    return any(not _GIF_CDN_URL_RE.match(u.strip()) for u in urls)
-
-
-def _extract_last_turn_tool_domains(history: list[dict[str, Any]]) -> set[str]:
-    """Scan the latest assistant/tool sequence before the current turn for sticky tool domains."""
-    sticky: set[str] = set()
-    for msg in reversed(history):
-        role = str(msg.get("role") or "")
-        if role == "user":
-            break
-        if role == "tool":
-            tname = str(msg.get("name") or "")
-            dom = TOOL_NAME_TO_DOMAIN.get(tname)
-            if dom:
-                sticky.add(dom)
-        elif role == "assistant":
-            for tc in msg.get("tool_calls") or []:
-                if isinstance(tc, dict):
-                    fn = tc.get("function")
-                    tname = str(fn.get("name") or "") if isinstance(fn, dict) else ""
-                    dom = TOOL_NAME_TO_DOMAIN.get(tname)
-                    if dom:
-                        sticky.add(dom)
-    return sticky
+# Backward-compatible aliases for tests importing internal symbols
+_IMPLICIT_COMPLETION_RE = IMPLICIT_COMPLETION_RE
+_extract_last_turn_tool_domains = extract_last_turn_tool_domains
+_has_non_gif_web_url = has_non_gif_web_url
 
 
 async def collect_active_state_locks(
@@ -70,7 +43,7 @@ async def collect_active_state_locks(
     fast_path: bool = False,
     user_message: str = "",
 ) -> tuple[set[str], list[str]]:
-    """Gather 5 zero-cost (<1ms) active state hard locks without making any external HTTP calls."""
+    """Gather zero-cost (<1ms) active state hard locks (Locks 1–9) without external HTTP calls."""
     locked: set[str] = set()
     hints: list[str] = []
 
@@ -116,7 +89,7 @@ async def collect_active_state_locks(
     if pomodoro_manager.get_status().status in ("running", "paused"):
         locked.add("schedule")
         hints.append("active_pomodoro")
-    sticky_domains = _extract_last_turn_tool_domains(history)
+    sticky_domains = extract_last_turn_tool_domains(history)
     if sticky_domains:
         locked.update(sticky_domains)
         hints.append(f"prev_tools:{','.join(sorted(sticky_domains))}")
@@ -134,7 +107,7 @@ async def collect_active_state_locks(
             elif att.file_category == "schedule_poster":
                 locked.add("schedule")
 
-    # Lock 6: Implicit task completion report when pending todos/reminders exist (<1ms SQLite)
+    # Lock 6: Implicit completion report OR Vision-excerpt <-> pending todo match (<1ms SQLite)
     try:
         todo_rows = await (
             await db.execute(
@@ -142,35 +115,69 @@ async def collect_active_state_locks(
                 SELECT title FROM schedule_items
                 WHERE status = 'pending' AND kind IN ('todo', 'reminder')
                 ORDER BY COALESCE(start_at, remind_at, created_at) ASC
-                LIMIT 3
+                LIMIT 15
                 """
             )
         ).fetchall()
     except aiosqlite.OperationalError:
         todo_rows = []
     if todo_rows:
-        short_titles = [
-            (t[:23] + "…" if len(t) > 24 else t)
-            for t in (str(r["title"] or "").strip() for r in todo_rows)
-            if t
-        ]
-        if user_message and _IMPLICIT_COMPLETION_RE.search(user_message):
+        all_titles = [str(r["title"] or "").strip() for r in todo_rows if str(r["title"] or "").strip()]
+        vision_texts = [a.extracted_text for a in bound_attachments if a.extracted_text]
+        vision_matched, user_matched = match_pending_todos_by_text(
+            all_titles, vision_texts=vision_texts, user_message=user_message
+        )
+        if has_implicit_completion_cue(user_message):
             locked.add("schedule")
             hints.append("implicit_task_completion")
-        if short_titles:
-            hints.append(f"Pending todos: [{'; '.join(short_titles)}]")
+        if vision_matched:
+            locked.add("schedule")
+            matched_clips = [clip_todo_hint(t) for t in vision_matched[:3]]
+            hints.append(f"vision_matched_todos: [{'; '.join(matched_clips)}]")
+
+        prioritized: list[str] = []
+        for title in (*vision_matched, *user_matched, *all_titles):
+            if title not in prioritized:
+                prioritized.append(title)
+            if len(prioritized) >= 3:
+                break
+        if prioritized:
+            hints.append(f"Pending todos: [{'; '.join(clip_todo_hint(t) for t in prioritized)}]")
 
     # Lock 7: Explicit user URL with Web Radar enabled -> auto-lock web_search domain (skip pure GIF CDN links)
-    if user_message and _has_non_gif_web_url(user_message) and await is_web_radar_enabled(db):
+    if user_message and has_non_gif_web_url(user_message) and await is_web_radar_enabled(db):
         locked.add("web_search")
         hints.append("user_url_present")
 
     # Lock 8: Sticker/GIF request with sticker module enabled -> auto-lock attachment domain
-    if user_message and _STICKER_LOCK_RE.search(user_message) and await is_sticker_enabled(db):
+    if has_sticker_request_cue(user_message) and await is_sticker_enabled(db):
         locked.add("attachment")
         hints.append("sticker_request")
 
+    # Lock 9: Historical backref keywords -> lock memory_search and force Gate 1 needs_recall=True
+    if has_recall_backref_cue(user_message):
+        locked.add("memory_search")
+        hints.append("recall_backref")
+
     return locked, hints
+
+
+def resolve_turn_decision_outcome(
+    turn_decision: Any,
+    lock_hints: list[str],
+) -> tuple[set[str] | None, bool, str, str]:
+    """Merge Gate 1 routing verdict with Lock 9 force-recall flag into turn routing state."""
+    force_recall = "recall_backref" in lock_hints
+    if turn_decision.used_fallback:
+        return None, True, "", "neutral"
+    selected_domains: set[str] | None = set(turn_decision.tool_domains)
+    needs_recall = bool(turn_decision.needs_memory_recall) or force_recall
+    tone_guidance = format_turn_guidance_hint(
+        turn_decision.user_mood_energy,
+        turn_decision.tone_hint,
+        turn_decision.target_file_categories,
+    )
+    return selected_domains, needs_recall, tone_guidance, str(turn_decision.user_mood_energy)
 
 
 def build_recent_history_summary(history: list[dict[str, Any]], max_turns: int = 3) -> str:

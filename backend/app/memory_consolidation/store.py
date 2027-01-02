@@ -248,12 +248,18 @@ async def apply_inferred_open_loops(
             delay_h = max(1, min(168, int(item.get("follow_up_after_hours", 24))))
         except (TypeError, ValueError):
             delay_h = 24
+        raw_exp_days = item.get("expires_in_days", 14)
+        try:
+            expires_days = max(1, min(30, int(14 if raw_exp_days is None else raw_exp_days)))
+        except (TypeError, ValueError):
+            expires_days = 14
         created = await create_open_loop(
             db,
             title=title,
             context_note=note,
             category=cat,
             follow_up_after_hours=delay_h,
+            expires_in_days=expires_days,
             origin_persona_id=default_persona_id,
             now_utc=now_utc,
         )

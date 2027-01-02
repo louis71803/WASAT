@@ -9,6 +9,8 @@ from app.agent.persona import get_local_now
 from app.core.config import get_settings
 
 CONTINUITY_MSG_THRESHOLD = 6
+CONTINUITY_COMPACT_THRESHOLD = 16
+CONTINUITY_COMPACT_MAX_CHARS = 120
 CONTINUITY_LOOKBACK_HOURS = 48
 HANDOFF_LOOKBACK_HOURS = 24
 CONTINUITY_MAX_SAME = 4
@@ -110,6 +112,25 @@ def _format_section(
     return ("\n".join([*header, *entries]), used) if entries else (None, 0)
 
 
+def _format_compact_tail_memo(rows: list[aiosqlite.Row], max_chars: int = CONTINUITY_COMPACT_MAX_CHARS) -> str:
+    """Build a concise <=120-char tail memo for mid-conversation turns (msgs 6..15)."""
+    snippets: list[str] = []
+    for r in reversed(rows):
+        cleaned = restore_bubble_separators_for_history(str(r["content"] or "")).replace("\n", " ").strip()
+        if not cleaned:
+            continue
+        role_tag = "U" if str(r["role"]) == "user" else "A"
+        snippets.append(f"{role_tag}:{cleaned[:60]}")
+        if len(snippets) >= 2:
+            break
+    if not snippets:
+        return ""
+    body = " / ".join(reversed(snippets))
+    if len(body) > max_chars:
+        body = body[: max(1, max_chars - 1)].rstrip() + "…"
+    return f"## Previous Day Tail Memo (Compact, Read-Only)\n- {body}"
+
+
 async def build_previous_day_context_block(
     db: aiosqlite.Connection,
     current_conv_id: int,
@@ -117,8 +138,8 @@ async def build_previous_day_context_block(
     now_utc: datetime | None = None,
     persona_id: int | None = None,
 ) -> str:
-    """Return same-persona continuity (48h archived) + cross-persona handoff (24h) when fresh (< 6 msgs)."""
-    if current_msg_count >= CONTINUITY_MSG_THRESHOLD:
+    """Return full continuity (<6 msgs), compact <=120-char tail memo (6..15 msgs), or '' (>=16 msgs)."""
+    if current_msg_count >= CONTINUITY_COMPACT_THRESHOLD:
         return ""
 
     cur_now = _ensure_utc(now_utc)
@@ -143,6 +164,12 @@ async def build_previous_day_context_block(
         same_rows = list(await (await db.execute(same_sql, (current_conv_id,))).fetchall())
 
     same_conv = await _find_recent_nonempty_conv(db, same_rows, cur_now - timedelta(hours=CONTINUITY_LOOKBACK_HOURS))
+    if current_msg_count >= CONTINUITY_MSG_THRESHOLD:
+        if same_conv is None:
+            return ""
+        tail = await _fetch_tail_messages(db, int(same_conv["id"]), 3)
+        return _format_compact_tail_memo(tail, max_chars=CONTINUITY_COMPACT_MAX_CHARS)
+
     if same_conv is not None:
         tail = await _fetch_tail_messages(db, int(same_conv["id"]), CONTINUITY_MAX_SAME)
         sec, used = _format_section(
@@ -194,6 +221,8 @@ async def build_previous_day_context_block(
 
 
 __all__ = [
+    "CONTINUITY_COMPACT_MAX_CHARS",
+    "CONTINUITY_COMPACT_THRESHOLD",
     "CONTINUITY_LOOKBACK_HOURS",
     "CONTINUITY_MAX_HANDOFF",
     "CONTINUITY_MAX_SAME",

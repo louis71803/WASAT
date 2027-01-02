@@ -11,6 +11,10 @@ from app.agent.recall_format import (
     format_auto_recall_block,
     format_local_timestamp,
 )
+from app.agent.recall_query import (
+    extract_recall_subqueries,
+    merge_highest_score_hits,
+)
 from app.agent.schemas import MemorySearchHit
 from app.agent.semantic_config import get_semantic_runtime_config
 from app.agent.tombstones import is_text_blocked_by_hashes, load_tombstone_hashes
@@ -255,14 +259,12 @@ async def build_auto_recall_block(
         excluded_ids = {int(r["id"]) for r in await cur.fetchall()}
 
     overfetch = max(cfg.auto_recall_top_k * 3, 10)
-    hits = await search_vectors(
-        db,
-        cleaned,
-        limit=overfetch,
-        min_score=cfg.auto_recall_min_score,
-        exclude_recent_message_ids=excluded_ids,
-        timeout=AUTO_RECALL_TIMEOUT_SEC,
-    )
+    subqueries = extract_recall_subqueries(cleaned, max_queries=3)
+    kw_args = {"limit": overfetch, "min_score": cfg.auto_recall_min_score, "exclude_recent_message_ids": excluded_ids, "timeout": AUTO_RECALL_TIMEOUT_SEC}
+    if len(subqueries) <= 1:
+        hits = await search_vectors(db, cleaned, **kw_args)
+    else:
+        hits = merge_highest_score_hits([await search_vectors(db, sq, **kw_args) for sq in subqueries])
     if not hits:
         return ""
     tombstones = await load_tombstone_hashes(db)

@@ -420,9 +420,14 @@ async def test_m13a_daily_shared_rotation_protection_and_continuity(isolated_tes
         discord_conv = await get_active_daily_conversation(db, create_if_missing=True)
         assert discord_conv is not None and discord_conv.id == web_resp.conversation_id
 
-        # Once current_msg_count reaches 6, continuity block stops injecting
-        empty_block = await build_previous_day_context_block(
+        # Between 6 and 15 messages, continuity narrows to a compact <=120-char tail memo; >=16 stops injecting
+        compact_block = await build_previous_day_context_block(
             db, web_resp.conversation_id, current_msg_count=6
+        )
+        assert "Previous Day Tail Memo" in compact_block
+        assert "昨晚熬夜修完資料庫了" in compact_block
+        empty_block = await build_previous_day_context_block(
+            db, web_resp.conversation_id, current_msg_count=16
         )
         assert empty_block == ""
 

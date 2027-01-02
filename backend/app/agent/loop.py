@@ -26,6 +26,7 @@ from app.agent.history import (
 from app.agent.hybrid_search import build_auto_recall_block
 from app.agent.memory import format_l1_profile_markdown
 from app.agent.persona import build_system_prompt
+from app.agent.recall_query import resolve_recall_query_text
 from app.agent.schemas import AttachmentSummary, ToolReceipt
 from app.agent.sync_runner import (
     build_decision_user_input,
@@ -42,7 +43,7 @@ from app.agent.tool_selector import (
     build_active_tools_for_turn,
     build_recent_history_summary,
     collect_active_state_locks,
-    format_turn_guidance_hint,
+    resolve_turn_decision_outcome,
 )
 from app.agent.tools import StepOutcome, dispatch_agent_tool
 from app.agent.vector_memory import MIN_MESSAGE_INDEX_LEN
@@ -119,30 +120,16 @@ async def stream_agent_chat(
             recent_summary=build_recent_history_summary(history),
             active_locks_hint=", ".join(lock_hints),
         )
-        if turn_decision.used_fallback:
-            selected_domains: set[str] | None = None
-            needs_recall = True
-            tone_guidance = ""
-        else:
-            selected_domains = set(turn_decision.tool_domains)
-            needs_recall = turn_decision.needs_memory_recall
-            tone_guidance = format_turn_guidance_hint(
-                turn_decision.user_mood_energy,
-                turn_decision.tone_hint,
-                turn_decision.target_file_categories,
-            )
-
-        recalled_block = ""
-        if needs_recall:
-            recall_query = user_message.strip() or next(
-                ((a.extracted_text or "")[:200] for a in bound_atts if a.extracted_text), ""
-            )
-            recalled_block = await build_auto_recall_block(db, recall_query, conv_id, recent_message_ids)
+        selected_domains, needs_recall, tone_guidance, mood_energy = resolve_turn_decision_outcome(turn_decision, lock_hints)
+        recalled_block = (
+            await build_auto_recall_block(db, resolve_recall_query_text(user_message, bound_atts), conv_id, recent_message_ids)
+            if needs_recall
+            else ""
+        )
 
         active_tools, final_domains = await build_active_tools_for_turn(db, selected_domains, locked_domains)
         l1_block = await format_l1_profile_markdown(db)
         prev_ctx_block = await build_previous_day_context_block(db, conv_id, current_conv_msg_count)
-        mood_energy = "neutral" if turn_decision.used_fallback else turn_decision.user_mood_energy
         living_ctx = await living_context.prepare_turn_living_context(db, conversation_id=conv_id, user_text=user_message, current_conv_msg_count=current_conv_msg_count, mood_energy=mood_energy, selected_domains=selected_domains)
         sys_prompt = await build_system_prompt(
             db, l1_profile_block=l1_block, is_first_conversation=is_first_chat,
