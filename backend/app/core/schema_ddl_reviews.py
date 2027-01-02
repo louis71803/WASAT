@@ -50,9 +50,6 @@ CREATE TABLE IF NOT EXISTS review_goals (
 CREATE INDEX IF NOT EXISTS idx_review_goals_year_status
 ON review_goals(target_year, status);
 
-CREATE INDEX IF NOT EXISTS idx_review_goals_parent
-ON review_goals(parent_goal_id);
-
 CREATE TABLE IF NOT EXISTS investment_accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
