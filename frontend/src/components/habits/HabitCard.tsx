@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Flame,
   MoreVertical,
-  NotebookPen,
   RotateCcw,
 } from "lucide-react";
 
@@ -232,20 +231,6 @@ export const HabitCard: React.FC<Props> = ({
                 </button>
               )}
 
-              {!isDemo && !useRichModalForCheckin && !habit.archived && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenQuickLog(habit);
-                  }}
-                  title="寫筆記並打卡"
-                  className="p-2 rounded-xl border border-[var(--wasat-border)] hover:border-[#D97757] hover:text-[#D97757] text-[var(--wasat-text-muted)] transition-colors"
-                >
-                  <NotebookPen className="w-3.5 h-3.5" />
-                </button>
-              )}
-
               {lastLogId !== undefined && (
                 <button
                   type="button"
@@ -269,6 +254,7 @@ export const HabitCard: React.FC<Props> = ({
           x={menuPos.x}
           y={menuPos.y}
           isArchived={habit.archived}
+          onWriteNote={!isDemo && !habit.archived ? () => onOpenQuickLog(habit) : undefined}
           onEdit={() => onEdit(habit)}
           onToggleArchive={() => onToggleArchive(habit)}
           onDelete={() => onDelete(habit.id)}
