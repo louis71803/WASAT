@@ -44,7 +44,8 @@ QUARANTINE_MARKER = "[⚠️ 可疑網頁指令已由反向防火牆隔離]"
 POST_WEB_MUTATION_LOCKED_TOOLS: frozenset[str] = frozenset({
     "propose_transaction", "confirm_transaction", "cancel_transaction_draft", "update_transaction",
     "create_schedule", "update_schedule", "complete_schedule", "delete_schedule",
-    "create_habit", "log_habit", "write_diary", "save_user_preference", "delete_user_preference",
+    "create_habit", "log_habit", "create_review_goal", "update_review_goal",
+    "write_diary", "save_user_preference", "delete_user_preference",
     "plan_forget_memory", "execute_forget_plan", "pin_attachment", "send_attachment", "acknowledge_notification",
 })
 _CGNAT_NET = ipaddress.ip_network("100.64.0.0/10")

@@ -106,7 +106,7 @@ async def collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dict
         "sticker_ids": await _scan_matching_ids(db, "sticker_assets", ("filename", "tags_json"), terms),
         "annual_answer_ids": await _scan_matching_ids(db, "annual_review_answers", ("answer_md",), terms),
         "review_goal_ids": await _scan_matching_ids(
-            db, "review_goals", ("title", "why_note", "reflection_note"), terms
+            db, "review_goals", ("title", "why_note", "reflection_note", "adjustment_log_json"), terms
         ),
         "monthly_reflection_ids": await _scan_matching_ids(db, "monthly_reports", ("reflection_json",), terms),
         "annual_synthesis_ids": await _scan_matching_ids(
@@ -177,6 +177,12 @@ async def delete_and_verify_targets(
         if table == "sticker_assets":
             await _unlink_collected_sticker_files(db, ids)
         ph = ",".join("?" for _ in ids)
+        if table == "review_goals":
+            await db.execute(
+                f"UPDATE review_goals SET parent_goal_id = NULL, updated_at = datetime('now') "
+                f"WHERE parent_goal_id IN ({ph})",
+                ids,
+            )
         cur = await db.execute(f"DELETE FROM {table} WHERE id IN ({ph})", ids)
         deleted[count_key] = cur.rowcount or 0
         chk = await (await db.execute(f"SELECT COUNT(*) AS cnt FROM {table} WHERE id IN ({ph})", ids)).fetchone()

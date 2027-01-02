@@ -25,20 +25,22 @@ interface UseDemoDirectorArgs {
   onNavigateTab: (tab: NavTab) => void;
   onForceAgentChat: () => void;
   onForceTimelineMain: () => void;
+  onForceHabitsMain?: () => void;
 }
 
 export function useDemoDirector({
   onNavigateTab,
   onForceAgentChat,
   onForceTimelineMain,
+  onForceHabitsMain,
 }: UseDemoDirectorArgs) {
   const startRequestSeq = useOnboardingDemoStore((s) => s.startRequestSeq);
   const demoActive = useOnboardingDemoStore((s) => s.active);
   const runTokenRef = useRef(0);
   const handledSeqRef = useRef(0);
   const prevStageExpandedRef = useRef<boolean | null>(null);
-  const navRef = useRef({ onNavigateTab, onForceAgentChat, onForceTimelineMain });
-  navRef.current = { onNavigateTab, onForceAgentChat, onForceTimelineMain };
+  const navRef = useRef({ onNavigateTab, onForceAgentChat, onForceTimelineMain, onForceHabitsMain });
+  navRef.current = { onNavigateTab, onForceAgentChat, onForceTimelineMain, onForceHabitsMain };
 
   const sleep = useCallback(async (ms: number, token: number): Promise<boolean> => {
     let elapsed = 0;
@@ -167,6 +169,7 @@ export function useDemoDirector({
       }
 
       if (startAct <= 2) {
+        navRef.current.onForceHabitsMain?.();
         navRef.current.onNavigateTab("habits");
         patch({
           act: 2,

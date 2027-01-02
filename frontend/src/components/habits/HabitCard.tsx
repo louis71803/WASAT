@@ -13,6 +13,7 @@ import {
 
 interface Props {
   habit: HabitResponse;
+  linkedGoalTitle?: string | null;
   onQuickLog: (id: number) => void;
   onOpenQuickLog: (habit: HabitResponse) => void;
   onOpenDetail: (habit: HabitResponse) => void;
@@ -25,6 +26,7 @@ interface Props {
 
 export const HabitCard: React.FC<Props> = ({
   habit,
+  linkedGoalTitle = null,
   onQuickLog,
   onOpenQuickLog,
   onOpenDetail,
@@ -132,6 +134,11 @@ export const HabitCard: React.FC<Props> = ({
                       </span>
                     )}
                   </p>
+                  {linkedGoalTitle && (
+                    <span className="mt-1 inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-md bg-[var(--wasat-accent-soft)] text-[#C46344] dark:text-[#E88D6D] text-[10px] font-bold truncate">
+                      🎯 {linkedGoalTitle}
+                    </span>
+                  )}
                 </div>
               </div>
 

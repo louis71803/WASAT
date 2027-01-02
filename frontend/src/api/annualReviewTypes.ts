@@ -3,10 +3,9 @@ import type {
   InvestmentAccountValuation,
   MonthlyTrendPoint,
 } from "./investments";
+import type { GoalType, ReviewGoalResponse } from "./goalsTypes";
 
-export type GoalType = "annual_goal" | "monthly_experiment" | "keep_practice";
-export type GoalStatus = "active" | "completed" | "adjusted" | "dropped";
-export type GoalMissReason = "optimistic" | "priority" | "external" | "adjusted";
+export * from "./goalsTypes";
 
 export interface AnnualQuestionItem {
   id: string;
@@ -47,70 +46,6 @@ export interface ActionSuggestionItem {
   goal_type: GoalType;
   category: string;
   why_note: string;
-}
-
-export interface GoalCoachRequest {
-  target_year: number;
-  title: string;
-  category?: string;
-  goal_type?: GoalType;
-  why_note?: string;
-  persona_id?: number | null;
-}
-
-export interface GoalCoachStep {
-  title: string;
-  goal_type: GoalType;
-  category: string;
-  why_note: string;
-  suggested_check_in_days: number;
-}
-
-export interface GoalCoachResponse {
-  coach_comment: string;
-  refined_title: string;
-  refined_why_note: string;
-  suggested_steps: GoalCoachStep[];
-}
-
-export interface ReviewGoalCreate {
-  target_year: number;
-  title: string;
-  category?: string;
-  goal_type?: GoalType;
-  why_note?: string;
-  check_in_date?: string | null;
-  status?: GoalStatus;
-  miss_reason?: GoalMissReason | null;
-  reflection_note?: string;
-}
-
-export interface ReviewGoalUpdate {
-  title?: string;
-  category?: string;
-  goal_type?: GoalType;
-  why_note?: string;
-  check_in_date?: string | null;
-  status?: GoalStatus;
-  miss_reason?: GoalMissReason | null;
-  reflection_note?: string;
-}
-
-export interface ReviewGoalResponse {
-  id: number;
-  target_year: number;
-  title: string;
-  category: string;
-  goal_type: GoalType;
-  why_note: string;
-  check_in_date: string | null;
-  status: GoalStatus;
-  miss_reason: GoalMissReason | null;
-  reflection_note: string;
-  linked_schedule_id: number | null;
-  linked_habit_id: number | null;
-  created_at: string;
-  updated_at: string;
 }
 
 export interface AnnualFinanceBundle {

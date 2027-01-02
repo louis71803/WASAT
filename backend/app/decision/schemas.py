@@ -17,6 +17,7 @@ ToolDomain = Literal[
     "notification",
     "memory_search",
     "web_search",
+    "goal",
 ]
 
 ALL_TOOL_DOMAINS: tuple[str, ...] = (
@@ -30,6 +31,7 @@ ALL_TOOL_DOMAINS: tuple[str, ...] = (
     "notification",
     "memory_search",
     "web_search",
+    "goal",
 )
 
 MoodEnergy = Literal["playful", "neutral", "tired_low", "stressed"]

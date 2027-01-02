@@ -9,7 +9,7 @@ import {
 import { decisionApi } from "@/api/decision";
 import type { PerformanceCue } from "@/stores/avatarPerformance";
 
-export type LifeEventType = "expense" | "habit" | "heavy_attachments";
+export type LifeEventType = "expense" | "habit" | "goal" | "heavy_attachments";
 
 export interface LifeEventMeta {
   category?: string;
@@ -100,6 +100,12 @@ export function buildLifeEventCue(
     return {
       expression: pickSupportedExpr(pack, ["fang_happy", "laugh", "smile"]),
       motion: "Bounce", outerParticle: "sparkle", holdMs: 4000,
+    };
+  }
+  if (eventType === "goal") {
+    return {
+      expression: pickSupportedExpr(pack, ["starry", "teary_joy", "fang_happy", "laugh"]),
+      motion: "Bounce", outerParticle: "heart", holdMs: 5000,
     };
   }
   return {

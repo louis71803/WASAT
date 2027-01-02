@@ -2,11 +2,13 @@ import type { NavTab } from "@/components/layout/Sidebar";
 
 export type TimelineSubTab = "timeline" | "reports" | "annual";
 export type AgentSubTab = "chat" | "diary";
+export type HabitsSubTab = "habits" | "goals";
 
 export interface AppRoute {
   tab: NavTab;
   timelineSub: TimelineSubTab;
   agentSub: AgentSubTab;
+  habitsSub: HabitsSubTab;
   isKnown: boolean;
 }
 
@@ -19,39 +21,47 @@ function normalizePathname(pathname: string): string {
 
 export function parseAppRoute(pathname: string, search = ""): AppRoute {
   const params = new URLSearchParams(search);
+  const base = { timelineSub: "timeline" as TimelineSubTab, agentSub: "chat" as AgentSubTab, habitsSub: "habits" as HabitsSubTab };
   if (params.has("google_auth")) {
-    return { tab: "settings", timelineSub: "timeline", agentSub: "chat", isKnown: true };
+    return { ...base, tab: "settings", isKnown: true };
   }
 
   const normalized = normalizePathname(pathname);
   switch (normalized) {
     case "/":
-      return { tab: "dashboard", timelineSub: "timeline", agentSub: "chat", isKnown: true };
+      return { ...base, tab: "dashboard", isKnown: true };
     case "/timeline":
-      return { tab: "timeline", timelineSub: "timeline", agentSub: "chat", isKnown: true };
+      return { ...base, tab: "timeline", isKnown: true };
     case "/timeline/reports":
-      return { tab: "timeline", timelineSub: "reports", agentSub: "chat", isKnown: true };
+      return { ...base, tab: "timeline", timelineSub: "reports", isKnown: true };
     case "/timeline/annual":
-      return { tab: "timeline", timelineSub: "annual", agentSub: "chat", isKnown: true };
+      return { ...base, tab: "timeline", timelineSub: "annual", isKnown: true };
     case "/habits":
-      return { tab: "habits", timelineSub: "timeline", agentSub: "chat", isKnown: true };
+      return {
+        ...base,
+        tab: "habits",
+        habitsSub: params.get("tab") === "goals" ? "goals" : "habits",
+        isKnown: true,
+      };
+    case "/habits/goals":
+      return { ...base, tab: "habits", habitsSub: "goals", isKnown: true };
     case "/agent":
-      return { tab: "agent", timelineSub: "timeline", agentSub: "chat", isKnown: true };
+      return { ...base, tab: "agent", isKnown: true };
     case "/agent/diary":
-      return { tab: "agent", timelineSub: "timeline", agentSub: "diary", isKnown: true };
+      return { ...base, tab: "agent", agentSub: "diary", isKnown: true };
     case "/settings":
-      return { tab: "settings", timelineSub: "timeline", agentSub: "chat", isKnown: true };
+      return { ...base, tab: "settings", isKnown: true };
     default:
       if (normalized.startsWith("/settings/")) {
-        return { tab: "settings", timelineSub: "timeline", agentSub: "chat", isKnown: true };
+        return { ...base, tab: "settings", isKnown: true };
       }
-      return { tab: "dashboard", timelineSub: "timeline", agentSub: "chat", isKnown: false };
+      return { ...base, tab: "dashboard", isKnown: false };
   }
 }
 
 export function buildAppPath(
   tab: NavTab,
-  sub?: TimelineSubTab | AgentSubTab
+  sub?: TimelineSubTab | AgentSubTab | HabitsSubTab
 ): string {
   switch (tab) {
     case "dashboard":
@@ -61,7 +71,7 @@ export function buildAppPath(
       if (sub === "annual") return "/timeline/annual";
       return "/timeline";
     case "habits":
-      return "/habits";
+      return sub === "goals" ? "/habits/goals" : "/habits";
     case "agent":
       return sub === "diary" ? "/agent/diary" : "/agent";
     case "settings":

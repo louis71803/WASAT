@@ -25,11 +25,13 @@ import {
 interface TimelinePageProps {
   subTab?: TimelineSubTab;
   onSubTabChange?: (next: TimelineSubTab) => void;
+  onOpenGoalsDashboard?: () => void;
 }
 
 export const TimelinePage: React.FC<TimelinePageProps> = ({
   subTab: controlledSubTab,
   onSubTabChange,
+  onOpenGoalsDashboard,
 }) => {
   const [localSubTab, setLocalSubTab] = useState<TimelineSubTab>(controlledSubTab ?? "timeline");
   const subTab: TimelineSubTab = controlledSubTab ?? localSubTab;
@@ -173,7 +175,7 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
       </div>
 
       {subTab === "annual" ? (
-        <AnnualReviewView initialYear={annualTargetYear} />
+        <AnnualReviewView initialYear={annualTargetYear} onOpenGoalsDashboard={onOpenGoalsDashboard} />
       ) : subTab === "reports" ? (
         <MonthlyReportView
           onOpenAnnualReview={(year) => {

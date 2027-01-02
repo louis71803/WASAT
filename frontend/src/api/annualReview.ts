@@ -6,8 +6,11 @@ import type {
   AnnualReviewGenerateRequest,
   AnnualReviewListItem,
   AnnualReviewResponse,
+  GoalBatchTreeCreate,
   GoalCoachRequest,
   GoalCoachResponse,
+  GoalReflectionAnchorOut,
+  ListGoalsQuery,
   ReviewGoalCreate,
   ReviewGoalResponse,
   ReviewGoalUpdate,
@@ -67,13 +70,35 @@ export const annualReviewApi = {
     return res;
   },
 
-  listGoals: (year?: number) =>
-    request<ReviewGoalResponse[]>(
-      year !== undefined ? `/api/v1/reports/goals?year=${year}` : "/api/v1/reports/goals"
+  listGoals: (yearOrQuery?: number | ListGoalsQuery) => {
+    const q: ListGoalsQuery =
+      typeof yearOrQuery === "number" ? { year: yearOrQuery } : (yearOrQuery ?? {});
+    const params = new URLSearchParams();
+    if (q.year !== undefined) params.set("year", String(q.year));
+    if (q.asTree) params.set("as_tree", "true");
+    if (q.includeHabitProgress) params.set("include_habit_progress", "true");
+    if (q.lifeDomain) params.set("life_domain", q.lifeDomain);
+    if (q.goalNature) params.set("goal_nature", q.goalNature);
+    if (q.status) params.set("status", q.status);
+    const qs = params.toString();
+    return request<ReviewGoalResponse[]>(qs ? `/api/v1/reports/goals?${qs}` : "/api/v1/reports/goals");
+  },
+
+  getReflectionAnchor: (targetYear?: number) =>
+    request<GoalReflectionAnchorOut>(
+      targetYear !== undefined
+        ? `/api/v1/reports/goals/reflection-anchor?target_year=${targetYear}`
+        : "/api/v1/reports/goals/reflection-anchor"
     ),
 
   createGoal: (payload: ReviewGoalCreate) =>
     request<ReviewGoalResponse>("/api/v1/reports/goals", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  createGoalTree: (payload: GoalBatchTreeCreate) =>
+    request<ReviewGoalResponse>("/api/v1/reports/goals/batch-tree", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -84,8 +109,13 @@ export const annualReviewApi = {
       body: JSON.stringify(payload),
     }),
 
-  deleteGoal: (goalId: number) =>
-    request<void>(`/api/v1/reports/goals/${goalId}`, { method: "DELETE" }),
+  deleteGoal: (goalId: number, cascadeChildren = false) =>
+    request<void>(
+      cascadeChildren
+        ? `/api/v1/reports/goals/${goalId}?cascade_children=true`
+        : `/api/v1/reports/goals/${goalId}`,
+      { method: "DELETE" }
+    ),
 
   linkGoalToSchedule: (
     goalId: number,
@@ -99,6 +129,7 @@ export const annualReviewApi = {
   linkGoalToHabit: (
     goalId: number,
     payload: {
+      existing_habit_id?: number | null;
       name?: string | null;
       frequency_type?: "daily" | "weekly";
       target_per_day?: number;

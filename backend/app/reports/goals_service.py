@@ -1,134 +1,138 @@
-"""Cross-year Review Goals CRUD and one-click schedule/habit conversion service."""
+"""Reports-layer Review Goals facade with habit progress enrichment and idempotent links."""
 
 from __future__ import annotations
 
 import aiosqlite
-from app.habits.schemas import HabitCreate
-from app.habits.service import create_habit
-from app.reports.annual_schemas import (
-    GoalLinkHabitRequest,
-    GoalLinkScheduleRequest,
+from app.goals.schemas import (
+    GoalBatchTreeCreate,
+    LinkedHabitSummary,
     ReviewGoalCreate,
-    ReviewGoalResponse,
+    ReviewGoalOut,
     ReviewGoalUpdate,
 )
+from app.goals.service import (
+    create_goal,
+    create_goal_tree,
+    delete_goal,
+    get_goal,
+    list_goals,
+    nest_goals_tree,
+    update_goal,
+)
+from app.habits.schemas import HabitCreate, HabitResponse
+from app.habits.service import create_habit, list_habits
+from app.reports.annual_schemas import GoalLinkHabitRequest, GoalLinkScheduleRequest
 from app.scheduler.schemas import ScheduleItemCreate
 from app.scheduler.service import create_schedule_item
 
 
-def _row_to_goal(row: aiosqlite.Row) -> ReviewGoalResponse:
-    return ReviewGoalResponse(
-        id=int(row["id"]),
-        target_year=int(row["target_year"]),
-        title=str(row["title"]),
-        category=str(row["category"] or "life"),
-        goal_type=str(row["goal_type"] or "annual_goal"),  # type: ignore[arg-type]
-        why_note=str(row["why_note"] or ""),
-        check_in_date=str(row["check_in_date"]) if row["check_in_date"] else None,
-        status=str(row["status"] or "active"),  # type: ignore[arg-type]
-        miss_reason=str(row["miss_reason"]) if row["miss_reason"] else None,  # type: ignore[arg-type]
-        reflection_note=str(row["reflection_note"] or ""),
-        linked_schedule_id=int(row["linked_schedule_id"]) if row["linked_schedule_id"] is not None else None,
-        linked_habit_id=int(row["linked_habit_id"]) if row["linked_habit_id"] is not None else None,
-        created_at=str(row["created_at"]),
-        updated_at=str(row["updated_at"]),
+def _habit_to_summary(h: HabitResponse) -> LinkedHabitSummary:
+    return LinkedHabitSummary(
+        habit_id=h.id,
+        name=h.name,
+        icon=h.icon,
+        unit=h.unit,
+        current_streak=h.current_streak,
+        streak_unit="week" if h.streak_unit == "week" else "day",
+        today_checked_in=h.today_checked_in,
+        today_amount=h.today_amount,
+        target_per_day=h.target_per_day,
+        total_progress=h.total_progress,
+        total_target=h.total_target,
+        progress_pct=h.progress_pct,
+        is_total_completed=h.is_total_completed,
     )
+
+
+async def enrich_goals_with_habit_progress(
+    db: aiosqlite.Connection,
+    goals: list[ReviewGoalOut],
+) -> list[ReviewGoalOut]:
+    """Attach live habit progress summaries for any goals referencing linked_habit_id."""
+    needed_ids = {g.linked_habit_id for g in goals if g.linked_habit_id is not None}
+    if not needed_ids:
+        return goals
+    all_habits = await list_habits(db, include_archived=True)
+    by_id = {h.id: _habit_to_summary(h) for h in all_habits if h.id in needed_ids}
+    return [
+        g.model_copy(update={"linked_habit_summary": by_id.get(g.linked_habit_id)})
+        if g.linked_habit_id in by_id
+        else g
+        for g in goals
+    ]
 
 
 async def list_review_goals(
     db: aiosqlite.Connection,
     *,
     target_year: int | None = None,
-) -> list[ReviewGoalResponse]:
-    if target_year is not None:
-        rows = await (
-            await db.execute(
-                "SELECT * FROM review_goals WHERE target_year = ? ORDER BY id ASC",
-                (target_year,),
-            )
-        ).fetchall()
-    else:
-        rows = await (
-            await db.execute("SELECT * FROM review_goals ORDER BY target_year DESC, id ASC")
-        ).fetchall()
-    return [_row_to_goal(r) for r in rows]
-
-
-async def get_review_goal(db: aiosqlite.Connection, goal_id: int) -> ReviewGoalResponse | None:
-    row = await (await db.execute("SELECT * FROM review_goals WHERE id = ?", (goal_id,))).fetchone()
-    return _row_to_goal(row) if row else None
-
-
-async def create_review_goal(db: aiosqlite.Connection, payload: ReviewGoalCreate) -> ReviewGoalResponse:
-    cur = await db.execute(
-        """
-        INSERT INTO review_goals (
-            target_year, title, category, goal_type, why_note,
-            check_in_date, status, miss_reason, reflection_note,
-            created_at, updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
-        """,
-        (
-            payload.target_year,
-            payload.title.strip(),
-            payload.category.strip() or "life",
-            payload.goal_type,
-            payload.why_note.strip(),
-            payload.check_in_date,
-            payload.status,
-            payload.miss_reason,
-            payload.reflection_note.strip(),
-        ),
+    as_tree: bool = False,
+    include_habit_progress: bool = False,
+    life_domain: str | None = None,
+    goal_nature: str | None = None,
+    status: str | None = None,
+) -> list[ReviewGoalOut]:
+    """List goals with optional live habit progress and 2-level parent-child tree nesting."""
+    flat = await list_goals(
+        db,
+        target_year=target_year,
+        life_domain=life_domain,
+        goal_nature=goal_nature,
+        status=status,
     )
-    await db.commit()
-    goal = await get_review_goal(db, int(cur.lastrowid or 1))
-    assert goal is not None
-    return goal
+    if include_habit_progress:
+        flat = await enrich_goals_with_habit_progress(db, flat)
+    return nest_goals_tree(flat) if as_tree else flat
+
+
+async def get_review_goal(db: aiosqlite.Connection, goal_id: int) -> ReviewGoalOut | None:
+    return await get_goal(db, goal_id)
+
+
+async def create_review_goal(db: aiosqlite.Connection, payload: ReviewGoalCreate) -> ReviewGoalOut:
+    return await create_goal(db, payload)
+
+
+async def create_review_goal_tree(
+    db: aiosqlite.Connection,
+    payload: GoalBatchTreeCreate,
+) -> ReviewGoalOut:
+    return await create_goal_tree(db, payload)
 
 
 async def update_review_goal(
     db: aiosqlite.Connection,
     goal_id: int,
     payload: ReviewGoalUpdate,
-) -> ReviewGoalResponse | None:
-    existing = await get_review_goal(db, goal_id)
-    if not existing:
-        return None
-    updates = payload.model_dump(exclude_unset=True)
-    if not updates:
-        return existing
-
-    set_clauses: list[str] = []
-    params: list[object] = []
-    for key, val in updates.items():
-        if isinstance(val, str):
-            val = val.strip()
-        set_clauses.append(f"{key} = ?")
-        params.append(val)
-    set_clauses.append("updated_at = datetime('now')")
-    params.append(goal_id)
-
-    await db.execute(f"UPDATE review_goals SET {', '.join(set_clauses)} WHERE id = ?", params)
-    await db.commit()
-    return await get_review_goal(db, goal_id)
+) -> ReviewGoalOut | None:
+    return await update_goal(db, goal_id, payload)
 
 
-async def delete_review_goal(db: aiosqlite.Connection, goal_id: int) -> bool:
-    cur = await db.execute("DELETE FROM review_goals WHERE id = ?", (goal_id,))
-    await db.commit()
-    return (cur.rowcount or 0) > 0
+async def delete_review_goal(
+    db: aiosqlite.Connection,
+    goal_id: int,
+    *,
+    cascade_children: bool = False,
+) -> bool:
+    return await delete_goal(db, goal_id, cascade_children=cascade_children)
 
 
 async def link_goal_to_schedule(
     db: aiosqlite.Connection,
     goal_id: int,
     payload: GoalLinkScheduleRequest,
-) -> ReviewGoalResponse | None:
-    """Create a reminder in scheduler (publishing ScheduleChangedEvent for Google sync) and link it."""
+) -> ReviewGoalOut | None:
+    """Idempotently schedule a check-in reminder (avoiding duplicate Google Tasks)."""
     goal = await get_review_goal(db, goal_id)
     if not goal:
         return None
+    if goal.linked_schedule_id is not None:
+        existing_sched = await (
+            await db.execute("SELECT id FROM schedule_items WHERE id = ?", (goal.linked_schedule_id,))
+        ).fetchone()
+        if existing_sched is not None:
+            return goal
+
     raw_remind = (payload.remind_at or "").strip()
     if not raw_remind:
         base_day = goal.check_in_date or f"{goal.target_year}-06-30"
@@ -161,11 +165,27 @@ async def link_goal_to_habit(
     db: aiosqlite.Connection,
     goal_id: int,
     payload: GoalLinkHabitRequest,
-) -> ReviewGoalResponse | None:
-    """Create a tracked habit (publishing HabitChangedEvent) and link it to the goal."""
+) -> ReviewGoalOut | None:
+    """Bind an existing habit (zero 409) or create a new tracked habit and link it."""
     goal = await get_review_goal(db, goal_id)
     if not goal:
         return None
+
+    if payload.existing_habit_id is not None:
+        if goal.linked_habit_id == payload.existing_habit_id:
+            return goal
+        h_row = await (
+            await db.execute("SELECT id FROM habits WHERE id = ?", (payload.existing_habit_id,))
+        ).fetchone()
+        if not h_row:
+            raise KeyError(f"Habit id={payload.existing_habit_id} not found")
+        await db.execute(
+            "UPDATE review_goals SET linked_habit_id = ?, goal_nature = 'habit', updated_at = datetime('now') WHERE id = ?",
+            (payload.existing_habit_id, goal_id),
+        )
+        await db.commit()
+        return await get_review_goal(db, goal_id)
+
     habit_name = (payload.name or "").strip() or goal.title[:60]
     created_habit = await create_habit(
         db,
@@ -179,7 +199,7 @@ async def link_goal_to_habit(
         ),
     )
     await db.execute(
-        "UPDATE review_goals SET linked_habit_id = ?, updated_at = datetime('now') WHERE id = ?",
+        "UPDATE review_goals SET linked_habit_id = ?, goal_nature = 'habit', updated_at = datetime('now') WHERE id = ?",
         (created_habit.id, goal_id),
     )
     await db.commit()

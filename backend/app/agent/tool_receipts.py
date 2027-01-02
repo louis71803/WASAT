@@ -13,15 +13,16 @@ MAX_RECEIPT_DETAIL_CHARS = 60
 _QUERY_OR_PASS_THROUGH_TOOLS: frozenset[str] = frozenset({
     "list_schedules", "query_finance", "list_recent_transactions", "get_finance_options",
     "search_memory", "search_diary", "list_attachments", "list_habits", "get_habit_history",
-    "get_pomodoro_status", "plan_forget_memory", "execute_forget_plan", "send_attachment",
-    "send_sticker", "web_search", "read_webpage",
+    "get_goals_and_reflection_anchor", "get_pomodoro_status", "plan_forget_memory",
+    "execute_forget_plan", "send_attachment", "send_sticker", "web_search", "read_webpage",
 })
 _CONCISE_TONE_QUERY_TOOLS: frozenset[str] = frozenset({
     "list_schedules", "query_finance", "list_recent_transactions", "search_memory",
-    "search_diary", "list_attachments", "list_habits", "get_habit_history", "get_pomodoro_status",
+    "search_diary", "list_attachments", "list_habits", "get_habit_history",
+    "get_goals_and_reflection_anchor", "get_pomodoro_status",
 })
 _ERROR_STATUSES: frozenset[str] = frozenset({
-    "error", "not_found", "exists", "rejected_same_turn", "rejected_by_decision_guard",
+    "error", "not_found", "exists", "rejected_same_turn", "rejected_by_decision_guard", "anchor_read_required",
 })
 _WRITE_LABELS: dict[str, str] = {
     "propose_transaction": "已建立記帳草稿", "confirm_transaction": "已完成入帳",
@@ -29,7 +30,8 @@ _WRITE_LABELS: dict[str, str] = {
     "create_schedule": "已新增排程/待辦", "update_schedule": "已更新排程/待辦",
     "complete_schedule": "已標記完成", "delete_schedule": "已刪除排程/待辦",
     "start_pomodoro": "已啟動番茄鐘", "log_habit": "已完成習慣打卡",
-    "create_habit": "已建立新習慣", "write_diary": "已記錄至日記",
+    "create_habit": "已建立新習慣", "create_review_goal": "已新增年度目標",
+    "update_review_goal": "已更新年度目標", "write_diary": "已記錄至日記",
     "pin_attachment": "已更新檔案釘選保護", "acknowledge_notification": "已核銷通知提醒",
     "save_user_preference": "已更新長期偏好", "delete_user_preference": "已移除長期偏好",
 }
@@ -116,6 +118,11 @@ def _extract_detail(tool_name: str, args: dict[str, Any], data: dict[str, Any]) 
         return " · ".join(parts)
     if tool_name == "create_habit":
         return str(_dict_of(data, "habit").get("name") or args.get("name") or "").strip()
+    if tool_name in ("create_review_goal", "update_review_goal"):
+        goal = _dict_of(data, "goal")
+        title = str(goal.get("title") or args.get("title") or f"#{args.get('goal_id', '')}").strip()
+        status_v = str(goal.get("status") or "").strip()
+        return f"{title} ({status_v})" if (title and status_v and tool_name == "update_review_goal") else title
     if tool_name == "write_diary":
         entry = _dict_of(data, "entry")
         return str(entry.get("title") or entry.get("entry_date") or args.get("title") or "").strip()

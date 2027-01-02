@@ -1,4 +1,4 @@
-"""Tool definitions, 10-domain registry, and reverse lookup map for the W.A.S.A.T. Agent."""
+"""Tool definitions, 11-domain registry, and reverse lookup map for the W.A.S.A.T. Agent."""
 
 from typing import Any
 
@@ -16,6 +16,7 @@ from app.agent.forget_tools import (
     EXECUTE_FORGET_PLAN_SCHEMA,
     PLAN_FORGET_MEMORY_SCHEMA,
 )
+from app.agent.goal_schemas import GOAL_TOOLS_SCHEMAS
 from app.agent.habit_tools import (
     CREATE_HABIT_SCHEMA,
     GET_HABIT_HISTORY_SCHEMA,
@@ -112,6 +113,7 @@ TOOLS_BY_DOMAIN: dict[str, list[dict[str, Any]]] = {
         WEB_SEARCH_SCHEMA,
         READ_WEBPAGE_SCHEMA,
     ],
+    "goal": list(GOAL_TOOLS_SCHEMAS),
 }
 
 TOOL_NAME_TO_DOMAIN: dict[str, str] = {
@@ -146,6 +148,7 @@ AGENT_TOOLS_SCHEMA: list[dict[str, Any]] = [
     LIST_ATTACHMENTS_SCHEMA,
     SEND_ATTACHMENT_SCHEMA,
     SEND_STICKER_SCHEMA,
+    *GOAL_TOOLS_SCHEMAS,
 ]
 
 __all__ = [

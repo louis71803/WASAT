@@ -51,6 +51,10 @@ _DOMAIN_SYNONYMS: dict[str, str] = {
     "web": "web_search",
     "internet": "web_search",
     "browse": "web_search",
+    "goals": "goal",
+    "north_star": "goal",
+    "annual_goal": "goal",
+    "review_goal": "goal",
 }
 
 

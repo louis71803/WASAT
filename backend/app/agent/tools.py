@@ -25,6 +25,7 @@ from app.agent.forget_tools import (
     execute_execute_forget_plan,
     execute_plan_forget_memory,
 )
+from app.agent.goal_tools import TurnGoalGuardState, dispatch_goal_tool
 from app.agent.habit_tools import (
     execute_create_habit,
     execute_get_habit_history,
@@ -142,6 +143,7 @@ async def dispatch_agent_tool(
     channel: str = "web",
     user_message: str | None = None,
     web_security: TurnWebSecurityState | None = None,
+    goal_guard: TurnGoalGuardState | None = None,
 ) -> StepOutcome:
     """Execute a registered Agent tool and return a structured StepOutcome."""
     try:
@@ -212,6 +214,11 @@ async def dispatch_agent_tool(
         hab = await _dispatch_habit(db, tool_name, args, channel)
         if hab is not None:
             return hab
+        goal_res = await dispatch_goal_tool(
+            db, tool_name, args, conversation_id=conversation_id, goal_guard=goal_guard
+        )
+        if goal_res is not None:
+            return StepOutcome(data=goal_res)
         if tool_name in ("write_diary", "search_diary"):
             from app.settings.service import get_runtime_settings
 

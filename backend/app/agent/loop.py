@@ -15,6 +15,7 @@ from app.agent.attachments import (
 from app.agent.bubbles import split_into_bubbles, strip_echoed_timestamps
 from app.agent.conversations import get_conversation_detail, list_conversations
 from app.agent.daily_rotation import build_previous_day_context_block
+from app.agent.goal_tools import TurnGoalGuardState
 from app.agent.history import (
     HISTORY_MESSAGE_WINDOW,
     ensure_conversation,
@@ -153,6 +154,7 @@ async def stream_agent_chat(
         had_llm_error = False
         tool_sticker: dict[str, Any] | None = None
         web_sec = TurnWebSecurityState.from_user_message(user_message)
+        goal_guard = TurnGoalGuardState()
 
         while step < max_steps:
             step += 1
@@ -204,7 +206,8 @@ async def stream_agent_chat(
                     )
                 else:
                     outcome = await dispatch_agent_tool(
-                        db, tc.name, parsed_args, conv_id, channel, user_message, web_security=web_sec
+                        db, tc.name, parsed_args, conv_id, channel, user_message,
+                        web_security=web_sec, goal_guard=goal_guard,
                     )
                     if tc.name == "plan_forget_memory":
                         planned_forget_in_this_turn = True

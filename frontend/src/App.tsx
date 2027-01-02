@@ -29,6 +29,7 @@ import {
   parseAppRoute,
   pushAppRoute,
   type AgentSubTab,
+  type HabitsSubTab,
   type TimelineSubTab,
 } from "./utils/navigation";
 
@@ -37,6 +38,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(initialRoute.tab);
   const [timelineSubTab, setTimelineSubTab] = useState<TimelineSubTab>(initialRoute.timelineSub);
   const [agentSubTab, setAgentSubTab] = useState<AgentSubTab>(initialRoute.agentSub);
+  const [habitsSubTab, setHabitsSubTab] = useState<HabitsSubTab>(initialRoute.habitsSub);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsDefaultRole, setSettingsDefaultRole] = useState<ModelRoleName | null>(null);
   const {
@@ -141,6 +143,7 @@ export function App() {
       setActiveTab(next.tab);
       if (next.tab === "timeline") setTimelineSubTab(next.timelineSub);
       if (next.tab === "agent") setAgentSubTab(next.agentSub);
+      if (next.tab === "habits") setHabitsSubTab(next.habitsSub);
       if (!next.isKnown) pushAppRoute("/", true);
     };
     window.addEventListener("popstate", onPopState);
@@ -177,6 +180,8 @@ export function App() {
         ? timelineSubTab
         : tab === "agent"
         ? agentSubTab
+        : tab === "habits"
+        ? habitsSubTab
         : undefined;
     pushAppRoute(buildAppPath(tab, sub));
     setActiveTab(tab);
@@ -186,6 +191,7 @@ export function App() {
     onNavigateTab: navigateTab,
     onForceAgentChat: () => setAgentSubTab("chat"),
     onForceTimelineMain: () => setTimelineSubTab("timeline"),
+    onForceHabitsMain: () => setHabitsSubTab("habits"),
   });
 
   const handleSelectTab = (tab: NavTab) => {
@@ -231,9 +237,22 @@ export function App() {
                 setTimelineSubTab(next);
                 pushAppRoute(buildAppPath("timeline", next));
               }}
+              onOpenGoalsDashboard={() => {
+                setHabitsSubTab("goals");
+                pushAppRoute(buildAppPath("habits", "goals"));
+                setActiveTab("habits");
+              }}
             />
           )}
-          {activeTab === "habits" && (featureHabitsEnabled || demoActive) && <HabitsPage />}
+          {activeTab === "habits" && (featureHabitsEnabled || demoActive) && (
+            <HabitsPage
+              subTab={habitsSubTab}
+              onSubTabChange={(next) => {
+                setHabitsSubTab(next);
+                pushAppRoute(buildAppPath("habits", next));
+              }}
+            />
+          )}
           {activeTab === "settings" && <SettingsPage defaultExpandedRole={settingsDefaultRole} />}
         </main>
         <FloatingCompanionStage activeTab={activeTab} />

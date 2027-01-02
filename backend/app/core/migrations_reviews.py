@@ -7,6 +7,78 @@ import aiosqlite
 from app.core.schema_ddl_reviews import REVIEWS_SCHEMA_SQL
 
 _MIGRATION_Q30_TO_A12_KEY = "migration_annual_q30_to_a12_v1"
+_MIGRATION_GOALS_6X3_KEY = "migration_review_goals_6x3_v1"
+
+_GOAL_NEW_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("parent_goal_id", "INTEGER NULL"),
+    ("life_domain", "TEXT NOT NULL DEFAULT 'self_growth'"),
+    ("goal_nature", "TEXT NOT NULL DEFAULT 'milestone'"),
+    ("progress_current", "INTEGER NOT NULL DEFAULT 0"),
+    ("progress_target", "INTEGER NOT NULL DEFAULT 1"),
+    ("adjustment_log_json", "TEXT NOT NULL DEFAULT '[]'"),
+)
+
+
+def _infer_life_domain_from_category(raw_cat: str) -> str:
+    cleaned = (raw_cat or "").strip().lower()
+    if any(k in cleaned for k in ("工作", "學習", "職涯", "學業", "留學", "行政", "work", "study", "career")):
+        return "career_study"
+    if any(k in cleaned for k in ("財務", "理財", "資產", "投資", "finance", "money", "asset")):
+        return "finance_assets"
+    if any(k in cleaned for k in ("健康", "運動", "體態", "健身", "health", "fitness", "energy")):
+        return "health_energy"
+    if any(k in cleaned for k in ("人際", "關係", "家庭", "感情", "交友", "relationship", "family")):
+        return "relationships"
+    if any(k in cleaned for k in ("生活", "休閒", "心靈", "日常", "旅遊", "life", "mind", "hobby")):
+        return "lifestyle_mind"
+    return "self_growth"
+
+
+def _infer_goal_nature(goal_type: str, linked_habit_id: object) -> str:
+    if linked_habit_id is not None or (goal_type or "").strip() == "keep_practice":
+        return "habit"
+    if (goal_type or "").strip() == "monthly_experiment":
+        return "exploration"
+    return "milestone"
+
+
+async def migrate_review_goals_6x3(conn: aiosqlite.Connection) -> int:
+    """Idempotently add M15K 6x3 parent-child columns and backfill legacy flat review_goals once."""
+    rg_cols = await _get_table_columns(conn, "review_goals")
+    for col_name, col_def in _GOAL_NEW_COLUMNS:
+        if col_name not in rg_cols:
+            await conn.execute(f"ALTER TABLE review_goals ADD COLUMN {col_name} {col_def}")
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_review_goals_parent ON review_goals(parent_goal_id)"
+    )
+
+    flag_row = await (
+        await conn.execute("SELECT value FROM app_settings WHERE key = ?", (_MIGRATION_GOALS_6X3_KEY,))
+    ).fetchone()
+    if flag_row and str(flag_row["value"]).strip() == "1":
+        return 0
+
+    rows = await (
+        await conn.execute(
+            "SELECT id, category, goal_type, linked_habit_id, status FROM review_goals ORDER BY id ASC"
+        )
+    ).fetchall()
+    updated = 0
+    for r in rows:
+        domain = _infer_life_domain_from_category(str(r["category"] or ""))
+        nature = _infer_goal_nature(str(r["goal_type"] or ""), r["linked_habit_id"])
+        prog_cur = 1 if str(r["status"] or "") == "completed" else 0
+        await conn.execute(
+            "UPDATE review_goals SET life_domain = ?, goal_nature = ?, progress_current = ? WHERE id = ?",
+            (domain, nature, prog_cur, int(r["id"])),
+        )
+        updated += 1
+
+    await conn.execute(
+        "INSERT OR REPLACE INTO app_settings (key, value, is_secret) VALUES (?, '1', 0)",
+        (_MIGRATION_GOALS_6X3_KEY,),
+    )
+    return updated
 
 # Kept self-contained inside core/ to strictly honor the AST dependency matrix.
 _LEGACY_Q30_TO_A12: dict[str, str] = {
@@ -138,8 +210,10 @@ async def run_review_migrations(conn: aiosqlite.Connection) -> None:
 
     for idx_sql in (
         "CREATE INDEX IF NOT EXISTS idx_review_goals_year_status ON review_goals(target_year, status)",
+        "CREATE INDEX IF NOT EXISTS idx_review_goals_parent ON review_goals(parent_goal_id)",
         "CREATE INDEX IF NOT EXISTS idx_ext_snapshots_month ON external_asset_snapshots(snapshot_month)",
     ):
         await conn.execute(idx_sql)
 
     await migrate_annual_answers_q30_to_a12(conn)
+    await migrate_review_goals_6x3(conn)

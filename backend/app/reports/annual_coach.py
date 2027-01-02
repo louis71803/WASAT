@@ -1,4 +1,4 @@
-"""Annual reflection Q&A persistence, structured synthesis, and Goal Coach service."""
+"""Annual reflection Q&A persistence, structured synthesis, and nested Goal Coach service."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from typing import Any
 
 import aiosqlite
 from app.core.persona_vars import load_persona_var_values, render_persona_placeholders
+from app.goals.anchor import build_goal_reflection_anchor
+from app.goals.constants import GOAL_NATURES, LIFE_DOMAINS, infer_life_domain
 from app.llm.base import LLMConfigurationError
 from app.llm.factory import get_llm_client_for_role
 from app.reports.annual_hydrate import (
@@ -18,48 +20,50 @@ from app.reports.annual_hydrate import (
     parse_action_suggestions,
     resolve_persona,
 )
-from app.reports.annual_prompts import (
-    build_goal_coach_prompts,
-    build_synthesis_prompts,
-    parse_annual_ai_json,
-)
+from app.reports.annual_prompts import build_synthesis_prompts, parse_annual_ai_json
 from app.reports.annual_questions import get_question_title_map
 from app.reports.annual_schemas import (
     ActionSuggestionItem,
     AnnualAnswerEntry,
     AnnualReviewResponse,
+    GoalCoachChildSuggestion,
+    GoalCoachParentSuggestion,
     GoalCoachRequest,
     GoalCoachResponse,
     GoalCoachStep,
 )
+from app.reports.goal_coach_prompts import build_goal_coach_prompts
 
 logger = logging.getLogger("reports.annual_coach")
-_VALID_GOAL_TYPES = VALID_GOAL_TYPES
 
 
-def _parse_coach_steps(raw_steps: Any, fallback_cat: str) -> list[GoalCoachStep]:
-    if not isinstance(raw_steps, list):
+def _parse_coach_children(raw_items: Any) -> list[GoalCoachChildSuggestion]:
+    if not isinstance(raw_items, list):
         return []
-    steps: list[GoalCoachStep] = []
-    for item in raw_steps[:3]:
+    children: list[GoalCoachChildSuggestion] = []
+    for item in raw_items[:3]:
         if not isinstance(item, dict):
             continue
-        title = str(item.get("title") or "").strip()[:80]
+        title = str(item.get("title") or "").strip()[:120]
         if not title:
             continue
         gtype = str(item.get("goal_type") or "monthly_experiment").strip()
+        gnat = str(item.get("goal_nature") or "milestone").strip()
         raw_days = item.get("suggested_check_in_days", 30)
         days = int(raw_days) if isinstance(raw_days, int) and 7 <= raw_days <= 365 else 30
-        steps.append(
-            GoalCoachStep(
+        raw_tgt = item.get("progress_target", 1)
+        p_tgt = int(raw_tgt) if isinstance(raw_tgt, int) and 1 <= raw_tgt <= 100000 else 1
+        children.append(
+            GoalCoachChildSuggestion(
                 title=title,
-                goal_type=gtype if gtype in _VALID_GOAL_TYPES else "monthly_experiment",  # type: ignore[arg-type]
-                category=str(item.get("category") or fallback_cat or "life").strip()[:48],
+                goal_nature=gnat if gnat in GOAL_NATURES else "milestone",  # type: ignore[arg-type]
+                goal_type=gtype if gtype in VALID_GOAL_TYPES else "monthly_experiment",  # type: ignore[arg-type]
                 why_note=str(item.get("why_note") or "").strip()[:240],
+                progress_target=p_tgt,
                 suggested_check_in_days=days,
             )
         )
-    return steps
+    return children
 
 
 async def save_annual_answers(
@@ -154,62 +158,92 @@ async def synthesize_annual_reflections(
     return await hydrate_review(db, updated)
 
 
-async def _load_brief_review_context(db: aiosqlite.Connection, target_year: int) -> str:
-    row = await (
-        await db.execute(
-            "SELECT ai_summary_json, reflection_synthesis_md FROM annual_reviews WHERE review_year IN (?, ?) ORDER BY review_year DESC LIMIT 1",
-            (target_year - 1, target_year),
-        )
-    ).fetchone()
-    if not row:
-        return ""
-    parts: list[str] = []
-    try:
-        patterns = json.loads(str(row["ai_summary_json"] or "{}")).get("recurring_patterns") or []
-        if patterns:
-            parts.append("反覆線索：" + "、".join(str(x) for x in patterns[:3]))
-    except json.JSONDecodeError:
-        pass
-    if synth := str(row["reflection_synthesis_md"] or "").strip():
-        parts.append(synth[:220])
-    return "；".join(parts)[:340]
-
-
 async def coach_review_goal(db: aiosqlite.Connection, payload: GoalCoachRequest) -> GoalCoachResponse:
-    """Refine a goal and decompose outcome-oriented wishes into 2-3 controllable lead steps."""
+    """Refine a goal into 1 North Star parent + 1..3 nested controllable child actions."""
     _, p_name, persona_md = await resolve_persona(db, payload.persona_id)
     u_name, b_name = await load_persona_var_values(db, fallback_bot_name=p_name)
-    review_ctx = await _load_brief_review_context(db, payload.target_year)
-    raw_title, raw_cat, raw_why = payload.title.strip(), payload.category.strip() or "life", payload.why_note.strip()
+    anchor = await build_goal_reflection_anchor(db, payload.target_year, max_chars=1600)
+    raw_title = payload.title.strip()
+    raw_cat = payload.category.strip() or "life"
+    raw_domain = payload.life_domain or infer_life_domain(raw_cat)
+    raw_why = payload.why_note.strip()
     sys_prompt, user_prompt = build_goal_coach_prompts(
-        persona_md, target_year=payload.target_year, title=raw_title,
-        category=raw_cat, goal_type=payload.goal_type, why_note=raw_why, review_context=review_ctx,
+        persona_md, target_year=payload.target_year, title=raw_title, category=raw_cat,
+        goal_type=payload.goal_type, why_note=raw_why, life_domain=raw_domain,
+        review_context=anchor.summary_markdown if anchor.has_reflection_data else "",
     )
-    comment = f"「{raw_title}」是很值得期待的方向！把它拆成每週自己 100% 能掌控的小行動，會更容易穩穩開始。"
-    refined_title, refined_why = raw_title, raw_why or f"透過穩定可控的節奏，讓「{raw_title}」自然靠近。"
-    steps: list[GoalCoachStep] = [
-        GoalCoachStep(title=f"每週安排 1 次「{raw_title[:14]}」專屬行動時段", goal_type="monthly_experiment", category=raw_cat, why_note="先專注在每週固定投入可控時間，不給自己過大結果壓力。", suggested_check_in_days=30),
-        GoalCoachStep(title=f"月底回看「{raw_title[:14]}」並微調做法", goal_type="keep_practice", category=raw_cat, why_note="用月度檢視確認哪個小做法最順手，持續優化而非靠意志力硬撐。", suggested_check_in_days=30),
+    comment = f"「{raw_title}」是很棒的年度方向！先聚焦成 1 個母目標，底下再掛 2 個自己能掌控的小行動就不會有壓迫感。"
+    parent = GoalCoachParentSuggestion(
+        title=raw_title,
+        why_note=raw_why or f"透過穩定可控的節奏，讓「{raw_title}」自然靠近。",
+        life_domain=raw_domain,  # type: ignore[arg-type]
+        goal_nature="milestone",
+    )
+    children: list[GoalCoachChildSuggestion] = [
+        GoalCoachChildSuggestion(
+            title=f"每週投入 1 次「{raw_title[:14]}」專屬時段",
+            goal_nature="habit", goal_type="keep_practice",
+            why_note="先用穩定節奏建立可控輸入，不給自己過大結果壓力。",
+            progress_target=1, suggested_check_in_days=30,
+        ),
+        GoalCoachChildSuggestion(
+            title=f"完成「{raw_title[:14]}」第一階段檢核並調整做法",
+            goal_nature="exploration", goal_type="monthly_experiment",
+            why_note="透過小實驗檢視哪個做法最順手，持續微調。",
+            progress_target=3, suggested_check_in_days=30,
+        ),
     ]
     try:
         llm = await get_llm_client_for_role(db, "worker")
-        resp = await llm.chat(messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_prompt}], temperature=0.65)
+        resp = await llm.chat(
+            messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_prompt}],
+            temperature=0.65,
+        )
         if parsed := parse_annual_ai_json(resp.content):
             comment = str(parsed.get("coach_comment") or comment).strip()
-            refined_title = str(parsed.get("refined_title") or refined_title).strip()[:160]
-            refined_why = str(parsed.get("refined_why_note") or refined_why).strip()[:400]
-            if parsed_steps := _parse_coach_steps(parsed.get("suggested_steps"), raw_cat):
-                steps = parsed_steps
+            raw_parent = parsed.get("parent_suggestion")
+            if isinstance(raw_parent, dict):
+                p_dom = str(raw_parent.get("life_domain") or raw_domain).strip()
+                p_nat = str(raw_parent.get("goal_nature") or "milestone").strip()
+                parent = GoalCoachParentSuggestion(
+                    title=str(raw_parent.get("title") or parent.title).strip()[:160],
+                    why_note=str(raw_parent.get("why_note") or parent.why_note).strip()[:400],
+                    life_domain=p_dom if p_dom in LIFE_DOMAINS else raw_domain,  # type: ignore[arg-type]
+                    goal_nature=p_nat if p_nat in GOAL_NATURES else "milestone",  # type: ignore[arg-type]
+                )
+            elif parsed.get("refined_title"):
+                parent = parent.model_copy(
+                    update={
+                        "title": str(parsed.get("refined_title")).strip()[:160],
+                        "why_note": str(parsed.get("refined_why_note") or parent.why_note).strip()[:400],
+                    }
+                )
+            raw_children = parsed.get("suggested_children") or parsed.get("suggested_steps")
+            if parsed_children := _parse_coach_children(raw_children):
+                children = parsed_children
     except (LLMConfigurationError, OSError, ValueError, KeyError) as exc:
         logger.warning("Goal coach LLM unavailable, using deterministic fallback: %s", exc)
 
     def _r(txt: str) -> str:
         return render_persona_placeholders(txt, user_name=u_name, bot_name=b_name)
 
+    rendered_parent = parent.model_copy(update={"title": _r(parent.title), "why_note": _r(parent.why_note)})
+    rendered_children = [
+        c.model_copy(update={"title": _r(c.title), "why_note": _r(c.why_note)}) for c in children
+    ]
+    compat_steps = [
+        GoalCoachStep(
+            title=c.title[:80], goal_type=c.goal_type, goal_nature=c.goal_nature,
+            category=raw_cat, why_note=c.why_note, progress_target=c.progress_target,
+            suggested_check_in_days=c.suggested_check_in_days,
+        )
+        for c in rendered_children
+    ]
     return GoalCoachResponse(
-        coach_comment=_r(comment), refined_title=_r(refined_title), refined_why_note=_r(refined_why),
-        suggested_steps=[
-            GoalCoachStep(title=_r(s.title), goal_type=s.goal_type, category=s.category, why_note=_r(s.why_note), suggested_check_in_days=s.suggested_check_in_days)
-            for s in steps
-        ],
+        coach_comment=_r(comment),
+        refined_title=rendered_parent.title,
+        refined_why_note=rendered_parent.why_note,
+        suggested_steps=compat_steps,
+        parent_suggestion=rendered_parent,
+        suggested_children=rendered_children,
     )

@@ -1,12 +1,53 @@
-"""Pydantic v2 schemas for Annual Reviews, 12-question reflections, Goal Coach, and Review Goals."""
+"""Pydantic v2 schemas for Annual Reviews, 12-question reflections, and Goal Coach."""
 
 from typing import Any, Literal
 
+from app.goals.schemas import (
+    GoalBatchTreeCreate,
+    GoalMissReason,
+    GoalNature,
+    GoalReflectionAnchorOut,
+    GoalStatus,
+    GoalType,
+    LifeDomain,
+    ReviewGoalCreate,
+    ReviewGoalUpdate,
+)
+from app.goals.schemas import (
+    ReviewGoalOut as ReviewGoalResponse,
+)
 from pydantic import BaseModel, Field
 
-GoalType = Literal["annual_goal", "monthly_experiment", "keep_practice"]
-GoalStatus = Literal["active", "completed", "adjusted", "dropped"]
-GoalMissReason = Literal["optimistic", "priority", "external", "adjusted"]
+__all__ = [
+    "ActionSuggestionItem",
+    "AnnualAnswerEntry",
+    "AnnualAnswersUpsertRequest",
+    "AnnualQuestionGroup",
+    "AnnualQuestionItem",
+    "AnnualQuestionsCatalogResponse",
+    "AnnualReviewExportResponse",
+    "AnnualReviewGenerateRequest",
+    "AnnualReviewListItem",
+    "AnnualReviewResponse",
+    "AnnualSynthesizeRequest",
+    "GoalBatchTreeCreate",
+    "GoalCoachChildSuggestion",
+    "GoalCoachParentSuggestion",
+    "GoalCoachRequest",
+    "GoalCoachResponse",
+    "GoalCoachStep",
+    "GoalLinkHabitRequest",
+    "GoalLinkScheduleRequest",
+    "GoalMissReason",
+    "GoalNature",
+    "GoalReflectionAnchorOut",
+    "GoalStatus",
+    "GoalType",
+    "LifeDomain",
+    "ReviewGoalCreate",
+    "ReviewGoalResponse",
+    "ReviewGoalUpdate",
+]
 
 
 class AnnualQuestionItem(BaseModel):
@@ -62,6 +103,7 @@ class GoalCoachRequest(BaseModel):
     target_year: int = Field(..., ge=2000, le=2100)
     title: str = Field(..., min_length=1, max_length=160)
     category: str = Field(default="life", max_length=48)
+    life_domain: LifeDomain | None = None
     goal_type: GoalType = "annual_goal"
     why_note: str = Field(default="", max_length=1000)
     persona_id: int | None = Field(default=None, ge=1)
@@ -70,8 +112,26 @@ class GoalCoachRequest(BaseModel):
 class GoalCoachStep(BaseModel):
     title: str = Field(..., min_length=1, max_length=80)
     goal_type: GoalType = "monthly_experiment"
+    goal_nature: GoalNature = "milestone"
     category: str = Field(default="life", max_length=48)
     why_note: str = Field(default="", max_length=240)
+    progress_target: int = Field(default=1, ge=1, le=100000)
+    suggested_check_in_days: int = Field(default=30, ge=7, le=365)
+
+
+class GoalCoachParentSuggestion(BaseModel):
+    title: str = Field(..., min_length=1, max_length=160)
+    why_note: str = Field(default="", max_length=400)
+    life_domain: LifeDomain = "self_growth"
+    goal_nature: GoalNature = "milestone"
+
+
+class GoalCoachChildSuggestion(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    goal_nature: GoalNature = "milestone"
+    goal_type: GoalType = "monthly_experiment"
+    why_note: str = Field(default="", max_length=240)
+    progress_target: int = Field(default=1, ge=1, le=100000)
     suggested_check_in_days: int = Field(default=30, ge=7, le=365)
 
 
@@ -80,46 +140,8 @@ class GoalCoachResponse(BaseModel):
     refined_title: str
     refined_why_note: str
     suggested_steps: list[GoalCoachStep] = Field(default_factory=list)
-
-
-class ReviewGoalCreate(BaseModel):
-    target_year: int = Field(..., ge=2000, le=2100)
-    title: str = Field(..., min_length=1, max_length=160)
-    category: str = Field(default="life", max_length=48)
-    goal_type: GoalType = "annual_goal"
-    why_note: str = Field(default="", max_length=1000)
-    check_in_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    status: GoalStatus = "active"
-    miss_reason: GoalMissReason | None = None
-    reflection_note: str = Field(default="", max_length=2000)
-
-
-class ReviewGoalUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=1, max_length=160)
-    category: str | None = Field(default=None, max_length=48)
-    goal_type: GoalType | None = None
-    why_note: str | None = Field(default=None, max_length=1000)
-    check_in_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    status: GoalStatus | None = None
-    miss_reason: GoalMissReason | None = None
-    reflection_note: str | None = Field(default=None, max_length=2000)
-
-
-class ReviewGoalResponse(BaseModel):
-    id: int
-    target_year: int
-    title: str
-    category: str
-    goal_type: GoalType
-    why_note: str = ""
-    check_in_date: str | None = None
-    status: GoalStatus = "active"
-    miss_reason: GoalMissReason | None = None
-    reflection_note: str = ""
-    linked_schedule_id: int | None = None
-    linked_habit_id: int | None = None
-    created_at: str
-    updated_at: str
+    parent_suggestion: GoalCoachParentSuggestion | None = None
+    suggested_children: list[GoalCoachChildSuggestion] = Field(default_factory=list)
 
 
 class GoalLinkScheduleRequest(BaseModel):
@@ -131,6 +153,7 @@ class GoalLinkScheduleRequest(BaseModel):
 
 
 class GoalLinkHabitRequest(BaseModel):
+    existing_habit_id: int | None = Field(default=None, ge=1)
     name: str | None = Field(default=None, max_length=80)
     frequency_type: Literal["daily", "weekly"] = "daily"
     target_per_day: int = Field(default=1, ge=1, le=20)

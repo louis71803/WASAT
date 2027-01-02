@@ -29,9 +29,13 @@ function upsertGoalList(list: ReviewGoalResponse[], goal: ReviewGoalResponse): R
 
 interface AnnualReviewViewProps {
   initialYear?: number | null;
+  onOpenGoalsDashboard?: () => void;
 }
 
-export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear = null }) => {
+export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({
+  initialYear = null,
+  onOpenGoalsDashboard,
+}) => {
   const [selectedYear, setSelectedYear] = useState<number>(
     () => initialYear ?? getSmartDefaultYear()
   );
@@ -277,6 +281,7 @@ export const AnnualReviewView: React.FC<AnnualReviewViewProps> = ({ initialYear 
           selectedPersonaId={parsedPersonaId}
           onGoalUpserted={handleGoalUpserted}
           onGoalRemoved={handleGoalRemoved}
+          onOpenGoalsDashboard={onOpenGoalsDashboard}
         />
       </section>
 

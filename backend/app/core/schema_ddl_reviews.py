@@ -27,14 +27,20 @@ CREATE TABLE IF NOT EXISTS annual_review_answers (
 CREATE TABLE IF NOT EXISTS review_goals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     target_year INTEGER NOT NULL,
+    parent_goal_id INTEGER NULL,
     title TEXT NOT NULL,
     category TEXT NOT NULL DEFAULT 'life',
+    life_domain TEXT NOT NULL DEFAULT 'self_growth',
     goal_type TEXT NOT NULL DEFAULT 'annual_goal',
+    goal_nature TEXT NOT NULL DEFAULT 'milestone',
     why_note TEXT NOT NULL DEFAULT '',
     check_in_date TEXT NULL,
     status TEXT NOT NULL DEFAULT 'active',
     miss_reason TEXT NULL,
     reflection_note TEXT NOT NULL DEFAULT '',
+    progress_current INTEGER NOT NULL DEFAULT 0,
+    progress_target INTEGER NOT NULL DEFAULT 1,
+    adjustment_log_json TEXT NOT NULL DEFAULT '[]',
     linked_schedule_id INTEGER NULL,
     linked_habit_id INTEGER NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -43,6 +49,9 @@ CREATE TABLE IF NOT EXISTS review_goals (
 
 CREATE INDEX IF NOT EXISTS idx_review_goals_year_status
 ON review_goals(target_year, status);
+
+CREATE INDEX IF NOT EXISTS idx_review_goals_parent
+ON review_goals(parent_goal_id);
 
 CREATE TABLE IF NOT EXISTS investment_accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

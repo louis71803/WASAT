@@ -189,44 +189,12 @@ def build_synthesis_prompts(
     return sys_prompt, user_prompt
 
 
-def build_goal_coach_prompts(
-    persona_md: str,
-    *,
-    target_year: int,
-    title: str,
-    category: str,
-    goal_type: str,
-    why_note: str,
-    review_context: str,
-) -> tuple[str, str]:
-    """Build prompts for Goal Coach to refine vague/outcome goals into 2-3 controllable lead steps."""
-    sys_prompt = (
-        f"{persona_md}\n\n"
-        "## Goal Coach Task\n"
-        "使用者正在設定年度目標或小實驗（可能偏結果型或較抽象，如「交到女朋友」「找好工作」）。\n"
-        "請以你的人設口吻溫柔肯定他的願望，幫他微調文字（不硬改原意），並拆解出 **2–3 個使用者 100% 能自己掌控的輸入型小行動（Lead Measures）**。\n"
-        "請輸出**唯一一個合法 JSON 物件**：\n"
-        "{\n"
-        '  "coach_comment": "夥伴用自己口氣給的 2 句溫暖點評",\n'
-        '  "refined_title": "更具體有力的標題建議（可與原標題相近不硬改）",\n'
-        '  "refined_why_note": "更清晰的動機與衡量方向（<= 120 字）",\n'
-        '  "suggested_steps": [\n'
-        "    {\n"
-        '      "title": "具體可控的小行動（<= 30 字）",\n'
-        '      "goal_type": "monthly_experiment | keep_practice | annual_goal",\n'
-        '      "category": "work_study | health | relationships | finance | self_growth | life",\n'
-        '      "why_note": "1 句溫和具體執行方式（<= 80 字）",\n'
-        '      "suggested_check_in_days": 30\n'
-        "    }\n"
-        "  ]\n"
-        "}"
-    )
-    user_lines = [
-        f"- 目標年份：{target_year}",
-        f"- 原始標題：{title}",
-        f"- 分類 / 類型：{category} / {goal_type}",
-        f"- 原始動機：{why_note or '（尚未填寫）'}",
-    ]
-    if review_context:
-        user_lines.append(f"- 近期年度回顧脈絡：{review_context}")
-    return sys_prompt, "\n".join(user_lines)
+from app.reports.goal_coach_prompts import build_goal_coach_prompts
+
+__all__ = [
+    "build_annual_ai_prompts",
+    "build_goal_coach_prompts",
+    "build_offline_annual_ai_summary",
+    "build_synthesis_prompts",
+    "parse_annual_ai_json",
+]

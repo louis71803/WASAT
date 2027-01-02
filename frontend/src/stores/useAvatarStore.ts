@@ -213,7 +213,9 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
 
   triggerLifeEvent: (eventType, meta) => {
     get().applyPerformanceCue(buildLifeEventCue(eventType, meta, get().activePack));
-    if (eventType === "expense" || eventType === "habit") useMascotStore.getState().triggerMascotCelebrate();
+    if (eventType === "expense" || eventType === "habit" || eventType === "goal") {
+      useMascotStore.getState().triggerMascotCelebrate();
+    }
   },
 
   pokeAvatar: () => {

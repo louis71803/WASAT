@@ -1,27 +1,17 @@
-import React, { useState } from "react";
-import { CalendarClock, Check, Flame, Plus, Sparkles, Target } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { ArrowUpRight, Plus, Sparkles, Target } from "lucide-react";
 import {
   annualReviewApi,
+  type GoalBatchTreeCreate,
   type ReviewGoalCreate,
   type ReviewGoalResponse,
   type ReviewGoalUpdate,
 } from "@/api/annualReview";
-import { ApiError } from "@/api/client";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
+import { GoalLinkHabitPopover } from "@/components/goals/GoalLinkHabitPopover";
+import { GoalTreeList } from "@/components/goals/GoalTreeList";
 import { GoalFormModal } from "@/components/reports/GoalFormModal";
-
-const TYPE_LABELS: Record<string, string> = {
-  annual_goal: "年度目標",
-  monthly_experiment: "下月實驗",
-  keep_practice: "保留做法",
-};
-
-const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
-  active: { label: "進行中", cls: "bg-[#D97757]/15 text-[#C46344] dark:text-[#E88D6D]" },
-  completed: { label: "已完成", cls: "bg-[#4F8A6E]/15 text-[#4F8A6E] dark:text-[#6EB08F]" },
-  adjusted: { label: "已調整", cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
-  dropped: { label: "已放下", cls: "bg-[var(--wasat-surface-muted)] text-[var(--wasat-text-muted)]" },
-};
+import { useAvatarStore } from "@/stores/useAvatarStore";
 
 interface AnnualGoalsSectionProps {
   reviewYear: number;
@@ -31,6 +21,8 @@ interface AnnualGoalsSectionProps {
   selectedPersonaId?: number | null;
   onGoalUpserted: (goal: ReviewGoalResponse) => void;
   onGoalRemoved: (goalId: number) => void;
+  onGoalsReloaded?: (year: number, list: ReviewGoalResponse[]) => void;
+  onOpenGoalsDashboard?: () => void;
 }
 
 export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
@@ -41,79 +33,98 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
   selectedPersonaId = null,
   onGoalUpserted,
   onGoalRemoved,
+  onGoalsReloaded,
+  onOpenGoalsDashboard,
 }) => {
   const [viewYear, setViewYear] = useState<"next" | "current">("next");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<ReviewGoalResponse | null>(null);
+  const [presetParentId, setPresetParentId] = useState<number | null>(null);
   const [prefillTitle, setPrefillTitle] = useState("");
+  const [linkHabitGoal, setLinkHabitGoal] = useState<ReviewGoalResponse | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const activeYear = viewYear === "next" ? reviewYear + 1 : reviewYear;
   const activeGoals = viewYear === "next" ? goalsNextYear : goalsCurrentYear;
+  const parentOptions = useMemo(
+    () => activeGoals.filter((g) => g.parent_goal_id === null),
+    [activeGoals]
+  );
 
-  const openNewGoal = (suggested = "") => {
-    setEditingGoal(null);
-    setPrefillTitle(suggested);
-    setModalOpen(true);
+  const reloadYear = async () => {
+    const list = await annualReviewApi.listGoals({ year: activeYear, includeHabitProgress: true });
+    if (onGoalsReloaded) onGoalsReloaded(activeYear, list);
+    else list.forEach(onGoalUpserted);
   };
 
-  const openEditGoal = (goal: ReviewGoalResponse) => {
-    setEditingGoal(goal);
-    setPrefillTitle("");
+  const openNewGoal = (suggested = "", parentId: number | null = null) => {
+    setEditingGoal(null);
+    setPresetParentId(parentId);
+    setPrefillTitle(suggested);
     setModalOpen(true);
   };
 
   const handleCreate = async (payload: ReviewGoalCreate) => {
     const created = await annualReviewApi.createGoal(payload);
     onGoalUpserted(created);
-    setNotice(`已建立 ${payload.target_year} 目標「${payload.title}」，月度回顧將自動帶出追蹤！`);
+    setNotice(`已建立 ${payload.target_year} 目標「${payload.title}」。`);
+  };
+
+  const handleCreateTree = async (payload: GoalBatchTreeCreate) => {
+    await annualReviewApi.createGoalTree(payload);
+    await reloadYear();
+    setNotice(`已原子建立母目標「${payload.title}」及 ${payload.children.length} 項子行動！`);
   };
 
   const handleUpdate = async (goalId: number, payload: ReviewGoalUpdate) => {
+    const prev = activeGoals.find((g) => g.id === goalId);
     const updated = await annualReviewApi.updateGoal(goalId, payload);
     onGoalUpserted(updated);
+    if (prev && prev.status !== "completed" && payload.status === "completed") {
+      useAvatarStore.getState().triggerLifeEvent("goal", { title: updated.title });
+    }
     setNotice("已更新目標內容。");
   };
 
-  const handleDelete = async (goalId: number) => {
-    await annualReviewApi.deleteGoal(goalId);
+  const handleDelete = async (goalId: number, cascadeChildren = false) => {
+    const childIds = activeGoals.filter((g) => g.parent_goal_id === goalId).map((g) => g.id);
+    await annualReviewApi.deleteGoal(goalId, cascadeChildren);
     onGoalRemoved(goalId);
-    setNotice("已刪除目標。");
+    if (cascadeChildren) {
+      childIds.forEach((cid) => onGoalRemoved(cid));
+    }
+    await reloadYear();
+    setNotice(cascadeChildren ? "已一併刪除母目標與子行動。" : "已刪除目標。");
   };
 
-  const handleLinkSchedule = async (e: React.MouseEvent, goal: ReviewGoalResponse) => {
-    e.stopPropagation();
-    setBusyKey(`sched-${goal.id}`);
-    setNotice(null);
+  const handleToggleComplete = async (goal: ReviewGoalResponse) => {
+    const nextStatus = goal.status === "completed" ? "active" : "completed";
+    await handleUpdate(goal.id, {
+      status: nextStatus,
+      progress_current: nextStatus === "completed" ? goal.progress_target : goal.progress_current,
+    });
+  };
+
+  const handleIncrementProgress = async (goal: ReviewGoalResponse) => {
+    const next = goal.progress_current + 1;
+    const done = next >= goal.progress_target && goal.status !== "completed";
+    setBusyKey(`inc-${goal.id}`);
     try {
-      const updated = await annualReviewApi.linkGoalToSchedule(goal.id, {});
-      onGoalUpserted(updated);
-      setNotice(`已將「${goal.title}」回看提醒排入行事曆（已同步 Google Tasks 若啟用）！`);
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "排入行事曆失敗");
+      await handleUpdate(goal.id, { progress_current: next, ...(done ? { status: "completed" } : {}) });
     } finally {
       setBusyKey(null);
     }
   };
 
-  const handleLinkHabit = async (e: React.MouseEvent, goal: ReviewGoalResponse) => {
-    e.stopPropagation();
-    setBusyKey(`habit-${goal.id}`);
-    setNotice(null);
+  const handleLinkSchedule = async (goal: ReviewGoalResponse) => {
+    setBusyKey(`sched-${goal.id}`);
     try {
-      const updated = await annualReviewApi.linkGoalToHabit(goal.id, {
-        frequency_type: "daily",
-        target_per_day: 1,
-      });
+      const updated = await annualReviewApi.linkGoalToSchedule(goal.id, {});
       onGoalUpserted(updated);
-      setNotice(`已將「${goal.title}」轉為每日習慣追蹤！`);
+      setNotice(`已將「${goal.title}」回看提醒排入行事曆！`);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setNotice(`習慣清單中已有同名習慣「${goal.title}」，可直接至習慣追蹤頁繼續打卡喔！`);
-      } else {
-        setNotice(err instanceof Error ? err.message : "轉為習慣失敗");
-      }
+      setNotice(err instanceof Error ? err.message : "排入行事曆失敗");
     } finally {
       setBusyKey(null);
     }
@@ -126,14 +137,14 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
           <div>
             <div className="flex items-center gap-2 font-extrabold text-sm text-[var(--wasat-text)]">
               <Target className="w-4 h-4 text-[#4F8A6E] dark:text-[#6EB08F]" />
-              <span>第三層：跨年目標閉環（年／月回顧共用）</span>
+              <span>第三層：跨年母子目標閉環（年／月／習慣頁共用）</span>
             </div>
             <p className="text-[11px] text-[var(--wasat-text-muted)] mt-0.5">
-              在這裡寫下的目標、下月小實驗與保留做法，每週與月度回顧都會陪你確認與微調。
+              以母目標收斂子行動，不製造平級壓迫感；平日可直接於習慣頁「目標追蹤」追蹤進度。
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[var(--wasat-surface-muted)] border border-[var(--wasat-border)] font-bold">
               <button
                 type="button"
@@ -144,7 +155,7 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
                     : "text-[var(--wasat-text-muted)]"
                 }`}
               >
-                {reviewYear + 1} 明年目標 ({goalsNextYear.length})
+                {reviewYear + 1} 明年 ({goalsNextYear.length})
               </button>
               <button
                 type="button"
@@ -155,9 +166,20 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
                     : "text-[var(--wasat-text-muted)]"
                 }`}
               >
-                {reviewYear} 今年對照 ({goalsCurrentYear.length})
+                {reviewYear} 今年 ({goalsCurrentYear.length})
               </button>
             </div>
+
+            {onOpenGoalsDashboard && (
+              <button
+                type="button"
+                onClick={onOpenGoalsDashboard}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#4F8A6E]/40 bg-[#4F8A6E]/10 hover:bg-[#4F8A6E]/15 text-[#4F8A6E] dark:text-[#6EB08F] font-bold"
+              >
+                <span>🎯 前往目標追蹤儀表板</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -195,94 +217,52 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
           </div>
         )}
 
-        {activeGoals.length === 0 ? (
-          <div className="p-6 rounded-2xl border border-dashed border-[var(--wasat-border)] text-center text-xs text-[var(--wasat-text-muted)]">
-            {activeYear} 年尚無設定目標。不需要立空泛大志，寫下 1–3 個最想留下的習慣或小實驗就非常足夠。
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {activeGoals.map((goal) => {
-              const st = STATUS_STYLE[goal.status] ?? STATUS_STYLE.active;
-              return (
-                <div
-                  key={goal.id}
-                  onClick={() => openEditGoal(goal)}
-                  className="p-3.5 rounded-2xl border border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/30 hover:border-[#D97757]/45 transition cursor-pointer flex flex-wrap items-center justify-between gap-3 text-xs"
-                >
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold text-[var(--wasat-text)]">{goal.title}</span>
-                      <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${st.cls}`}>{st.label}</span>
-                      <span className="px-2 py-0.5 rounded-lg bg-[var(--wasat-surface)] border border-[var(--wasat-border)] text-[10px] text-[var(--wasat-text-muted)] font-semibold">
-                        {TYPE_LABELS[goal.goal_type] ?? goal.goal_type} · {goal.category}
-                      </span>
-                      {goal.check_in_date && (
-                        <span className="text-[10px] font-mono text-[var(--wasat-text-muted)]">
-                          回看日 {goal.check_in_date}
-                        </span>
-                      )}
-                    </div>
-                    {goal.why_note && (
-                      <p className="text-[11px] text-[var(--wasat-text-muted)] line-clamp-2">{goal.why_note}</p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                    {goal.linked_schedule_id ? (
-                      <span className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#4F8A6E]/15 text-[#4F8A6E] dark:text-[#6EB08F] text-[11px] font-bold">
-                        <Check className="w-3 h-3" />
-                        <span>已排入行事曆</span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busyKey === `sched-${goal.id}`}
-                        onClick={(e) => void handleLinkSchedule(e, goal)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:border-[#4F8A6E] text-[11px] font-semibold text-[var(--wasat-text)] disabled:opacity-50"
-                      >
-                        <CalendarClock className="w-3 h-3 text-[#4F8A6E] dark:text-[#6EB08F]" />
-                        <span>寫入回看提醒</span>
-                      </button>
-                    )}
-
-                    {goal.linked_habit_id ? (
-                      <span className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--wasat-accent-soft)] text-[#D97757] dark:text-[#E88D6D] text-[11px] font-bold">
-                        <Check className="w-3 h-3" />
-                        <span>已追蹤習慣</span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busyKey === `habit-${goal.id}`}
-                        onClick={(e) => void handleLinkHabit(e, goal)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:border-[#D97757] text-[11px] font-semibold text-[var(--wasat-text)] disabled:opacity-50"
-                      >
-                        <Flame className="w-3 h-3 text-[#D97757] dark:text-[#E88D6D]" />
-                        <span>轉為習慣追蹤</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <GoalTreeList
+          goals={activeGoals}
+          emptyMessage={`${activeYear} 年尚無設定目標。寫下 1–3 個聚焦的年度母目標，底下再掛可控子行動即可。`}
+          busyKey={busyKey}
+          onEdit={(g) => {
+            setEditingGoal(g);
+            setPresetParentId(g.parent_goal_id);
+            setPrefillTitle("");
+            setModalOpen(true);
+          }}
+          onAddChild={(parent) => openNewGoal("", parent.id)}
+          onToggleComplete={(g) => void handleToggleComplete(g)}
+          onIncrementProgress={(g) => void handleIncrementProgress(g)}
+          onAssignParent={(id, pid) => void handleUpdate(id, { parent_goal_id: pid })}
+          onLinkSchedule={(g) => void handleLinkSchedule(g)}
+          onOpenLinkHabit={(g) => setLinkHabitGoal(g)}
+          onDelete={(id, cascade) => void handleDelete(id, cascade)}
+        />
       </div>
 
       {modalOpen && (
         <GoalFormModal
-          key={`${editingGoal?.id ?? "new"}-${prefillTitle}`}
+          key={`${editingGoal?.id ?? "new"}-${presetParentId ?? "root"}-${prefillTitle}`}
           open={modalOpen}
           targetYear={activeYear}
           initial={editingGoal}
+          presetParentId={presetParentId}
+          parentOptions={parentOptions}
           prefillTitle={prefillTitle}
           personaId={selectedPersonaId}
           onClose={() => setModalOpen(false)}
           onSaveCreate={handleCreate}
+          onSaveTree={handleCreateTree}
           onSaveUpdate={handleUpdate}
           onDelete={handleDelete}
         />
       )}
+
+      <GoalLinkHabitPopover
+        goal={linkHabitGoal}
+        onClose={() => setLinkHabitGoal(null)}
+        onLinked={(updated) => {
+          onGoalUpserted(updated);
+          setNotice(`已為「${updated.title}」連結習慣追蹤！`);
+        }}
+      />
     </WarmInteractiveCard>
   );
 };

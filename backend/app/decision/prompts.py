@@ -4,7 +4,8 @@ from typing import Any
 
 _GATE1_SYSTEM = (
     "You are W.A.S.A.T.'s fast JSON routing gate. Reply with ONE strict JSON object only, no prose.\n"
-    "Valid tool_domains: finance, schedule, habit, attachment, forget, diary, profile, notification, memory_search, web_search.\n"
+    "Valid tool_domains: finance, schedule, habit, goal, attachment, forget, diary, profile, notification, memory_search, web_search.\n"
+    "- goal: reviewing, tracking, creating, or adjusting annual North Star goals, milestones, child actions, or checking annual slow-think reflections.\n"
     "- schedule: calendar events, todos, reminders, pomodoro, OR when the user reports they completed/sent/emailed/handled something (已完成/已寄出/已發給/已處理) that may match a pending todo to check off.\n"
     "- web_search: live news, latest discussions, weather/movie/restaurant/travel recs, latest docs, fact-checks, or reading a user-pasted URL.\n"
     "- Multi-select allowed for compound turns (e.g. workout + protein expense -> [\"habit\",\"schedule\",\"finance\"]).\n"
