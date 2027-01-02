@@ -75,6 +75,7 @@ class ScheduleChangedEvent:
     item_id: int
     kind: str
     status: str = ""
+    remind_rescheduled: bool = False
     timestamp: int = field(default_factory=_utc_timestamp)
 
 

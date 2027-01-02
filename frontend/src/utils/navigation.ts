@@ -1,6 +1,6 @@
 import type { NavTab } from "@/components/layout/Sidebar";
 
-export type TimelineSubTab = "timeline" | "reports" | "annual";
+export type TimelineSubTab = "timeline" | "weekly" | "reports" | "annual";
 export type AgentSubTab = "chat" | "diary";
 export type HabitsSubTab = "habits" | "goals";
 
@@ -32,6 +32,8 @@ export function parseAppRoute(pathname: string, search = ""): AppRoute {
       return { ...base, tab: "dashboard", isKnown: true };
     case "/timeline":
       return { ...base, tab: "timeline", isKnown: true };
+    case "/timeline/weekly":
+      return { ...base, tab: "timeline", timelineSub: "weekly", isKnown: true };
     case "/timeline/reports":
       return { ...base, tab: "timeline", timelineSub: "reports", isKnown: true };
     case "/timeline/annual":
@@ -67,6 +69,7 @@ export function buildAppPath(
     case "dashboard":
       return "/";
     case "timeline":
+      if (sub === "weekly") return "/timeline/weekly";
       if (sub === "reports") return "/timeline/reports";
       if (sub === "annual") return "/timeline/annual";
       return "/timeline";

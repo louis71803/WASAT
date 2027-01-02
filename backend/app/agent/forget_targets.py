@@ -39,6 +39,7 @@ OPTIONAL_COUNT_KEYS = frozenset(
         "monthly_reflections",
         "annual_syntheses",
         "habit_entries",
+        "weekly_reviews",
     }
 )
 OPTIONAL_COUNT_PAIRS: tuple[tuple[str, str], ...] = (
@@ -51,6 +52,7 @@ OPTIONAL_COUNT_PAIRS: tuple[tuple[str, str], ...] = (
     ("monthly_reflections", "monthly_reflection_ids"),
     ("annual_syntheses", "annual_synthesis_ids"),
     ("habit_entries", "habit_entry_ids"),
+    ("weekly_reviews", "weekly_review_ids"),
 )
 
 
@@ -115,6 +117,9 @@ async def collect_target_ids(db: aiosqlite.Connection, terms: list[str]) -> dict
         "habit_entry_ids": await _scan_matching_ids(
             db, "habit_entries", ("summary", "content_md", "tags_json", "metrics_json"), terms
         ),
+        "weekly_review_ids": await _scan_matching_ids(
+            db, "weekly_reviews", ("user_reflection", "companion_summary", "triage_json", "goal_proposals_json"), terms
+        ),
         "uncleanable_messages_count": await _count_matching_rows(db, "messages", ("content",), terms),
         "uncleanable_diaries_count": await _count_matching_rows(
             db, "diary_entries", ("title", "content", "agent_feedback"), terms
@@ -136,6 +141,7 @@ def format_forget_summary(prefix: str, counts: dict[str, int]) -> str:
             ("monthly_reflections", "月報反思"),
             ("annual_syntheses", "年報提煉"),
             ("habit_entries", "習慣筆記"),
+            ("weekly_reviews", "週回顧反思"),
         )
         if counts.get(k, 0) > 0
     )
@@ -226,6 +232,25 @@ async def delete_and_verify_targets(
                 f"SELECT COUNT(*) AS cnt FROM habit_entries WHERE id IN ({ph}) "
                 f"AND (summary != '' OR content_md != '' OR tags_json != '[]' OR metrics_json != '{{}}')",
                 habit_entry_ids,
+            )
+        ).fetchone()
+        residual += int(chk["cnt"]) if chk else 0
+
+    weekly_review_ids = [int(i) for i in payload.get("weekly_review_ids", [])]
+    if weekly_review_ids:
+        ph = ",".join("?" for _ in weekly_review_ids)
+        cur = await db.execute(
+            f"UPDATE weekly_reviews SET user_reflection = '', companion_summary = '', "
+            f"triage_json = '[]', goal_proposals_json = '[]', updated_at = datetime('now') "
+            f"WHERE id IN ({ph})",
+            weekly_review_ids,
+        )
+        deleted["weekly_reviews"] = cur.rowcount or 0
+        chk = await (
+            await db.execute(
+                f"SELECT COUNT(*) AS cnt FROM weekly_reviews WHERE id IN ({ph}) "
+                f"AND (user_reflection != '' OR companion_summary != '' OR triage_json != '[]' OR goal_proposals_json != '[]')",
+                weekly_review_ids,
             )
         ).fetchone()
         residual += int(chk["cnt"]) if chk else 0

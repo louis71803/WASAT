@@ -8,12 +8,14 @@ import aiosqlite
 from app.core.config import get_settings
 from app.core.database import get_db_connection
 from app.reports.service import generate_monthly_report, get_monthly_report
+from app.reports.weekly_service import generate_weekly_review
 from app.scheduler.engine import scheduler_engine
 from app.settings.service import get_runtime_settings
 from apscheduler.triggers.cron import CronTrigger
 
 logger = logging.getLogger("reports.scheduler")
 MONTHLY_REPORT_JOB_ID = "monthly_summary_report"
+WEEKLY_REVIEW_PREGEN_JOB_ID = "weekly_review_sunday_pregen"
 
 
 def _get_previous_month_str(today: date) -> str:
@@ -96,8 +98,23 @@ async def check_and_run_missed_monthly_report() -> None:
         logger.warning("Error during check_and_run_missed_monthly_report: %s", exc)
 
 
+async def run_weekly_review_pregen_job() -> None:
+    """Silently pre-generate this week's weekly review draft on Sunday 20:25 (zero duplicate push)."""
+    logger.info("Executing silent Sunday 20:25 weekly review pre-generation...")
+    async with get_db_connection() as db:
+        settings = await get_runtime_settings(db)
+        if not settings.feature_reviews_enabled:
+            logger.info("feature_reviews_enabled is false, skipping weekly review pre-gen.")
+            return
+        try:
+            review = await generate_weekly_review(db, None)
+            logger.info("Silently pre-generated weekly review draft for %s", review.week_id)
+        except (aiosqlite.Error, OSError, ValueError, KeyError) as exc:
+            logger.warning("Failed to pre-generate weekly review draft: %s", exc)
+
+
 def register_monthly_report_scheduler() -> None:
-    """Register the monthly cron job with APScheduler (1st of month at 09:00 in user timezone)."""
+    """Register monthly report (1st 09:00) and Sunday 20:25 silent weekly pre-gen jobs."""
     settings = get_settings()
     try:
         tz = ZoneInfo(settings.wasat_timezone)
@@ -111,4 +128,11 @@ def register_monthly_report_scheduler() -> None:
         id=MONTHLY_REPORT_JOB_ID,
         replace_existing=True,
     )
-    logger.info("Monthly report job registered for 1st of month at 09:00 (%s)", tz)
+    weekly_trigger = CronTrigger(day_of_week="sun", hour=20, minute=25, timezone=tz)
+    scheduler_engine.scheduler.add_job(
+        run_weekly_review_pregen_job,
+        trigger=weekly_trigger,
+        id=WEEKLY_REVIEW_PREGEN_JOB_ID,
+        replace_existing=True,
+    )
+    logger.info("Monthly (1st 09:00) and weekly pre-gen (Sun 20:25) report jobs registered (%s)", tz)

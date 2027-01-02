@@ -24,7 +24,7 @@ class GoalAdjustmentEntry(BaseModel):
     """Single audit record written whenever a user or Agent adjusts a goal."""
 
     at: str
-    actor: Literal["user", "agent", "system"] = "user"
+    actor: Literal["user", "agent", "system", "weekly_review"] = "user"
     action: str = "update"
     reason: str = ""
     anchor_ref: str = ""

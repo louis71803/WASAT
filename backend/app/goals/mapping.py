@@ -31,7 +31,7 @@ def parse_adjustment_log(raw: str | None) -> list[GoalAdjustmentEntry]:
     for item in parsed[-_MAX_ADJUSTMENT_LOG:]:
         if isinstance(item, dict) and item.get("at"):
             actor = str(item.get("actor") or "user")
-            if actor not in ("user", "agent", "system"):
+            if actor not in ("user", "agent", "system", "weekly_review"):
                 actor = "user"
             out.append(
                 GoalAdjustmentEntry(
@@ -55,7 +55,7 @@ def append_adjustment_log(
 ) -> str:
     """Append an audit log entry and cap history to the latest 20 entries."""
     entries = parse_adjustment_log(existing_raw)
-    safe_actor = actor if actor in ("user", "agent", "system") else "user"
+    safe_actor = actor if actor in ("user", "agent", "system", "weekly_review") else "user"
     entries.append(
         GoalAdjustmentEntry(
             at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),

@@ -14,9 +14,9 @@ import { HabitsPage } from "./pages/HabitsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { agentApi } from "./api/agent";
 import { cubicWsClient } from "./api/cubicWs";
-import type { ModelRoleName } from "./api/modelRoles";
 import { notificationsApi } from "./api/notifications";
 import { settingsApi } from "./api/settings";
+import { useAppNavigation } from "./hooks/useAppNavigation";
 import { useBrowserPresenceHeartbeat } from "./hooks/useBrowserPresenceHeartbeat";
 import { applyPersonaAvatarIfBound } from "./components/agent/usePersonaSwitch";
 import { useCubicStore } from "./stores/useCubicStore";
@@ -24,23 +24,10 @@ import { useAppStore } from "./stores/useAppStore";
 import { useAvatarStore } from "./stores/useAvatarStore";
 import { useOnboardingDemoStore } from "./stores/useOnboardingDemoStore";
 import { useOnboardingStore } from "./stores/useOnboardingStore";
-import {
-  buildAppPath,
-  parseAppRoute,
-  pushAppRoute,
-  type AgentSubTab,
-  type HabitsSubTab,
-  type TimelineSubTab,
-} from "./utils/navigation";
+import { buildAppPath, pushAppRoute } from "./utils/navigation";
 
 export function App() {
-  const initialRoute = parseAppRoute(window.location.pathname, window.location.search);
-  const [activeTab, setActiveTab] = useState<NavTab>(initialRoute.tab);
-  const [timelineSubTab, setTimelineSubTab] = useState<TimelineSubTab>(initialRoute.timelineSub);
-  const [agentSubTab, setAgentSubTab] = useState<AgentSubTab>(initialRoute.agentSub);
-  const [habitsSubTab, setHabitsSubTab] = useState<HabitsSubTab>(initialRoute.habitsSub);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [settingsDefaultRole, setSettingsDefaultRole] = useState<ModelRoleName | null>(null);
   const {
     state: cubicState,
     breakPayload,
@@ -59,6 +46,8 @@ export function App() {
   const prevCubicStateRef = useRef(cubicState);
   const prevNotifyAtRef = useRef(lastNotifyAt);
   useBrowserPresenceHeartbeat();
+
+  const nav = useAppNavigation(featureHabitsEnabled, demoActive);
 
   useEffect(() => {
     void (async () => {
@@ -88,28 +77,15 @@ export function App() {
       const rawMood = notifyPayload.avatar_mood.trim();
       const expr = !rawMood || rawMood.toLowerCase() === "happy" ? "laugh" : rawMood;
       useAvatarStore.getState().applyServerAvatarCue({
-        expression: expr,
-        motion: "Tilt",
-        loop: null,
-        fx: {},
-        outer_particle: "none",
-        hold_ms: 5000,
-        confidence: 0.8,
-        source: "heuristic",
-        latency_ms: 0,
+        expression: expr, motion: "Tilt", loop: null, fx: {}, outer_particle: "none",
+        hold_ms: 5000, confidence: 0.8, source: "heuristic", latency_ms: 0,
       });
     }
   }, [lastNotifyAt, notifyPayload.avatar_mood]);
 
   useEffect(() => {
-    settingsApi
-      .getHealth()
-      .then((res) => setAppEnv(res.env, res.firefly_target))
-      .catch(() => null);
-    settingsApi
-      .getSettings()
-      .then((res) => syncFeatureToggles(res))
-      .catch(() => null);
+    settingsApi.getHealth().then((res) => setAppEnv(res.env, res.firefly_target)).catch(() => null);
+    settingsApi.getSettings().then((res) => syncFeatureToggles(res)).catch(() => null);
     settingsApi
       .listProviders()
       .then((list) => {
@@ -127,76 +103,28 @@ export function App() {
   }, [setAppEnv, syncFeatureToggles]);
 
   useEffect(() => {
-    notificationsApi
-      .list("pending", 1)
-      .then((res) => setUnreadCount(res.pending_count))
-      .catch(() => null);
-  }, [activeTab, setUnreadCount]);
+    notificationsApi.list("pending", 1).then((res) => setUnreadCount(res.pending_count)).catch(() => null);
+  }, [nav.activeTab, setUnreadCount]);
 
   useEffect(() => {
-    const parsed = parseAppRoute(window.location.pathname, window.location.search);
-    if (!parsed.isKnown) {
-      pushAppRoute("/", true);
-    }
-    const onPopState = () => {
-      const next = parseAppRoute(window.location.pathname, window.location.search);
-      setActiveTab(next.tab);
-      if (next.tab === "timeline") setTimelineSubTab(next.timelineSub);
-      if (next.tab === "agent") setAgentSubTab(next.agentSub);
-      if (next.tab === "habits") setHabitsSubTab(next.habitsSub);
-      if (!next.isKnown) pushAppRoute("/", true);
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, []);
-
-  useEffect(() => {
-    if (!featureHabitsEnabled && !demoActive && activeTab === "habits") {
-      pushAppRoute("/", true);
-      setActiveTab("dashboard");
-    }
-  }, [featureHabitsEnabled, demoActive, activeTab]);
-
-  useEffect(() => {
-    cubicWsClient.connect(
-      (update) => setUpdate(update),
-      (conn) => setConnected(conn)
-    );
-
-    const ttlInterval = window.setInterval(() => {
-      tickTtl();
-    }, 1000);
-
+    cubicWsClient.connect((update) => setUpdate(update), (conn) => setConnected(conn));
+    const ttlInterval = window.setInterval(() => tickTtl(), 1000);
     return () => {
       clearInterval(ttlInterval);
       cubicWsClient.disconnect();
     };
   }, [setUpdate, setConnected, tickTtl]);
 
-  const navigateTab = (tab: NavTab) => {
-    if (tab !== "settings") setSettingsDefaultRole(null);
-    const sub =
-      tab === "timeline"
-        ? timelineSubTab
-        : tab === "agent"
-        ? agentSubTab
-        : tab === "habits"
-        ? habitsSubTab
-        : undefined;
-    pushAppRoute(buildAppPath(tab, sub));
-    setActiveTab(tab);
-  };
-
   const { startDemo, stopDemo, nextAct } = useDemoDirector({
-    onNavigateTab: navigateTab,
-    onForceAgentChat: () => setAgentSubTab("chat"),
-    onForceTimelineMain: () => setTimelineSubTab("timeline"),
-    onForceHabitsMain: () => setHabitsSubTab("habits"),
+    onNavigateTab: nav.navigateTab,
+    onForceAgentChat: () => nav.setAgentSubTab("chat"),
+    onForceTimelineMain: () => nav.setTimelineSubTab("timeline"),
+    onForceHabitsMain: () => nav.setHabitsSubTab("habits"),
   });
 
   const handleSelectTab = (tab: NavTab) => {
     if (demoActive) stopDemo(false);
-    navigateTab(tab);
+    nav.navigateTab(tab);
   };
 
   return (
@@ -204,65 +132,58 @@ export function App() {
       <AmbientDotWave />
       <div className="relative z-10 flex min-h-screen">
         <Sidebar
-          activeTab={activeTab}
+          activeTab={nav.activeTab}
           onTabChange={handleSelectTab}
           onOpenNotifications={() => setDrawerOpen(true)}
         />
         <main
           className={`wasat-shell flex-1 min-w-0 ${
-            activeTab === "agent"
+            nav.activeTab === "agent"
               ? "pl-2 pr-3 py-3 md:pl-3 md:pr-5 md:py-3.5"
               : "px-4 py-3.5 md:px-6 md:py-4"
           }`}
         >
-          {activeTab === "dashboard" && <DashboardPage />}
-          {activeTab === "agent" && (
+          {nav.activeTab === "dashboard" && <DashboardPage />}
+          {nav.activeTab === "agent" && (
             <AgentPage
-              subTab={agentSubTab}
+              subTab={nav.agentSubTab}
               onSubTabChange={(next) => {
-                setAgentSubTab(next);
+                nav.setAgentSubTab(next);
                 pushAppRoute(buildAppPath("agent", next));
               }}
-              onOpenSettingsWorker={() => {
-                setSettingsDefaultRole("worker");
-                pushAppRoute("/settings");
-                setActiveTab("settings");
-              }}
+              onOpenSettingsWorker={nav.openSettingsWorker}
             />
           )}
-          {activeTab === "timeline" && (
+          {nav.activeTab === "timeline" && (
             <TimelinePage
-              subTab={timelineSubTab}
+              subTab={nav.timelineSubTab}
               onSubTabChange={(next) => {
-                setTimelineSubTab(next);
+                nav.setTimelineSubTab(next);
                 pushAppRoute(buildAppPath("timeline", next));
               }}
-              onOpenGoalsDashboard={() => {
-                setHabitsSubTab("goals");
-                pushAppRoute(buildAppPath("habits", "goals"));
-                setActiveTab("habits");
-              }}
+              onOpenGoalsDashboard={nav.openGoalsDashboard}
+              onOpenAgentChat={nav.openAgentChat}
             />
           )}
-          {activeTab === "habits" && (featureHabitsEnabled || demoActive) && (
+          {nav.activeTab === "habits" && (featureHabitsEnabled || demoActive) && (
             <HabitsPage
-              subTab={habitsSubTab}
+              subTab={nav.habitsSubTab}
               onSubTabChange={(next) => {
-                setHabitsSubTab(next);
+                nav.setHabitsSubTab(next);
                 pushAppRoute(buildAppPath("habits", next));
               }}
             />
           )}
-          {activeTab === "settings" && <SettingsPage defaultExpandedRole={settingsDefaultRole} />}
+          {nav.activeTab === "settings" && <SettingsPage defaultExpandedRole={nav.settingsDefaultRole} />}
         </main>
-        <FloatingCompanionStage activeTab={activeTab} />
-        <MascotOverlay activeTab={activeTab} />
+        <FloatingCompanionStage activeTab={nav.activeTab} />
+        <MascotOverlay activeTab={nav.activeTab} />
       </div>
       <NotificationDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <ProactiveToast />
       <SpotlightTour
-        activeTab={activeTab}
-        onNavigateTab={navigateTab}
+        activeTab={nav.activeTab}
+        onNavigateTab={nav.navigateTab}
         demoActive={demoActive}
         demoHighlightTarget={demoHighlightTarget}
         demoSecondaryTarget={demoSecondaryTarget}

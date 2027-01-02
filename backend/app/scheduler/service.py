@@ -147,19 +147,34 @@ async def update_schedule_item(
     patch: ScheduleItemUpdate,
     emit_event: bool = True,
 ) -> ScheduleItemResponse | None:
-    """Update fields of an existing schedule item."""
+    """Update fields of an existing schedule item (resets notified_at when remind_at moves)."""
+    existing = await get_schedule_item(db, item_id)
+    if existing is None:
+        return None
     data = patch.model_dump(exclude_none=True)
     if not data:
-        return await get_schedule_item(db, item_id)
+        return existing
+
+    final_status = str(data.get("status", existing.status))
+    remind_changed = "remind_at" in data and data["remind_at"] != existing.remind_at
+    remind_rescheduled = remind_changed and final_status == "pending"
 
     set_clauses = [f"{k} = ?" for k in data]
-    params = [*list(data.values()), item_id]
+    params: list[object] = list(data.values())
+    if remind_rescheduled:
+        set_clauses.append("notified_at = NULL")
+    params.append(item_id)
     await db.execute(f"UPDATE schedule_items SET {', '.join(set_clauses)} WHERE id = ?", params)
     await db.commit()
     updated = await get_schedule_item(db, item_id)
     if updated is not None and emit_event:
         await event_bus.publish(
-            ScheduleChangedEvent(item_id=updated.id, kind=updated.kind, status=updated.status)
+            ScheduleChangedEvent(
+                item_id=updated.id,
+                kind=updated.kind,
+                status=updated.status,
+                remind_rescheduled=remind_rescheduled,
+            )
         )
     return updated
 

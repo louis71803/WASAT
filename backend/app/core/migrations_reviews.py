@@ -212,6 +212,7 @@ async def run_review_migrations(conn: aiosqlite.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_review_goals_year_status ON review_goals(target_year, status)",
         "CREATE INDEX IF NOT EXISTS idx_review_goals_parent ON review_goals(parent_goal_id)",
         "CREATE INDEX IF NOT EXISTS idx_ext_snapshots_month ON external_asset_snapshots(snapshot_month)",
+        "CREATE INDEX IF NOT EXISTS idx_weekly_reviews_week_id ON weekly_reviews(week_id)",
     ):
         await conn.execute(idx_sql)
 

@@ -14,6 +14,7 @@ import { TimelineSubTabBar } from "@/components/scheduler/TimelineSubTabBar";
 import { TimelineTodoList } from "@/components/scheduler/TimelineTodoList";
 import { MonthlyReportView } from "@/components/reports/MonthlyReportView";
 import { AnnualReviewView } from "@/components/reports/AnnualReviewView";
+import { WeeklyReviewView } from "@/components/reports/weekly/WeeklyReviewView";
 import { WarmDatePicker } from "@/components/common/WarmDatePicker";
 import { WarmInteractiveCard } from "@/components/common/WarmInteractiveCard";
 import {
@@ -26,12 +27,14 @@ interface TimelinePageProps {
   subTab?: TimelineSubTab;
   onSubTabChange?: (next: TimelineSubTab) => void;
   onOpenGoalsDashboard?: () => void;
+  onOpenAgentChat?: () => void;
 }
 
 export const TimelinePage: React.FC<TimelinePageProps> = ({
   subTab: controlledSubTab,
   onSubTabChange,
   onOpenGoalsDashboard,
+  onOpenAgentChat,
 }) => {
   const [localSubTab, setLocalSubTab] = useState<TimelineSubTab>(controlledSubTab ?? "timeline");
   const subTab: TimelineSubTab = controlledSubTab ?? localSubTab;
@@ -130,6 +133,8 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
   const headerSubtitle =
     subTab === "annual"
       ? "整年度收支與淨資產軌跡、AI 四維生活盤點、選填慢想工作坊與跨年目標閉環"
+      : subTab === "weekly"
+      ? "每週 5 分鐘大掃除過期待辦、回顧學習與習慣精粹，並依慢想錨點微調目標"
       : subTab === "reports"
       ? "每月 10 分鐘微調生活系統、檢視收支趨勢與年度目標進度"
       : "聚合日、週、月行程與番茄鐘專注紀錄，精確分析時間分配";
@@ -176,6 +181,11 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({
 
       {subTab === "annual" ? (
         <AnnualReviewView initialYear={annualTargetYear} onOpenGoalsDashboard={onOpenGoalsDashboard} />
+      ) : subTab === "weekly" ? (
+        <WeeklyReviewView
+          onOpenAgentChat={onOpenAgentChat}
+          onOpenGoalsDashboard={onOpenGoalsDashboard}
+        />
       ) : subTab === "reports" ? (
         <MonthlyReportView
           onOpenAnnualReview={(year) => {

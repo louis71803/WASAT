@@ -104,6 +104,10 @@ async def assemble_companion_prompt(
             goal_titles = [str(r["title"]).strip()[:18] for r in goal_rows if str(r["title"]).strip()]
             if goal_titles:
                 ctx_lines.append(f"- {now_local.year} 進行中年度目標: {'、'.join(goal_titles)}")
+            ctx_lines.append(
+                "- 週回顧頁導引: 可溫和順口邀請使用者點開「時間線 → 週回顧」，"
+                "花 5 分鐘一鍵拍板本週過期待辦並看看這週的學習與習慣精粹（不要重複發第二則通知）。"
+            )
         except aiosqlite.OperationalError:
             pass
 

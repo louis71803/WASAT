@@ -79,6 +79,25 @@ CREATE TABLE IF NOT EXISTS external_asset_snapshots (
 
 CREATE INDEX IF NOT EXISTS idx_ext_snapshots_month
 ON external_asset_snapshots(snapshot_month);
+
+CREATE TABLE IF NOT EXISTS weekly_reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    week_id TEXT NOT NULL UNIQUE,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    persona_id INTEGER NULL,
+    stats_json TEXT NOT NULL DEFAULT '{}',
+    triage_json TEXT NOT NULL DEFAULT '[]',
+    goal_proposals_json TEXT NOT NULL DEFAULT '[]',
+    next_week_preview_json TEXT NOT NULL DEFAULT '[]',
+    companion_summary TEXT NOT NULL DEFAULT '',
+    user_reflection TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_weekly_reviews_week_id
+ON weekly_reviews(week_id);
 """
 
 __all__ = ["REVIEWS_SCHEMA_SQL"]

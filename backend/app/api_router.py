@@ -23,6 +23,7 @@ from app.proactive.router import router as proactive_router
 from app.reports.annual_router import router as annual_reports_router
 from app.reports.goals_router import router as review_goals_router
 from app.reports.router import router as reports_router
+from app.reports.weekly_router import router as weekly_reports_router
 from app.scheduler.router import router as scheduler_router
 from app.settings.role_router import router as model_roles_router
 from app.settings.router import router as settings_router
@@ -46,6 +47,7 @@ def register_routers(application: FastAPI) -> None:
         reports_router,
         annual_reports_router,
         review_goals_router,
+        weekly_reports_router,
         proactive_router,
         notifications_router,
         presence_router,

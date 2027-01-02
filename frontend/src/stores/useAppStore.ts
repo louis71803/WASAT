@@ -44,12 +44,14 @@ interface AppStore {
   chatBubbleSplitEnabled: boolean;
   activeConversationId: number | null;
   selectedCurrency: string;
+  pendingChatDraft: string | null;
   setDarkMode: (dark: boolean) => void;
   toggleDarkMode: () => void;
   setAppEnv: (env: string, fireflyTarget?: string) => void;
   syncFeatureToggles: (settings: AppSettingsResponse) => void;
   setActiveConversationId: (id: number | null) => void;
   setSelectedCurrency: (currency: string) => void;
+  setPendingChatDraft: (draft: string | null) => void;
 }
 
 export const useAppStore = create<AppStore>((set) => ({
@@ -64,6 +66,7 @@ export const useAppStore = create<AppStore>((set) => ({
   chatBubbleSplitEnabled: true,
   activeConversationId: null,
   selectedCurrency: "TWD",
+  pendingChatDraft: null,
 
   setDarkMode: (dark) => {
     applyDarkClass(dark);
@@ -95,4 +98,5 @@ export const useAppStore = create<AppStore>((set) => ({
 
   setActiveConversationId: (id) => set({ activeConversationId: id }),
   setSelectedCurrency: (currency) => set({ selectedCurrency: currency }),
+  setPendingChatDraft: (draft) => set({ pendingChatDraft: draft }),
 }));

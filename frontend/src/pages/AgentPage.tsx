@@ -41,7 +41,7 @@ export const AgentPage: React.FC<AgentPageProps> = ({
   onSubTabChange,
   onOpenSettingsWorker,
 }) => {
-  const { appEnv, featureDiaryEnabled } = useAppStore();
+  const { appEnv, featureDiaryEnabled, pendingChatDraft, setPendingChatDraft } = useAppStore();
   const [localTab, setLocalTab] = useState<AgentSubTab>(subTab ?? "chat");
   const activeTab: AgentSubTab = subTab ?? localTab;
   const activeTabRef = useRef<AgentSubTab>(activeTab);
@@ -92,6 +92,13 @@ export const AgentPage: React.FC<AgentPageProps> = ({
   const demoIsThinking = useOnboardingDemoStore((s) => s.isThinking);
   const demoMessages = useOnboardingDemoStore((s) => s.demoMessages);
   const demoRevealingId = useOnboardingDemoStore((s) => s.revealingMessageId);
+
+  useEffect(() => {
+    if (demoActive || activeTab !== "chat" || !pendingChatDraft) return;
+    setInputMsg(pendingChatDraft);
+    setPendingChatDraft(null);
+    window.setTimeout(() => textareaRef.current?.focus(), 60);
+  }, [demoActive, activeTab, pendingChatDraft, setPendingChatDraft]);
 
   const {
     loadConversations,
