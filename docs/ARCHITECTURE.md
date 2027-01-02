@@ -2,7 +2,7 @@
 
 > **專案名稱**：W.A.S.A.T. — Workflow, Accounting, Schedule & Ambient Terminal  
 > **版本**：v2.11（完整無刪減整併版：保留 v2.1–v2.10 全部 Phase 1 / Phase 2A / M13A–M14B 規格、資料表欄位、REST 查詢參數、`/ws/cubic` 硬上限與前後端完整目錄樹，補齊已落地之 **M14B.1 (`v0.13.1`) System One 雙協議**、**M15A–M15B-3 (`v0.14.0`–`v0.15.2`) 溫暖陪伴系重塑／雙向提醒待辦聯動／一鍵 `.bat`**、**M15C-Iki-1~3.1 (`v0.16.0`–`v0.16.3`) `zeikar/iki` 2.5D 浮動舞台／Decision Gate 4 表情導演／夥伴發圖與 10 檔混傳**，並正式詳定 **Milestone 15D (`v0.17.0`–`v0.17.1`)「多人格記憶分層（層 A 客觀共用 ＋ 層 B 按 `persona_id` 隔離 ＋ 夥伴交接背景 ＋ L4 雙軌做夢）」** 完整架構契約）  
-> **基準文件**：`docs/PROJECT_BLUEPRINT.md` (v1.3)、`docs/REFERENCE_AUDIT.md`、`docs/PHASE2A_ROADMAP.md`、`docs/M13B_PLAN.md`、`docs/M13C_PRESENCE_AND_DECISION_PLAN.md`、`docs/UNIFIED_MODEL_HUB_PROPOSAL.md`、`docs/M14A_PLAN.md`、`docs/M14B_PLAN.md`、`docs/M15_UI_REDESIGN_PLAN.md`、`docs/M15C_IKI_ARCHITECTURE_PLAN.md`、`docs/MULTI_PERSONA_MEMORY_DESIGN.md`、`docs/M15D_1_BACKEND_PROMPT.md`  
+> **基準文件**：`docs/UI_DESIGN_SYSTEM.md`（前端頁面與元件修改必先遵循之全域視覺規範）、`docs/PROJECT_BLUEPRINT.md` (v1.3)、`docs/REFERENCE_AUDIT.md`、`docs/PHASE2A_ROADMAP.md`、`docs/M13B_PLAN.md`、`docs/M13C_PRESENCE_AND_DECISION_PLAN.md`、`docs/UNIFIED_MODEL_HUB_PROPOSAL.md`、`docs/M14A_PLAN.md`、`docs/M14B_PLAN.md`、`docs/M15_UI_REDESIGN_PLAN.md`、`docs/M15C_IKI_ARCHITECTURE_PLAN.md`、`docs/MULTI_PERSONA_MEMORY_DESIGN.md`、`docs/M15D_1_BACKEND_PROMPT.md`  
 > **適用對象**：開發者、開源貢獻者，以及協作 AI（OpenClaw / Antigravity）
 
 ---

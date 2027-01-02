@@ -32,13 +32,13 @@ export const WeeklyNextPreviewCard: React.FC<WeeklyNextPreviewCardProps> = ({
               未來 7 天目前還很空曠，沒有硬性行程或提醒。
             </div>
           ) : (
-            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
               {nextWeekItems.map((item) => {
                 const when = (item.start_at || item.remind_at || "").slice(0, 16).replace("T", " ");
                 return (
                   <div
                     key={item.id}
-                    className="p-2.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] flex items-center justify-between gap-2"
+                    className="p-2.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/85 hover:border-[#D97757]/50 hover:bg-[#D97757]/[0.04] transition-colors flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <span className="font-bold text-[var(--wasat-text)] block truncate">

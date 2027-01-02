@@ -11,6 +11,7 @@ import {
 interface GoalTreeListProps {
   goals: ReviewGoalResponse[];
   alreadyNested?: boolean;
+  embedded?: boolean;
   emptyMessage?: string;
   busyKey: string | null;
   onEdit: (goal: ReviewGoalResponse) => void;
@@ -26,6 +27,7 @@ interface GoalTreeListProps {
 export const GoalTreeList: React.FC<GoalTreeListProps> = ({
   goals,
   alreadyNested = false,
+  embedded = false,
   emptyMessage = "尚未設定目標，寫下 1–3 個聚焦的年度母目標就很棒了。",
   busyKey,
   onEdit,
@@ -156,6 +158,7 @@ export const GoalTreeList: React.FC<GoalTreeListProps> = ({
               goal={root}
               availableParents={availableParents}
               defaultExpanded={idx < 2 && (root.children?.length ?? 0) > 0}
+              embedded={embedded}
               busyKey={busyKey}
               onEdit={onEdit}
               onAddChild={onAddChild}
@@ -185,6 +188,7 @@ export const GoalTreeList: React.FC<GoalTreeListProps> = ({
                       key={item.id}
                       goal={item}
                       availableParents={availableParents}
+                      embedded={embedded}
                       busyKey={busyKey}
                       onEdit={onEdit}
                       onAddChild={onAddChild}

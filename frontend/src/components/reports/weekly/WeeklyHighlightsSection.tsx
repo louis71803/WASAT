@@ -78,7 +78,7 @@ export const WeeklyHighlightsSection: React.FC<WeeklyHighlightsSectionProps> = (
               {stats.habit_stats.map((h) => (
                 <div
                   key={h.habit_id}
-                  className="p-2.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] space-y-1"
+                  className="p-2.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/85 space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold truncate">
@@ -111,11 +111,11 @@ export const WeeklyHighlightsSection: React.FC<WeeklyHighlightsSectionProps> = (
               <BookOpen className="w-3.5 h-3.5 text-[#4F8A6E]" />
               <span>本週學習與訓練筆記精粹</span>
             </div>
-            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
               {stats.habit_entry_highlights.map((entry) => (
                 <div
                   key={entry.entry_id}
-                  className="p-2.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/30 space-y-0.5"
+                  className="p-2.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/85 hover:border-[#4F8A6E]/45 transition-colors space-y-0.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="font-bold text-[var(--wasat-text)]">

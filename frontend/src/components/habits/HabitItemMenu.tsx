@@ -1,27 +1,25 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Archive, ArchiveRestore, NotebookPen, Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 
 interface HabitItemMenuProps {
   x: number;
   y: number;
   isArchived: boolean;
-  onWriteNote?: () => void;
   onEdit: () => void;
   onToggleArchive: () => void;
   onDelete: () => void;
   onClose: () => void;
 }
 
-const MENU_WIDTH = 172;
-const MENU_HEIGHT = 168;
+const MENU_WIDTH = 164;
+const MENU_HEIGHT = 132;
 const PAD = 10;
 
 export const HabitItemMenu: React.FC<HabitItemMenuProps> = ({
   x,
   y,
   isArchived,
-  onWriteNote,
   onEdit,
   onToggleArchive,
   onDelete,
@@ -63,21 +61,6 @@ export const HabitItemMenu: React.FC<HabitItemMenuProps> = ({
       style={{ left, top, width: MENU_WIDTH }}
       className="fixed z-[86] rounded-xl border border-[#E5DDD0] dark:border-[#342F2A] bg-[#FFFDF9]/95 dark:bg-[#211E1B]/95 backdrop-blur-md shadow-xl p-1"
     >
-      {onWriteNote && (
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            onWriteNote();
-            onClose();
-          }}
-          className={itemCls}
-        >
-          <NotebookPen className="w-3.5 h-3.5 text-[#4F8A6E] dark:text-[#6EB08F] shrink-0" />
-          <span>寫一筆心得紀錄</span>
-        </button>
-      )}
-
       <button
         type="button"
         role="menuitem"

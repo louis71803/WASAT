@@ -46,7 +46,7 @@ export const WeeklyGoalCheckinCard: React.FC<WeeklyGoalCheckinCardProps> = ({
         </div>
 
         {activeGoalsTree.length > 0 && (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {activeGoalsTree.slice(0, 4).map((root) => {
               const dom = LIFE_DOMAIN_MAP[root.life_domain] ?? LIFE_DOMAIN_MAP.self_growth;
               const children = root.children ?? [];
@@ -54,7 +54,7 @@ export const WeeklyGoalCheckinCard: React.FC<WeeklyGoalCheckinCardProps> = ({
               return (
                 <div
                   key={root.id}
-                  className="p-2.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] space-y-1"
+                  className="p-2.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/85 hover:border-[#D97757]/45 transition-colors space-y-1"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="font-extrabold text-[var(--wasat-text)]">
@@ -98,12 +98,12 @@ export const WeeklyGoalCheckinCard: React.FC<WeeklyGoalCheckinCardProps> = ({
             {proposals.map((p, idx) => (
               <div
                 key={`${p.goal_id}-${idx}`}
-                className={`p-3 rounded-2xl border space-y-2 ${
+                className={`p-3 rounded-xl border transition-colors space-y-2 ${
                   p.status === "approved"
                     ? "border-[#4F8A6E]/35 bg-[#4F8A6E]/[0.06]"
                     : p.status === "dismissed"
                     ? "border-[var(--wasat-border)] opacity-55"
-                    : "border-[#D97757]/35 bg-[var(--wasat-accent-soft)]/30"
+                    : "border-[#D97757]/40 bg-[var(--wasat-accent-soft)]/35 hover:border-[#D97757]/60"
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">

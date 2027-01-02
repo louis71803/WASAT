@@ -254,7 +254,6 @@ export const HabitCard: React.FC<Props> = ({
           x={menuPos.x}
           y={menuPos.y}
           isArchived={habit.archived}
-          onWriteNote={!isDemo && !habit.archived ? () => onOpenQuickLog(habit) : undefined}
           onEdit={() => onEdit(habit)}
           onToggleArchive={() => onToggleArchive(habit)}
           onDelete={() => onDelete(habit.id)}

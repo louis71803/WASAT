@@ -46,8 +46,16 @@ export const GoalChildRow: React.FC<GoalChildRowProps> = ({
   return (
     <>
       <div
+        role="button"
+        tabIndex={0}
         onClick={() => onEdit(child)}
-        className="group/child-row p-2.5 rounded-xl border border-[var(--wasat-border)] bg-[var(--wasat-surface)] hover:border-[#D97757]/50 hover:bg-[#FBF7F0] dark:hover:bg-[#292521] transition-colors cursor-pointer space-y-2 text-xs"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onEdit(child);
+          }
+        }}
+        className="group/child-row p-2.5 rounded-xl bg-[var(--wasat-surface-muted)]/85 border border-[var(--wasat-border)] hover:border-[#D97757]/50 hover:bg-[#D97757]/[0.04] focus:outline-none focus:ring-2 focus:ring-[#D97757]/30 transition-colors cursor-pointer space-y-2 text-xs"
       >
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-start gap-2 min-w-0 flex-1">

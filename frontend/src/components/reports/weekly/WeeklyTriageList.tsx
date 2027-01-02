@@ -100,10 +100,10 @@ export const WeeklyTriageList: React.FC<WeeklyTriageListProps> = ({
               return (
                 <div
                   key={p.schedule_id}
-                  className={`p-3 rounded-2xl border transition space-y-2 ${
+                  className={`p-3 rounded-xl border transition-colors space-y-2 ${
                     p.applied_action
-                      ? "border-[#4F8A6E]/30 bg-[#4F8A6E]/[0.05] opacity-80"
-                      : "border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/30"
+                      ? "border-[#4F8A6E]/35 bg-[#4F8A6E]/[0.06] opacity-80"
+                      : "border-[var(--wasat-border)] bg-[var(--wasat-surface-muted)]/85 hover:border-[#D97757]/50"
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">

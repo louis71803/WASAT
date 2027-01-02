@@ -219,6 +219,7 @@ export const AnnualGoalsSection: React.FC<AnnualGoalsSectionProps> = ({
 
         <GoalTreeList
           goals={activeGoals}
+          embedded
           emptyMessage={`${activeYear} 年尚無設定目標。寫下 1–3 個聚焦的年度母目標，底下再掛可控子行動即可。`}
           busyKey={busyKey}
           onEdit={(g) => {
